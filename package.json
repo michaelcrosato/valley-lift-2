@@ -1,0 +1,65 @@
+{
+  "name": "valley-lift",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An open-world helicopter game that runs in the browser.",
+  "type": "module",
+  "imports": {
+    "#kernel/*": "./src/kernel/*",
+    "#world/*": "./src/world/*",
+    "#features/*": "./src/features/*",
+    "#view/*": "./src/view/*",
+    "#ui/*": "./src/ui/*",
+    "#input/*": "./src/input/*",
+    "#audio/*": "./src/audio/*",
+    "#text/*": "./src/text/*",
+    "#app/*": "./src/app/*",
+    "#tools/*": "./tools/*"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.sim.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write . --log-level warn",
+    "format:check": "prettier --check . --log-level warn",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "browser:play": "node tools/browser/play.ts",
+    "browser:shots": "node tools/browser/shots.ts",
+    "browser:perf": "node tools/browser/perf.ts",
+    "check": "node tools/check.ts",
+    "assets": "node tools/assets.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@preact/signals": "2.12.0",
+    "idb": "8.0.4",
+    "intl-messageformat": "12.2.1",
+    "preact": "11.3.0",
+    "three": "0.187.0",
+    "valibot": "1.6.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.19.5",
+    "@types/three": "0.187.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "sharp": "0.35.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vite": "8.4.2",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
+  }
+}
