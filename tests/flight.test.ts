@@ -62,6 +62,21 @@ describe('going somewhere', () => {
     expect(full.craft.read.climb).toBeGreaterThan(1);
   });
 
+  it('answers every bit of stick with a bit more, and a light touch with a walking pace', async () => {
+    const pushes = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.7, 1];
+    const pace: number[] = [];
+    for (const pitch of pushes) {
+      const lab = await startLab({ height: 40, load: 660 });
+      lab.fly(3, { pitch });
+      pace.push(lab.craft.read.speed);
+      if (pitch !== 0.1) continue;
+      lab.fly(15, { pitch });
+      expect(lab.craft.read.speed).toBeGreaterThan(0.6);
+      expect(lab.craft.read.speed).toBeLessThan(2);
+    }
+    for (let i = 1; i < pace.length; i++) expect(pace[i]!).toBeGreaterThan(pace[i - 1]! * 1.05);
+  });
+
   it('shudders as it leaves the hover and is smooth beyond', async () => {
     const lab = await startLab({ height: 60 });
     const shake = new Map<number, number>();

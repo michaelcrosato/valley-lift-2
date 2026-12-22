@@ -41,6 +41,15 @@ for (const pitch of [0.25, 0.5, 0.75, 1]) {
   );
 }
 
+for (const pitch of [0.05, 0.1, 0.2, 0.3, 0.4, 0.6, 1]) {
+  const lab = await startLab({ height: 40, load: 660 });
+  const at = [3, 9].map((seconds) => {
+    lab.fly(seconds, { pitch });
+    return lab.craft.read.speed.toFixed(1);
+  });
+  row(`with the medicine, stick ${pitch}`, `${at.join(' then ')} m/s after 3 and 12 s`);
+}
+
 // Letting go at speed.
 const stop = await startLab({ height: 60 });
 stop.fly(14, { pitch: 0.6 });

@@ -103,8 +103,9 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       backF = clamp(dx * fx + dz * fz, -4, 4);
       backR = clamp(-dx * fz + dz * fx, -4, 4);
     }
-    pullP = clamp((backF * 0.55 - forward) / (G * 1.5), -0.23, 0.23) * slow * freeP;
-    pullR = clamp((backR * 0.55 - right) / (G * 1.4), -0.22, 0.22) * slow * freeR;
+    // A light touch works against this, so it means a walking pace: enough to line up with a pad.
+    pullP = clamp((backF * 0.55 - forward) / (G * 1.5) + stick.pitch * 0.25, -0.23, 0.23) * slow * freeP;
+    pullR = clamp((backR * 0.55 - right) / (G * 1.4) + stick.roll * 0.25, -0.22, 0.22) * slow * freeR;
     // The wind keeps its direction when the nose turns, so what was learned about it has to turn the other way.
     const swung = yawRate * dt;
     const before = h.forwardSum;
@@ -114,8 +115,9 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     // lesson learned while braking would pull against the player's hand later.
     const calm = freeP * freeR * (1 - smoothstep(1.5, 3.5, speed));
     const forget = 1 - Math.exp(-0.7 * (1 - calm) * dt);
-    h.forwardSum = clamp(h.forwardSum + (backF * 0.3 - forward) * 0.024 * calm * dt, -0.06, 0.06);
-    h.rightSum = clamp(h.rightSum + (backR * 0.3 - right) * 0.024 * calm * dt, -0.06, 0.06);
+    const learn = 0.024 * calm * (1 - smoothstep(0.01, 0.06, Math.hypot(stick.pitch, stick.roll))) * dt;
+    h.forwardSum = clamp(h.forwardSum + (backF * 0.3 - forward) * learn, -0.06, 0.06);
+    h.rightSum = clamp(h.rightSum + (backR * 0.3 - right) * learn, -0.06, 0.06);
     h.forwardSum -= h.forwardSum * forget;
     h.rightSum -= h.rightSum * forget;
   } else {
