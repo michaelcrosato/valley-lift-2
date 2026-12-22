@@ -18,6 +18,11 @@ import './ui.css';
 
 /** Closer than this the pad speaks for itself. */
 const CLOSE = 70;
+/** Lays a paper out in two columns when it would not fit on the screen in one. */
+const fit = (el: HTMLElement | null): void => {
+  if (el && el.offsetHeight > innerHeight * 0.92) el.classList.add('wide');
+};
+
 /** Seconds the pay slip stays up by itself once you are flying. */
 const LINGER = 6;
 
@@ -45,7 +50,7 @@ export default defineUi({
     const client = (job: Job): string => say(ctx.sim.world.define(FACTIONS, job.client).name);
 
     const JobPaper = ({ job, offered }: { job: Job; offered: boolean }): JSX.Element => (
-      <div class="paper" key={`job ${job.id}`}>
+      <div class="paper" key={`job ${job.id}`} ref={fit}>
         <h3>{say(job.title, job.params)}</h3>
         <div class="for">{t('jobs.for', { client: client(job) })}</div>
         <p>{say(job.brief, job.params)}</p>
@@ -75,7 +80,7 @@ export default defineUi({
     );
     const signed = (n: number): string => number(n, { signDisplay: 'exceptZero' });
     const SlipPaper = ({ of }: { of: Slip }): JSX.Element => (
-      <div class="paper" key={`slip ${of.job.id}`}>
+      <div class="paper" key={`slip ${of.job.id}`} ref={fit}>
         <h3>{say(of.job.title, of.job.params)}</h3>
         <div class="for">{t('jobs.for', { client: client(of.job) })}</div>
         <div class="stamp">{t('jobs.slip')}</div>
@@ -154,6 +159,11 @@ export default defineUi({
           paper.value = 'slip';
           aloft = 0;
         } else if (e.type === 'jobs:failed') paper.value = undefined;
+        // Nobody reads while they fall.
+        else if (e.type === 'flight:crash') {
+          paper.value = undefined;
+          ctx.sim.send('jobs:read', {});
+        }
       },
       frame({ dt, world }) {
         const s = world.state(Jobs);

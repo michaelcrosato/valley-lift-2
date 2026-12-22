@@ -170,8 +170,9 @@
 [data-device='touch'] .choice kbd {
   display: none;
 }
-/* A phone on its side is not tall enough for a whole sheet, so the facts go beside the words. */
-[data-device='touch'] .paper {
+/* A phone on its side is not tall enough for a whole sheet, and nor is any screen in a wordy language. Then the facts
+   go beside the words. */
+:is([data-device='touch'] .paper, .paper.wide) {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
   gap: 0 2.2rem;
@@ -182,22 +183,25 @@
   line-height: 1.22;
   z-index: 3;
 }
-[data-device='touch'] .paper > :is(h3, .for, .choices, table) {
+:is([data-device='touch'] .paper, .paper.wide) > :is(h3, .for, .choices, table) {
   grid-column: 1 / -1;
 }
-[data-device='touch'] .paper > p {
+:is([data-device='touch'] .paper, .paper.wide) > p {
   grid-row: 3 / 6;
 }
-[data-device='touch'] .paper dl {
+:is([data-device='touch'] .paper, .paper.wide) dl {
   margin: 0 0 0.8rem;
 }
-[data-device='touch'] .paper > .more {
+:is([data-device='touch'] .paper, .paper.wide) > .more {
   grid-column: 2;
 }
-[data-device='touch'] .paper .choices {
+:is([data-device='touch'] .paper, .paper.wide) .choices {
   margin-top: 0.8rem;
 }
 
+#ui .paper.wide {
+  width: min(64rem, 56vw);
+}
 .goal {
   position: absolute;
   left: 0;

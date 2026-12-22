@@ -12,6 +12,13 @@
 .money-change.out {
   color: #ffb09c;
 }
+/* On a phone the buttons are right below the money, so changes go beside it. */
+[data-device='touch'] .slot.money > .money ~ * {
+  position: absolute;
+  top: 0.45rem;
+  inset-inline-end: calc(100% + 1.4rem);
+  white-space: nowrap;
+}
 .money-note {
   font-size: 1.8rem;
   color: var(--ink-2);

@@ -194,7 +194,8 @@ export class Mixer {
     const valley = ctx.createConvolver();
     valley.normalize = false;
     makeHills();
-    valley.buffer = this.buffer(hills!);
+    // This one kind of node will not convert. Where a browser insists on its own rate there is no echo.
+    if (ctx.sampleRate === RATE) valley.buffer = this.buffer(hills!);
     this.echo.connect(valley).connect(this.bus.world);
 
     // Two walls close by, left and right, for flying through a gorge.

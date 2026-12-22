@@ -77,7 +77,7 @@ const Thumb = ({ side }: { side: Side }): JSX.Element => {
 };
 
 const Round = ({ action, input }: { action: Action; input: Input }): JSX.Element => (
-  <button type="button" class="round" onPointerDown={() => input.tap(action)}>
+  <button type="button" class={`round ${action}`} onPointerDown={() => input.tap(action)}>
     <Icon name={action} />
   </button>
 );

@@ -7,7 +7,7 @@ import { onUiSound, type UiSound } from '#ui/sounds.ts';
 import type { Frame } from '#view/feature.ts';
 import type { Stage } from '#view/stage.ts';
 import { clicks } from './clicks.ts';
-import type { Samples } from './dsp.ts';
+import { RATE, type Samples } from './dsp.ts';
 import type { AudioFeature, SoundPart } from './feature.ts';
 import { glide, makeHills, Mixer } from './mixer.ts';
 import { silent } from './state.ts';
@@ -52,7 +52,7 @@ export class Sound implements AudioHost {
   wait(): void {
     const start = (): void => {
       const ctx = (this.#mix?.ctx ??
-        this.open(new AudioContext({ latencyHint: 'interactive' })).ctx) as AudioContext;
+        this.open(new AudioContext({ latencyHint: 'interactive', sampleRate: RATE })).ctx) as AudioContext;
       if (ctx.state !== 'running' && !document.hidden) void ctx.resume();
       silent.value = ctx.state === 'suspended';
     };

@@ -102,10 +102,11 @@ const ACCENTS = new Map(
   }),
 );
 
-/** German and Finnish run about a third longer than English. */
+/** German and Finnish run about a third longer than English: longer words in labels, more words in sentences. */
 const stretch = (s: string): string => {
   const more = Math.ceil(s.replace(/[^A-Za-z]/g, '').length * 0.35);
-  return s.replace(/[A-Za-z]/g, (c) => ACCENTS.get(c) ?? c) + '·'.repeat(more);
+  const extra = more < 6 ? '·'.repeat(more) : ` ${'·'.repeat(more).replace(/·{6}(?=·)/g, '$& ')}`;
+  return s.replace(/[A-Za-z]/g, (c) => ACCENTS.get(c) ?? c) + extra;
 };
 const shown = (s: string): string => (language.value === TEST_LANGUAGE ? stretch(s) : s);
 

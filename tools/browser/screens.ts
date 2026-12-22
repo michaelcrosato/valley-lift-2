@@ -129,6 +129,8 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await play(200, true, 'jobs:paid');
   await play(1.5);
   await shot('paid');
+  await tap('confirm');
+  await play(0.1);
   await page.evaluate(async () => {
     // The page already has this module. The tool cannot reach into it any other way.
     const path = '/src/features/flight/api.ts';

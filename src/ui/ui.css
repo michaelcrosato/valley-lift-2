@@ -470,6 +470,14 @@ kbd svg,
   width: 26px;
   height: 26px;
 }
+/* The sticks still work while there is something to read. They only stop drawing over it. */
+#ui:has(.paper) .thumb:not(.held) {
+  visibility: hidden;
+}
+/* After a crash there is nothing to start or steer. */
+#ui:has(.wreck) :is(.zone, .round.engine, .round.job) {
+  display: none;
+}
 /* Thumbs cover the lower corners of a phone, so what lives there moves up to the middle. */
 [data-device='touch'] .slot.instruments {
   bottom: auto;

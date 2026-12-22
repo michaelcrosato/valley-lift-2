@@ -32,6 +32,15 @@
   position: relative;
   padding-inline-end: 1.9rem;
 }
+.dial,
+.gauges > :nth-child(-n + 3) {
+  transition: opacity 0.5s;
+}
+/* Speed, height and power wake up with the engine. */
+.parked .dial,
+.parked .gauges > :nth-child(-n + 3) {
+  opacity: 0;
+}
 /* Up or down, and how fast: a bar that grows from the middle. */
 .vsi {
   position: absolute;

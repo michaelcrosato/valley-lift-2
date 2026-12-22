@@ -47,7 +47,7 @@ for (const quality of o.quality.split(',')) {
         const { lift } = window as unknown as { lift: Game };
         const { stage } = lift;
         const { renderer } = stage;
-        const gl = renderer.getContext();
+        const gl = renderer.getContext() as WebGL2RenderingContext;
         const pixel = new Uint8Array(4);
         // Reading one pixel back waits until everything asked for so far has been drawn.
         // The picture on the screen, because not every other one can be read.
