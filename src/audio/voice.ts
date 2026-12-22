@@ -100,12 +100,16 @@ const pieces = (text: string, o: Speech): Piece[] => {
 /** Half the usual rate: a radio has no treble anyway. */
 const STEP = 2;
 
+/** Seconds for the last sound to die away. */
+const TAIL = 0.05;
+
 /** Works out a line. `most` seconds is how long it may last. */
 export const murmur = (text: string, o: Speech, most: number): Samples => {
   let list = pieces(text, o);
   const long = list.reduce((a, p) => a + p.seconds, 0);
-  if (long > most) list = list.map((p) => ({ ...p, seconds: (p.seconds * most) / long }));
-  const x = samples(Math.min(long, most) + 0.05);
+  const room = most - TAIL;
+  if (long > room) list = list.map((p) => ({ ...p, seconds: (p.seconds * room) / long }));
+  const x = samples(Math.min(long, room) + TAIL);
   const next = hiss(o.seed + 9);
   const rate = RATE / STEP;
   const mouth: number[] = [...VOWELS.e!];

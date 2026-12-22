@@ -1,0 +1,70 @@
+/** A game can be put down anywhere and picked up again. */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Hold } from '#features/cargo/api.ts';
+import { playerCraft } from '#features/flight/api.ts';
+import { Jobs } from '#features/jobs/api.ts';
+import { Outfit } from '#features/outfit/api.ts';
+import { Body } from '#features/physics/api.ts';
+import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
+import { allFeatures, startSim } from './support/headless.ts';
+import { play } from './support/journey.ts';
+
+let features: SimFeature[];
+beforeAll(async () => {
+  features = await allFeatures();
+});
+
+describe('a saved game', () => {
+  /** What must be the same however often it was saved on the way. */
+  const facts = (sim: Simulation): unknown => {
+    const p = playerCraft(sim.world)!;
+    return JSON.parse(
+      JSON.stringify([
+        sim.world.need(p.entity, Body).p,
+        p.craft.fuel,
+        sim.world.state(Jobs),
+        sim.world.state(Outfit),
+        sim.world.need(p.entity, Hold),
+      ]),
+    ) as unknown;
+  };
+
+  it.each([
+    [
+      'while a crate is being carried across',
+      (w: Simulation['world']) => (w.get(playerCraft(w)!.entity, Hold)?.moving?.progress ?? 0) > 0.4,
+    ],
+    [
+      'in the air under the bridge',
+      (w: Simulation['world']) => w.state(Jobs).active?.stage === 'fly' && w.time > 82,
+    ],
+    ['while it is being unloaded', (w: Simulation['world']) => w.state(Jobs).active?.stage === 'unload'],
+  ])('carries on from where it was: %s', async (_, when) => {
+    const sim = await startSim(features);
+    play(sim, () => when(sim.world));
+    const save = JSON.parse(JSON.stringify(sim.save())) as SaveData;
+    const again = await startSim(features, { save });
+    expect(facts(again)).toEqual(facts(sim));
+    // Both go on to be paid the same.
+    play(sim, () => sim.world.state(Jobs).done.length > 0);
+    play(again, () => again.world.state(Jobs).done.length > 0);
+    expect(again.world.state(Jobs).done[0]!.total).toBe(sim.world.state(Jobs).done[0]!.total);
+    expect(Math.abs(again.world.time - sim.world.time)).toBeLessThan(6);
+  });
+
+  it('is small enough to write every few seconds', async () => {
+    const sim = await startSim(features);
+    play(sim, () => sim.world.state(Jobs).active?.stage === 'fly');
+    expect(JSON.stringify(sim.save()).length).toBeLessThan(40_000);
+  });
+});
+
+describe('the same game twice', () => {
+  it('goes the same way when the player does the same things', async () => {
+    const [a, b] = [await startSim(features, { seed: 5 }), await startSim(features, { seed: 5 })];
+    const c = await startSim(features, { seed: 6 });
+    for (const sim of [a, b, c]) play(sim, () => sim.world.time > 60);
+    expect(JSON.stringify(a.save())).toBe(JSON.stringify(b.save()));
+    expect(JSON.stringify(c.save())).not.toBe(JSON.stringify(a.save()));
+  });
+});

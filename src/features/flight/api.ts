@@ -149,6 +149,8 @@ export interface Hold {
   heading: number | null;
   /** Share of the weight the rotor carries while on the ground. */
   light: number;
+  /** How much of the forward stick is held back because the engine cannot give more, 0 to 1. */
+  back: number;
 }
 
 export interface Readings {
@@ -252,6 +254,7 @@ export const newHold = (): Hold => ({
   spot: null,
   heading: null,
   light: 0,
+  back: 0,
 });
 
 /** How high a craft's origin sits above the ground when it is parked. */

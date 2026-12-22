@@ -106,11 +106,12 @@ export class Autopilot {
         for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - 20);
       }
       const over = b.p.y - 1.75 - top;
+      const landing = goal.land && away < 260;
       // Straight up until it is clear of the trees, then away.
-      if (away > 25) stick.pitch *= smoothstep(8, 26, craft.read.height);
+      if (!landing) stick.pitch *= smoothstep(8, 26, craft.read.height);
       // A hill it will not clear: slow down and climb first.
       if (over < 12 && ahead > 18) stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
-      if (goal.land && away < 260) {
+      if (landing) {
         // Down a slope to the pad, and only settle once it is overhead and still.
         const still = away < 3.2 && craft.read.speed < 1.2;
         const h = still ? -4 : clamp((away - 10) * 0.16, 5, this.height);

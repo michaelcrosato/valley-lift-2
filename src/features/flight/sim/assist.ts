@@ -3,6 +3,7 @@ import {
   clamp,
   damp,
   len3,
+  lerp,
   rotate3,
   smoothstep,
   unrotate3,
@@ -41,7 +42,8 @@ const follow = (at: number, rate: number, want: number, quick: number, dt: numbe
  * Turns what the player asks for into lever positions, the way a stability system and a good co-pilot would. It only
  * ever moves the levers: the rotor does the rest, so weight, wind, torque and the ground still matter.
  *
- *   full   the stick sets how far it leans, let go and it stops and hovers; the climb control sets how fast it climbs
+ *   full   the stick sets how far it leans, let go and it stops and hovers; the climb control sets how fast it climbs.
+ *          It never leans further than the engine can carry, so holding the stick forward is always safe
  *   light  the same, but nobody stops it, holds its height or slows it before the ground
  *   raw    the stick tilts the rotor and the climb control moves the lever. Good luck.
  */
@@ -80,7 +82,7 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
 
   // ---- how far to lean
 
-  const slow = full ? 1 - smoothstep(9, 21, speed) : 0;
+  const slow = full ? 1 - smoothstep(9, 24, speed) : 0;
   const freeP = 1 - smoothstep(0.02, 0.35, Math.abs(stick.pitch));
   const freeR = 1 - smoothstep(0.02, 0.35, Math.abs(stick.roll));
   // Level for the rotor is not level for the cabin: the mast leans forward and the tail rotor pushes right.
@@ -101,7 +103,7 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       backF = clamp(dx * fx + dz * fz, -4, 4);
       backR = clamp(-dx * fz + dz * fx, -4, 4);
     }
-    pullP = clamp((backF * 0.55 - forward) / (G * 1.5), -0.2, 0.2) * slow * freeP;
+    pullP = clamp((backF * 0.55 - forward) / (G * 1.5), -0.23, 0.23) * slow * freeP;
     pullR = clamp((backR * 0.55 - right) / (G * 1.4), -0.22, 0.22) * slow * freeR;
     // The wind keeps its direction when the nose turns, so what was learned about it has to turn the other way.
     const swung = yawRate * dt;
@@ -122,13 +124,20 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     h.rightSum = damp(h.rightSum, 0, standing ? 0.6 : 0.25, dt);
   }
 
-  // Let go at speed and it eases back to the hover, a little nose up.
-  const ease = full && !standing ? 0.085 * smoothstep(8, 20, forward) * freeP * freeR : 0;
+  // Let go at speed and it brakes with the nose up, but not so much that it floats upwards.
+  const floats = smoothstep(0.4, 3.2, b.v.y - h.climb);
+  const ease = full && !standing ? 0.16 * smoothstep(8, 20, forward) * freeP * freeR * (1 - floats) : 0;
+  // Forward, but not further than the engine can hold it up.
+  const ahead = stick.pitch > 0 ? stick.pitch * (1 - h.back) : stick.pitch;
 
   // Leaning while standing on the skids would only drag them about.
   const loose = 1 - smoothstep(0.1, 0.8, s.standing);
-  const wantP = (levelP - ease + stick.pitch * handling.pitchMax + pullP + h.forwardSum) * loose;
-  const wantR = (levelR + stick.roll * handling.rollMax + pullR + h.rightSum) * loose;
+  // Close to the ground there is no room to lean: the tail is long and the blades are longer.
+  const room = full ? lerp(0.13, 1, smoothstep(0.4, 7, s.height)) : 1;
+  const leanP = clamp(ahead * handling.pitchMax + pullP - ease, -room, room);
+  const leanR = clamp(stick.roll * handling.rollMax + pullR, -room, room);
+  const wantP = (levelP + leanP + h.forwardSum) * loose;
+  const wantR = (levelR + leanR + h.rightSum) * loose;
   [h.pitch, h.pitchRate] = follow(h.pitch, h.pitchRate, wantP, 5.2, dt);
   [h.roll, h.rollRate] = follow(h.roll, h.rollRate, wantR, 6.4, dt);
   if (standing) {
@@ -193,6 +202,7 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   // ---- how much to pull
 
   const air = s.push;
+  const dead = c.engine !== 'running' && c.engine !== 'starting' && !standing;
   let climb = stick.climb > 0 ? stick.climb * handling.climb : stick.climb * handling.descend;
   if (full) {
     // Slow down before the ground, and do not sink into its own downwash.
@@ -200,7 +210,11 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       climb = Math.max(climb, -(0.85 + 0.42 * Math.max(0, s.height)));
       climb = Math.max(climb, -4.2 - 5 * smoothstep(7, 15, speed));
     }
-    if (Math.abs(stick.climb) < 0.02 && !standing) {
+    if (dead) {
+      // Nothing to hold it up. Spend what the blades have left on a gentle arrival.
+      climb = Math.min(climb, -(0.7 + 0.35 * Math.max(0, s.height)));
+      h.height = null;
+    } else if (Math.abs(stick.climb) < 0.02 && !standing) {
       if (h.height === null && Math.abs(b.v.y) < 0.7 && Math.abs(h.climb) < 0.4) h.height = b.p.y;
       if (h.height !== null) climb = clamp((h.height - b.p.y) * 0.9, -2.5, 2.5);
     } else h.height = null;
@@ -225,9 +239,19 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     const err = clamp((h.climb - b.v.y) * 1.9, -5.5, 5.5);
     thrust = (mass * (G + err)) / tilt;
   }
+  if (dead && s.height > 12) {
+    // No engine. The air it falls through keeps the blades turning if they are flat enough. What speed they have is
+    // for the last few metres.
+    thrust = weight * clamp(1 + (rotor.speed / a.rotor.speed - 0.98) * 7, 0.08, 1.15);
+  }
   // Never ask for more than the gearbox can carry.
   const tailCost = 0.075 * a.engine.power;
   const best = thrustFor(a.rotor, rotor, air, s.density, a.engine.power * 1.02 - tailCost);
+  // Run out of power on the way forward, and it lifts the nose a little instead of sinking.
+  const spare =
+    (thrustFor(a.rotor, rotor, air, s.density, a.engine.power * 0.96 - tailCost) - thrust) / weight;
+  if (!full || standing || stick.pitch < 0.05) h.back = approach(h.back, 0, dt);
+  else h.back = clamp(h.back - clamp(spare * (spare < 0 ? 1.7 : 1), -0.35, 0.25) * dt, 0, 1);
   thrust = clamp(thrust, weight * 0.08, Math.max(best, weight * 0.3));
   const pitch = clamp(pitchFor(a.rotor, rotor, air, s.density, thrust), a.rotor.pitchMin, a.rotor.pitchMax);
   const ready = smoothstep(0.55, 0.92, rotor.speed / a.rotor.speed);

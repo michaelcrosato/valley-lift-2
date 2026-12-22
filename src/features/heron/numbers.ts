@@ -27,7 +27,7 @@ export const HERON: Airframe = {
     stiffness: 90000,
     mastTilt: 0.05,
     tiltMax: 0.21,
-    pitchMin: 0.02,
+    pitchMin: -0.03,
     pitchMax: 0.27,
   },
   tail: { at: vec3(-0.35, 0.95, 8.2), thrustMax: 5200, damping: 250, gearing: 5.2 },

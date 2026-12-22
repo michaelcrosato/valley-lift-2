@@ -122,9 +122,10 @@ const engine = (world: World, dt: number): void =>
     c.drive += (want - c.drive) * (1 - Math.exp(-dt / 0.22));
     if (c.engine === 'off' || c.engine === 'stopping') c.drive = damp(c.drive, 0, 5, dt);
 
+    // The rotor brake is for the ground. In the air a dead engine lets the blades turn freely.
     const brake = c.wrecked
       ? 26000
-      : c.engine === 'off' || c.engine === 'stopping'
+      : c.read.landed && (c.engine === 'off' || c.engine === 'stopping')
         ? 500 + 1500 * (1 - smoothstep(0, 12, rotor.speed))
         : 0;
     const before = rotor.speed;
@@ -282,7 +283,7 @@ const readings = (world: World, dt: number): void => {
     const lift = clamp(c.rotor.thrust / (b.mass * 9.81), 0, 1.5);
     const passing =
       smoothstep(0.024, 0.045, p.advance) * smoothstep(0.1, 0.06, p.advance) * lift * spin * 0.42;
-    const fast = smoothstep(0.24, 0.31, p.advance) * smoothstep(0.7, 0.9, spin) * 0.6;
+    const fast = smoothstep(0.27, 0.34, p.advance) * smoothstep(0.7, 0.9, spin) * 0.6;
     const hard = smoothstep(1, 1.12, r.torque) * 0.35;
     const slowSpin = smoothstep(0.12, 0.3, spin) * smoothstep(0.75, 0.4, spin) * 0.35;
     const shake = Math.min(1, 0.055 * spin + passing + fast + hard + slowSpin + p.vortex * 0.8);
