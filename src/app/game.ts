@@ -138,7 +138,7 @@ export class Game {
     for (const p of this.#views) p.frame?.(f);
     this.pose?.(stage.camera);
     this.governor.begin();
-    stage.draw(this.time);
+    stage.draw(this.time, f.dt);
     this.governor.end();
     this.ui?.frame(f);
     this.audio?.frame(f);

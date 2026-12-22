@@ -1,17 +1,22 @@
-import { clamp01, dampAngle, smoothstep } from '#kernel/index.ts';
+import { clamp01, dampAngle, smoothstep, vec3 } from '#kernel/index.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
+import { Jobs } from '#features/jobs/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { PLACES, placeQuat, placeSpot } from '#features/places/api.ts';
+import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor } from '#view/figure.ts';
+import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
 import { people as spots } from './layout.ts';
 
 export default defineView({
   id: 'fennick',
   order: 50,
-  async create({ stage, assets, sim: { world } }) {
+  async create(ctx) {
+    const { stage, assets } = ctx;
+    const { world } = ctx.sim;
     const [solids, file, people] = await Promise.all([
       solidsFor(stage, assets),
       assets.model('places/fennick.glb'),
@@ -19,10 +24,34 @@ export default defineView({
     ]);
     const place = world.content(PLACES).get('fennick')!;
     const base = world.use(Ground).height(place.x, place.z);
-    const { root } = solids.build(file, { reach: { near: true, mid: true, far: true } });
+    const { root, part } = solids.build(file, { reach: { near: true, mid: true, far: true } });
     root.position.copy(placeSpot(place, base));
     root.quaternion.copy(placeQuat(place));
     stage.scene.add(root);
+
+    // Kitchen fires, and the signal pot that shows a pilot where to land and which way the wind blows.
+    root.updateMatrixWorld();
+    const puffs = puffsFor(stage);
+    const air = vec3();
+    const plume = (name: string, rate: number, o: Parameters<typeof smoke>[3], reach: number) => {
+      const at = root.localToWorld(part(name).position.clone());
+      const make = (chance: () => number): Puff => smoke(chance, at, windAt(air, ctx.sim.world, at), o);
+      return { at, plume: new Plume(puffs, { rate, life: o.life, reach, make }) };
+    };
+    const chimneys = [0, 1, 2].map((i) =>
+      plume(
+        `smoke-${i}`,
+        3.5,
+        { warm: 1.3, size: 6, life: 11, thick: 0.15, colour: [0.5, 0.51, 0.54] },
+        1500,
+      ),
+    );
+    const pot = plume(
+      'smoke-pot',
+      16,
+      { warm: 1.7, size: 7.5, life: 11, thick: 0.5, colour: [0.86, 0.19, 0.035] },
+      2600,
+    );
 
     // Maren Oake comes out of the clinic to see what you have brought.
     const maren = people.person('maren', 0.96);
@@ -34,6 +63,12 @@ export default defineView({
         if (e.type === 'flight:touchdown') waving = 3;
       },
       frame({ dt, time, world }) {
+        const eye = stage.camera.position;
+        for (const c of chimneys) c.plume.frame(dt, eye.distanceTo(c.at));
+        // Somebody lights the pot when a delivery is on its way.
+        const due = world.state(Jobs).active?.to === 'fennick';
+        pot.plume.frame(dt, due ? eye.distanceTo(pot.at) : Infinity);
+
         const p = playerCraft(world);
         const craft = p && world.need(p.entity, Body).p;
         const away = craft ? Math.hypot(craft.x - post.x, craft.z - post.z) : Infinity;

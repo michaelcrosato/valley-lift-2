@@ -1,5 +1,6 @@
 import { defineControls } from '#input/feature.ts';
-import { playerCraft } from './api.ts';
+import { settings } from '#ui/settings.ts';
+import { Pilot, playerCraft } from './api.ts';
 
 export default defineControls({
   id: 'flight',
@@ -9,8 +10,13 @@ export default defineControls({
       frame({ sim, world, input, dt }) {
         const p = playerCraft(world);
         if (!p) return;
-        const { pitch, roll, yaw, climb } = input.axes;
+        const { roll, yaw, climb } = input.axes;
+        // Forward keys always go forward. Only sticks can be upside down.
+        const upside = settings.invertPitch.value && input.device !== 'keys';
+        const pitch = upside ? -input.axes.pitch : input.axes.pitch;
         sim.send('flight:stick', { pitch, roll, yaw, climb });
+        const assist = settings.assist.value;
+        if (world.state(Pilot).assist !== assist) sim.send('flight:assist', { assist });
         const { engine, wrecked, read } = p.craft;
         if (input.take('engine') && !wrecked)
           sim.send('flight:engine', { on: engine === 'off' || engine === 'stopping' });

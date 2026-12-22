@@ -117,13 +117,15 @@ void main() {
   float alpha = 1.0 - clear * (1.0 - F);
 
   // White water runs in streaks with the current. Most of it is in the rapids, with some along stony edges and under
-  // the rotor.
-  vec2 run = vec2((vFlow.x - uTime * 2.7) / 17.0, vFlow.y * vFlow.w / 3.4);
+  // the rotor. Patches, streaks and froth are all of different lengths and bent, so no part of it repeats in view.
+  vec2 bend = texture(uNoise, vP.xz / 140.0).rg - 0.5;
+  vec2 run = vec2(vFlow.x - uTime * 2.7, vFlow.y * vFlow.w) + bend * vec2(34.0, 8.0);
   float rapid = rough * smoothstep(0.48, 0.66, textureLod(uNoise, vec2(vFlow.x / 310.0, 0.37), 0.0).g);
   float shore = (1.0 - smoothstep(0.0, 0.45, depth)) * smoothstep(0.6, 2.2, speed);
-  float f2 = texture(uNoise, run * vec2(3.1, 2.3) + 0.31).b;
-  float streak = texture(uNoise, run).g * 0.58 + f2 * 0.36 + texture(uNoise, vP.xz / 1.1 - flow * uTime * 0.8).g * 0.14;
-  float foam = smoothstep(0.0, 0.2, streak - mix(0.86, 0.50, sat(0.22 * rough + 0.62 * rapid + 0.42 * shore)));
+  float f1 = texture(uNoise, run / vec2(97.0, 23.0)).g, f2 = texture(uNoise, run / vec2(26.0, 12.1) + 0.7).b;
+  float streak = f1 * 0.38 + texture(uNoise, run / vec2(41.0, 9.7) + 0.4).g * 0.3 + f2 * 0.2 + texture(uNoise, vP.xz / 9.0 - flow * uTime * 0.16).a * 0.12;
+  float line = mix(0.98, 0.40, sat(0.2 * rough + 0.55 * rapid + 0.42 * shore));
+  float foam = smoothstep(line - 0.03, line + 0.2, streak) * (0.55 + 0.45 * f2);
   foam = max(foam, smoothstep(0.5, 1.1, blast * (0.6 + 0.8 * f2)) * 0.6);
   vec3 white = vec3(0.72) * (uSunLight * sun * (0.3 + 0.7 * sat(dot(n, uSun))) + ambientAt(vec3(0, 1, 0)));
   L = mix(L, white, foam * 0.8);

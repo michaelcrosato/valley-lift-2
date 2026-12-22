@@ -5,6 +5,7 @@ import type { MessageId } from '#text/messages.ts';
 import { t } from '#text/text.ts';
 import { device } from './device.ts';
 import { Glyph } from './glyph.tsx';
+import { uiSound } from './sounds.ts';
 
 /**
  * Menus are ordinary buttons on the page, so a mouse, a finger and a screen reader work by themselves. This adds the
@@ -25,15 +26,27 @@ export const steerMenu = (input: Input): void => {
   if (!box) return;
   const items = itemsIn(box);
   const at = items.indexOf(document.activeElement as HTMLElement);
-  const go = (to: number): void => items[(to + items.length) % items.length]?.focus();
-  if (at < 0 && items.length > 0 && device.value !== 'touch') go(0);
+  const go = (to: number): void => {
+    items[(to + items.length) % items.length]?.focus();
+    uiSound('move');
+  };
+  if (at < 0 && items.length > 0 && device.value !== 'touch') items[0]?.focus();
   if (input.take('down')) go(at + 1);
   if (input.take('up')) go(at < 0 ? 0 : at - 1);
   const here = at >= 0 ? handlers.get(items[at]!) : undefined;
-  if (input.take('right')) here?.change?.(1);
-  if (input.take('left')) here?.change?.(-1);
+  const change = (by: -1 | 1): void => {
+    if (!here?.change) return;
+    here.change(by);
+    uiSound('change');
+  };
+  if (input.take('right')) change(1);
+  if (input.take('left')) change(-1);
   if (input.take('confirm') && at >= 0) items[at]!.click();
-  if (input.take('back') || input.take('pause')) handlers.get(box)?.back?.();
+  if (input.take('back') || input.take('pause')) {
+    const back = handlers.get(box)?.back;
+    if (back) uiSound('no');
+    back?.();
+  }
 };
 
 export interface MenuProps {
@@ -92,7 +105,11 @@ export const Item = ({
       class={`item ${name}`}
       data-item={first ? 'first' : ''}
       onPointerEnter={(e) => e.pointerType === 'mouse' && self.current?.focus()}
-      onClick={() => (onPick ? onPick() : onChange?.(1))}
+      onClick={() => {
+        uiSound(onPick ? 'yes' : 'change');
+        if (onPick) onPick();
+        else onChange?.(1);
+      }}
     >
       <span class="item-label">{children}</span>
       {value !== undefined && (

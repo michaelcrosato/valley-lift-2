@@ -104,6 +104,8 @@ await page.evaluate(
     for (let k = 0; k < 400 && stage.sky.cloudStep(stage.renderer, 2) < 1; k++)
       await new Promise((next) => setTimeout(next));
     w.pilot = await w.autopilot();
+    // Long enough for a picture of the question.
+    w.pilot.patience = 4;
   },
   { device: o.device, text: o.text },
 );
@@ -115,11 +117,9 @@ const picture = async (name: string): Promise<void> => {
   const r = await page.evaluate(() => {
     const { lift } = window as unknown as Tool;
     lift.frame(8);
-    const start = performance.now();
     lift.frame(8);
-    lift.stage.renderer.getContext().finish();
     const { calls, triangles } = lift.stage.renderer.info.render;
-    return `${(performance.now() - start).toFixed(0)} ms, ${calls} draws, ${(triangles / 1000).toFixed(0)}k triangles`;
+    return `${calls} draws, ${(triangles / 1000).toFixed(0)}k triangles`;
   });
   // Let the panels finish sliding in.
   await page.waitForTimeout(450);
@@ -161,8 +161,7 @@ for (const m of MOMENTS) {
       const w = window as unknown as Tool;
       const { lift, pilot, seen } = w;
       const { stage } = lift;
-      const draw = Object.getOwnPropertyDescriptor(stage, 'draw');
-      stage.draw = () => undefined;
+      stage.drawing = false;
       const near = (id: string, x: number, z: number, r: number): void => {
         const { x: px, z: pz } = stage.focus;
         if (Math.hypot(px - x, pz - z) < r) seen[id] ??= lift.sim.world.time;
@@ -186,8 +185,7 @@ for (const m of MOMENTS) {
         // Let the page put its own changes on the screen now and then.
         if (frames % 60 === 0) await new Promise((next) => setTimeout(next));
       }
-      if (draw) Object.defineProperty(stage, 'draw', draw);
-      else delete (stage as unknown as Record<string, unknown>).draw;
+      stage.drawing = true;
       const log = w.log.splice(0);
       return { log, ok: seen[after] !== undefined, paid: seen['jobs:paid'] !== undefined };
     },

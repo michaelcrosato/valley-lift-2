@@ -50,6 +50,8 @@ export class Stage {
 
   #target: WebGLRenderTarget | undefined;
   readonly #size = new Vector2();
+  /** Called just before every picture, when everything else has moved. */
+  readonly before = new Set<(dt: number) => void>();
   readonly #forward = new Vector3();
   readonly #canvas: HTMLCanvasElement;
 
@@ -147,10 +149,18 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  draw(time: number): void {
+  /**
+   * Tools that run ahead without a picture turn this off. Everything that moves still moves, smoke and dust included.
+   */
+  drawing = true;
+
+  /** `dt` is the time that passed in the game: nothing while it is paused. */
+  draw(time: number, dt = 0): void {
     const { renderer, camera, uniforms, scene } = this;
     renderer.info.reset();
     uniforms.uTime!.value = time;
+    for (const f of this.before) f(dt);
+    if (!this.drawing) return;
     camera.updateMatrixWorld();
     scene.updateMatrixWorld();
     (uniforms.uEye!.value as Vector3).setFromMatrixPosition(camera.matrixWorld);

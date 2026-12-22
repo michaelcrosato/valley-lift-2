@@ -208,11 +208,12 @@ def crate(m, size, colour=WOOD, seed=0, mark=None, rope=True):
     y = 0.07
     # The boards between the frame. Their corners stop at the frame's edge, where light still reaches them.
     side = shades(rng, colour)
-    in_, lo, hi = 0.083, y + 0.083, h - 0.083
-    a, c = w / 2 - in_, l / 2 - in_
+    # Dark just under the frame, light a little further in.
+    lines = lambda size: [-size + 0.08, -size + 0.125, size - 0.125, size - 0.08]
+    mid, tall = y + (h - 0.07) / 2, (h - 0.07) / 2
     for s in (-1, 1):
-        m.add([(-a, lo, s * (l / 2 - t)), (a, lo, s * (l / 2 - t)), (a, hi, s * (l / 2 - t)), (-a, hi, s * (l / 2 - t))], [(0, 1, 2, 3)], colour=side, **k)
-        m.add([(s * (w / 2 - t), lo, -c), (s * (w / 2 - t), lo, c), (s * (w / 2 - t), hi, c), (s * (w / 2 - t), hi, -c)], [(0, 1, 2, 3)], colour=side, **k)
+        m.grid([[(a, mid + v, s * (l / 2 - t)) for a in lines(w / 2)] for v in lines(tall)], colour=side, smooth=1, **k)
+        m.grid([[(s * (w / 2 - t), mid + v, a) for a in lines(l / 2)] for v in lines(tall)], colour=side, smooth=1, **k)
     m.box((w - 0.01, 0.02, l - 0.01), (0, h - 0.012, 0), None, 0.004, colour=side, **k)
     for s in (-1, 1):
         m.box((0.09, 0.07, l), (s * (w / 2 - 0.1), 0.035, 0), None, 0, colour=shades(rng, OLDWOOD), **k)

@@ -51,6 +51,9 @@ export class Autopilot {
   /** Metres above the highest ground ahead. */
   height = 34;
   cruise = 44;
+  /** Seconds it lets a question stand before it answers, as someone reading it would. */
+  patience = 0;
+  #asked: number | undefined;
   readonly #hands: Hands;
   readonly #v = vec3();
 
@@ -94,9 +97,14 @@ export class Autopilot {
         stick.roll = clamp((clamp(right * 0.3, -2.5, 2.5) - side) * 0.2, -0.4, 0.4);
       }
 
-      let top = ground.top(b.p.x, b.p.z);
-      for (let t = 1; t <= 7; t++)
-        top = Math.max(top, ground.top(b.p.x + b.v.x * t * 1.1, b.p.z + b.v.z * t * 1.1));
+      // The highest thing ahead. A tree counts from 20 m below its tip, so it is passed with room to spare.
+      let top = -Infinity;
+      for (let t = 0; t <= 7; t++) {
+        const x = b.p.x + b.v.x * t * 1.1;
+        const z = b.p.z + b.v.z * t * 1.1;
+        top = Math.max(top, ground.top(x, z));
+        for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - 20);
+      }
       const over = b.p.y - 1.75 - top;
       // Straight up until it is clear of the trees, then away.
       if (away > 25) stick.pitch *= smoothstep(8, 26, craft.read.height);
@@ -118,7 +126,10 @@ export class Autopilot {
     const { world } = this.#hands.sim;
     const { active, offer, slip } = world.state(Jobs);
     const p = playerCraft(world);
-    if (offer || slip || (p?.craft.wrecked && p.craft.since > 6)) this.#hands.yes();
+    if (offer || slip || (p?.craft.wrecked && p.craft.since > 6)) {
+      this.#asked ??= world.time;
+      if (world.time - this.#asked >= this.patience) this.#hands.yes();
+    } else this.#asked = undefined;
     if (!p || p.craft.wrecked) return;
     if (p.craft.engine === 'off' && (active || this.goal)) this.#hands.startEngine();
     const target = active ? objective(world)?.target : undefined;

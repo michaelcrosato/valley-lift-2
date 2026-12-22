@@ -16,6 +16,7 @@ import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity } from '#ke
 import { AIRFRAMES, Craft, Pilot, type CraftData } from '#features/flight/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
+import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import { HERON } from './numbers.ts';
 
@@ -51,6 +52,8 @@ void main() {
   float cover = sat((hi - lo) / arc);
   // Never quite steady: the next arcs overlap a little.
   cover = mix(cover, uBlade.z * 2.0 * half_ / 6.2831853, 0.35);
+  // An eye makes more of it than a stopwatch would.
+  cover = 1.0 - pow(1.0 - cover, 2.4);
   cover *= smoothstep(uSpan.y, uSpan.y - 0.06, r) * smoothstep(uSpan.x, uSpan.x + 0.1, r) * uBlade.w;
   float t = r / uSpan.y;
   vec3 paint = t > 0.93 ? vec3(0.66, 0.36, 0.025) : (t > 0.885 && uSpan.w < 0.5 ? vec3(0.62, 0.60, 0.52) : vec3(0.030, 0.032, 0.028));
@@ -163,9 +166,8 @@ interface Shown {
   readonly cone: { value: number };
   readonly flash: { value: { x: number; y: number } };
   readonly doors: { left: number; right: number };
-  /** Rotor angle and speed the last time it was drawn. */
-  angle: number;
-  tail: number;
+  /** Puffs of exhaust still to come. */
+  smoke: number;
 }
 
 const at = vec3();
@@ -247,12 +249,37 @@ export default defineView({
         cone,
         flash,
         doors: { left: 0, right: 0 },
-        angle: 0,
-        tail: 0,
+        smoke: 0,
       };
     };
 
     const shown = new Map<Entity, Shown>();
+    const puffs = puffsFor(stage);
+
+    /** A cold turbine coughs white and grey as it lights. After that only a haze when it works hard. */
+    const exhaust = (s: Shown, c: CraftData, b: BodyData, f: Frame): void => {
+      const lighting =
+        c.engine === 'starting' ? smoothstep(0.8, 1.8, c.since) * smoothstep(8.5, 3, c.since) : 0;
+      const working = c.engine === 'running' ? 0.1 + 0.5 * smoothstep(0.8, 1.1, c.read.torque) : 0;
+      s.smoke += f.dt * (lighting * 26 + working * 14) * (puffs.max / 900);
+      for (; s.smoke > 1; s.smoke--) {
+        a.set(0, 1.42, 2.95).applyQuaternion(s.model.root.quaternion).add(s.model.root.position);
+        const back = new Vector3(0, 0.75, 1).applyQuaternion(s.model.root.quaternion);
+        const push = 2.5 + 4 * working + puffs.chance();
+        const grey = lighting > 0.1 ? 0.24 + puffs.chance() * 0.14 : 0.09;
+        puffs.add({
+          ...{ x: a.x, y: a.y, z: a.z, wx: 0, wy: 0.4, wz: 0, drag: 1.4 },
+          ...{ vx: b.v.x + back.x * push, vy: b.v.y + back.y * push, vz: b.v.z + back.z * push },
+          ...{
+            size: 0.35,
+            grow: 2.6 + puffs.chance() * 1.5,
+            life: lighting > 0.1 ? 1.6 + puffs.chance() * 1.6 : 0.7,
+          },
+          ...{ r: grey, g: grey, b: grey * 1.03, thick: lighting > 0.1 ? 0.06 + 0.13 * lighting : 0.05 },
+          rise: 0.8,
+        });
+      }
+    };
 
     const pose = (s: Shown, c: CraftData, b: BodyData, f: Frame): void => {
       const { root } = s.model;
@@ -326,6 +353,7 @@ export default defineView({
           let s = shown.get(e);
           if (!s) shown.set(e, (s = make()));
           pose(s, c, b, f);
+          exhaust(s, c, b, f);
           if (f.world.state(Pilot).craft !== e) continue;
           // Tell the ground, the grass and the water where the rotor is.
           const { root } = s.model;

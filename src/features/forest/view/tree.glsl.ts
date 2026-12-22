@@ -42,7 +42,8 @@ void main() {
   float t = aLook.z * 0.65 + color.b * 0.35;
   vTone = vec3(color.r, t, aLook.y);
   float d = distance(aPlace.xyz, uEye);
-  vFade = smoothstep(uRange.y, uRange.y * 0.9, d) - smoothstep(uRange.x, uRange.x * 0.9, d) * step(1.0, uRange.x);
+  // The next simpler tree is all there before this one starts to go, so you never see through either.
+  vFade = min(smoothstep(uRange.y, uRange.y * 0.93, d), uRange.x > 1.0 ? smoothstep(uRange.x * 0.86, uRange.x * 0.93, d) : 1.0);
   vSun = farLight(aPlace.xyz + vec3(0.0, 6.0, 0.0));
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
@@ -61,14 +62,12 @@ vec3 toned(vec3 c, float t, float kind) {
 export const TREE_FRAGMENT = /* glsl */ `
 ${LEAVES + TONE}
 uniform sampler2D uSheetColour, uSheetShape;
-uniform float uSide;
 in vec3 vP, vN;
 in vec2 vUv;
 in vec3 vTone;
 in float vFade, vSun;
 void main() {
-  float keep = uSide > 0.0 ? vFade : 1.0 - (1.0 - vFade);
-  if (dither(gl_FragCoord.xy) > keep) discard;
+  if (dither(gl_FragCoord.xy) > vFade) discard;
   vec3 shape = texture(uSheetShape, vUv).rgb;
   // Small copies of the picture lose their thin twigs. Lowering the bar keeps trees from going bald with distance.
   float lod = textureQueryLodish(vUv);
@@ -129,7 +128,7 @@ flat out float vSun;
 out float vFade, vUp;
 void main() {
   float d = distance(aPlace.xyz, uEye);
-  vFade = uNear > 0.0 ? smoothstep(uNear * 0.9, uNear, d) : 1.0;
+  vFade = uNear > 0.0 ? smoothstep(uNear * 0.86, uNear * 0.93, d) : 1.0;
   if (vFade <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
   vec3 mid = aPlace.xyz + vec3(0.0, uSize[int(aLook.y + 0.5)].y * aPlace.w, 0.0);
   vToEye = normalize(uEye - mid);

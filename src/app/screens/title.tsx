@@ -1,7 +1,9 @@
 import { signal } from '@preact/signals';
 import type { JSX } from 'preact';
 import type { SaveData } from '#kernel/index.ts';
+import { silent } from '#audio/state.ts';
 import { t } from '#text/text.ts';
+import { device } from '#ui/device.ts';
 import { Item, Legend, Menu } from '#ui/menu.tsx';
 import { openDialog } from '#ui/screens.ts';
 
@@ -34,6 +36,7 @@ export const titleScreen = (act: Actions) => (): JSX.Element => (
       <Item onPick={() => openDialog('controls')}>{t('ui.controls')}</Item>
     </Menu>
     <div class="build">
+      {silent.value && device.value === 'pad' && <div class="silent">{t('ui.silent')}</div>}
       {!savesWork.value && <div>{t('ui.saved.no')}</div>}
       {__COMMIT__}
     </div>

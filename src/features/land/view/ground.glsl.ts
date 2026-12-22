@@ -97,8 +97,10 @@ void main() {
   vec3 colour = vec3(0.0), tilt = vec3(0.0);
   float total = 0.0, rough = 0.0;
   for (int k = 0; k < 3; k++) {
-    float b = max(level[k] - top + mix(0.14, 0.4, far), 0.0) * step(0.05, bw[k]);
     int i = best[k];
+    // Stones and earth meet at a hard edge up close. Kinds of grass run into each other, and so does all of it far off.
+    bool grassy = i == MEADOW || i == DRY || i == FIELD;
+    float b = max(level[k] - top + mix(grassy ? 0.5 : 0.14, 1.0, far), 0.0) * smoothstep(0.03, 0.09, bw[k]);
     colour += s[k].colour * b;
     tilt += s[k].tilt * b;
     rough += (i == ROCK ? 0.74 : i == SNOW ? 0.62 : i == GRAVEL ? 0.8 : 0.93) * b;

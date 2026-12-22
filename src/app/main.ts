@@ -1,4 +1,7 @@
+import { effect } from '@preact/signals';
 import type { SaveData, SimFeature } from '#kernel/index.ts';
+import type { AudioFeature } from '#audio/feature.ts';
+import { Sound } from '#audio/host.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import type { ControlFeature } from '#input/feature.ts';
 import { Input } from '#input/input.ts';
@@ -25,6 +28,7 @@ const controls = pick(
   import.meta.glob<{ default: ControlFeature }>('../features/*/controls.ts', { eager: true }),
 );
 const screens = pick(import.meta.glob<{ default: UiFeature }>('../features/*/ui.tsx', { eager: true }));
+const sounds = pick(import.meta.glob<{ default: AudioFeature }>('../features/*/audio.ts', { eager: true }));
 const texts = pick(
   import.meta.glob<{ default: TextTable }>(['../features/*/text.ts', '../ui/text.ts'], { eager: true }),
 );
@@ -62,6 +66,9 @@ const boot = async (): Promise<void> => {
 
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
   const input = new Input(canvas);
+  effect(() => {
+    input.rumbles = settings.rumble.value;
+  });
   const act: Actions = {
     play: (save) => void begin(save),
     toTitle: () => void leave(),
@@ -125,7 +132,17 @@ const boot = async (): Promise<void> => {
   };
 
   await latest();
-  await game.load();
+  const sound = new Sound(sounds, {
+    get stage() {
+      return game.stage;
+    },
+    get sim() {
+      return game.sim;
+    },
+  });
+  await Promise.all([game.load(), sound.make()]);
+  game.audio = sound;
+  sound.wait();
   root.add(screens, {
     stage: game.stage,
     input,

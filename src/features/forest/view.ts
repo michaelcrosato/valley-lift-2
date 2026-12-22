@@ -130,7 +130,7 @@ export default defineView({
           name: `tree ${level}`,
           vertex: TREE_VERTEX,
           fragment: TREE_FRAGMENT,
-          uniforms: { ...uniforms, uRange: { value: range }, uSide: { value: 1 } },
+          uniforms: { ...uniforms, uRange: { value: range } },
           side: DoubleSide,
           coverage: quality.samples > 0,
         });
@@ -254,7 +254,7 @@ export default defineView({
               if (!frustum.intersectsSphere(ball)) continue;
               const kind = t[o + 5]!;
               if (d < quality.treeNear) batches[0]![kind]!.add(t, o);
-              if (d > quality.treeNear * 0.9) batches[1]![kind]!.add(t, o);
+              if (d > quality.treeNear * 0.86) batches[1]![kind]!.add(t, o);
             }
           }
         for (const level of batches) for (const b of level) b.send();

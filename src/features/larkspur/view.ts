@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import { clamp01, damp, dampAngle, smoothstep, vec3 } from '#kernel/index.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -6,13 +7,16 @@ import { PLACES, placeQuat, placeSpot } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor } from '#view/figure.ts';
+import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
 import { people as spots } from './layout.ts';
 
 export default defineView({
   id: 'larkspur',
   order: 50,
-  async create({ stage, assets, sim: { world } }) {
+  async create(ctx) {
+    const { stage, assets } = ctx;
+    const { world } = ctx.sim;
     const [solids, file, people] = await Promise.all([
       solidsFor(stage, assets),
       assets.model('places/larkspur.glb'),
@@ -32,6 +36,30 @@ export default defineView({
     const wind = vec3();
     let toward = 0;
     let droop = 1;
+
+    // The camp fire and the generator.
+    const puffs = puffsFor(stage);
+    const air = vec3();
+    const plume = (
+      name: string,
+      rate: number,
+      o: Parameters<typeof smoke>[3],
+      reach: number,
+    ): { at: Vector3; plume: Plume } => {
+      const spot = root.localToWorld(part(name).position.clone());
+      const make = (chance: () => number): Puff => smoke(chance, spot, windAt(air, ctx.sim.world, spot), o);
+      return { at: spot, plume: new Plume(puffs, { rate, life: o.life, reach, make }) };
+    };
+    root.updateMatrixWorld();
+    const smokes = [
+      plume('smoke-fire', 5, { warm: 1.5, size: 4.5, life: 8, thick: 0.16, colour: [0.42, 0.43, 0.46] }, 700),
+      plume(
+        'smoke-generator',
+        6,
+        { warm: 1.1, size: 1.6, life: 2.4, thick: 0.12, colour: [0.2, 0.2, 0.22] },
+        160,
+      ),
+    ];
 
     // Dagny stands by her radio and keeps an eye on you.
     const dagny = people.person('dagny');
@@ -53,6 +81,8 @@ export default defineView({
         const sway = 0.05 + 0.05 * droop;
         sock.rotation.y = place.heading - toward + sway * Math.sin(time * 1.9) + 0.03 * Math.sin(time * 4.7);
         sock.rotation.x = -droop + 0.04 * Math.sin(time * 3.1);
+
+        for (const q of smokes) q.plume.frame(dt, stage.camera.position.distanceTo(q.at));
 
         const p = playerCraft(world);
         const craft = p && world.need(p.entity, Body).p;

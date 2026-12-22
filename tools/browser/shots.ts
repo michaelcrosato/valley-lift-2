@@ -68,13 +68,14 @@ await g.page.evaluate(async (seconds) => {
   const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
   if (seconds <= 0) return;
   const pilot = await autopilot();
-  // Play it without drawing. People, doors and rotors move with the picture, so they need their frames.
-  lift.stage.draw = () => undefined;
+  // Play it without drawing. People, doors and smoke move with the picture, so they need their frames.
+  const { stage } = lift;
+  stage.drawing = false;
   while (lift.sim.world.time < seconds) {
     pilot.work();
     lift.frame(50);
   }
-  delete (lift.stage as Partial<Game['stage']>).draw;
+  stage.drawing = true;
 }, Number(o.job));
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 

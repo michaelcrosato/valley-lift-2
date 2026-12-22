@@ -264,7 +264,10 @@ export class Sky {
         uniform float uCover;
         uniform vec3 uAmbient[6];
         const float BASE = 1550.0, TOP = 2750.0;
+        // Whether there was any cloud at the last place asked about, before its edge was frayed.
+        bool inCloud;
         float shape(vec3 p, bool fine) {
+          inCloud = false;
           float h = (p.y - BASE) / (TOP - BASE);
           if (h < 0.0 || h > 1.0) return 0.0;
           float a = textureLod(uNoise, p.xz / 21000.0 + 0.37, 0.0).r, b = textureLod(uNoise, p.xz / 7300.0 + 0.11, 0.0).g;
@@ -275,30 +278,41 @@ export class Sky {
           float n = textureLod(uCloudNoise, p / vec3(2900.0, 2300.0, 2900.0), 0.0).r;
           float d = sat((n - (1.0 - cover * body)) / max(cover * body, 0.02));
           if (d <= 0.0) return 0.0;
+          inCloud = true;
           if (fine) {
-            float e = textureLod(uCloudNoise, p / 690.0 + n * 0.2, 0.0).g;
-            d = sat((d - (1.0 - e) * 0.42 * (1.0 - d * 0.6)) / 0.72);
+            // Bulges on bulges: a cumulus is crisp at the top and frays below.
+            float e = textureLod(uCloudNoise, p / 690.0 + n * 0.2, 0.0).g, e2 = textureLod(uCloudNoise, p / 217.0, 0.0).g;
+            d = sat((d - (1.0 - mix(e, e2, 0.36)) * 0.62 * (1.0 - d * 0.55)) / mix(0.5, 0.26, h));
           }
           return d * (0.35 + 0.65 * h);
         }
         void main() {
           vec2 q = vUv * 2.0 - 1.0;
-          float r2 = dot(q, q);
-          if (r2 > 1.02) { o = vec4(0.0); return; }
-          float y = 1.0 - r2;
-          vec3 d = normalize(vec3(normalize(q + 1e-6) * sqrt(max(0.0, 1.0 - y * y)), max(y, 0.004)).xzy);
+          float r = length(q);
+          if (r > 1.01) { o = vec4(0.0); return; }
+          float el = max((1.0 - sqrt(max(1.0 - 4.0 * CLOUD_BEND * (1.0 - r), 0.0))) / (2.0 * CLOUD_BEND), 0.004);
+          vec2 around = normalize(q + 1e-6) * cos(el);
+          vec3 d = vec3(around.x, sin(el), around.y);
           // Distance to the cloud layer over a round earth.
           vec3 eye = vec3(0.0, RG * 1000.0 + 120.0, 0.0);
           float t0 = hitSphere(eye, d, RG * 1000.0 + BASE), t1 = hitSphere(eye, d, RG * 1000.0 + TOP);
-          float span = min(t1 - t0, 9000.0), ds = span / float(STEPS), t = t0 + ds * dither(gl_FragCoord.xy);
+          // Long strides through clear air, then a step back and short ones through the cloud.
+          float end = t0 + min(t1 - t0, 9000.0), stride = (end - t0) / float(STEPS), ds = stride * 0.2;
+          float t = t0 + ds * dither(gl_FragCoord.xy);
+          int clearFor = 9;
           vec3 L = vec3(0.0); float T = 1.0, seen = 0.0, seenW = 0.0;
           float c = dot(d, uSun);
           float ph = mix(phaseMie(c) * 0.55, 1.0 / (4.0 * PI), 0.45) + 0.05 * pow(sat(c), 24.0);
           vec3 sunIn = sunThrough(2.2, uSun.y) * PI;
-          for (int i = 0; i < STEPS; i++) {
+          for (int i = 0; i < STEPS * 5 && t < end; i++) {
             vec3 w = eye + d * t;
             vec3 p = vec3(w.x, length(w) - RG * 1000.0, w.z);
+            if (clearFor > 5) {
+              if (shape(p, false) > 0.0) { t -= stride * 0.8; clearFor = 0; } else t += stride;
+              continue;
+            }
             float dens = shape(p, true);
+            clearFor = inCloud ? 0 : clearFor + 1;
             if (dens > 0.0) {
               float od = 0.0, s = 45.0;
               vec3 l = p;

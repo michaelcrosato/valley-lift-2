@@ -44,6 +44,8 @@ export class Input {
   };
   device: Device;
   pads: PadFamily = 'xbox';
+  /** The player may not want it. */
+  rumbles = true;
   /** True while menus are open: keys and sticks move the choice, not the helicopter. */
   menu = false;
 
@@ -220,7 +222,7 @@ export class Input {
 
   /** Shakes the controller. Both are 0 to 1: the heavy motor and the light one. */
   rumble(heavy: number, light: number, ms: number): void {
-    if (this.device !== 'pad') return;
+    if (this.device !== 'pad' || !this.rumbles) return;
     const motor = this.#pad?.vibrationActuator;
     // Not every browser has it, and a refused rumble is nothing to report.
     motor

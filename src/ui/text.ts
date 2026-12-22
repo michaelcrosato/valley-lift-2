@@ -27,6 +27,10 @@ const text = defineText({
   'ui.select': ['Select', 'What the confirm button does in menus.'],
   'ui.change': ['Change', 'What left and right do in the options.'],
   'ui.saved.no': ['This browser is not keeping saved games.'],
+  'ui.silent': [
+    'For sound, press a key or click once.',
+    'Shown to players with a controller. Browsers stay silent until a key, a click or a tap.',
+  ],
   'ui.on': ['On'],
   'ui.off': ['Off'],
 

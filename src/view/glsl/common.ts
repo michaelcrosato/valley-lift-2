@@ -135,10 +135,12 @@ vec2 skyUv(vec3 d) {
 }
 vec3 skyAt(vec3 d) { return texture(uSky, skyUv(d)).rgb; }
 uniform sampler2D uClouds;
-// Clouds were drawn once for the whole sky, onto a disc with straight up in the middle.
+// Clouds were drawn once for the whole sky, onto a disc with straight up in the middle. Most of the disc goes to the
+// part you see from a cockpit: near the horizon it is as fine up and down as it is around.
+const float CLOUD_BEND = 0.2314;
 vec4 cloudsAt(vec3 d) {
-  float r = sqrt(1.0 - max(d.y, 0.0)) ;
-  vec2 p = normalize(d.xz + 1e-6) * r;
+  float el = asin(clamp(d.y, 0.0, 1.0));
+  vec2 p = normalize(d.xz + 1e-6) * (1.0 - el + CLOUD_BEND * el * el);
   return texture(uClouds, p * 0.5 + 0.5) * smoothstep(-0.005, 0.03, d.y);
 }
 `;

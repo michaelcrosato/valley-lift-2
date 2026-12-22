@@ -60,7 +60,7 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   });
   await page.evaluate((device) => {
     const { lift } = window as unknown as Page;
-    lift.stage.draw = () => undefined;
+    lift.stage.drawing = false;
     if (device !== 'pad') return;
     // There is no controller plugged into this machine. Pretend, and push a stick once so the prompts follow.
     const pad = {

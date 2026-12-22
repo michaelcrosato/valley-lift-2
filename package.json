@@ -33,6 +33,7 @@
     "browser:play": "node tools/browser/play.ts",
     "browser:shots": "node tools/browser/shots.ts",
     "browser:screens": "node tools/browser/screens.ts",
+    "browser:sound": "node tools/browser/sound.ts",
     "browser:perf": "node tools/browser/perf.ts",
     "check": "node tools/check.ts",
     "assets": "node tools/assets.ts"
