@@ -1,6 +1,7 @@
 {
   "about": "Camp Larkspur, in the pad's own axes: x to the right, z back, metres. turn is degrees clockwise from above, 0 faces -z. Read by layout.ts for collisions and by assets/places/places.py for the model.",
-  "crew": { "pile": [9.6, 1.6], "door": [2.1, -0.5], "wait": [8.2, 4.6], "dagny": [-12.4, -6.6] },
+  "freight": { "x": 6.6, "z": 1.4, "turn": 0, "raise": 0.14, "hands": ["tobin", "ansa"] },
+  "people": { "dagny": { "x": -11.7, "z": -7.4, "turn": 76 } },
   "things": [
     { "what": "ops-tent", "x": -17.5, "z": -7, "turn": 90, "size": [5.6, 3.2, 7.6] },
     { "what": "sleep-tent", "x": -18.2, "z": 5.6, "turn": 78, "size": [4.6, 2.8, 6] },
@@ -10,7 +11,7 @@
     { "what": "fuel-tank", "x": 16.2, "z": -7.5, "turn": -62, "size": [3.4, 3.3, 1.8] },
     { "what": "drums", "x": 13.4, "z": -11.6, "turn": 20, "size": [2.6, 0.9, 1.5] },
     { "what": "truck", "x": 17.4, "z": 5.2, "turn": -24, "size": [2.3, 2.5, 6.2] },
-    { "what": "pallets", "x": 10.4, "z": 2.4, "turn": 8, "size": [2.6, 0.16, 2.4], "solid": false },
+    { "what": "pallets", "x": 9.1, "z": 1.5, "turn": 4, "size": [2.6, 0.16, 2.4], "solid": false },
     { "what": "stores", "x": 13.2, "z": 9.6, "turn": -14, "size": [3.2, 1.7, 1.7] },
     { "what": "sandbags", "x": -11.5, "z": -13.4, "turn": 38, "size": [6.2, 1.05, 0.8] },
     { "what": "sandbags", "x": -10.4, "z": 11.8, "turn": -52, "size": [5.2, 0.8, 0.8] },

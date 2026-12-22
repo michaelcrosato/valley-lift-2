@@ -135,9 +135,9 @@ def slate(u, v):
     gap = smooth(0.0, 0.03, fx) * smooth(1.0, 0.97, fx)
     lip = smooth(0.0, 0.05, fy)
     grain = fbm(u, v, 20, 4, 52)
-    moss = smooth(0.18, 0.6, fbm(u, v, 3, 5, 53) + 0.3 * (1 - fy))
+    moss = smooth(0.30, 0.62, fbm(u, v, 9, 5, 53) + 0.34 * smooth(0.5, 0.0, fy))
     c = np.array([0.66, 0.67, 0.70]) * (0.78 + 0.42 * tone + 0.12 * grain)[..., None]
-    c = mix(c, np.array([0.46, 0.49, 0.28]) * (0.8 + 0.4 * grain)[..., None], (moss * 0.6)[..., None])
+    c = mix(c, np.array([0.46, 0.49, 0.28]) * (0.8 + 0.4 * grain)[..., None], (moss * 0.42)[..., None])
     h = (1 - fy) * 0.012 * (0.8 + 0.4 * lean) * lip + grain * 0.0014
     return c * (0.3 + 0.7 * gap * (0.55 + 0.45 * lip))[..., None], h * (0.4 + 0.6 * gap), 0.42 + 0.14 * grain + 0.2 * moss, 1.6
 
@@ -216,13 +216,17 @@ def cloth(u, v):
 
 def worn(u, v):
     """Old paint: chipped, with rust running from the chips."""
-    n = fbm(u, v, 5, 6, 121, 0.6)
-    chip = smooth(0.40, 0.46, n)
+    # Small chips, in clusters where hands, boots and stones have been.
+    n = fbm(u, v, 24, 5, 121, 0.6) + 0.5 * smooth(-0.15, 0.6, fbm(u, v, 3, 3, 127)) - 0.3
+    bare, edge = np.quantile(n, (0.975, 0.955))
+    chip = smooth(bare - 0.02, bare + 0.03, n)
+    primer = smooth(edge - 0.02, edge + 0.02, n)
     run = smooth(0.2, 0.7, noise(u * 32, v * 2, 32, 122) + 0.6 * fbm(u, v, 4, 4, 123))
     body = grey(0.92 + 0.07 * fbm(u, v, 3, 5, 124))
     rust = np.array([0.50, 0.29, 0.18]) * (0.8 + 0.5 * fbm(u, v, 30, 3, 125))[..., None]
-    c = mix(body * mix(1, np.array([0.86, 0.72, 0.62]), (run * 0.35)[..., None]), rust, chip[..., None])
-    return c, -chip * 0.0009 + fbm(u, v, 40, 2, 126) * 0.0001, 0.5 + 0.35 * chip, 1.0
+    c = mix(body * mix(1, np.array([0.86, 0.74, 0.64]), (run * 0.22)[..., None]), np.array([0.74, 0.66, 0.58]), primer[..., None])
+    c = mix(c, rust, chip[..., None])
+    return c, -chip * 0.0006 + fbm(u, v, 40, 2, 126) * 0.0001, 0.5 + 0.35 * chip, 1.0
 
 
 ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn]

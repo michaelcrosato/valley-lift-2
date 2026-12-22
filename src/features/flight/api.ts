@@ -96,6 +96,8 @@ export interface CraftData {
   /** Weight carried and how far behind the mast it sits. The cargo feature sets these. */
   load: number;
   loadAt: number;
+  /** Which cabin door stands open: -1 left, 1 right, 0 neither. Whoever is loading sets it. */
+  open: -1 | 0 | 1;
   /** 1 is sound, 0 is a wreck. */
   condition: number;
   wrecked: boolean;
@@ -203,6 +205,7 @@ export const newCraft = (airframe: string, a: Airframe, fuel: number): CraftData
   fuel,
   load: 0,
   loadAt: 0,
+  open: 0,
   condition: 1,
   wrecked: false,
   stick: { pitch: 0, roll: 0, yaw: 0, climb: 0 },

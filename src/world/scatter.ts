@@ -1,5 +1,5 @@
 import { hash2, smoothstep } from '#kernel/index.ts';
-import { WORLD_SIZE } from './layout.ts';
+import { CROSSING, WORLD_SIZE } from './layout.ts';
 import { TREES, type Terrain } from './terrain.ts';
 
 /**
@@ -29,6 +29,14 @@ export const TREE_STRIDE = 8;
 const SPACING = 6.4;
 const PER_SIDE = TREE_TILE / SPACING;
 
+const cos = Math.cos(CROSSING.heading);
+const sin = Math.sin(CROSSING.heading);
+const onCrossing = (x: number, z: number): boolean => {
+  const dx = x - CROSSING.x;
+  const dz = z - CROSSING.z;
+  return Math.abs(dx * cos + dz * sin) < CROSSING.clear && Math.abs(dz * cos - dx * sin) < CROSSING.half;
+};
+
 export const treesInTile = (t: Terrain, tx: number, tz: number): Float32Array<ArrayBuffer> => {
   const x0 = tx * TREE_TILE - WORLD_SIZE / 2;
   const z0 = tz * TREE_TILE - WORLD_SIZE / 2;
@@ -42,6 +50,7 @@ export const treesInTile = (t: Terrain, tx: number, tz: number): Float32Array<Ar
       const z = z0 + (j + 0.12 + 0.76 * hash2(gx, gz, 502)) * SPACING;
       const d = t.mask(TREES, x, z);
       if (d < 0.04 || hash2(gx, gz, 503) > smoothstep(0, 0.8, d) * 0.9) continue;
+      if (onCrossing(x, z)) continue;
       const y = t.height(x, z);
       const steep =
         Math.hypot(t.height(x + 3, z) - t.height(x - 3, z), t.height(x, z + 3) - t.height(x, z - 3)) / 6;

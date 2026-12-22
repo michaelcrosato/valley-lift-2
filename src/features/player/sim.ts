@@ -1,5 +1,5 @@
 import { defineSim, headingToQuat, vec3, type Entity, type World } from '#kernel/index.ts';
-import { Hold } from '#features/cargo/api.ts';
+import { Hold, newHold } from '#features/cargo/api.ts';
 import { AIRFRAMES, Craft, newCraft, parkedHeight, Pilot, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
@@ -27,7 +27,7 @@ const spawn = (world: World): Entity => {
     makeBody({ shape: heron.shape, mass: heron.emptyMass, inertia: { ...heron.inertia }, ...park(world) }),
   );
   world.add(e, Craft, newCraft('heron', heron, START_FUEL));
-  world.add(e, Hold, { crates: [], moving: null });
+  world.add(e, Hold, newHold());
   world.state(Pilot).craft = e;
   return e;
 };
@@ -47,7 +47,7 @@ export default defineSim({
       const at = park(world);
       placeBody(world.need(entity, Body), at.p, at.q);
       world.add(entity, Craft, newCraft(craft.airframe, heron, Math.max(craft.fuel, 200)));
-      world.add(entity, Hold, { crates: [], moving: null });
+      world.add(entity, Hold, newHold());
       book(world, -RECOVERY, 'outfit.ledger.recovery');
       world.emit('player:ready', { craft: entity, again: true });
     },

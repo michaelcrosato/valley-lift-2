@@ -11,6 +11,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 
 const urls = import.meta.glob<string>('/assets/built/**/*.{bin,avif,webp,glb,json}', {
@@ -23,7 +24,7 @@ const urls = import.meta.glob<string>('/assets/built/**/*.{bin,avif,webp,glb,jso
 export class Assets {
   readonly #models = new Map<string, Promise<GLTF>>();
   readonly #textures = new Map<string, Promise<Texture>>();
-  readonly #loader = new GLTFLoader();
+  readonly #loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   /** Files finished and files asked for, for the loading bar. */
   done = 0;
   asked = 0;

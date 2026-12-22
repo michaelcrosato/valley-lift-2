@@ -201,7 +201,7 @@ export interface SolidOptions {
 /** A model ready to draw: move `root`, or any part by its name. */
 export interface Built {
   readonly root: Group;
-  part(name: string): Object3D;
+  readonly part: (name: string) => Object3D;
 }
 
 /** Draws everything people made: helicopters, tents, houses, crates. One material for all of them. */

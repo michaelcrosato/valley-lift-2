@@ -109,6 +109,9 @@ export const TRACK: readonly { readonly x: number; readonly z: number }[] = [
   { x: -20, z: 120 },
 ];
 
+/** Where Harrow Bridge crosses the Narrows. Nothing grows within `clear` metres of it. */
+export const CROSSING = { x: -95, z: 38, heading: 2.624, half: 104, clear: 8.5 } as const;
+
 /** Where shells have landed, along the line the two armies argue over. */
 export const FRONT_LINE = { x0: -500, z0: -520, x1: 420, z1: 620 } as const;
 

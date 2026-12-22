@@ -162,7 +162,7 @@ interface Shown {
   readonly tailBlade: { value: Vector4 };
   readonly cone: { value: number };
   readonly flash: { value: { x: number; y: number } };
-  door: number;
+  readonly doors: { left: number; right: number };
   /** Rotor angle and speed the last time it was drawn. */
   angle: number;
   tail: number;
@@ -246,7 +246,7 @@ export default defineView({
         tailBlade,
         cone,
         flash,
-        door: 0,
+        doors: { left: 0, right: 0 },
         angle: 0,
         tail: 0,
       };
@@ -299,12 +299,17 @@ export default defineView({
       s.tailBlur.rotation.set(0, 0, Math.PI / 2);
       s.tailBlade.value.set(-c.tail.angle % Math.PI, Math.max(0.02, tailSpeed * 0.012), 2, tailSoft);
 
-      // The cabin door slides back once it stands still.
-      const open = c.read.landed && c.read.landedFor > 1.2 && !c.wrecked ? 1 : 0;
-      s.door = damp(s.door, open, 2.6, f.dt);
-      const slide = smoothstep(0, 1, s.door);
-      const door = s.model.part('door-right');
-      door.position.set(0.075 * smoothstep(0, 0.12, s.door), 0.012 * slide, 1.92 * slide);
+      // A cabin door comes out a hand's width and slides back along its rail.
+      for (const [side, way] of [
+        ['left', -1],
+        ['right', 1],
+      ] as const) {
+        const d = (s.doors[side] = damp(s.doors[side], c.open === way ? 1 : 0, 2.6, f.dt));
+        const slide = smoothstep(0, 1, d);
+        s.model
+          .part(`door-${side}`)
+          .position.set(way * 0.075 * smoothstep(0, 0.12, d), 0.012 * slide, 1.92 * slide);
+      }
 
       const beat = (f.time * 0.9) % 1;
       const powered = c.engine !== 'off' && !c.wrecked;

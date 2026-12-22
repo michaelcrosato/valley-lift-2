@@ -1,5 +1,6 @@
 import {
   ClampToEdgeWrapping,
+  DataUtils,
   HalfFloatType,
   LinearFilter,
   RGBAFormat,
@@ -11,6 +12,8 @@ import { NOISE } from './glsl/common.ts';
 import { Pass, type Uniforms } from './pass.ts';
 
 const LEVELS = 6;
+/** Brightness that needs no help: the sunlit valley floor in the morning. Shade is brightened from here. */
+const NORMAL = '0.053';
 
 const half = (w: number, h: number): WebGLRenderTarget =>
   new WebGLRenderTarget(w, h, {
@@ -28,6 +31,10 @@ export class Post {
   readonly #down: Pass;
   readonly #up: Pass;
   readonly #final: Pass;
+  /** One pixel each: how wide the pupil is, now and in the last picture. */
+  readonly #pupil = [half(1, 1), half(1, 1)];
+  readonly #meter: Pass;
+  #seen = -1;
   #chain: WebGLRenderTarget[] = [];
   readonly uniforms: Uniforms;
   readonly #bloom: boolean;
@@ -47,6 +54,8 @@ export class Post {
       uSharp: { value: 0 },
       uTint: { value: [1, 1, 1] },
       uDim: { value: 0 },
+      uPupil: { value: null },
+      uEase: { value: 1 },
     };
     this.#down = new Pass(
       'glare: shrink',
@@ -69,10 +78,27 @@ export class Post {
       }`,
       this.uniforms,
     );
+    this.#meter = new Pass(
+      'pupil',
+      `uniform sampler2D uFrom, uPupil; uniform float uEase; out vec4 o;
+      void main() {
+        // Eyes settle on what is ahead and below, and care less about the sky.
+        float sum = 0.0, all = 0.0;
+        for (int y = 0; y < 9; y++) for (int x = 0; x < 12; x++) {
+          vec2 q = (vec2(x, y) + 0.5) / vec2(12.0, 9.0), d = (q - vec2(0.5, 0.40)) * vec2(1.5, 2.1);
+          float w = exp(-dot(d, d) * 1.6), l = dot(min(textureLod(uFrom, q, 0.0).rgb, vec3(4.0)), vec3(0.2126, 0.7152, 0.0722));
+          sum += w * log2(max(l, 1e-4)); all += w;
+        }
+        float seen = exp2(sum / all), want = clamp(pow(${NORMAL} / seen, 0.5), 0.85, 1.9);
+        float was = texelFetch(uPupil, ivec2(0), 0).r;
+        o = vec4(uEase >= 1.0 ? want : mix(was, want, uEase), seen, 0.0, 1.0);
+      }`,
+      this.uniforms,
+    );
     this.#final = new Pass(
       'film',
       `${NOISE}
-      uniform sampler2D uFrom, uGlow; uniform vec2 uTexel, uScreen; uniform float uExposure, uBloom, uFade, uTime, uSharp, uDim; uniform vec3 uTint;
+      uniform sampler2D uFrom, uGlow, uPupil; uniform vec2 uTexel, uScreen; uniform float uExposure, uBloom, uFade, uTime, uSharp, uDim; uniform vec3 uTint;
       out vec4 o;
       // AgX by Troy Sobotka, in the fitted form by Benjamin Wrensch.
       vec3 agx(vec3 c) {
@@ -97,7 +123,7 @@ export class Post {
         }
         if (uBloom > 0.0) c = mix(c, texture(uGlow, vUv).rgb, uBloom);
         vec2 q = vUv - 0.5;
-        c *= uTint * uExposure * mix(1.0, 0.62, smoothstep(0.12, 0.62, dot(q, q) * 1.25));
+        c *= uTint * uExposure * texelFetch(uPupil, ivec2(0), 0).r * mix(1.0, 0.62, smoothstep(0.12, 0.62, dot(q, q) * 1.25));
         c = look(agx(c));
         c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
         c = sat(c);
@@ -123,6 +149,18 @@ export class Post {
     }
   }
 
+  /** The camera jumped: be used to the light there at once. */
+  cut(): void {
+    this.#seen = -1;
+  }
+
+  /** For setting it up: how bright the last picture was, and how far the pupil opened. */
+  reading(renderer: WebGLRenderer): { pupil: number; seen: number } {
+    const px = new Uint16Array(4);
+    renderer.readRenderTargetPixels(this.#pupil[0]!, 0, 0, 1, 1, px);
+    return { pupil: DataUtils.fromHalfFloat(px[0]!), seen: DataUtils.fromHalfFloat(px[1]!) };
+  }
+
   draw(renderer: WebGLRenderer, from: WebGLRenderTarget, sharpen: number): void {
     const u = this.uniforms;
     const texel = u.uTexel!.value as Vector2;
@@ -146,6 +184,17 @@ export class Post {
       }
       u.uGlow!.value = glow.texture;
     }
+    // Eyes take a second or two. After a cut they are already used to it.
+    const now = u.uTime!.value as number;
+    const dt = now - this.#seen;
+    const [was, is] = this.#pupil as [WebGLRenderTarget, WebGLRenderTarget];
+    u.uFrom!.value = this.#bloom ? this.#chain[(LEVELS - 1) * 2]!.texture : from.texture;
+    u.uPupil!.value = was.texture;
+    u.uEase!.value = this.#seen < 0 || dt < 0 ? 1 : 1 - Math.exp(-dt / 0.8);
+    this.#seen = now;
+    this.#meter.draw(renderer, is);
+    this.#pupil.reverse();
+    u.uPupil!.value = is.texture;
     u.uFrom!.value = from.texture;
     u.uSharp!.value = sharpen;
     texel.set(1 / from.width, 1 / from.height);

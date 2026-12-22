@@ -1,0 +1,667 @@
+"""Parts shared by the camp, the town and the freight: tents, crates, sandbags, drums, trucks, walls, roofs."""
+
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "blender"))
+from solid import *  # noqa: E402, F403
+from solid import hexc, rot, unit, vec  # noqa: E402
+
+FEATURES = os.path.join(HERE, "..", "..", "src", "features")
+WOOD, OLDWOOD, OLIVE, KHAKI = "#b89a6c", "#8f8472", "#5a5f3e", "#8d8260"
+STEEL, IRONGREY, BLACK, ORANGE = "#8b8d8a", "#4a4c4a", "#23241f", "#d9731f"
+
+
+def layout(feature):
+    with open(os.path.join(FEATURES, feature, "layout.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+# ---- dirt and wear
+
+
+def smooth(a, b, x):
+    t = np.clip((np.asarray(x) - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def noise3(p, seed=0):
+    """Smooth noise from 0 to 1, one lump a metre."""
+    p = np.asarray(p, dtype=np.float64)
+    i = np.floor(p).astype(np.int64)
+    f = p - i
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(p))
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                n = (i[:, 0] + dx) * 374761393 + (i[:, 1] + dy) * 668265263 + (i[:, 2] + dz) * 974634777 + seed * 1274126177
+                n = (n ^ (n >> 13)) * 1274126177
+                n = (n ^ (n >> 16)) & 0xFFFF
+                w = np.where(dx, f[:, 0], 1 - f[:, 0]) * np.where(dy, f[:, 1], 1 - f[:, 1]) * np.where(dz, f[:, 2], 1 - f[:, 2])
+                out += w * n / 65535
+    return out
+
+
+def grime(low=0.0, high=0.7, amount=0.35, vary=0.14, seed=0, mud=(0.86, 0.74, 0.58)):
+    """Splashed earth near the ground and uneven fading everywhere."""
+
+    def f(v):
+        n = noise3(v * 1.7, seed)
+        a = amount * smooth(high, low, v[:, 1] - 0.3 * (n - 0.5))
+        k = 1 + vary * (noise3(v * 0.6, seed + 1) - 0.5) * 2 + 0.08 * (n - 0.5)
+        return k[:, None] * (1 - a[:, None] * (1 - np.array(mud) * 0.72))
+
+    return f
+
+
+def shades(rng, colour, by=0.08):
+    """A colour a little lighter, darker, warmer or cooler than the given one."""
+    c = hexc(colour) if isinstance(colour, str) else np.asarray(colour)
+    return np.clip(c * (1 + rng.uniform(-by, by)) * (1 + rng.uniform(-by / 3, by / 3, 3)), 0, 1)
+
+
+def cuts(points, step):
+    """Sorted places with no gap longer than step."""
+    points = sorted({round(float(p), 4) for p in points})
+    out = [points[0]]
+    for a, b in zip(points[:-1], points[1:]):
+        n = max(1, math.ceil((b - a) / step - 0.05))
+        out += [a + (b - a) * i / n for i in range(1, n + 1)]
+    return np.array(out)
+
+
+# ---- cloth
+
+
+def tent(m, w, h, l, side, colour, door=None, seed=0, fly=0.0, trim=None):
+    """A ridge tent facing -z on its own patch of ground. `door` is how wide the front stands open."""
+    rng = np.random.default_rng(seed)
+    trim = trim or shades(rng, colour, 0.12)
+    k = {"surf": CANVAS, "rough": 0.93, "flag": "cloth", "smooth": 80}
+    dirt = grime(0, 0.6, 0.45, 0.16, seed)
+    poles = max(2, round(l / 2.4))
+    pitch = l / poles
+    nz = max(8, round(l / 0.28))
+    z = np.linspace(-l / 2, l / 2, nz + 1)
+    ridge = h - 0.05 * np.abs(np.sin(np.pi * (z + l / 2) / pitch))
+
+    def hang(t, zz):
+        """How far the roof cloth sinks between the ridge and the wall."""
+        return (0.07 + 0.05 * np.abs(np.sin(np.pi * (zz + l / 2) / pitch))) * np.sin(np.pi * t)
+
+    def edge(zz):
+        return 0.04 * np.abs(np.sin(np.pi * (zz + l / 2) / (pitch / 2)))
+
+    def roof(t, zz, rdg):
+        """Height and half width at t: 0 the ridge, 1 the eave."""
+        y = rdg + (side - rdg) * t - hang(t, zz) - edge(zz) * t
+        x = (w / 2) * t
+        return x, y
+
+    for s in (-1, 1):
+        t = np.linspace(0, 1, 9)
+        p = np.zeros((len(z), len(t), 3))
+        for i, zz in enumerate(z):
+            x, y = roof(t, zz, ridge[i])
+            p[i] = np.stack([s * x, y, np.full(len(t), zz)], 1)
+        m.grid(p, both=True, colour=colour, tint=dirt, **k)
+        # The wall below, loose at the foot.
+        u = np.linspace(0, 1, 6)
+        q = np.zeros((len(z), len(u), 3))
+        for i, zz in enumerate(z):
+            top = roof(np.array([1.0]), zz, ridge[i])[1][0] + 0.03
+            wave = 0.045 * math.sin(zz * 5.1 + s * 2 + seed) + 0.03 * math.sin(zz * 11.3 + seed * 3)
+            q[i] = np.stack([s * (w / 2 - 0.05 + u * (0.10 + wave)), top * (1 - u), np.full(len(u), zz)], 1)
+        m.grid(q, both=True, colour=colour, tint=dirt, **k)
+        # The strip that hangs over the join.
+        e = np.zeros((len(z), 2, 3))
+        for i, zz in enumerate(z):
+            y = roof(np.array([1.0]), zz, ridge[i])[1][0]
+            e[i] = [[s * (w / 2 + 0.01), y + 0.012, zz], [s * (w / 2 + 0.10), y - 0.17 - 0.03 * abs(math.sin(zz * 9)), zz]]
+        m.grid(e, both=True, colour=trim, tint=dirt, **k)
+        # Ropes and pegs.
+        for i in range(poles * 2 + 1):
+            zz = -l / 2 + i * pitch / 2
+            y = side - 0.02
+            m.tube([(s * (w / 2 + 0.05), y, zz), (s * (w / 2 + 1.15), 0.03, zz * 1.04)], 0.007, 4, caps=False, colour="#cfc6a6", surf=SACK)
+            m.box((0.05, 0.26, 0.05), (s * (w / 2 + 1.17), 0.06, zz * 1.04), rot(z=s * 18), 0, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+
+    for end in (-1, 1):
+        zz = end * l / 2
+        rdg = ridge[0]
+        half = (door or 0) / 2 if end < 0 else 0
+        for s in (-1, 1):
+            x = np.linspace(half * s, s * w / 2 * 0.995, 9)
+            p = np.zeros((len(x), 9, 3))
+            for i, xx in enumerate(x):
+                top = roof(np.array([abs(xx) / (w / 2)]), zz, rdg)[1][0]
+                u = np.linspace(0, 1, 9)
+                fold = end * (0.02 + 0.045 * math.sin(xx * 7 + seed) * math.sin(xx * 2.1))
+                p[i] = np.stack([np.full(9, xx), top * (1 - u), zz + fold * u + end * 0.06 * u * u], 1)
+            m.grid(p, both=True, colour=colour, tint=dirt, **k)
+            if half:
+                # The flap, tied back in a bundle.
+                a = np.linspace(0, 1, 7)
+                b = np.linspace(0, 1, 6)
+                f = np.zeros((7, 6, 3))
+                for i, u in enumerate(a):
+                    pinch = 0.45 + 0.55 * abs(u - 0.62) / 0.62
+                    for j, r in enumerate(b):
+                        f[i, j] = [s * (half + 0.42 * r * pinch), 2.0 * (1 - u) + 0.05, zz - 0.05 - 0.05 * math.sin(r * 9 + seed) - 0.03 * r]
+                m.grid(f, both=True, colour=trim, tint=dirt, **k)
+        if half:
+            x = np.linspace(-half, half, 9)
+            top = [roof(np.array([abs(a) / (w / 2)]), zz, rdg)[1][0] for a in x]
+            m.grid([[(a, b, zz) for a, b in zip(x, top)], [(a, min(b - 0.02, 2.02), zz - 0.02) for a, b in zip(x, top)]], both=True, colour=colour, tint=dirt, **k)
+        m.tube([(0, 0, zz + end * 0.06), (0, h + 0.16, zz + end * 0.06)], 0.035, 8, colour=OLDWOOD, surf=PLANKS, rough=0.8)
+        for s in (-1, 1):
+            m.tube([(0, h + 0.02, zz), (s * 0.9, 0.03, zz + end * 1.9)], 0.007, 4, caps=False, colour="#cfc6a6", surf=SACK)
+
+    # Mended places.
+    for _ in range(round(l)):
+        s, t, zz = rng.choice([-1, 1]), rng.uniform(0.15, 0.85), rng.uniform(-l / 2 + 0.5, l / 2 - 0.5)
+        a, b = rng.uniform(0.12, 0.3, 2)
+        p = np.zeros((3, 3, 3))
+        for i, dz in enumerate((-a, 0, a)):
+            for j, dt in enumerate((-b, 0, b)):
+                tt = np.clip(t + dt / (w / 2 * 1.3), 0, 1)
+                x, y = roof(np.array([tt]), zz + dz, np.interp(zz + dz, z, ridge))
+                p[i, j] = [s * x[0] + s * 0.008, y[0] + 0.012, zz + dz]
+        m.grid(p, both=True, colour=shades(rng, trim, 0.25), tint=dirt, **k)
+
+    if fly:
+        # A sheet carried forward over the doorway on two poles.
+        n = 9
+        p = np.zeros((n, n, 3))
+        for i, a in enumerate(np.linspace(-1, 1, n)):
+            for j, b in enumerate(np.linspace(0, 1, n)):
+                dip = 0.16 * math.sin(math.pi * b) * (1 - 0.4 * a * a) + 0.05 * abs(math.sin(a * 5))
+                p[i, j] = [a * (w / 2 - 0.3 + 0.25 * b), h * 0.86 - 0.32 * b - dip - 0.18 * a * a, -l / 2 - 0.05 - fly * b]
+        m.grid(p, both=True, colour=trim, tint=dirt, **k)
+        for s in (-1, 1):
+            x, zz = s * (w / 2 - 0.1), -l / 2 - fly
+            m.tube([(x, 0, zz), (x, h * 0.86 - 0.42, zz)], 0.03, 8, colour=OLDWOOD, surf=PLANKS, rough=0.8)
+            m.tube([(x, h * 0.86 - 0.46, zz), (x + s * 0.9, 0.03, zz - 1.1)], 0.007, 4, caps=False, colour="#cfc6a6", surf=SACK)
+
+
+def blanket(m, points, colour, thick=0.0, **k):
+    """A loose sheet through a grid of points."""
+    k = {"surf": CLOTH, "rough": 0.95, "flag": "cloth", **k}
+    m.grid(points, both=True, colour=colour, **k)
+
+
+# ---- freight
+
+
+def crate(m, size, colour=WOOD, seed=0, mark=None, rope=True):
+    """A plank box on skids, standing on the ground."""
+    rng = np.random.default_rng(seed)
+    w, h, l = size
+    t = 0.028
+    k = {"surf": PLANKS, "rough": 0.82, "tint": grime(0, 0.3, 0.25, 0.12, seed)}
+    y = 0.07
+    # The boards between the frame. Their corners stop at the frame's edge, where light still reaches them.
+    side = shades(rng, colour)
+    in_, lo, hi = 0.083, y + 0.083, h - 0.083
+    a, c = w / 2 - in_, l / 2 - in_
+    for s in (-1, 1):
+        m.add([(-a, lo, s * (l / 2 - t)), (a, lo, s * (l / 2 - t)), (a, hi, s * (l / 2 - t)), (-a, hi, s * (l / 2 - t))], [(0, 1, 2, 3)], colour=side, **k)
+        m.add([(s * (w / 2 - t), lo, -c), (s * (w / 2 - t), lo, c), (s * (w / 2 - t), hi, c), (s * (w / 2 - t), hi, -c)], [(0, 1, 2, 3)], colour=side, **k)
+    m.box((w - 0.01, 0.02, l - 0.01), (0, h - 0.012, 0), None, 0.004, colour=side, **k)
+    for s in (-1, 1):
+        m.box((0.09, 0.07, l), (s * (w / 2 - 0.1), 0.035, 0), None, 0, colour=shades(rng, OLDWOOD), **k)
+    b = 0.085
+    edge = shades(rng, colour, 0.05) * 0.93
+    for s in (-1, 1):
+        for yy in (y + b / 2, h - b / 2):
+            m.box((w, b, t), (0, yy, s * (l / 2 - t / 2)), None, 0.004, colour=edge, **k)
+            m.box((t, b, l - 2 * t), (s * (w / 2 - t / 2), yy, 0), None, 0.004, colour=edge, **k)
+        for q in (-1, 1):
+            m.box((b, h - 0.07 - 2 * b, t), (q * (w / 2 - b / 2), y + (h - 0.07) / 2, s * (l / 2 - t / 2)), None, 0.004, colour=edge, **k)
+            m.box((t, h - 0.07 - 2 * b, b), (s * (w / 2 - t / 2), y + (h - 0.07) / 2, q * (l / 2 - t - b / 2)), None, 0.004, colour=edge, **k)
+    if rope:
+        for s in (-1, 1):
+            a = [(math.cos(q) * 0.13, h * 0.62 - 0.10 * math.sin(q), s * (l / 2 + 0.012 + 0.03 * math.sin(q))) for q in np.linspace(0, math.pi, 7)]
+            m.tube(a, 0.013, 5, colour="#a98f5e", surf=SACK, rough=0.95)
+    if mark:
+        for s in (-1, 1):
+            mark(m, (s * (w / 2 + 0.002), y + (h - 0.07) / 2, 0), rot(y=90 * s), min(h * 0.5, l * 0.45))
+
+
+def hand(m, at, r, size, colour=ORANGE, back="#e9e4d6"):
+    """The sign of Open Hands: an open palm on a pale disc. Lies in the x-y plane of r, facing its +z."""
+
+    def flat(points, z, c, **k):
+        p = np.column_stack([np.asarray(points) * size, np.full(len(points), z)])
+        m.add(p @ r.T + vec(*at), [tuple(range(len(p)))], colour=c, surf=PAINT, rough=0.7, n=np.tile(r @ vec(0, 0, 1), (len(p), 1)), **k)
+
+    if back:
+        flat([(0.5 * math.cos(a), 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]], 0.002, back)
+
+    def finger(x, y, a, long, wide):
+        c, s = math.cos(a), math.sin(a)
+        q = [(-wide, 0), (wide, 0)] + [(wide * math.cos(b), long + wide * math.sin(b)) for b in np.linspace(0, math.pi, 6)]
+        flat([(x + u * c + v * s, y - u * s + v * c) for u, v in q], 0.005, colour)
+
+    flat([(-0.15, -0.27), (0.13, -0.27), (0.17, -0.12), (0.155, 0.04), (-0.155, 0.04), (-0.17, -0.12)], 0.006, colour)
+    for x, a, long in ((-0.118, -0.20, 0.19), (-0.040, -0.05, 0.245), (0.040, 0.07, 0.23), (0.116, 0.22, 0.17)):
+        finger(x, 0.02, a, long, 0.033)
+    finger(0.12, -0.14, 0.95, 0.19, 0.036)
+
+
+def bag(m, at, turn=0.0, tip=0.0, colour="#a89f83", size=(0.56, 0.17, 0.32), seed=0):
+    """One sandbag."""
+    v, uv = [], []
+    rows, sides = 5, 9
+    for i in range(rows + 1):
+        a = math.pi * i / rows
+        for j in range(sides + 1):
+            b = 2 * math.pi * j / sides
+            p = np.array([math.sin(a) * math.cos(b), math.cos(a), math.sin(a) * math.sin(b)])
+            p = np.sign(p) * np.abs(p) ** (0.55, 0.75, 0.62)
+            v.append(p * np.array(size) / 2)
+            uv.append([p[0] * size[0] / 2 + seed * 0.37, p[2] * size[2] / 2 + p[1] * size[1] / 2 + seed * 0.21])
+    w = sides + 1
+    f = []
+    for i in range(rows):
+        for j in range(sides):
+            a, b, c, d = i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j
+            f.append((a, b, c) if i == rows - 1 else (b, c, d) if i == 0 else (a, b, c, d))
+    m.add(np.array(v) @ rot(z=tip, y=turn).T + vec(*at), f, uv=np.array(uv), colour=colour, surf=SACK, rough=0.96, smooth=85)
+
+
+def bags(m, w, h, d, seed=0):
+    """A wall of sandbags along x."""
+    rng = np.random.default_rng(seed)
+    rows = max(2, round(h / 0.155))
+    for i in range(rows):
+        y = 0.075 + i * h / rows
+        n = round(w / 0.54)
+        shift = 0.27 * (i % 2)
+        across = i % 3 == 2
+        short = 0.12 * i
+        for j in range(n + (0 if i % 2 else 1)):
+            x = -w / 2 + shift + j * 0.54
+            if abs(x) > w / 2 - short:
+                continue
+            for z in ((0,) if across else (-d * 0.24, d * 0.24)):
+                turn = (90 if across else 0) + rng.uniform(-9, 9)
+                c = shades(rng, "#aca387", 0.13)
+                size = (0.60 if not across else d * 0.95, 0.19, 0.36) if not across else (d * 0.98, 0.19, 0.52)
+                bag(m, (x + rng.uniform(-0.03, 0.03), y + rng.uniform(-0.01, 0.015), z + rng.uniform(-0.03, 0.03)), turn, rng.uniform(-4, 4), c, size, int(rng.integers(99)))
+
+
+DRUM = [(0, 0.03), (0.275, 0.03), (0.285, 0), (0.29, 0.015), (0.285, 0.05), (0.285, 0.28), (0.297, 0.295), (0.285, 0.31), (0.285, 0.57), (0.297, 0.585), (0.285, 0.60), (0.285, 0.84), (0.29, 0.875), (0.283, 0.885), (0.272, 0.86), (0, 0.86)]
+
+
+def drum(m, at=(0, 0, 0), r=None, colour=OLIVE, seed=0):
+    m.lathe(DRUM, at, r, 18, colour=colour, surf=WORN, rough=0.55, metal=0.1, smooth=35, tint=grime(0, 0.4, 0.3, 0.1, seed))
+    q = np.eye(3) if r is None else r
+    for x, z, s in ((0.18, 0.06, 0.035), (-0.17, -0.09, 0.022)):
+        m.lathe([(s, 0), (s, 0.02), (0, 0.022)], vec(*at) + q @ vec(x, 0.86, z), r, 8, colour=STEEL, surf=METAL, metal=0.7, rough=0.5)
+
+
+def can(m, at, turn=0.0, colour=OLIVE):
+    """A jerrycan."""
+    with m.put(*at, turn):
+        m.box((0.16, 0.42, 0.34), (0, 0.21, 0), None, 0.03, colour=colour, surf=WORN, rough=0.5, metal=0.1)
+        for x in (-0.05, 0, 0.05):
+            m.tube([(x, 0.42, -0.09), (x, 0.47, -0.07), (x, 0.47, 0.09), (x, 0.42, 0.11)], 0.009, 5, colour=colour, surf=PAINT, rough=0.5)
+        m.lathe([(0.026, 0), (0.026, 0.05), (0, 0.055)], (0, 0.41, -0.13), rot(x=-28), 8, colour=BLACK, surf=METAL, metal=0.4, rough=0.5)
+
+
+def pallet(m, w=1.2, l=1.0, at=(0, 0, 0), turn=0.0, seed=0):
+    rng = np.random.default_rng(seed)
+    k = {"surf": PLANKS, "rough": 0.88, "tint": grime(0, 0.2, 0.3, 0.1, seed)}
+    with m.put(*at, turn):
+        for x in (-w / 2 + 0.05, 0, w / 2 - 0.05):
+            m.box((0.09, 0.09, l), (x, 0.065, 0), None, 0, colour=shades(rng, OLDWOOD), **k)
+        n = 6
+        for i in range(n):
+            z = -l / 2 + 0.06 + i * (l - 0.12) / (n - 1)
+            m.box((w, 0.022, 0.115), (rng.uniform(-0.01, 0.01), 0.122, z), rot(y=rng.uniform(-1, 1)), 0.003, colour=shades(rng, "#a8977a", 0.13), **k)
+        for z in (-l / 2 + 0.06, 0, l / 2 - 0.06):
+            m.box((w, 0.02, 0.1), (0, 0.01, z), None, 0, colour=shades(rng, OLDWOOD), **k)
+
+
+# ---- machines
+
+
+def wheel(m, at, side, radius=0.5, width=0.24, colour=OLIVE, turn=0.0):
+    """A tyre on a rim. `side` is +1 or -1: which way the hub looks along x."""
+    r, w = radius, width / 2
+    q = rot(z=-90 * side, y=turn)
+    tyre = [(r * 0.58, -w * 0.8), (r * 0.80, -w), (r * 0.95, -w * 0.86), (r, -w * 0.6), (r, w * 0.6), (r * 0.95, w * 0.86), (r * 0.80, w), (r * 0.58, w * 0.8)]
+    m.lathe(tyre, at, q, 24, colour="#2a2a28", surf=RUBBER, rough=0.9, smooth=40, tint=grime(0, 1.2, 0.3, 0.1))
+    rim = [(r * 0.60, w * 0.78), (r * 0.55, w * 0.80), (r * 0.52, w * 0.30), (r * 0.34, w * 0.10), (r * 0.30, w * 0.45), (r * 0.16, w * 0.62), (0, w * 0.64)]
+    m.lathe(rim, at, q, 18, colour=colour, surf=WORN, rough=0.5, metal=0.1, smooth=30)
+    for i in range(6):
+        a = i * math.pi / 3
+        m.box((0.03, 0.03, 0.03), vec(*at) + q @ vec(math.cos(a) * r * 0.25, w * 0.5, math.sin(a) * r * 0.25), q, 0, colour=STEEL, surf=METAL, metal=0.7, rough=0.5)
+    # Tread blocks.
+    for i in range(22):
+        a = 2 * math.pi * i / 22
+        p = q @ vec(math.cos(a) * r, 0, math.sin(a) * r)
+        m.box((0.05, width * 0.96, 0.07), vec(*at) + p, q @ rot(y=-math.degrees(a)), 0, colour="#232321", surf=RUBBER, rough=0.9)
+
+
+def truck(m, colour=OLIVE, cover=None, mark=None, seed=0, load=None):
+    """An old four-wheel-drive lorry, 2.3 wide, 6.2 long, facing -z."""
+    rng = np.random.default_rng(seed)
+    dirt = grime(0.35, 1.5, 0.5, 0.12, seed)
+    body = {"colour": colour, "surf": WORN, "rough": 0.52, "metal": 0.05, "tint": dirt}
+    dark = {"colour": "#2b2c29", "surf": PAINT, "rough": 0.75, "tint": dirt}
+    for s in (-1, 1):
+        m.box((0.09, 0.2, 5.7), (s * 0.42, 0.78, 0.1), None, 0.01, **dark)
+        wheel(m, (s * 0.94, 0.5, -1.95), s, 0.5, 0.26, colour)
+        wheel(m, (s * 0.98, 0.5, 1.55), s, 0.5, 0.26, colour)
+        wheel(m, (s * 0.68, 0.5, 1.55), s, 0.5, 0.26, colour)
+        # Leaf springs and fuel tank.
+        m.box((0.07, 0.05, 1.1), (s * 0.55, 0.66, -1.95), None, 0, **dark)
+        m.box((0.07, 0.05, 1.2), (s * 0.55, 0.66, 1.55), None, 0, **dark)
+    for z in (-1.95, 1.55):
+        m.tube([(-0.85, 0.5, z), (0.85, 0.5, z)], 0.07, 8, **dark)
+        m.ball((0.2, 0.19, 0.2), (0.1, 0.5, z), None, 6, 10, **dark)
+    m.lathe([(0, 0), (0.24, 0), (0.24, 0.8), (0, 0.8)], (-0.82, 0.78, 0.05), rot(x=90), 14, **{**body, "colour": shades(rng, colour, 0.2)})
+
+    # Bonnet: narrower at the front, with a rounded top.
+    n = 11
+    rows = []
+    for z, half, top in ((-2.92, 0.50, 1.40), (-2.86, 0.54, 1.45), (-2.2, 0.60, 1.52), (-1.52, 0.68, 1.60)):
+        ring = [(half * math.cos(a), top - 0.34 + 0.34 * max(0, math.sin(a)) ** 0.6, z) for a in np.linspace(0, math.pi, n)]
+        rows.append([(half, 0.85, z), *ring, (-half, 0.85, z)])
+    m.grid(np.array(rows), **body)
+    m.slab([(-0.5, 0.82), (0.5, 0.82), (0.5, 1.2), (0.42, 1.36), (0.2, 1.41), (-0.2, 1.41), (-0.42, 1.36), (-0.5, 1.2)], 0.06, (0, 0, -2.93), None, 0.015, **body)
+    for i in range(9):
+        m.box((0.045, 0.42, 0.03), (-0.32 + i * 0.08, 1.08, -2.975), None, 0, **dark)
+    m.box((2.1, 0.2, 0.12), (0, 0.72, -3.08), None, 0.02, **body)
+    for s in (-1, 1):
+        # Flat-topped wings with a turned-down front.
+        w = [(-3.0, 0.88), (-2.95, 1.06), (-2.72, 1.14), (-1.55, 1.14), (-1.38, 0.98), (-1.28, 0.72)]
+        p = np.array([[(s * 0.56, y, z), (s * 1.14, y - 0.02, z), (s * 1.15, y - 0.13, z)] for z, y in w])
+        m.grid(p, both=True, **{**body, "smooth": 50})
+        m.lathe([(0, -0.09), (0.09, -0.06), (0.125, 0.0), (0.13, 0.03), (0.115, 0.035)], (s * 0.82, 1.06, -3.02), rot(x=-90), 14, **{**body, "surf": PAINT})
+        m.lathe([(0.112, 0), (0.06, 0.03), (0, 0.04)], (s * 0.82, 1.06, -3.05), rot(x=-90), 14, colour="#d9dcd6", surf=PAINT, rough=0.12, metal=0.3)
+
+    # Cab, from sheets with window openings.
+    lo, hi, z0, z1 = 0.95, 2.36, -1.52, -0.08
+    for s in (-1, 1):
+        with m.put(s * 1.02, 0, (z0 + z1) / 2, 90 * s):
+            half = (z1 - z0) / 2
+            # Along this wall, x runs towards the front on one side and the back on the other.
+            f = s
+            panel(m, [(-half, lo), (half, lo), (half, hi), (-half, hi)], (-half + 0.14 + (0.1 if f > 0 else 0), 1.68, half - 0.14 - (0.1 if f < 0 else 0), 2.2), 0.05, **body)
+            m.box((1.02, 0.02, 0.02), (0, 1.60, -0.03), None, 0, **body)
+            m.box((0.02, 0.62, 0.02), (f * 0.52, 1.28, -0.03), None, 0, **dark)
+            m.box((0.14, 0.03, 0.04), (-f * 0.4, 1.5, -0.05), None, 0.008, colour=STEEL, surf=METAL, metal=0.8, rough=0.4)
+            m.grid([[(-half + 0.12, 1.66, 0.02), (half - 0.12, 1.66, 0.02)], [(-half + 0.12, 2.22, 0.02), (half - 0.12, 2.22, 0.02)]], colour="#1d2422", surf=PAINT, rough=0.06, metal=0.2, flag="glass")
+        m.box((0.5, 0.05, 0.3), (s * 1.0, 0.62, -0.75), None, 0.01, **dark)
+        m.tube([(s * 1.03, 1.5, -1.45), (s * 1.28, 1.62, -1.5), (s * 1.28, 2.05, -1.5), (s * 1.03, 2.1, -1.45)], 0.012, 5, **dark)
+        m.box((0.16, 0.24, 0.03), (s * 1.28, 1.84, -1.5), rot(y=-8 * s), 0.008, **dark)
+    with m.put(0, 0, z1):
+        panel(m, [(-1.02, lo), (1.02, lo), (1.02, hi), (-1.02, hi)], (-0.4, 1.75, 0.4, 2.15), 0.04, **body)
+    # Windscreen in two halves, leaning back a little.
+    lean = rot(x=8)
+    with m.put(0, 1.60, z0, r=lean):
+        for s in (-1, 1):
+            panel(m, [(s * 0.0, 0), (s * 1.02, 0), (s * 1.0, 0.78), (0, 0.78)], (min(s * 0.05, s * 0.94), 0.07, max(s * 0.05, s * 0.94), 0.68), 0.04, **body)
+            m.tube([(s * 0.25, 0.03, -0.05), (s * 0.55, 0.42, -0.05)], 0.008, 4, **dark)
+        m.grid([[(-0.97, 0.05, 0.015), (0.97, 0.05, 0.015)], [(-0.97, 0.70, 0.015), (0.97, 0.70, 0.015)]], colour="#1d2422", surf=PAINT, rough=0.06, flag="glass")
+    m.box((2.04, 0.68, 0.06), (0, 1.28, z0 + 0.02), None, 0.01, **body)
+    xs = np.linspace(-1, 1, 9)
+    m.grid(np.array([[(x * 1.05, hi + 0.10 * (1 - x**4) - (0.03 if i in (0, 4) else 0), z) for x in xs] for i, z in enumerate((z0 + 0.03, z0 + 0.2, -0.8, -0.2, z1 + 0.05))]), both=True, **{**body, "colour": shades(rng, colour, 0.12)})
+    # Seats and wheel, seen through the glass.
+    m.box((1.8, 0.18, 0.5), (0, 1.32, -0.5), None, 0.03, colour="#3b352a", surf=CANVAS, rough=0.9)
+    m.box((1.8, 0.55, 0.12), (0, 1.62, -0.2), rot(x=-8), 0.03, colour="#3b352a", surf=CANVAS, rough=0.9)
+    m.tube([(-0.5 + 0.2 * math.cos(a), 1.68 + 0.19 * math.sin(a), -1.02 + 0.07 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 15)], 0.014, 5, caps=False, **dark)
+
+    # Bed with drop sides.
+    boards = {"surf": PLANKS, "rough": 0.85, "tint": grime(0.7, 1.4, 0.35, 0.14, seed)}
+    m.box((2.2, 0.09, 3.1), (0, 1.12, 1.55), None, 0.01, along=2, colour="#8b7b60", **boards)
+    for z in (0.35, 1.1, 1.95, 2.8):
+        m.box((2.1, 0.1, 0.08), (0, 1.03, z), None, 0, **dark)
+    for s in (-1, 1):
+        for i in range(3):
+            m.box((0.03, 0.16, 3.1), (s * 1.09, 1.26 + i * 0.175, 1.55), None, 0.004, colour=shades(rng, colour, 0.08), surf=PLANKS, rough=0.7, tint=dirt)
+        for z in (0.08, 0.85, 1.6, 2.35, 3.05):
+            m.box((0.05, 0.56, 0.06), (s * 1.12, 1.4, z), None, 0, **body)
+        m.box((0.5, 0.34, 0.02), (s * 0.84, 0.42, 2.25), None, 0, colour="#232321", surf=RUBBER, rough=0.95)
+        m.box((0.12, 0.09, 0.05), (s * 0.95, 0.98, 3.12), None, 0.01, colour="#7c1d12", surf=PAINT, rough=0.25)
+    for i in range(3):
+        for z in (0.03, 3.1):
+            m.box((2.16, 0.16, 0.03), (0, 1.26 + i * 0.175, z), None, 0.004, colour=shades(rng, colour, 0.08), surf=PLANKS, rough=0.7, tint=dirt)
+    if cover:
+        a = np.linspace(0, 1, 15)
+        prof = np.array([(-1.12 + 0.03 * math.sin(math.pi * u), 1.25 + u * 0.85) for u in np.linspace(0, 1, 5)] + [(-1.1 * math.cos(q), 2.1 + 0.42 * math.sin(q) ** 0.8) for q in np.linspace(0.12, math.pi - 0.12, 11)] + [(1.12 - 0.03 * math.sin(math.pi * u), 2.1 - u * 0.85) for u in np.linspace(0, 1, 5)])
+        zs = np.linspace(0.0, 3.14, 15)
+        p = np.array([[(x * (1 - 0.022 * (1 - abs(math.cos(z / 3.14 * 4 * math.pi)))), y - (0.05 * (1 - abs(math.cos(z / 3.14 * 4 * math.pi))) if y > 2.1 else 0), z) for x, y in prof] for z in zs])
+        k = {"surf": CANVAS, "rough": 0.93, "smooth": 80, "tint": dirt}
+        m.grid(p, both=True, colour=cover, flag="cloth", **k)
+        m.slab([(x, y) for x, y in prof], 0.02, (0, 0, 0.02), None, colour=cover, **k)
+        drop = np.array([[(x, 1.35 + (2.42 - 0.35 * abs(x) ** 3 - 1.35) * u, 3.13 + 0.03 * math.sin(x * 9)) for x in np.linspace(-1.05, 1.05, 12)] for u in np.linspace(0, 1, 4)])
+        m.grid(drop, both=True, colour=shades(rng, cover, 0.1), flag="cloth", **k)
+        if mark:
+            for s in (-1, 1):
+                mark(m, (s * 1.135, 1.78, 1.6), rot(y=90 * s), 0.8)
+    if load:
+        load(m)
+
+
+def panel(m, outline, hole, thick, **k):
+    """A sheet with a square opening. The outline has four corners, anticlockwise from the lower left."""
+    o = sorted(outline, key=lambda p: (p[1], p[0]))
+    (bl, br), (tl, tr) = sorted(o[:2]), sorted(o[2:])
+    x0, y0, x1, y1 = hole
+    inner = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    outer = [bl, br, tr, tl]
+    v = [(x, y, z) for z in (-thick / 2, thick / 2) for x, y in (*outer, *inner)]
+    f = []
+    for i in range(4):
+        j = (i + 1) % 4
+        f += [(i, 4 + i, 4 + j, j), (8 + i, 8 + j, 12 + j, 12 + i), (4 + i, 12 + i, 12 + j, 4 + j), (i, j, 8 + j, 8 + i)]
+    m.add(v, f, **{**k, "smooth": 30})
+
+
+# ---- buildings
+
+
+def wall(m, w, h, holes=(), gable=0.0, step=1.1, deep=0.24, top=None, thick=0.0, **k):
+    """An outside wall in the x-y plane, standing on 0 and facing -z, with openings (x0, y0, x1, y1). `gable` is how much
+    higher its middle is. `top` cuts it off at a ragged height, and then it needs a thickness."""
+    xs = cuts([-w / 2, w / 2] + [x for q in holes for x in (q[0], q[2])], step)
+    ys = cuts([0, h] + [y for q in holes for y in (q[1], q[3])], step)
+    if top is None:
+        lid = np.full(len(xs), np.inf)
+    else:
+        xs = cuts(xs, 0.45)
+        ys = cuts(ys, 0.6)
+        lid = np.array([top(x) for x in xs])
+    nx = len(xs)
+
+    def inside(x, y):
+        return any(a < x < c and b < y < d for a, b, c, d in holes)
+
+    for z, turned in ((0.0, False), (thick, True)) if thick else ((0.0, False),):
+        v = [(x, min(y, lid[i]), z) for y in ys for i, x in enumerate(xs)]
+        f = []
+        for j in range(len(ys) - 1):
+            for i in range(nx - 1):
+                if inside((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2) or (ys[j] >= lid[i] and ys[j] >= lid[i + 1]):
+                    continue
+                q = (j * nx + i, (j + 1) * nx + i, (j + 1) * nx + i + 1, j * nx + i + 1)
+                f.append(q[::-1] if turned else q)
+        m.add(v, f, **k)
+    if thick:
+        for i in range(nx - 1):
+            mid = (xs[i] + xs[i + 1]) / 2
+            y0, y1 = min(lid[i], h), min(lid[i + 1], h)
+            if inside(mid, min(y0, y1) - 0.05):
+                continue
+            m.add([(xs[i], y0, 0), (xs[i], y0, thick), (xs[i + 1], y1, thick), (xs[i + 1], y1, 0)], [(0, 1, 2, 3)], **{**k, "surf": STONE})
+        for s, i in ((-1, 0), (1, nx - 1)):
+            y = min(lid[i], h)
+            m.add([(s * w / 2, 0, 0), (s * w / 2, 0, thick), (s * w / 2, y, thick), (s * w / 2, y, 0)], [(0, 1, 2, 3)], **k)
+    if gable:
+        n = max(2, math.ceil(gable / step))
+        cols = max(2, math.ceil(w / step))
+        v, f = [], []
+        for j in range(n + 1):
+            t = j / n
+            v += [((-w / 2 + w * i / cols) * (1 - t), h + gable * t, 0) for i in range(cols + 1)]
+        c = cols + 1
+        for j in range(n):
+            f += [(j * c + i, (j + 1) * c + i, (j + 1) * c + i + 1, j * c + i + 1)[: 4 if j < n - 1 else 4] for i in range(cols)]
+        f = [q if q[0] // c < n - 1 else (q[0], q[1], q[3]) for q in f]
+        m.add(v, f, **k)
+    d = thick or deep
+    for x0, y0, x1, y1 in holes:
+        r = {**k, "uv": None}
+        m.add([(x0, y0, 0), (x0, y0, d), (x0, y1, d), (x0, y1, 0)], [(0, 1, 2, 3)], **r)
+        m.add([(x1, y0, 0), (x1, y1, 0), (x1, y1, d), (x1, y0, d)], [(0, 1, 2, 3)], **r)
+        m.add([(x0, y1, 0), (x0, y1, d), (x1, y1, d), (x1, y1, 0)], [(0, 1, 2, 3)], **r)
+        m.add([(x0, y0, 0), (x1, y0, 0), (x1, y0, d), (x0, y0, d)], [(0, 1, 2, 3)], **r)
+
+
+def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng=None, deep=0.24, sill=STONE):
+    """Fills an opening made by `wall`."""
+    w, h, x, y = x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2
+    k = {"surf": PAINT, "rough": 0.6}
+    z = deep * 0.62
+    if state != "gone":
+        for s in (-1, 1):
+            m.box((0.07, h, 0.06), (x + s * (w / 2 - 0.035), y, z), None, 0, colour=frame, **k)
+            m.box((w - 0.14, 0.07, 0.06), (x, y + s * (h / 2 - 0.035), z), None, 0, colour=frame, **k)
+        m.box((0.045, h - 0.14, 0.045), (x, y, z), None, 0, colour=frame, **k)
+        m.box((w - 0.14, 0.035, 0.04), (x, y + h * 0.14, z), None, 0, colour=frame, **k)
+    glass = "#10130f" if state in ("gone", "boarded") else "#1b2327"
+    m.add([(x0, y0, deep * 0.8), (x0, y1, deep * 0.8), (x1, y1, deep * 0.8), (x1, y0, deep * 0.8)], [(0, 1, 2, 3)], colour=glass, surf=PAINT, rough=0.9 if state in ("gone", "boarded") else 0.07, metal=0.0)
+    m.box((w + 0.22, 0.09, deep + 0.10), (x, y0 - 0.045, deep / 2 - 0.09), None, 0.012, colour="#b9ae99", surf=sill, rough=0.85)
+    m.box((w + 0.26, 0.15, 0.06), (x, y1 + 0.075, -0.012), None, 0.01, colour="#b9ae99" if sill == STONE else "#6d5c45", surf=sill, rough=0.85)
+    if state == "boarded" and rng is not None:
+        for i in range(3):
+            m.box((w + 0.25, 0.16, 0.03), (x, y0 + h * (0.2 + 0.3 * i), -0.03), rot(z=rng.uniform(-9, 9)), 0.004, colour=shades(rng, "#a5957a", 0.15), surf=PLANKS, rough=0.9)
+    if shutters is not None and rng is not None:
+        for s in (-1, 1):
+            if state == "gone" and rng.random() < 0.6:
+                continue
+            a = rng.uniform(2, 14) if rng.random() < 0.8 else rng.uniform(40, 110)
+            hinge = (x + s * (w / 2 + 0.02), y, -0.03)
+            with m.put(*hinge, r=rot(y=s * a) @ rot(z=rng.uniform(4, 11) if state == "gone" else 0)):
+                m.box((w / 2, h + 0.02, 0.03), (s * w / 4, 0, 0), None, 0.004, along=1, colour=shades(rng, shutters, 0.1), surf=PLANKS, rough=0.72)
+                for yy in (-h * 0.32, h * 0.32):
+                    m.box((w / 2 - 0.04, 0.08, 0.02), (s * w / 4, yy, -0.025), None, 0, colour=shades(rng, shutters, 0.1), surf=PLANKS, rough=0.72)
+
+
+def door(m, x0, x1, h, colour="#6a4a30", rng=None, deep=0.24, step=True, leaf=2):
+    """A plank door in an opening that starts at the ground."""
+    w, x = x1 - x0, (x0 + x1) / 2
+    n = max(3, round(w / 0.17))
+    for i in range(n):
+        m.box((w / n - 0.006, h - 0.02, 0.05), (x0 + (i + 0.5) * w / n, h / 2, deep * 0.6), None, 0.004, colour=shades(rng, colour, 0.08), surf=PLANKS, rough=0.72)
+    for yy in (h * 0.2, h * 0.8):
+        m.box((w - 0.08, 0.12, 0.03), (x, yy, deep * 0.6 - 0.035), None, 0.004, colour=colour, surf=PLANKS, rough=0.72)
+    m.lathe([(0.03, 0), (0.035, 0.03), (0, 0.045)], (x + w * 0.36, h * 0.48, deep * 0.6 - 0.03), rot(x=-90), 8, colour="#3a352c", surf=METAL, metal=0.7, rough=0.5)
+    m.box((w + 0.4, 0.2, 0.08), (x, h + 0.1, -0.015), None, 0.012, colour="#b9ae99", surf=STONE, rough=0.85)
+    if step:
+        m.box((w + 0.5, 0.18, 0.5), (x, 0.05, -0.24), None, 0.02, colour="#aaa08d", surf=STONE, rough=0.85)
+
+
+def roof(m, w, l, at, rise, over=0.5, ends=0.4, sag=0.09, surf=SLATE, colour="#a9aeb4", seed=0, holes=0, cell=0.9, boards="#7a6a53"):
+    """Two slopes with the ridge along z. `at` is the height of the walls."""
+    rng = np.random.default_rng(seed)
+    full = l + 2 * ends
+    nz, nt = max(5, round(full / cell)), max(4, round(math.hypot(w / 2 + over, rise) / cell))
+    zs, ts = np.linspace(-full / 2, full / 2, nz + 1), np.linspace(0, 1, nt + 1)
+    slope = rise / (w / 2)
+    reach = w / 2 + over
+
+    def dirt(v):
+        """Uneven slates, with moss in broad patches."""
+        k = 1 + 0.26 * (noise3(v * 0.8, seed) - 0.5) + 0.16 * (noise3(v * 2.9, seed + 5) - 0.5)
+        moss = smooth(0.5, 0.8, noise3(v * 0.42, seed + 9)) * 0.55
+        return k[:, None] * (1 - moss[:, None] * (1 - np.array([0.80, 0.90, 0.60])))
+
+    def spot(t, z, lift=0.0):
+        dip = sag * math.sin(math.pi * np.clip(z / l + 0.5, 0, 1)) * (1 - 0.55 * t) + 0.02 * math.sin(z * 2.3 + seed) * t
+        return t * reach, at + rise - t * reach * slope - dip + lift
+
+    long = math.hypot(reach, reach * slope)
+    for s in (-1, 1):
+        gone = set()
+        for _ in range(holes if rng.random() < 0.75 else 0):
+            ci, cj, r = rng.integers(1, nz - 1), rng.integers(0, nt - 1), rng.uniform(0.9, 1.9)
+            gone |= {(i, j) for i in range(nz) for j in range(nt) if math.hypot(i - ci, j - cj) < r}
+        v = [(s * spot(t, z)[0], spot(t, z)[1] + 0.05, z) for z in zs for t in ts]
+        uv = [(z + seed * 0.31, -t * long) for z in zs for t in ts]
+        c = nt + 1
+        f = [(i * c + j, i * c + j + 1, (i + 1) * c + j + 1, (i + 1) * c + j) for i in range(nz) for j in range(nt) if (i, j) not in gone]
+        m.add(v, [q if s < 0 else q[::-1] for q in f], uv=uv, colour=colour, surf=surf, rough=0.72, tint=dirt, smooth=40)
+        # Boards below, seen under the eaves and through the holes.
+        v2 = [(s * spot(t, z)[0], spot(t, z)[1] - 0.03, z) for z in zs for t in ts]
+        m.add(v2, [q[::-1] if s < 0 else q for q in f], uv=[(b, a) for a, b in uv], colour=boards, surf=PLANKS, rough=0.9, shade=0.8)
+        if gone:
+            for t in np.linspace(0.04, 0.96, nt * 2):
+                x, y = spot(t, 0)
+                m.box((0.05, 0.05, full), (s * x, y + 0.0, 0), rot(z=-s * math.degrees(math.atan(slope))), 0, colour="#5a4c3a", surf=PLANKS, rough=0.9)
+        for z in zs[1:-1] if gone else ():
+            x, y = spot(0.5, z)
+            m.box((long, 0.12, 0.07), (s * x, y - 0.1, z), rot(z=-s * math.degrees(math.atan(slope))), 0, colour="#5a4c3a", surf=PLANKS, rough=0.9)
+        # The edge you see from the front, and rafter ends.
+        for e in (-1, 1):
+            z = e * (full / 2 + 0.01)
+            x, y = spot(0.5, z)
+            m.box((long + 0.02, 0.17, 0.035), (s * x, y - 0.01, z), rot(z=-s * math.degrees(math.atan(slope))), 0, colour=boards, surf=PLANKS, rough=0.85)
+        x, y = spot(1, 0)
+        m.box((0.035, 0.12, full), (s * (x + 0.01), y + 0.0, 0), None, 0, colour=boards, surf=PLANKS, rough=0.85)
+        n = round(l / 0.75)
+        for i in range(n + 1):
+            z = -l / 2 + i * l / n
+            x, y = spot(0.93, z)
+            m.box((over * 1.1, 0.11, 0.07), (s * (x - over * 0.1), y - 0.10, z), rot(z=-s * math.degrees(math.atan(slope))), 0, colour=boards, surf=PLANKS, rough=0.9)
+    cap = [(0, spot(0, z)[1] + 0.075, z) for z in zs]
+    m.tube(cap, 0.095, 8, colour=np.asarray(hexc(colour) if isinstance(colour, str) else colour) * 0.9, surf=PAINT if surf == IRON else STONE, rough=0.8, scale=0.6)
+    return spot
+
+
+def chimney(m, x, z, base, top, size=0.62, seed=0, colour="#a99b86"):
+    rng = np.random.default_rng(seed)
+    m.box((size, top - base, size), (x, (top + base) / 2, z), None, 0.015, colour=shades(rng, colour), surf=STONE, rough=0.9, tint=lambda v: 1 - 0.45 * smooth(top - 0.9, top, v[:, 1]))
+    m.box((size + 0.16, 0.12, size + 0.16), (x, top, z), None, 0.015, colour="#8c8272", surf=STONE, rough=0.9)
+    m.box((size * 0.6, 0.2, size * 0.6), (x, top + 0.14, z), None, 0, colour="#5e4336", surf=PLASTER, rough=0.9)
+    return (x, top + 0.3, z)
+
+
+def stones(m, w, h, d, seed=0, colour="#a79c88"):
+    """A field wall along x, laid without mortar."""
+    rng = np.random.default_rng(seed)
+    rows = max(3, round(h / 0.2))
+    tall = h / rows
+    m.box((w - 0.3, h - 0.16, d * 0.62), (0, h / 2 - 0.1, 0), None, 0, colour="#4d473d", surf=PLASTER, rough=1)
+    for i in range(rows):
+        x = -w / 2 + rng.uniform(0, 0.15)
+        lean = 1 - 0.24 * i / rows
+        while x < w / 2 - 0.1:
+            s = rng.uniform(0.24, 0.6)
+            k = tall * rng.uniform(1.0, 1.3)
+            if not (i == rows - 1 and rng.random() < 0.25):
+                c = np.asarray(hexc(colour)) * rng.uniform(0.74, 1.14) * (1 + rng.uniform(-0.03, 0.03) * vec(1, 0, -1))
+                m.box((s * 1.06, k, d * lean * rng.uniform(0.92, 1.08)), (x + s / 2, (i + 0.5) * tall, rng.uniform(-0.03, 0.03)), rot(rng.uniform(-3, 3), rng.uniform(-6, 6), rng.uniform(-5, 5)), 0.035, colour=np.clip(c, 0, 1), surf=PLASTER, rough=0.95, tint=grime(0, 0.35, 0.3, 0.1, seed))
+            x += s
+
+
+def rubble(m, x, z, r, seed, count=40):
+    rng = np.random.default_rng(seed)
+    for _ in range(count):
+        a, d = rng.uniform(0, 2 * math.pi), r * rng.random() ** 0.7
+        s = rng.uniform(0.12, 0.45) * (1.25 - 0.6 * d / r)
+        y = max(0, (1 - d / r)) * r * 0.32 * rng.uniform(0.5, 1)
+        m.box((s * rng.uniform(0.8, 1.7), s, s * rng.uniform(0.7, 1.2)), (x + d * math.cos(a), y + s * 0.2, z + d * math.sin(a)), rot(*rng.uniform(-40, 40, 3)), s * 0.12, colour=shades(rng, ("#a99a82", "#b7ab96", "#8f7c66")[int(rng.integers(3))], 0.14), surf=PLASTER, rough=0.97)
+    for _ in range(count // 8):
+        a, d = rng.uniform(0, 2 * math.pi), r * 0.6 * rng.random()
+        m.box((0.13, 0.13, rng.uniform(1.4, 3.0)), (x + d * math.cos(a), r * 0.24, z + d * math.sin(a)), rot(rng.uniform(-28, 28), rng.uniform(0, 360), 0), 0, colour="#3a2f26", surf=PLANKS, rough=0.98)

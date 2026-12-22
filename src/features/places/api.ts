@@ -16,6 +16,17 @@ export interface Place {
   /** Fuel can be bought here. */
   readonly fuel?: boolean;
   /**
+   * Where things are loaded, in the pad's own axes: where the hand cart stands, with crates in rows on its right, how
+   * high they lie, and who does the carrying. `turn` is degrees clockwise from above.
+   */
+  readonly freight?: {
+    readonly x: number;
+    readonly z: number;
+    readonly turn: number;
+    readonly raise: number;
+    readonly hands: readonly string[];
+  };
+  /**
    * Walls and other fixed things, in the pad's own axes: -z is ahead, y is height above the pad.
    */
   readonly solids?: (r: Rapier) => readonly { readonly kind: SolidKind; readonly shape: ColliderDesc }[];

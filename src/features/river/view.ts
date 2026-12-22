@@ -63,7 +63,7 @@ void main() {
   float speed = vFlow.z * (1.0 - 0.6 * vFlow.y * vFlow.y);
 
   float rough = smoothstep(1.2, 3.4, speed);
-  vec2 wave = ripples(vP.xz, flow, speed) * mix(0.16, 0.62, rough) * mix(1.0, 0.45, smoothstep(40.0, 600.0, dist));
+  vec2 wave = ripples(vP.xz, flow, speed) * mix(0.16, 0.42, rough) * mix(1.0, 0.45, smoothstep(40.0, 600.0, dist));
   vec2 w = washAt(vP);
   float blast = length(w);
   wave += w * (0.35 + 0.65 * texture(uRipple, vP.xz / 1.3 - w * uTime * 0.6).r) + texture(uRipple, vP.xz / 0.8 + uTime * 0.4).rg * blast * 0.8;
@@ -116,13 +116,18 @@ void main() {
   L += body * (1.0 - clear) * (1.0 - F);
   float alpha = 1.0 - clear * (1.0 - F);
 
-  // White water over stones, along the edge and under the rotor.
-  float f1 = texture(uNoise, (vP.xz - flow * speed * uTime * 0.7) / 6.1).g, f2 = texture(uNoise, (vP.xz - flow * speed * uTime * 1.05) / 2.3).b;
-  float foam = smoothstep(0.62, 0.95, f1 * 0.55 + f2 * 0.5 + rough * 0.34 + (1.0 - smoothstep(0.0, 0.5, depth)) * 0.26 * smoothstep(0.5, 2.0, speed) - smoothstep(0.4, 1.6, depth) * (0.3 - rough * 0.2));
+  // White water runs in streaks with the current. Most of it is in the rapids, with some along stony edges and under
+  // the rotor.
+  vec2 run = vec2((vFlow.x - uTime * 2.7) / 17.0, vFlow.y * vFlow.w / 3.4);
+  float rapid = rough * smoothstep(0.48, 0.66, textureLod(uNoise, vec2(vFlow.x / 310.0, 0.37), 0.0).g);
+  float shore = (1.0 - smoothstep(0.0, 0.45, depth)) * smoothstep(0.6, 2.2, speed);
+  float f2 = texture(uNoise, run * vec2(3.1, 2.3) + 0.31).b;
+  float streak = texture(uNoise, run).g * 0.58 + f2 * 0.36 + texture(uNoise, vP.xz / 1.1 - flow * uTime * 0.8).g * 0.14;
+  float foam = smoothstep(0.0, 0.2, streak - mix(0.86, 0.50, sat(0.22 * rough + 0.62 * rapid + 0.42 * shore)));
   foam = max(foam, smoothstep(0.5, 1.1, blast * (0.6 + 0.8 * f2)) * 0.6);
   vec3 white = vec3(0.72) * (uSunLight * sun * (0.3 + 0.7 * sat(dot(n, uSun))) + ambientAt(vec3(0, 1, 0)));
-  L = mix(L, white, foam * 0.85);
-  alpha = max(alpha, foam * 0.85);
+  L = mix(L, white, foam * 0.8);
+  alpha = max(alpha, foam * 0.8);
 
   float edge = smoothstep(-0.02, 0.10, depth);
   vec4 air = airBetween(gl_FragCoord.xy / uScreen, dist);

@@ -1,0 +1,331 @@
+import {
+  BufferAttribute,
+  Matrix4,
+  Mesh,
+  Object3D,
+  Quaternion,
+  Sphere,
+  Vector3,
+  type BufferGeometry,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clamp, damp, dampAngle, hashString, noise1, smoothstep, wrapAngle } from '#kernel/index.ts';
+import type { Assets } from './assets.ts';
+import { solidsFor } from './solid.ts';
+import type { Stage } from './stage.ts';
+
+/** The pieces a person is made of, as assets/places/people.py names them. */
+const JOINTS = [
+  'hips',
+  'chest',
+  'head',
+  'arm-l',
+  'fore-l',
+  'arm-r',
+  'fore-r',
+  'leg-l',
+  'shin-l',
+  'leg-r',
+  'shin-r',
+] as const;
+type Joint = (typeof JOINTS)[number];
+
+const PARENT: Record<Joint, Joint | undefined> = {
+  hips: undefined,
+  chest: 'hips',
+  head: 'chest',
+  'arm-l': 'chest',
+  'fore-l': 'arm-l',
+  'arm-r': 'chest',
+  'fore-r': 'arm-r',
+  'leg-l': 'hips',
+  'shin-l': 'leg-l',
+  'leg-r': 'hips',
+  'shin-r': 'leg-r',
+};
+
+/** Lengths of a leg and an arm, metres. */
+const THIGH = 0.415;
+const SHIN = 0.5;
+const LEG = THIGH + SHIN;
+const UPPER = 0.272;
+const LOWER = 0.3;
+
+/** What somebody is doing. Each is how much of it, 0 to 1, and is eased into. */
+export interface Doing {
+  /** Hands on a bar in front, leaning into it. */
+  push: number;
+  /** Bent low with an arm before the face: the rotor is blowing. */
+  brace: number;
+  /** An arm up, waving. */
+  wave: number;
+  /** A hand on the headset. */
+  listen: number;
+  /** Hands on hips, and arms folded. */
+  hips: number;
+  folded: number;
+}
+
+const DOWN = new Vector3(0, -1, 0);
+const v1 = new Vector3();
+const v2 = new Vector3();
+const v3 = new Vector3();
+const v4 = new Vector3();
+const q1 = new Quaternion();
+const q2 = new Quaternion();
+const m1 = new Matrix4();
+const ONE = new Vector3(1, 1, 1);
+
+/** One person. Tell them where to be and what to do; they work out their own steps. */
+export class Figure {
+  readonly root = new Object3D();
+  readonly doing: Doing = { push: 0, brace: 0, wave: 0, listen: 0, hips: 0, folded: 0 };
+  /** What they look at, in the world. */
+  look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
+  readonly #size: number;
+  readonly #seed: number;
+  readonly #now: Doing = { push: 0, brace: 0, wave: 0, listen: 0, hips: 0, folded: 0 };
+  readonly #joints: Record<Joint, Object3D>;
+  readonly #body: Object3D;
+  readonly #bones: Matrix4[];
+  #step = 0;
+  #speed = 0;
+  #forward = 1;
+  #turn = 0;
+  #nod = 0;
+  #placed = false;
+  readonly #at = new Vector3();
+  #heading = 0;
+
+  constructor(name: string, size: number, bones: Matrix4[], pivots: Record<Joint, Vector3>) {
+    this.#size = size;
+    this.#seed = (hashString(name) % 1000) / 7;
+    this.#bones = bones;
+    this.root.scale.setScalar(size);
+    this.#joints = Object.fromEntries(
+      JOINTS.map((j) => {
+        const o = new Object3D();
+        o.position.copy(pivots[j]);
+        return [j, o];
+      }),
+    ) as Record<Joint, Object3D>;
+    this.#body = this.#joints.hips;
+    for (const j of JOINTS) {
+      const p = PARENT[j];
+      if (p) this.#joints[p].add(this.#joints[j]);
+    }
+  }
+
+  get heading(): number {
+    return this.#heading;
+  }
+
+  /** Puts them somewhere. How far that is from the last place decides how they walk. */
+  to(x: number, y: number, z: number, heading: number, dt: number): void {
+    const dx = x - this.#at.x;
+    const dz = z - this.#at.z;
+    const far = Math.hypot(dx, dz);
+    if (!this.#placed || far > 3) {
+      this.#placed = true;
+      this.#speed = 0;
+      this.#heading = heading;
+    } else if (dt > 0) {
+      this.#speed = damp(this.#speed, far / dt, 12, dt);
+      if (far > 1e-4) {
+        const along = (dx * Math.sin(heading) - dz * Math.cos(heading)) / far;
+        this.#forward = damp(this.#forward, along < -0.3 ? -1 : 1, 10, dt);
+      }
+      this.#heading = heading;
+      this.#step += (far / this.#stride()) * this.#forward;
+    }
+    this.#at.set(x, y, z);
+    this.root.position.set(x, y, z);
+    this.root.rotation.y = -heading;
+  }
+
+  /** Metres covered by a left and a right step together. */
+  #stride(): number {
+    return clamp(0.75 + 0.52 * this.#speed, 0.8, 2.5) * this.#size;
+  }
+
+  frame(dt: number, time: number): void {
+    const now = this.#now;
+    for (const k of Object.keys(now) as (keyof Doing)[]) now[k] = damp(now[k], this.doing[k], 5, dt);
+    const j = this.#joints;
+    const t = time + this.#seed;
+    const walk = smoothstep(0.08, 0.7, this.#speed);
+    const run = smoothstep(1.9, 3.4, this.#speed);
+    const still = 1 - walk;
+
+    // Legs: each swings like a pendulum and bends at the knee on its way forward.
+    const swing = Math.asin(clamp(this.#stride() / this.#size / (4 * LEG), 0, 0.75)) * walk;
+    const bend = Math.max(0.6 * now.brace, 0.1 * now.push);
+    const phase = this.#step * Math.PI * 2;
+    let reach = 0;
+    for (const [side, a] of [
+      ['l', phase],
+      ['r', phase + Math.PI],
+    ] as const) {
+      const lifted = Math.max(0, Math.cos(a - 0.4)) ** 1.4;
+      const thigh = Math.sin(a) * swing + 0.04 * walk + bend * 0.9 + lifted * 0.16 * walk;
+      const knee = -(lifted * (0.85 + 0.75 * run) * walk + 0.1 * walk + 0.02 + bend * 1.65);
+      j[`leg-${side}`].rotation.set(thigh, 0, 0);
+      j[`shin-${side}`].rotation.set(knee, 0, 0);
+      reach = Math.max(reach, THIGH * Math.cos(thigh) + SHIN * Math.cos(thigh + knee));
+    }
+
+    // Standing people are never quite still: they breathe and move their weight from foot to foot.
+    const shift = (noise1(t * 0.21, 3) * 2 - 1) * still * (1 - now.brace);
+    const breath = Math.sin(t * 1.7) * 0.5;
+    const twist = Math.sin(phase) * 0.1 * walk;
+    j.hips.position.set(shift * 0.035, 0.95 - (LEG - reach) - 0.006 * Math.abs(shift), 0);
+    j.hips.rotation.set(0, twist * 0.5, shift * 0.035);
+    for (const side of ['l', 'r'] as const) j[`leg-${side}`].rotation.z = -shift * 0.07;
+
+    const lean = 0.03 * walk + 0.1 * run + 0.62 * now.brace + 0.24 * now.push + 0.012 * breath * still;
+    this.#aim(dt);
+    j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -shift * 0.05);
+    j.head.rotation.set(lean * 0.72 + this.#nod - 0.3 * now.brace, this.#turn * 0.7, 0.03 * shift, 'YXZ');
+
+    // Arms swing against the legs unless they have something to do.
+    for (const [side, s, a] of [
+      ['l', -1, phase],
+      ['r', 1, phase + Math.PI],
+    ] as const) {
+      const arm = j[`arm-${side}`];
+      const fore = j[`fore-${side}`];
+      arm.rotation.set(
+        -Math.sin(a) * (0.28 + 0.42 * run) * walk + lean * 0.8 + 0.02 * breath,
+        0,
+        s * (0.075 + 0.02 * breath),
+      );
+      fore.rotation.set(0.16 + 0.2 * walk + 1.05 * run + Math.max(0, -Math.sin(a)) * 0.25 * walk, 0, 0);
+    }
+    const sway = Math.sin(t * 6.3) * 0.15;
+    const bar = 1.05 / this.#size;
+    this.#hand('l', now.push, -0.14, bar, -0.4, 0.35);
+    this.#hand('r', now.push, 0.14, bar, -0.4, 0.35);
+    this.#hand('l', now.hips, -0.17, 1.0, -0.03, 1);
+    this.#hand('r', now.hips, 0.17, 1.0, -0.03, 1);
+    this.#hand('l', now.folded, 0.09, 1.2, -0.19, 0.2);
+    this.#hand('r', now.folded, -0.09, 1.24, -0.22, 0.2);
+    this.#hand('l', now.listen, -0.115, 1.625, -0.035, 0.9, true);
+    this.#hand('r', now.brace, 0.03, 1.56 - 0.36 * now.brace, -0.52 * now.brace - 0.02, 0.5, true);
+    this.#hand('l', now.brace * 0.8, -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
+    this.#hand('r', now.wave, 0.42 + sway, 1.88, -0.06, 0.7, true);
+
+    this.#body.updateMatrixWorld(true);
+    JOINTS.forEach((k, i) => this.#bones[i]!.copy(j[k].matrixWorld));
+  }
+
+  /** Turns the head, and a little of the back, towards what they look at. */
+  #aim(dt: number): void {
+    let turn = 0;
+    let nod = 0;
+    if (this.look) {
+      const dx = this.look.x - this.#at.x;
+      const dz = this.look.z - this.#at.z;
+      const dy = this.look.y - this.#at.y - 1.62 * this.#size;
+      turn = clamp(-wrapAngle(Math.atan2(dx, -dz) - this.#heading), -1.25, 1.25);
+      nod = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.8);
+    }
+    this.#turn = dampAngle(this.#turn, turn, 3.5, dt);
+    this.#nod = damp(this.#nod, nod, 3.5, dt);
+  }
+
+  /**
+   * Reaches a hand to a place in the person's own axes. `out` says how far the elbow sticks out sideways rather than
+   * back, `up` that the hand is above the shoulder.
+   */
+  #hand(side: 'l' | 'r', much: number, x: number, y: number, z: number, out: number, up = false): void {
+    if (much < 0.01) return;
+    const s = side === 'l' ? -1 : 1;
+    const j = this.#joints;
+    j.hips.updateMatrix();
+    j.chest.updateMatrix();
+    m1.multiplyMatrices(j.hips.matrix, j.chest.matrix).invert();
+    const to = v1.set(x, y, z).applyMatrix4(m1).sub(j[`arm-${side}`].position);
+    const far = clamp(to.length(), 0.08, UPPER + LOWER - 0.004);
+    const along = v2.copy(to).normalize();
+    const cos = clamp((UPPER * UPPER + far * far - LOWER * LOWER) / (2 * UPPER * far), -1, 1);
+    // Which way the elbow points.
+    const elbow = v3.set(s * out, up ? -0.5 : -0.55, up ? 0.1 : 0.8 * (1 - Math.abs(out) * 0.6));
+    elbow.addScaledVector(along, -elbow.dot(along)).normalize();
+    const first = v4
+      .copy(along)
+      .multiplyScalar(cos)
+      .addScaledVector(elbow, Math.sqrt(1 - cos * cos))
+      .normalize();
+    const second = v1.copy(along).multiplyScalar(far).addScaledVector(first, -UPPER).normalize();
+    const hinge = v2.crossVectors(first, second);
+    if (hinge.lengthSq() < 1e-6) hinge.set(1, 0, 0);
+    hinge.normalize();
+    const top = first.clone().negate();
+    m1.makeBasis(hinge, top, v3.crossVectors(hinge, top));
+    q1.setFromRotationMatrix(m1);
+    const bent = Math.acos(clamp(-second.dot(top), -1, 1));
+    q2.setFromAxisAngle(v3.set(1, 0, 0), bent);
+    const w = smoothstep(0, 1, much);
+    j[`arm-${side}`].quaternion.slerp(q1, w);
+    j[`fore-${side}`].quaternion.slerp(q2, w);
+  }
+}
+
+/** Everybody there is a model of. */
+export interface People {
+  /** Makes somebody and puts them in the picture. `size` 1 is 1.76 m tall. */
+  person(name: string, size?: number): Figure;
+}
+
+const made = new WeakMap<Stage, Promise<People>>();
+
+export const peopleFor = (stage: Stage, assets: Assets): Promise<People> => {
+  let p = made.get(stage);
+  if (!p) {
+    p = Promise.all([solidsFor(stage, assets), assets.model('places/people.glb')]).then(([solids, file]) => {
+      const shapes = new Map<string, { shape: BufferGeometry; pivots: Record<Joint, Vector3> }>();
+      const find = (name: string): { shape: BufferGeometry; pivots: Record<Joint, Vector3> } => {
+        let s = shapes.get(name);
+        if (!s) {
+          const pivots = {} as Record<Joint, Vector3>;
+          const parts = JOINTS.map((joint, i) => {
+            // The loader drops dots from names.
+            const o =
+              file.scene.getObjectByName(`${name}${joint}`) ?? file.scene.getObjectByName(`${name}.${joint}`);
+            if (!(o instanceof Mesh))
+              throw new Error(`There is no "${name}" with a "${joint}" in people.glb.`);
+            pivots[joint] = o.position.clone();
+            const g = (o.geometry as BufferGeometry).clone();
+            g.setAttribute(
+              'aBone',
+              new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1),
+            );
+            return g;
+          });
+          const shape = mergeGeometries(parts);
+          for (const g of parts) g.dispose();
+          shape.boundingSphere = new Sphere(new Vector3(0, 0.95, 0), 1.35);
+          shapes.set(name, (s = { shape, pivots }));
+        }
+        return s;
+      };
+      return {
+        person(name, size = 1) {
+          const { shape, pivots } = find(name);
+          const bones = JOINTS.map(() =>
+            new Matrix4().compose(v1.set(0, 0, 0), q1.setFromUnitVectors(DOWN, DOWN), ONE),
+          );
+          const o = { bones: JOINTS.length, uniforms: { uBones: { value: bones } } };
+          const f = new Figure(name, size, bones, pivots);
+          const mesh = new Mesh(shape, solids.material(o));
+          f.root.add(mesh);
+          stage.cast(new Mesh(shape, solids.shadow(o)), mesh, { near: true, mid: true });
+          stage.scene.add(f.root);
+          return f;
+        },
+      };
+    });
+    made.set(stage, p);
+  }
+  return p;
+};

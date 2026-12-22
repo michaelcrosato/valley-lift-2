@@ -5,9 +5,11 @@
  *   npm run browser:shots -- camp gorge            only these
  *   npm run browser:shots -- "--at=x,y,z,tx,ty,tz" somewhere else; several with ; between them
  *   options: --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud  --wait seconds of play
+ *            --job seconds      let the autopilot take the job and fly it this long first
  */
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
+import type { Autopilot } from '#app/debug/autopilot.ts';
 import type { Game } from '#app/game.ts';
 import { folder, open } from './lib.ts';
 
@@ -36,6 +38,7 @@ const { values: o, positionals } = parseArgs({
     name: { type: 'string', default: 'shot' },
     hud: { type: 'boolean', default: false },
     wait: { type: 'string', default: '0' },
+    job: { type: 'string', default: '0' },
     built: { type: 'boolean', default: false },
   },
 });
@@ -50,12 +53,29 @@ const [width = 1280, height = 720] = o.size.split('x').map(Number);
 const from = performance.now();
 const say = (m: string): void => console.log(`${((performance.now() - from) / 1000).toFixed(1)} s  ${m}`);
 const out = await folder(o.out);
-const g = await open({ width, height, built: o.built, query: { quality: o.quality, held: '', play: '' } });
+const g = await open({
+  width,
+  height,
+  built: o.built,
+  query: { quality: o.quality, held: '', play: '', debug: '' },
+});
 await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
   timeout: 100_000,
 });
 const driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
 say(`ready, drawn by ${driver}`);
+await g.page.evaluate(async (seconds) => {
+  const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
+  if (seconds <= 0) return;
+  const pilot = await autopilot();
+  // Play it without drawing. People, doors and rotors move with the picture, so they need their frames.
+  lift.stage.draw = () => undefined;
+  while (lift.sim.world.time < seconds) {
+    pilot.work();
+    lift.frame(50);
+  }
+  delete (lift.stage as Partial<Game['stage']>).draw;
+}, Number(o.job));
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 
 for (const [i, [name, view]] of wanted.entries()) {
@@ -77,17 +97,21 @@ for (const [i, [name, view]] of wanted.entries()) {
       for (let k = 0; first && k < 400 && stage.sky.cloudStep(stage.renderer, 2) < 1; k++)
         await new Promise((next) => setTimeout(next));
       lift.frame(50);
-      const start = performance.now();
+      stage.post.cut();
       lift.frame(17);
-      stage.renderer.getContext().finish();
       const { calls, triangles } = stage.renderer.info.render;
-      return { ms: performance.now() - start, calls, triangles };
+      return { calls, triangles, eye: stage.post.reading(stage.renderer) };
     },
     { view, fov: Number(o.fov), wait: Number(o.wait), first: i === 0 },
   );
   await writeFile(`${out}/${name}.jpg`, await g.page.screenshot({ type: 'jpeg', quality: 90 }));
-  say(`${name}: ${r.ms.toFixed(0)} ms, ${r.calls} draws, ${(r.triangles / 1000).toFixed(0)}k triangles`);
+  say(
+    `${name}: ${r.calls} draws, ${(r.triangles / 1000).toFixed(0)}k triangles, ` +
+      `brightness ${r.eye.seen.toFixed(3)}, exposure x${r.eye.pupil.toFixed(2)}`,
+  );
 }
-for (const e of g.errors.slice(0, 8)) console.log(`page: ${e.slice(0, 1500)}`);
+// The driver grumbles when a screenshot is read back. That is not a fault of the game.
+const errors = g.errors.filter((e) => !e.includes('GL Driver Message'));
+for (const e of errors.slice(0, 8)) console.log(`page: ${e.slice(0, 1500)}`);
 await g.close();
-process.exitCode = g.errors.length > 0 ? 1 : 0;
+process.exitCode = errors.length > 0 ? 1 : 0;

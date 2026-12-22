@@ -1,0 +1,25 @@
+{
+  "about": "Harrow Bridge. Its axes: z runs along the road, x across it, the middle of the gap is 0, y is height above the sea. Read by bridge.ts for collisions and by assets/places/bridge.py for the model.",
+  "deck": 101,
+  "width": 7.4,
+  "pitch": 28,
+  "pier": 4.4,
+  "radius": 11.8,
+  "crown": 1.8,
+  "piers": [
+    { "z": -56, "base": 66 },
+    { "z": -28, "base": 62 },
+    { "z": 0, "base": 55, "top": 71.5 },
+    { "z": 28, "base": 62 },
+    { "z": 56, "base": 65 }
+  ],
+  "arches": [-70, -42, 42, 70],
+  "stubs": [
+    { "z": -25.8, "way": 1, "long": 4.8 },
+    { "z": 25.8, "way": -1, "long": 3.4 }
+  ],
+  "ends": [
+    { "from": -102, "to": -81.8, "base": 82 },
+    { "from": 76, "to": 92, "base": 84 }
+  ]
+}

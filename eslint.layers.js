@@ -3,7 +3,7 @@
  *
  *   kernel        the feature system, world state, events, saves, maths. Imports nothing of ours.
  *   world         pure data and queries about the valley, for both the simulation and the picture.
- *   feature sim   api.ts, sim.ts, sim/: what happens. Runs in Node with no graphics.
+ *   feature sim   api.ts, sim.ts, sim/ and any other .ts of its own: what happens. Runs in Node with no graphics.
  *   hosts         view, ui, input, audio, text: what you see, press, hear and read.
  *   feature face  view.ts, view/, controls.ts, ui.tsx, ui/, audio.ts, text.ts: what one feature adds to the hosts.
  *   app           puts it all together.
@@ -46,7 +46,8 @@ export const layers = [
   ),
   layer(['src/world/**/*.ts'], [GRAPHICS, HOSTS, FEATURES]),
   layer(
-    ['src/features/*/api.ts', 'src/features/*/sim.ts', 'src/features/*/sim/**/*.ts'],
+    // The faces below come later and replace this for their own files.
+    ['src/features/*/*.ts', 'src/features/*/sim/**/*.ts'],
     [GRAPHICS, HOSTS, INSIDES, FACE, OUT],
   ),
   layer(['src/{view,ui,input,audio,text}/**/*.{ts,tsx}'], [FEATURES, APP]),
@@ -64,7 +65,6 @@ export const layers = [
 export const SIM_FILES = [
   'src/kernel/**/*.ts',
   'src/world/**/*.ts',
-  'src/features/*/api.ts',
-  'src/features/*/sim.ts',
+  'src/features/*/!(view|controls|audio|text).ts',
   'src/features/*/sim/**/*.ts',
 ];

@@ -8,6 +8,7 @@ corner can see, then packs it for the game's "solid" material (src/view/solid.ts
   _surf   which surface texture, roughness, metal, and a flag (see FLAG)
 """
 
+import contextlib
 import json
 import math
 import struct
@@ -54,6 +55,22 @@ class Model:
         self.nodes = {}
         self.order = []
         self.at = "body"
+        self.frame = (np.eye(3), np.zeros(3))
+        # Set it when the file holds several things that are never seen together in one place, so they do not shade
+        # each other.
+        self.apart = False
+
+    def families(self):
+        """The nodes that shade each other: all of them, or each top node with everything under it."""
+        if not self.apart:
+            return [list(self.nodes.values())]
+        groups = {}
+        for name, node in self.nodes.items():
+            top = name
+            while self.nodes[top]["parent"]:
+                top = self.nodes[top]["parent"]
+            groups.setdefault(top, []).append(node)
+        return list(groups.values())
 
     def node(self, name, pivot=(0, 0, 0), parent=None):
         """Following parts go into this node. It turns about its pivot."""
@@ -63,14 +80,32 @@ class Model:
         self.at = name
         return self
 
-    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0):
-        """Adds faces (triangles, quads or longer). uv is per vertex in metres; without it, faces are laid flat."""
+    @contextlib.contextmanager
+    def put(self, x=0.0, y=0.0, z=0.0, turn=0.0, r=None):
+        """Everything added inside is moved here, and turned `turn` degrees clockwise seen from above. Can be nested."""
+        was = self.frame
+        m = rot(y=-turn) if r is None else r
+        self.frame = (was[0] @ m, was[0] @ vec(x, y, z) + was[1])
+        yield self
+        self.frame = was
+
+    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, tint=None, along=None):
+        """Adds faces (triangles, quads or longer). uv is per vertex in metres; without it, faces are laid flat, with
+        boards and ribs running `along` 0, 1 or 2 for x, y or z. `tint` is a function from places to a factor on the
+        colour, for dirt and fading."""
         if self.at not in self.nodes:
             self.node(self.at)
         c = np.asarray(colour if not isinstance(colour, str) else hexc(colour), dtype=np.float64)
-        v = np.asarray(v, dtype=np.float64)
+        flat = np.asarray(v, dtype=np.float64)
+        turned, moved = self.frame
+        v = flat @ turned.T + moved
+        if n is not None:
+            n = np.asarray(n, dtype=np.float64) @ turned.T
         if c.ndim == 1:
             c = np.tile(c, (len(v), 1))
+        if tint is not None:
+            k = np.asarray(tint(v))
+            c = np.clip(c * (k[:, None] if k.ndim == 1 else k), 0, 1)
         self.nodes[self.at]["chunks"].append(
             {
                 "v": v,
@@ -85,6 +120,8 @@ class Model:
                 "smooth": smooth,
                 "scale": scale,
                 "shade": shade,
+                "local": flat,
+                "along": along,
             }
         )
         return self
@@ -94,6 +131,12 @@ class Model:
     def box(self, size, at=(0, 0, 0), r=None, bevel=0.01, taper=1.0, **k):
         """A box with chamfered edges, so it catches the light. `taper` scales the top."""
         hx, hy, hz = (s / 2 for s in size)
+        if bevel <= 0:
+            v = np.array([[x * hx, y * hy, z * hz] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
+            v[v[:, 1] > 0] *= [taper, 1, taper]
+            f = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+            k.setdefault("smooth", 1)
+            return self._boxed(v, f, np.eye(3) if r is None else r, at, k)
         b = min(bevel, hx * 0.9, hy * 0.9, hz * 0.9)
         v, ids = [], {}
         for sx in (-1, 1):
@@ -145,9 +188,14 @@ class Model:
         return self._boxed(v, f, m, at, k)
 
     def _boxed(self, v, f, m, at, k):
-        """Texture positions come from the shape before it is turned, so planks run along a leaning board."""
+        """Texture positions come from the shape before it is turned, so planks run along a leaning board. Each piece
+        shows a different part of the picture."""
+        size = v.max(0) - v.min(0)
+        k.setdefault("along", int(np.argmax(size)) if k.get("surf") in (PLANKS, IRON) else None)
         self.add(v @ m.T + vec(*at), f, **k)
-        self.nodes[self.at]["chunks"][-1]["local"] = v
+        chunks = self.nodes[self.at]["chunks"]
+        i = len(chunks)
+        chunks[-1]["local"] = v + vec(i * 0.377 % 7, i * 0.713 % 7, i * 0.591 % 7)
         return self
 
     def tube(self, path, radius, sides=10, caps=True, squash=1.0, **k):
@@ -281,12 +329,18 @@ class Model:
 
     def bake(self, rays=40, reach=1.6, extra=(), ground=None):
         """How open each corner is to the sky, by looking out from it. `extra` are models that also get in the way."""
+        for family in self.families():
+            self._bake(family, rays, reach, extra, ground)
+        return self
+
+    @staticmethod
+    def _bake(family, rays, reach, extra, ground):
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
 
         vs, fs, base = [], [], 0
-        for model in (self, *extra):
-            for node in model.nodes.values():
+        for nodes in (family, *(m.nodes.values() for m in extra)):
+            for node in nodes:
                 for ch in node["chunks"]:
                     if ch["flag"] == FLAG["glass"]:
                         continue
@@ -303,7 +357,7 @@ class Model:
         rad = np.sqrt((i + 0.5) / rays)
         ang = 2 * np.pi * i / g
         local = np.stack([rad * np.cos(ang), rad * np.sin(ang), np.sqrt(1 - rad**2)], 1)
-        for node in self.nodes.values():
+        for node in family:
             for ch in node["out"]:
                 n = ch["n"]
                 t = unit(np.cross(n, np.where(np.abs(n[:, 1:2]) < 0.9, [[0, 1, 0]], [[1, 0, 0]])))
@@ -323,17 +377,20 @@ class Model:
                             total += 1
                         else:
                             total += 0.75 * min(1.0, hit[3] / reach) ** 1.4
-                    open_[k] = seen[key] = total / rays
+                    # Light bounces, so no corner is ever quite black.
+                    open_[k] = seen[key] = 0.07 + 0.93 * total / rays
                 ch["ao"] = open_ * ch["shade"]
-        return self
 
-    def _face_out(self):
+    @staticmethod
+    def _face_out(family):
         """Turns round every sheet that has more open sky behind it than in front, so nobody has to think about it."""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
 
         vs, fs, base = [], [], 0
-        chunks = [ch for node in self.nodes.values() for ch in node["chunks"]]
+        chunks = [ch for node in family for ch in node["chunks"]]
+        if not chunks:
+            return
         for ch in chunks:
             vs.append(ch["v"])
             fs += [tuple(i + base for i in q) for q in ch["f"]]
@@ -366,7 +423,8 @@ class Model:
 
     def smooth(self):
         """Splits corners at sharp edges and works out the rest of the normals."""
-        self._face_out()
+        for family in self.families():
+            self._face_out(family)
         for node in self.nodes.values():
             node["out"] = [self._smooth(ch) for ch in node["chunks"]]
         return self
@@ -417,7 +475,8 @@ class Model:
                 n = unit(n)
                 if flat_uv:
                     p = local[i]
-                    t = (p[2], p[1]) if a == 0 else (p[0], p[2]) if a == 1 else (p[0], p[1])
+                    u, w = ((2, 1), (0, 2), (0, 1))[a]
+                    t = (p[w], p[u]) if ch.get("along") == u else (p[u], p[w])
                 else:
                     t = ch["uv"][i]
                 key = (i, *np.round(n, 3), *np.round(t, 4))

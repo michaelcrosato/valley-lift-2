@@ -26,19 +26,12 @@ export default defineSim({
     const physics = world.use(Physics);
     physics.addSolid(
       'building',
-      PIECES.map(({ x, y, z, size: [w, h, d], lean = 0 }) => {
-        const spot = inBridge(x, z);
+      PIECES.map(({ y, z, size: [w, h, d] }) => {
+        const spot = inBridge(0, z);
         const a = -BRIDGE.heading / 2;
-        const l = lean / 2;
-        // Turn to lie along the road, then lean along it.
         return physics.rapier.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
           .setTranslation(spot.x, y, spot.z)
-          .setRotation({
-            x: Math.cos(a) * Math.sin(l),
-            y: Math.sin(a) * Math.cos(l),
-            z: -Math.sin(a) * Math.sin(l),
-            w: Math.cos(a) * Math.cos(l),
-          });
+          .setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) });
       }),
     );
   },
