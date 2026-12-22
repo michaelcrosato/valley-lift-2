@@ -48,8 +48,8 @@ export default defineView({
     );
     const pot = plume(
       'smoke-pot',
-      16,
-      { warm: 1.7, size: 7.5, life: 11, thick: 0.5, colour: [0.86, 0.19, 0.035] },
+      15,
+      { warm: 1.7, size: 7.5, life: 10, thick: 0.2, colour: [0.9, 0.24, 0.05] },
       2600,
     );
 

@@ -18,11 +18,18 @@ import type { Uniforms } from './pass.ts';
 
 /** Half the width in metres of what each shadow map covers: the helicopter, the landing site, the neighbourhood. */
 const REACH = [17, 95, 520] as const;
+/**
+ * The first map is drawn for every picture. The others take turns, one a picture at most: what is in them stands still
+ * or nearly so, and a map a few pictures old is still right for the place it was drawn from.
+ */
+const TURN = [0, 1, 2] as const;
+const EVERY = [1, 2, 4] as const;
 
 /**
  * Shadows of things, in three maps of growing size and coarseness, all in one picture. Things that cast them are in
- * their own scene, `casters`, because what casts a shadow is often simpler than what is seen. The shade of the hills is
- * separate, see Land.shade.
+ * their own scene, `casters`, because what casts a shadow is often simpler than what is seen. The helicopter is only in
+ * the first, which always follows it. Trees are only in the other two: the sun is low, so even a narrow map would have
+ * a long strip of forest in it. The shade of the hills is separate, see Land.shade.
  */
 export class Shadows {
   readonly casters = new Scene();
@@ -33,6 +40,9 @@ export class Shadows {
   readonly #bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   readonly #clear = new Color(1, 1, 1);
   readonly #center = new Vector3();
+  /** Where each map was last drawn from. */
+  readonly #drawn = REACH.map(() => new Vector3(Infinity, Infinity, Infinity));
+  #turn = 0;
   readonly #right = new Vector3();
   readonly #up = new Vector3();
 
@@ -52,22 +62,25 @@ export class Shadows {
     uniforms.uShadow = { value: depth };
     uniforms.uShadowMatrix = { value: REACH.map(() => new Matrix4()) };
     uniforms.uShadowInfo = { value: new Vector4(...REACH.map((r) => (r * 2) / size), size) };
-    uniforms.uShadowSpan = { value: new Vector4() };
   }
 
   /** Points the maps at `focus`, a little ahead of the camera for the wide ones. */
   draw(renderer: WebGLRenderer, focus: Vector3, eye: Vector3, forward: Vector3, sun: Vector3): void {
     const s = this.#size;
-    (this.#uniforms.uShadowSpan!.value as Vector4).set(focus.x, focus.y, focus.z, 0);
     const matrices = this.#uniforms.uShadowMatrix!.value as Matrix4[];
     this.#right.set(sun.z, 0, -sun.x).normalize();
     this.#up.crossVectors(sun, this.#right);
     this.casters.updateMatrixWorld();
+    this.#turn++;
     REACH.forEach((reach, k) => {
       const cam = this.#cameras[k]!;
       const c = this.#center;
       if (k === 0) c.copy(focus);
       else c.copy(eye).addScaledVector(forward, reach * 0.72);
+      const drawn = this.#drawn[k]!;
+      const due = this.#turn % EVERY[k]! === TURN[k]! % EVERY[k]!;
+      if (!due && drawn.distanceTo(c) < reach * 0.06) return;
+      drawn.copy(c);
       // Move in whole texels, or edges crawl as the camera moves.
       const texel = (reach * 2) / s;
       const x = Math.round(c.dot(this.#right) / texel) * texel;

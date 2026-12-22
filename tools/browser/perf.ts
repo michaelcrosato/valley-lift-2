@@ -50,7 +50,11 @@ for (const quality of o.quality.split(',')) {
         const gl = renderer.getContext();
         const pixel = new Uint8Array(4);
         // Reading one pixel back waits until everything asked for so far has been drawn.
-        const settle = (): void => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        // The picture on the screen, because not every other one can be read.
+        const settle = (): void => {
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        };
         const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0] = view;
         lift.pose = (camera) => {
           camera.position.set(x, y, z);

@@ -218,7 +218,7 @@ export default defineView({
     };
 
     const make = (): Shown => {
-      const model = solids.build(file, { skin: { colour, shape } });
+      const model = solids.build(file, { skin: { colour, shape }, reach: { near: true } });
       const rotorBlade = { value: new Vector4(0, 1, 4, 1) };
       const tailBlade = { value: new Vector4(0, 1, 2, 1) };
       const cone = { value: 0 };

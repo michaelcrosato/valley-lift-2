@@ -212,7 +212,7 @@ export default defineView({
       );
       mesh.renderOrder = 70;
       scene.add(mesh);
-      const shade = stage.cast(new Mesh(g, shadeMaterial), mesh);
+      const shade = stage.cast(new Mesh(g, shadeMaterial), mesh, { mid: true, far: true });
       blocks.push({ mesh, shade, count, thin });
     };
 

@@ -152,7 +152,6 @@ uniform sampler2D uShade;
 uniform sampler2DShadow uShadow;
 uniform mat4 uShadowMatrix[3];
 uniform vec4 uShadowInfo;
-uniform vec4 uShadowSpan;
 
 struct Surface {
   vec3 albedo;
@@ -173,9 +172,10 @@ float tapShadow(vec3 c, int k, vec2 off) {
   vec2 uv = (c.xy + off) * vec2(0.5, 0.5) + vec2(float(k & 1), float(k >> 1)) * 0.5;
   return texture(uShadow, vec3(uv, c.z));
 }
-// Shadows of things near the camera.
+// Shadows of things near the camera. The first map holds the helicopter and what stands around it. The other two hold
+// trees and buildings, so the first one is never enough by itself.
 float nearShadow(vec3 p, vec3 n) {
-  float d = distance(p, uShadowSpan.xyz);
+  float light = 1.0;
   for (int k = 0; k < 3; k++) {
     float texel = uShadowInfo[k];
     vec3 q = p + n * texel * 1.6 + uSun * texel * 1.2;
@@ -185,11 +185,11 @@ float nearShadow(vec3 p, vec3 n) {
     if (m < 0.492 && c.z < 1.0) {
       float s = 1.0 / uShadowInfo.w;
       float v = tapShadow(c, k, vec2(-0.4, -1.1) * s) + tapShadow(c, k, vec2(1.1, -0.4) * s) + tapShadow(c, k, vec2(0.4, 1.1) * s) + tapShadow(c, k, vec2(-1.1, 0.4) * s) + tapShadow(c, k, vec2(0.0)) * 2.0;
-      v /= 6.0;
-      return k == 2 ? mix(v, 1.0, smoothstep(0.40, 0.49, m)) : v;
+      light *= mix(v / 6.0, 1.0, k == 2 ? smoothstep(0.40, 0.49, m) : 0.0);
+      if (k > 0) return light;
     }
   }
-  return 1.0;
+  return light;
 }
 // Shadows of the mountains, from a map that says how high the shade reaches at each spot.
 float hillShadow(vec3 p) {
