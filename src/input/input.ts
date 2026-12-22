@@ -19,12 +19,13 @@ const DEAD = 0.12;
 /** Seconds between repeats when a direction is held in a menu. */
 const REPEAT = [0.42, 0.13] as const;
 
-const family = (id: string): PadFamily =>
-  /054c|playstation|dualsense|dualshock|wireless controller/i.test(id)
-    ? 'playstation'
-    : /057e|nintendo|joy-?con|pro controller/i.test(id)
-      ? 'nintendo'
-      : 'xbox';
+/** By maker number first. Sony's pads call themselves just "Wireless Controller", and Microsoft's "Xbox Wireless ...". */
+export const family = (id: string): PadFamily => {
+  if (/045e|xbox/i.test(id)) return 'xbox';
+  if (/054c|playstation|dualsense|dualshock|^wireless controller/i.test(id)) return 'playstation';
+  if (/057e|nintendo|joy-?con|pro controller/i.test(id)) return 'nintendo';
+  return 'xbox';
+};
 
 /**
  * Reads every device and boils them down to six axes and a set of buttons. Whatever is pushed furthest wins, so you can
@@ -51,6 +52,8 @@ export class Input {
   readonly #fresh = new Set<Action>();
   readonly #keys = new Set<string>();
   readonly #tapped = new Set<string>();
+  /** Buttons on the screen, pressed between two frames. */
+  readonly #taps = new Set<Action>();
   readonly #soft: Record<'pitch' | 'roll' | 'yaw' | 'climb', number> = {
     pitch: 0,
     roll: 0,
@@ -104,10 +107,10 @@ export class Input {
     this.#watch.add(fn);
   }
 
-  /** The screen's own touch buttons call this. */
-  tap(a: Action): void {
-    this.#fresh.add(a);
-    this.#use('touch');
+  /** Buttons on the screen call this. A mouse can press those too, and that does not make it a phone. */
+  tap(a: Action, touch = true): void {
+    this.#taps.add(a);
+    if (touch) this.#use('touch');
   }
 
   touched(): void {
@@ -170,6 +173,8 @@ export class Input {
       }
     }
     this.#tapped.clear();
+    for (const a of this.#taps) this.#fresh.add(a);
+    this.#taps.clear();
     if (
       pad &&
       (pad.buttons.some((b) => b.pressed || b.value > 0.2) ||

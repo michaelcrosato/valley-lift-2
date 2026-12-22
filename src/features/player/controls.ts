@@ -2,8 +2,7 @@ import { playerCraft } from '#features/flight/api.ts';
 import { defineControls } from '#input/feature.ts';
 import './api.ts';
 
-/** Seconds to look at the wreck before the way home is offered. */
-const WAIT = 2.5;
+import { WAIT } from './crash.ts';
 
 export default defineControls({
   id: 'player',

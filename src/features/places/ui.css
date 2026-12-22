@@ -1,0 +1,67 @@
+/* The pad from straight above, with your own skids in the middle. */
+.pad-aid {
+  display: flex;
+  align-items: stretch;
+  gap: 0.9rem;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.pad-aid.on {
+  opacity: 1;
+}
+.pad-aid svg {
+  width: 16.5rem;
+  height: 16.5rem;
+  background: rgb(14 18 16 / 0.5);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.12rem var(--line);
+  overflow: hidden;
+}
+.pad-aid .pad {
+  fill: rgb(243 181 48 / 0.16);
+  stroke: var(--yellow);
+  stroke-width: 2.4;
+}
+.pad-aid .pad-h {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 3;
+  opacity: 0.8;
+}
+.pad-aid .own {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.pad-aid .drift {
+  stroke: var(--green);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.pad-aid.quick .drift {
+  stroke: var(--red);
+}
+.pad-aid .in .pad {
+  stroke: var(--green);
+  fill: rgb(156 204 111 / 0.2);
+}
+.pad-aid .down {
+  position: relative;
+  width: 1.3rem;
+  background: rgb(14 18 16 / 0.5);
+  box-shadow: 0 0 0 0.12rem var(--line);
+}
+.pad-aid .down i {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: bottom;
+}
+.pad-aid.quick .down i {
+  background: var(--red);
+}
+[data-device='touch'] .pad-aid svg {
+  width: 10.5rem;
+  height: 10.5rem;
+}

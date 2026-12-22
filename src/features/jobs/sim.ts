@@ -1,12 +1,10 @@
 import { defineSim, type World } from '#kernel/index.ts';
 import { remember, standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
-import { book } from '#features/outfit/api.ts';
+import { book, HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt } from '#features/places/api.ts';
 import { JOB_TYPES, Jobs, type Job } from './api.ts';
-
-const HOME = 'larkspur';
 
 /** At home on the pad, with nothing else on. */
 const free = (world: World): boolean => {

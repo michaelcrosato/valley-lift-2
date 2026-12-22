@@ -2,8 +2,44 @@ import { clamp, smoothstep, unrotate3, vec3, wrapAngle, type Simulation } from '
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
+import { HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
+import '#features/player/api.ts';
 import { PLACES } from '#features/places/api.ts';
+import type { Input } from '#input/input.ts';
+
+/** What a player can do, however they do it. */
+export interface Hands {
+  /** The simulation being played. A getter, where it can change. */
+  readonly sim: Simulation;
+  stick(s: { pitch: number; roll: number; yaw: number; climb: number }): void;
+  startEngine(): void;
+  /** Take the job, put the slip away, or call for the truck: whatever is being asked. */
+  yes(): void;
+}
+
+/** Straight to the simulation, for when there is no screen. */
+export const byCommand = (sim: Simulation): Hands => ({
+  sim,
+  stick: (s) => sim.send('flight:stick', s),
+  startEngine: () => sim.send('flight:engine', { on: true }),
+  yes() {
+    const { offer, slip } = sim.world.state(Jobs);
+    if (offer) sim.send('jobs:accept', {});
+    if (slip) sim.send('jobs:read', {});
+    if (playerCraft(sim.world)?.craft.wrecked) sim.send('player:recover', {});
+  },
+});
+
+/** Through the same input a finger on the screen uses, so everything between that and the helicopter is tried too. */
+export const byInput = (game: { readonly sim: Simulation; readonly input: Input }): Hands => ({
+  get sim() {
+    return game.sim;
+  },
+  stick: (s) => Object.assign(game.input.touch, s),
+  startEngine: () => game.input.tap('engine', false),
+  yes: () => game.input.tap('confirm', false),
+});
 
 /**
  * Flies the helicopter the way a careful player would, with the same four controls and nothing else. Tests use it to
@@ -15,16 +51,16 @@ export class Autopilot {
   /** Metres above the highest ground ahead. */
   height = 34;
   cruise = 44;
-  readonly #sim: Simulation;
+  readonly #hands: Hands;
   readonly #v = vec3();
 
-  constructor(sim: Simulation) {
-    this.#sim = sim;
+  constructor(hands: Hands) {
+    this.#hands = hands;
   }
 
   /** Works out the sticks for this moment. Call it about 20 times a second. */
   fly(): void {
-    const { world } = this.#sim;
+    const { world } = this.#hands.sim;
     const p = playerCraft(world);
     if (!p) return;
     const { craft } = p;
@@ -74,29 +110,25 @@ export class Autopilot {
         stick.climb = still ? (low > 3 ? -0.32 : -0.13) : clamp((h - Math.min(over, low)) * 0.16, -0.75, 1);
       } else stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, 1);
     }
-    this.#sim.send('flight:stick', stick);
+    this.#hands.stick(stick);
   }
 
   /** Follows the job: waits while it is loaded, flies where it says, lands, comes home. */
   work(): void {
-    const { world } = this.#sim;
+    const { world } = this.#hands.sim;
     const { active, offer, slip } = world.state(Jobs);
-    if (offer) this.#sim.send('jobs:accept', {});
-    if (slip) this.#sim.send('jobs:read', {});
     const p = playerCraft(world);
-    if (p?.craft.wrecked) {
-      if (p.craft.since > 6) this.#sim.send('player:recover', {});
-      return;
-    }
-    if (p?.craft.engine === 'off' && (active || this.goal)) this.#sim.send('flight:engine', { on: true });
+    if (offer || slip || (p?.craft.wrecked && p.craft.since > 6)) this.#hands.yes();
+    if (!p || p.craft.wrecked) return;
+    if (p.craft.engine === 'off' && (active || this.goal)) this.#hands.startEngine();
     const target = active ? objective(world)?.target : undefined;
     if (active)
       this.goal = target ? { x: target.x, z: target.z, land: target.place !== undefined } : undefined;
     else if (world.state(Jobs).done.length > 0) {
-      const { x, z } = world.define(PLACES, 'larkspur');
-      this.goal = { x, z, land: true };
-      const at = p && world.need(p.entity, Body).p;
-      if (at && p.craft.read.landed && Math.hypot(at.x - x, at.z - z) < 12) this.goal = undefined;
+      const { x, z } = world.define(PLACES, HOME);
+      const at = world.need(p.entity, Body).p;
+      const back = p.craft.read.landed && Math.hypot(at.x - x, at.z - z) < 12;
+      this.goal = back ? undefined : { x, z, land: true };
     }
     this.fly();
   }

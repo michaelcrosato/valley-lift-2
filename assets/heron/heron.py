@@ -814,7 +814,7 @@ def details(m):
         p, n = SHELL.side(0.80, -0.62, side > 0, 0.0)
         m.box((0.05, 0.06, 0.12), p + n * 0.02, None, 0.012, colour=OLIVE, rough=0.5)
         m.ball((0.03, 0.026, 0.045), p + n * 0.05, colour=c, flag="glow", rows=6, sides=8, rough=0.2)
-    m.ball((0.022, 0.03, 0.03), (0, 0.62, 8.62), colour="#fff2d8", flag="glow", rows=6, sides=8, rough=0.2)
+    m.ball((0.022, 0.03, 0.03), (0, 0.50, 8.41), colour="#fff2d8", flag="glow", rows=6, sides=8, rough=0.2)
     m.lathe([(0.055, 0), (0.05, 0.03), (0.0, 0.03)], (0, 2.05, 8.55), None, 10, colour=DARK, rough=0.5)
     m.lathe([(0.042, 0), (0.042, 0.05), (0.028, 0.075), (0, 0.082)], (0, 2.075, 8.55), None, 10, colour="#ff4a26", flag="glow", rough=0.2)
     m.lathe([(0.10, 0), (0.115, 0.03), (0.115, 0.08), (0.105, 0.09), (0.09, 0.05), (0, 0.035)], (0, -1.16, -3.02), rot(x=-118), 18, colour=OLIVE, rough=0.5)

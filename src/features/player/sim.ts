@@ -2,12 +2,11 @@ import { defineSim, headingToQuat, vec3, type Entity, type World } from '#kernel
 import { Hold } from '#features/cargo/api.ts';
 import { AIRFRAMES, Craft, newCraft, parkedHeight, Pilot, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
-import { book } from '#features/outfit/api.ts';
+import { book, HOME } from '#features/outfit/api.ts';
 import { Body, makeBody, placeBody } from '#features/physics/api.ts';
 import { PLACES } from '#features/places/api.ts';
 import { RECOVERY } from './api.ts';
 
-const HOME = 'larkspur';
 const START_FUEL = 446;
 
 const park = (world: World): { p: ReturnType<typeof vec3>; q: ReturnType<typeof headingToQuat> } => {

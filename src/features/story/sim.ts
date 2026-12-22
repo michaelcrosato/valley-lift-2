@@ -3,7 +3,7 @@ import '#features/cargo/api.ts';
 import { AIRFRAMES, playerCraft } from '#features/flight/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import '#features/narrows/api.ts';
-import { Outfit } from '#features/outfit/api.ts';
+import { HOME, Outfit } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
@@ -134,7 +134,7 @@ export default defineSim({
       if (p?.entity !== craft) return;
       const { active } = world.state(Jobs);
       const at = world.need(craft, Body).p;
-      const home = placeAt(world, at.x, at.z) === 'larkspur';
+      const home = placeAt(world, at.x, at.z) === HOME;
       if (active?.stage === 'fly' && home && once(world, `up ${active.id}`))
         later(world, 2.5, 'dagny', flownBefore(world) ? vary(world, 'story.up', 2) : 'story.up.first');
     },
@@ -156,7 +156,7 @@ export default defineSim({
       if (active && place === active.to)
         say(world, 'dagny', vary(world, `story.down.${grade}`, 2), {}, grade === 'hard' ? 'now' : 'next');
       else if (
-        place === 'larkspur' &&
+        place === HOME &&
         !active &&
         flownBefore(world) &&
         once(world, `home ${world.state(Jobs).done.length}`)

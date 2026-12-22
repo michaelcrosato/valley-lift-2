@@ -1,5 +1,5 @@
 /** Plays the whole first job with the autopilot and prints what happened. Usage: node tests/support/play.ts [seconds] */
-import { Autopilot } from '#app/debug/autopilot.ts';
+import { Autopilot, byCommand } from '#app/debug/autopilot.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { allFeatures, startSim } from './headless.ts';
@@ -13,7 +13,7 @@ sim.listen((e) => {
       `${sim.world.time.toFixed(1).padStart(6)}  ${e.type}  ${JSON.stringify(e.data).slice(0, 60)}`,
     );
 });
-const pilot = new Autopilot(sim);
+const pilot = new Autopilot(byCommand(sim));
 const end = Number(process.argv[2] ?? 420);
 let next = 0;
 const t0 = performance.now();

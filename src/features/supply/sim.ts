@@ -3,6 +3,7 @@ import { addCrate, depot, Hold, type Crate } from '#features/cargo/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { JOB_TYPES, Jobs, type Job, type JobType } from '#features/jobs/api.ts';
+import { HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 
@@ -96,7 +97,7 @@ const supply: JobType = {
       stage: 'load',
       data: {
         kind: l.id,
-        from: 'larkspur',
+        from: HOME,
         load: l.crates,
         via: [
           { x: -560, z: 440 },

@@ -32,12 +32,15 @@
     "test:watch": "vitest",
     "browser:play": "node tools/browser/play.ts",
     "browser:shots": "node tools/browser/shots.ts",
+    "browser:screens": "node tools/browser/screens.ts",
     "browser:perf": "node tools/browser/perf.ts",
     "check": "node tools/check.ts",
     "assets": "node tools/assets.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
+    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "@fontsource/courier-prime": "5.3.1",
     "@preact/signals": "2.12.0",
     "idb": "8.0.4",
     "intl-messageformat": "12.2.1",

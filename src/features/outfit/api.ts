@@ -1,5 +1,8 @@
 import { defineState, type World } from '#kernel/index.ts';
 
+/** The place the outfit works from. */
+export const HOME = 'larkspur';
+
 export interface Entry {
   readonly time: number;
   /** Message id saying what for, with its values. */

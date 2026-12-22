@@ -48,7 +48,18 @@ export default tseslint.config(
   {
     files: ['src/**/*.tsx'],
     plugins: { 'react-hooks': reactHooks },
-    rules: { ...reactHooks.configs.recommended.rules },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      // Signals are made to be written to from anywhere.
+      'react-hooks/immutability': 'off',
+    },
+  },
+  {
+    // `interface Messages extends TextOf<typeof text> {}` is how a feature adds its lines. See src/text/messages.ts.
+    files: ['src/**/text.ts'],
+    rules: {
+      '@typescript-eslint/no-empty-object-type': ['error', { allowInterfaces: 'with-single-extends' }],
+    },
   },
   {
     files: ['tools/**/*.ts', 'tests/**/*.ts', 'assets/**/*.ts', '**/*.test.ts', '*.config.ts'],
