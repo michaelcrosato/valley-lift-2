@@ -1,0 +1,36 @@
+import { defineControls } from '#input/feature.ts';
+import { playerCraft } from './api.ts';
+
+export default defineControls({
+  id: 'flight',
+  create() {
+    let rattle = 0;
+    return {
+      frame({ sim, world, input, dt }) {
+        const p = playerCraft(world);
+        if (!p) return;
+        const { pitch, roll, yaw, climb } = input.axes;
+        sim.send('flight:stick', { pitch, roll, yaw, climb });
+        const { engine, wrecked, read } = p.craft;
+        if (input.take('engine') && !wrecked)
+          sim.send('flight:engine', { on: engine === 'off' || engine === 'stopping' });
+
+        // The airframe shaking comes through the hands. Short pulses, so it stops soon after the shaking does.
+        rattle -= dt;
+        const shake = wrecked || engine === 'off' ? 0 : Math.max(0, read.shake - 0.12);
+        if (rattle <= 0 && shake > 0.03) {
+          input.rumble(shake * 0.55, shake * 0.3, 90);
+          rattle = 0.08;
+        }
+      },
+      event(e, input, world) {
+        if (e.type === 'flight:touchdown' && playerCraft(world)?.entity === e.data.craft)
+          input.rumble(Math.min(1, 0.15 + e.data.speed * 0.28), 0.25, 90 + Math.min(260, e.data.speed * 90));
+        else if (e.type === 'flight:crash' && playerCraft(world)?.entity === e.data.craft)
+          input.rumble(1, 1, 900);
+        else if (e.type === 'flight:damage' && playerCraft(world)?.entity === e.data.craft)
+          input.rumble(0.8, 0.9, 260);
+      },
+    };
+  },
+});

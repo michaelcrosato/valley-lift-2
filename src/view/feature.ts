@@ -1,3 +1,4 @@
+import type { Input } from '#input/input.ts';
 import type { GameEvent, Simulation, World } from '#kernel/index.ts';
 import type { Assets } from './assets.ts';
 import type { Stage } from './stage.ts';
@@ -16,6 +17,8 @@ export interface ViewContext {
   readonly assets: Assets;
   /** The simulation being shown. It changes when a game is loaded, so read it each time and never keep it. */
   readonly sim: Simulation;
+  /** For looking around. Flying goes through a feature's controls.ts. */
+  readonly input: Input;
 }
 
 /** One feature's part of the picture. */

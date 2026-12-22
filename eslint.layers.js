@@ -5,7 +5,7 @@
  *   world         pure data and queries about the valley, for both the simulation and the picture.
  *   feature sim   api.ts, sim.ts, sim/: what happens. Runs in Node with no graphics.
  *   hosts         view, ui, input, audio, text: what you see, press, hear and read.
- *   feature face  view.ts, view/, ui.tsx, ui/, text.ts: what one feature adds to the hosts.
+ *   feature face  view.ts, view/, controls.ts, ui.tsx, ui/, audio.ts, text.ts: what one feature adds to the hosts.
  *   app           puts it all together.
  *
  * tests/layers.test.ts breaks every one of these rules on purpose, to prove they work.
@@ -27,7 +27,7 @@ const INSIDES = no(
 const FEATURES = no('^#features/', 'Features plug into this. It must work without knowing any of them.');
 const APP = no('^#app/', 'The app puts the parts together. No part may import it.');
 const FACE = no(
-  '^\\.\\.?/(.*/)?(view|ui|text)(\\.tsx?$|/)',
+  '^\\.\\.?/(.*/)?(view|controls|ui|audio|text)(\\.tsx?$|/)',
   "Simulation code must not import its own feature's picture, screens or words.",
 );
 const OUT = no('^\\.\\./\\.\\./', 'Use the # paths to reach another layer, so the rules can see it.');
@@ -52,7 +52,7 @@ export const layers = [
   layer(['src/{view,ui,input,audio,text}/**/*.{ts,tsx}'], [FEATURES, APP]),
   layer(
     [
-      'src/features/*/{view,audio,text}.ts',
+      'src/features/*/{view,controls,audio,text}.ts',
       'src/features/*/ui.tsx',
       'src/features/*/{view,ui,audio}/**/*.{ts,tsx}',
     ],

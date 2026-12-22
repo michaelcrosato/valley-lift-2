@@ -96,7 +96,16 @@ export const makeTerrain = (
   };
 };
 
-export const loadTerrain = async (asset: (name: string) => Promise<ArrayBuffer>): Promise<Terrain> => {
+const loaded = new WeakMap<object, Promise<Terrain>>();
+
+/** Reads the valley. Asking again with the same loader gives the same one, so the picture and the physics share it. */
+export const loadTerrain = (asset: (name: string) => Promise<ArrayBuffer>): Promise<Terrain> => {
+  let t = loaded.get(asset);
+  if (!t) loaded.set(asset, (t = readTerrain(asset)));
+  return t;
+};
+
+const readTerrain = async (asset: (name: string) => Promise<ArrayBuffer>): Promise<Terrain> => {
   const [h, masks, tint] = await Promise.all([
     asset('terrain/height.bin').then(unpackGrid),
     asset('terrain/masks.bin').then(unpackGrid),

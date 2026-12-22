@@ -460,6 +460,17 @@ def field():
 GROUNDS = {f.__name__: f for f in (meadow, dry, forest, dirt, gravel, rock, scree, snow, field)}
 
 
+def level(colour, keep=0.08):
+    """Evens out light and dark patches wider than about a twentieth of the picture. The eye finds those at once when a
+    texture repeats across a field. Broad changes come from the land's own masks instead."""
+    n = colour.shape[0]
+    f = np.fft.fftfreq(n)[:, None] ** 2 + np.fft.rfftfreq(n)[None] ** 2
+    soft = np.exp(-2 * (np.pi * n * 0.036) ** 2 * f)
+    broad = np.stack([np.fft.irfft2(np.fft.rfft2(colour[..., c]) * soft, s=(n, n)) for c in range(3)], -1)
+    mean = colour.mean((0, 1))
+    return colour * mix(mean / np.maximum(broad, mean * 0.15), 1.0, keep)
+
+
 def main():
     out, px, *names = kit.args()
     px = int(px)
@@ -479,7 +490,7 @@ def main():
         shape = np.stack([normal[..., 0] / up, normal[..., 1] / up], -1)
         length = np.sqrt(1 + (shape**2).sum(-1))
         shape = shape / length[..., None]
-        kit.write_png(os.path.join(out, f"{name}-colour.png"), kit.to_srgb(colour * mix(1.0, shade, 0.75)[..., None]))
+        kit.write_png(os.path.join(out, f"{name}-colour.png"), kit.to_srgb(level(colour * mix(1.0, shade, 0.75)[..., None])))
         kit.write_png(os.path.join(out, f"{name}-shape.png"), np.dstack([shape * 0.5 + 0.5, height]))
         print(f"ground: {name} {p.size} m, heights {lo:.3f} to {hi:.3f}, mean colour {np.round(kit.to_srgb(colour.mean((0, 1))) * 255)}")
 

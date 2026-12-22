@@ -211,7 +211,18 @@ vec3 roughSky(vec3 r, float rough) {
   return mix(a, b, l - i);
 }
 
+// The dark patch under a helicopter: how much of the sky its body hides. The body is a capsule from A to B.
+uniform vec4 uHullA;
+uniform vec4 uHullB;
+float underHull(vec3 p, vec3 n) {
+  vec3 ab = uHullB.xyz - uHullA.xyz;
+  vec3 d = uHullA.xyz + ab * sat(dot(p - uHullA.xyz, ab) / max(dot(ab, ab), 1e-3)) - p;
+  float l = length(d), r = uHullA.w;
+  return 1.0 - uHullB.w * sat(dot(n, d) / l * 0.9 + 0.1) * min(1.0, r * r / (l * l)) * smoothstep(r * 0.85, r * 1.25, l);
+}
+
 vec3 lit(Surface s, vec3 p, vec3 v, float sun) {
+  s.ao *= underHull(p, s.n);
   vec3 l = uSun, h = normalize(l + v);
   float nl = dot(s.n, l), nv = max(dot(s.n, v), 1e-3), nh = sat(dot(s.n, h)), vh = sat(dot(v, h));
   float a = max(s.rough * s.rough, 0.002), a2 = a * a;

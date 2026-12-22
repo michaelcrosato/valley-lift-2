@@ -1,0 +1,345 @@
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CustomBlending,
+  DoubleSide,
+  Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  Quaternion,
+  Vector3,
+  Vector4,
+  type RawShaderMaterial,
+} from 'three';
+import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity } from '#kernel/index.ts';
+import { AIRFRAMES, Craft, Pilot, type CraftData } from '#features/flight/api.ts';
+import { between, Body, type BodyData } from '#features/physics/api.ts';
+import { defineView, type Frame } from '#view/feature.ts';
+import { solidsFor, type Built } from '#view/solid.ts';
+import { HERON } from './numbers.ts';
+
+/**
+ * Turning blades, smeared the way an eye or a camera sees them: at each spot, how much of the last moment a blade was
+ * there. At low speed the smear is narrower than a blade and the real blades are shown instead.
+ */
+const BLUR_VERTEX = /* glsl */ `
+in vec3 position;
+uniform float uCone;
+out vec3 vP;
+out vec3 vQ;
+void main() {
+  vQ = position;
+  vP = (modelMatrix * vec4(position + vec3(0.0, uCone * length(position.xz), 0.0), 1.0)).xyz;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+}
+`;
+const BLUR_FRAGMENT = /* glsl */ `
+in vec3 vP;
+in vec3 vQ;
+uniform vec4 uBlade;   // angle, smear in radians, how many, strength
+uniform vec4 uSpan;    // root, tip, chord, 1 to turn the marks yellow at the tip only
+void main() {
+  float r = length(vQ.xz);
+  if (r > uSpan.y || r < uSpan.x) discard;
+  float step_ = 6.28318530718 / uBlade.z, half_ = 0.5 * uSpan.z / r, arc = uBlade.y;
+  // Angle behind the nearest blade ahead, in the direction of turning.
+  float a = mod(atan(-vQ.x, -vQ.z) - uBlade.x, step_);
+  a = a > step_ * 0.5 ? a - step_ : a;
+  // A blade half_ wide swept over an arc covers this spot for this share of the time.
+  float lo = max(a - half_, -arc * 0.5), hi = min(a + half_, arc * 0.5);
+  float cover = sat((hi - lo) / arc);
+  // Never quite steady: the next arcs overlap a little.
+  cover = mix(cover, uBlade.z * 2.0 * half_ / 6.2831853, 0.35);
+  cover *= smoothstep(uSpan.y, uSpan.y - 0.06, r) * smoothstep(uSpan.x, uSpan.x + 0.1, r) * uBlade.w;
+  float t = r / uSpan.y;
+  vec3 paint = t > 0.93 ? vec3(0.66, 0.36, 0.025) : (t > 0.885 && uSpan.w < 0.5 ? vec3(0.62, 0.60, 0.52) : vec3(0.030, 0.032, 0.028));
+  float dist = distance(vP, uEye);
+  vec3 v = (uEye - vP) / dist, n = normalize(cross(dFdx(vP), dFdy(vP)));
+  if (dot(n, v) < 0.0) n = -n;
+  float sun = farLight(vP);
+  vec3 h = normalize(v + uSun);
+  // Many small angles of blade at once make one broad, soft shine.
+  float shine = pow(sat(dot(n, h)), 42.0) * 1.5 + pow(1.0 - sat(dot(n, v)), 5.0) * 0.4;
+  vec3 c = paint * (uSunLight * sun * sat(dot(n, uSun)) + ambientAt(n)) + (uSunLight * sun * 0.4 + skyAt(reflect(-v, n)) * 0.3) * shine * 0.22;
+  vec4 air = airBetween(gl_FragCoord.xy / uScreen, dist);
+  o = vec4((c * air.a + air.rgb) * cover, cover);
+}
+`;
+
+/** A soft glow around a lamp, always facing the eye. */
+const LAMP_VERTEX = /* glsl */ `
+in vec3 position;
+in vec2 aCorner;
+in vec4 aLamp;         // colour and size
+in float aBlink;       // 0 steady, 1 and 2 flash
+uniform vec2 uFlash;
+out vec2 vC;
+out vec3 vColour;
+void main() {
+  vec4 c = viewMatrix * modelMatrix * vec4(position, 1.0);
+  float on = aBlink < 0.5 ? 1.0 : aBlink < 1.5 ? uFlash.x : uFlash.y;
+  c.z += 0.25;
+  c.xy += aCorner * aLamp.w * (0.7 + 0.012 * -c.z) * (on > 0.01 ? 1.0 : 0.0);
+  vC = aCorner;
+  vColour = aLamp.rgb * on;
+  gl_Position = projectionMatrix * c;
+}
+`;
+const LAMP_FRAGMENT = /* glsl */ `
+in vec2 vC;
+in vec3 vColour;
+void main() {
+  float r = length(vC);
+  float g = pow(sat(1.0 - r), 3.0) * 0.55 + smoothstep(0.16, 0.05, r) * 2.0;
+  o = vec4(vColour * g, 0.0);
+}
+`;
+
+const ring = (inner: number, outer: number, sides: number): BufferGeometry => {
+  const p: number[] = [];
+  const index: number[] = [];
+  const rows = 4;
+  for (let i = 0; i <= rows; i++)
+    for (let k = 0; k <= sides; k++) {
+      const r = lerp(inner, outer, i / rows);
+      const a = (k / sides) * TAU;
+      p.push(-Math.sin(a) * r, 0, -Math.cos(a) * r);
+      if (i < rows && k < sides) {
+        const q = i * (sides + 1) + k;
+        index.push(q, q + 1, q + sides + 1, q + 1, q + sides + 2, q + sides + 1);
+      }
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+  g.setIndex(index);
+  return g;
+};
+
+/** Where the lamps are, their colour, size in metres and way of flashing. */
+const LAMPS = [
+  [-1.2, -0.62, 0.8, 3.0, 0.28, 0.12, 0.34, 0],
+  [1.2, -0.62, 0.8, 0.25, 2.6, 0.7, 0.34, 0],
+  [0, 0.62, 8.66, 2.2, 2.0, 1.6, 0.26, 0],
+  [0, 2.14, 8.55, 9.0, 0.9, 0.35, 0.8, 1],
+  [0, -1.2, -0.75, 9.0, 0.9, 0.35, 0.7, 2],
+] as const;
+
+const lamps = (): BufferGeometry => {
+  const p: number[] = [];
+  const corner: number[] = [];
+  const lamp: number[] = [];
+  const blink: number[] = [];
+  const index: number[] = [];
+  LAMPS.forEach(([x, y, z, r, g, b, size, flash], i) => {
+    for (const [cx, cy] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      p.push(x, y, z);
+      corner.push(cx, cy);
+      lamp.push(r, g, b, size);
+      blink.push(flash);
+    }
+    index.push(...[0, 1, 2, 0, 2, 3].map((k) => k + i * 4));
+  });
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+  geo.setAttribute('aCorner', new BufferAttribute(new Float32Array(corner), 2));
+  geo.setAttribute('aLamp', new BufferAttribute(new Float32Array(lamp), 4));
+  geo.setAttribute('aBlink', new BufferAttribute(new Float32Array(blink), 1));
+  geo.setIndex(index);
+  return geo;
+};
+
+interface Shown {
+  readonly model: Built;
+  readonly rotorBlur: Mesh;
+  readonly tailBlur: Mesh;
+  readonly rotorBlade: { value: Vector4 };
+  readonly tailBlade: { value: Vector4 };
+  readonly cone: { value: number };
+  readonly flash: { value: { x: number; y: number } };
+  door: number;
+  /** Rotor angle and speed the last time it was drawn. */
+  angle: number;
+  tail: number;
+}
+
+const at = vec3();
+const facing = quat();
+const lean = new Quaternion();
+const spin = new Quaternion();
+const axis = new Vector3();
+const a = new Vector3();
+
+export default defineView({
+  id: 'heron',
+  order: 60,
+  async create({ stage, assets }) {
+    const [solids, file, colour, shape] = await Promise.all([
+      solidsFor(stage, assets),
+      assets.model('heron/heron.glb'),
+      assets.texture('heron/hull-colour.avif', true, stage.quality.anisotropy),
+      assets.texture('heron/hull-shape.avif', false, stage.quality.anisotropy),
+    ]);
+    const disc = ring(0.7, HERON.rotor.radius, 72);
+    const small = ring(0.12, 1.3, 40);
+    const glow = lamps();
+
+    const blur = (
+      root: number,
+      tip: number,
+      chord: number,
+      tailLike: boolean,
+      uBlade: object,
+      uCone: object,
+    ) => {
+      const m: RawShaderMaterial = stage.material({
+        name: 'rotor blur',
+        vertex: BLUR_VERTEX,
+        fragment: BLUR_FRAGMENT,
+        side: DoubleSide,
+        transparent: true,
+        uniforms: {
+          uBlade: uBlade as { value: unknown },
+          uCone: uCone as { value: unknown },
+          uSpan: { value: new Vector4(root, tip, chord, tailLike ? 1 : 0) },
+        },
+      });
+      m.blending = CustomBlending;
+      m.blendSrc = OneFactor;
+      m.blendDst = OneMinusSrcAlphaFactor;
+      return m;
+    };
+
+    const make = (): Shown => {
+      const model = solids.build(file, { skin: { colour, shape } });
+      const rotorBlade = { value: new Vector4(0, 1, 4, 1) };
+      const tailBlade = { value: new Vector4(0, 1, 2, 1) };
+      const cone = { value: 0 };
+      const flash = { value: { x: 0, y: 0 } };
+      const rotorBlur = new Mesh(disc, blur(0.8, HERON.rotor.radius, 0.42, false, rotorBlade, cone));
+      const tailBlur = new Mesh(small, blur(0.14, 1.3, 0.2, true, tailBlade, { value: 0 }));
+      rotorBlur.renderOrder = 7;
+      tailBlur.renderOrder = 6;
+      const lampMaterial = stage.material({
+        name: 'lamps',
+        vertex: LAMP_VERTEX,
+        fragment: LAMP_FRAGMENT,
+        transparent: true,
+        uniforms: { uFlash: flash },
+      });
+      lampMaterial.blending = AdditiveBlending;
+      const light = new Mesh(glow, lampMaterial);
+      light.renderOrder = 8;
+      light.frustumCulled = false;
+      model.root.add(rotorBlur, tailBlur, light);
+      stage.scene.add(model.root);
+      return {
+        model,
+        rotorBlur,
+        tailBlur,
+        rotorBlade,
+        tailBlade,
+        cone,
+        flash,
+        door: 0,
+        angle: 0,
+        tail: 0,
+      };
+    };
+
+    const shown = new Map<Entity, Shown>();
+
+    const pose = (s: Shown, c: CraftData, b: BodyData, f: Frame): void => {
+      const { root } = s.model;
+      between(b, f.alpha, at, facing);
+      root.position.copy(at);
+      root.quaternion.copy(facing);
+
+      // Skids stay on the ground while the body sinks onto them.
+      const sink = c.skids.reduce((n, p) => n + Math.max(0, p.sink), 0) / c.skids.length;
+      const left = (c.skids[0]!.sink + c.skids[4]!.sink - c.skids[1]!.sink - c.skids[5]!.sink) / 2;
+      const skids = s.model.part('skids');
+      skids.position.y = Math.min(sink, 0.12);
+      skids.rotation.z = clamp(-left / 2.3, -0.05, 0.05);
+
+      const speed = c.rotor.speed;
+      const share = speed / HERON.rotor.speed;
+      // The disc leans with the stick, and its blades lift into a shallow cone under load.
+      axis.set(-c.rotor.forward - HERON.rotor.mastTilt, 0, -c.rotor.right);
+      const angle = axis.length();
+      if (angle > 1e-5) lean.setFromAxisAngle(axis.divideScalar(angle), angle);
+      else lean.identity();
+      const coning = clamp((c.rotor.thrust / 40000) * 0.055, 0, 0.09) * smoothstep(0.3, 0.8, share);
+      s.cone.value = coning - (1 - smoothstep(0.05, 0.5, share)) * 0.018;
+
+      const rotor = s.model.part('rotor');
+      rotor.quaternion.copy(lean).multiply(spin.setFromAxisAngle(a.set(0, 1, 0), c.rotor.angle));
+      // Real blades below a walking pace of turning, smeared ones above, both for a moment in between.
+      const smear = Math.max(speed * clamp(f.dt * 0.6, 0.006, 0.02), 0.002);
+      const soft = smoothstep(1.6, 4.2, speed);
+      const blades = s.model.part('blades');
+      blades.visible = soft < 0.98;
+      s.rotorBlur.visible = soft > 0.02;
+      s.rotorBlur.position.copy(rotor.position);
+      s.rotorBlur.quaternion.copy(lean);
+      s.rotorBlade.value.set(c.rotor.angle % (TAU / 4), smear, 4, soft);
+
+      const tail = s.model.part('tail-rotor');
+      const tailSpeed = speed * HERON.tail.gearing;
+      tail.quaternion.setFromAxisAngle(a.set(1, 0, 0), c.tail.angle);
+      const tailSoft = smoothstep(4, 12, tailSpeed);
+      s.model.part('tail-blades').visible = tailSoft < 0.98;
+      s.tailBlur.visible = tailSoft > 0.02;
+      s.tailBlur.position.copy(tail.position);
+      s.tailBlur.rotation.set(0, 0, Math.PI / 2);
+      s.tailBlade.value.set(-c.tail.angle % Math.PI, Math.max(0.02, tailSpeed * 0.012), 2, tailSoft);
+
+      // The cabin door slides back once it stands still.
+      const open = c.read.landed && c.read.landedFor > 1.2 && !c.wrecked ? 1 : 0;
+      s.door = damp(s.door, open, 2.6, f.dt);
+      const slide = smoothstep(0, 1, s.door);
+      const door = s.model.part('door-right');
+      door.position.set(0.075 * smoothstep(0, 0.12, s.door), 0.012 * slide, 1.92 * slide);
+
+      const beat = (f.time * 0.9) % 1;
+      const powered = c.engine !== 'off' && !c.wrecked;
+      s.flash.value.x = powered ? Math.exp(-(((beat - 0.1) / 0.05) ** 2)) : 0;
+      s.flash.value.y = powered ? Math.exp(-(((beat - 0.6) / 0.05) ** 2)) : 0;
+    };
+
+    return {
+      frame(f) {
+        const seen = new Set<Entity>();
+        for (const [e, c, b] of f.world.query(Craft, Body)) {
+          if (c.airframe !== 'heron') continue;
+          seen.add(e);
+          let s = shown.get(e);
+          if (!s) shown.set(e, (s = make()));
+          pose(s, c, b, f);
+          if (f.world.state(Pilot).craft !== e) continue;
+          // Tell the ground, the grass and the water where the rotor is.
+          const { root } = s.model;
+          const air = f.world.define(AIRFRAMES, c.airframe);
+          a.set(air.rotor.hub.x, air.rotor.hub.y, air.rotor.hub.z)
+            .applyQuaternion(root.quaternion)
+            .add(root.position);
+          (stage.uniforms.uWash!.value as Vector4).set(a.x, a.z, a.y, c.read.blow);
+          a.set(0, -0.25, -2.4).applyQuaternion(root.quaternion).add(root.position);
+          (stage.uniforms.uHullA!.value as Vector4).set(a.x, a.y, a.z, 1.3);
+          a.set(0, -0.15, 1.6).applyQuaternion(root.quaternion).add(root.position);
+          (stage.uniforms.uHullB!.value as Vector4).set(a.x, a.y, a.z, 0.8);
+        }
+        for (const [e, s] of shown)
+          if (!seen.has(e)) {
+            s.model.root.removeFromParent();
+            shown.delete(e);
+          }
+      },
+    };
+  },
+});

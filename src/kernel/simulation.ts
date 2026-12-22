@@ -40,7 +40,7 @@ export class Simulation {
         this.#handlers.set(type, [...list, fn]);
       }
       for (const [type, fn] of Object.entries(f.commands ?? {}) as [CommandName, Handler][]) {
-        if (this.#commands.has(type)) throw new Error(`Two features handle the command "${String(type)}"`);
+        if (this.#commands.has(type)) throw new Error(`Two features handle the command "${type}"`);
         this.#commands.set(type, fn);
       }
     }
@@ -85,7 +85,7 @@ export class Simulation {
     world.time = world.tick * TICK;
     for (const { type, data } of this.#pending.splice(0)) {
       const handler = this.#commands.get(type);
-      if (!handler) throw new Error(`Nothing handles the command "${String(type)}"`);
+      if (!handler) throw new Error(`Nothing handles the command "${type}"`);
       handler(data, world);
     }
     this.#deliver();

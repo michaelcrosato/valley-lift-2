@@ -30,7 +30,7 @@ export interface System {
 /** What the outside world lends the simulation. In the browser it fetches; in tests it reads the disk. */
 export interface SimEnv {
   /** Loads a built asset by its path under assets/built. */
-  asset(name: string): Promise<ArrayBuffer>;
+  readonly asset: (name: string) => Promise<ArrayBuffer>;
 }
 
 export type EventHandlers = { readonly [K in EventName]?: (data: GameEvents[K], world: World) => void };

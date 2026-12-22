@@ -78,6 +78,8 @@ export class Stage {
       uEye: { value: new Vector3() },
       uScreen: { value: new Vector2(1, 1) },
       uWash: { value: new Vector4(0, 0, 0, 0) },
+      uHullA: { value: new Vector4(0, -1e5, 0, 1) },
+      uHullB: { value: new Vector4(0, -1e5, 1, 0) },
     };
     this.land = new Land(terrain, renderer, this.uniforms);
     this.sky = new Sky(quality, this.uniforms);

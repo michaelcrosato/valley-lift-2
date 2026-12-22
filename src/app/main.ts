@@ -1,48 +1,57 @@
-import { Vector3 } from 'three';
-import { Simulation, type SimFeature } from '#kernel/index.ts';
-import { MORNING_SUN } from '#world/layout.ts';
-import { loadTerrain } from '#world/terrain.ts';
-import { Assets } from '#view/assets.ts';
-import type { ViewFeature, ViewPart } from '#view/feature.ts';
-import { QUALITY } from '#view/quality.ts';
-import { Stage } from '#view/stage.ts';
+import type { SimFeature } from '#kernel/index.ts';
+import type { ControlFeature } from '#input/feature.ts';
+import { Input } from '#input/input.ts';
+import { screen } from '#ui/screens.ts';
+import { settings } from '#ui/settings.ts';
+import type { ViewFeature } from '#view/feature.ts';
+import { QUALITY, type Quality } from '#view/quality.ts';
+import { Game } from './game.ts';
+import { guessQuality } from './governor.ts';
+import { Saves } from './saves.ts';
 
-const sims = import.meta.glob<{ default: SimFeature }>('../features/*/sim.ts', { eager: true });
-const views = import.meta.glob<{ default: ViewFeature }>('../features/*/view.ts', { eager: true });
+// A feature is a folder. These find its parts by file name, so nothing here changes when one is added.
+const pick = <T>(found: Record<string, { default: T }>): T[] => Object.values(found).map((m) => m.default);
+const sims = pick(import.meta.glob<{ default: SimFeature }>('../features/*/sim.ts', { eager: true }));
+const views = pick(import.meta.glob<{ default: ViewFeature }>('../features/*/view.ts', { eager: true }));
+const controls = pick(
+  import.meta.glob<{ default: ControlFeature }>('../features/*/controls.ts', { eager: true }),
+);
+
+/** The graphics driver's name, asked for before the real picture is made. */
+const driver = (): string => {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return '';
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+};
+
+const chosenQuality = (asked: string | null): Quality => {
+  const want = asked ?? settings.quality.value;
+  return want in QUALITY ? QUALITY[want as Quality['id']] : QUALITY[guessQuality(driver())];
+};
 
 const boot = async (): Promise<void> => {
-  const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
   const query = new URLSearchParams(location.search);
-  const assets = new Assets();
-  const terrain = await loadTerrain((n) => assets.bytes(n));
-  const quality = QUALITY[(query.get('quality') ?? 'high') as keyof typeof QUALITY];
-  const stage = new Stage(canvas, terrain, quality);
-  const { heading, elevation } = MORNING_SUN;
-  stage.setSun(
-    new Vector3(
-      Math.sin(heading) * Math.cos(elevation),
-      Math.sin(elevation),
-      -Math.cos(heading) * Math.cos(elevation),
-    ),
-  );
-  const sim = await Simulation.create({
-    features: Object.values(sims).map((m) => m.default),
-    env: { asset: (n) => assets.bytes(n) },
+  const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+  const saves = new Saves();
+  await saves.open();
+  const game = new Game({
+    canvas,
+    quality: chosenQuality(query.get('quality')),
+    input: new Input(canvas),
+    saves,
+    sims,
+    views,
+    controls,
+    progress: () => undefined,
   });
-  const parts: ViewPart[] = [];
-  for (const v of Object.values(views)
-    .map((m) => m.default)
-    .sort((a, b) => (a.order ?? 50) - (b.order ?? 50)))
-    parts.push(await v.create({ stage, assets, sim }));
-
-  let time = 0;
-  const draw = (dt: number): void => {
-    time += dt;
-    stage.fit();
-    for (const p of parts) p.frame?.({ dt, time, alpha: 1, world: sim.world });
-    stage.draw(time);
-  };
-  Object.assign(window, { lift: { stage, sim, draw, terrain } });
+  if (query.has('debug')) Object.assign(window, { lift: game });
+  await game.load();
+  screen.value = 'play';
+  game.held = query.has('held');
+  game.run();
   document.body.dataset.ready = 'yes';
 };
 

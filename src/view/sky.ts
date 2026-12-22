@@ -1,5 +1,4 @@
-import type {
-  RedFormat} from 'three';
+import type { RedFormat } from 'three';
 import {
   ClampToEdgeWrapping,
   Data3DTexture,

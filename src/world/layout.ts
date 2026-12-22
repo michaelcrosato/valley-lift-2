@@ -32,10 +32,10 @@ export const RIVER: readonly RiverPoint[] = [
   { x: 1390, z: -1290, half: 16, floor: 470, level: 82 },
   { x: 930, z: -960, half: 17, floor: 430, level: 80 },
   { x: 760, z: -520, half: 16, floor: 260, level: 78 },
-  { x: 330, z: -330, half: 13, floor: 90, level: 74 },
-  { x: 120, z: -30, half: 11, floor: 34, level: 68 },
-  { x: -230, z: 90, half: 11, floor: 30, level: 61 },
-  { x: -420, z: 400, half: 13, floor: 60, level: 55 },
+  { x: 330, z: -330, half: 13, floor: 105, level: 74 },
+  { x: 120, z: -30, half: 12, floor: 62, level: 68 },
+  { x: -230, z: 90, half: 12, floor: 56, level: 61 },
+  { x: -420, z: 400, half: 13, floor: 92, level: 55 },
   { x: -860, z: 560, half: 19, floor: 260, level: 51 },
   { x: -1240, z: 890, half: 25, floor: 520, level: 49 },
   { x: -1370, z: 1420, half: 27, floor: 600, level: 47 },
@@ -114,3 +114,20 @@ export const FRONT_LINE = { x0: -500, z0: -520, x1: 420, z1: 620 } as const;
 
 /** Direction toward the sun this morning, as compass heading and height above the horizon. */
 export const MORNING_SUN = { heading: 2.02, elevation: 0.36 } as const;
+
+/** Turns a spot measured from a site's middle, in the site's own axes, into a place in the world. */
+export const fromSite = (
+  s: { x: number; z: number; heading: number },
+  x: number,
+  z: number,
+): { x: number; z: number } => {
+  const c = Math.cos(s.heading);
+  const k = Math.sin(s.heading);
+  return { x: s.x + x * c - z * k, z: s.z + x * k + z * c };
+};
+
+/** The landing pads, from the middle of their sites in the site's own axes. */
+export const PADS = {
+  larkspur: { x: 0, z: 0, radius: 9 },
+  fennick: { x: 0, z: 0, radius: 11 },
+} as const;

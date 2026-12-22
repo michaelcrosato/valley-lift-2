@@ -1,0 +1,52 @@
+import { vec3 } from '#kernel/index.ts';
+import type { Airframe } from '#features/flight/api.ts';
+
+/**
+ * The Heron: a 1971 utility helicopter. Slow, loud, honest. Eight seats or two crates.
+ *
+ * It weighs and lifts what a real light utility helicopter of its day did. docs/flight-model.md has the sums.
+ */
+export const HERON: Airframe = {
+  shape: 'heron',
+  emptyMass: 2350,
+  crewMass: 90,
+  fuelMax: 620,
+  grossMax: 4200,
+  centre: vec3(0, -0.05, 0),
+  inertia: vec3(14000, 12000, 3500),
+  rotor: {
+    hub: vec3(0, 1.75, -0.1),
+    radius: 6.9,
+    blades: 4,
+    solidity: 0.0775,
+    liftSlope: 5.7,
+    bladeDrag: 0.0105,
+    speed: 31.4,
+    inertia: 3800,
+    lag: 0.073,
+    stiffness: 90000,
+    mastTilt: 0.05,
+    tiltMax: 0.21,
+    pitchMin: 0.02,
+    pitchMax: 0.27,
+  },
+  tail: { at: vec3(-0.35, 0.95, 8.2), thrustMax: 5200, damping: 250, gearing: 5.2 },
+  engine: { power: 820000, startSeconds: 11, idleBurn: 0.03, burn: 3 * 1e-7 },
+  drag: vec3(9, 7, 2.9),
+  fin: { at: vec3(0, 0.7, 7.8), area: 1.15 },
+  stabiliser: { at: vec3(0, 0.15, 6.1), area: 1.35, angle: -0.035 },
+  skids: {
+    points: [
+      vec3(-1.15, -1.75, -1.7),
+      vec3(1.15, -1.75, -1.7),
+      vec3(-1.15, -1.75, 0),
+      vec3(1.15, -1.75, 0),
+      vec3(-1.15, -1.75, 1.6),
+      vec3(1.15, -1.75, 1.6),
+    ],
+    spring: 100000,
+    damper: 7600,
+    grip: 0.6,
+  },
+  handling: { pitchMax: 0.4, rollMax: 0.66, yawRate: 1.05, climb: 7.5, descend: 6.5 },
+};

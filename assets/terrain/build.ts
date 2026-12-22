@@ -134,21 +134,35 @@ say('side valleys');
 
 // ---- 2. The valley floor, laid down by floods. Low terraces, old channels.
 
+const cap = makeGrid(n);
 for (let i = 0; i < n * n; i++) {
   const { x, z } = pos(i, n);
   const dist = r.distance[i]!;
   const wobble = 1 + 0.55 * fbm2(x / 260, z / 260, 3, 41);
   const width = r.floor[i]! * wobble;
-  const inside = 1 - smoothstep(width * 0.55, width * 1.35, dist);
+  // In a gorge the floor ends at a wall. In the open it eases into the hills.
+  const gorge = 1 - smoothstep(70, 130, r.floor[i]!);
+  const inside = 1 - smoothstep(width * lerp(0.55, 0.8, gorge), width * lerp(1.35, 1.2, gorge), dist);
   const terrace = smoothstep(60, 150, dist + fbm2(x / 170, z / 170, 3, 42) * 70) * 3.4;
   const terrace2 = smoothstep(250, 420, dist + fbm2(x / 220, z / 220, 3, 43) * 130) * 5.5;
   const swale = Math.abs(noise2(x / 210 + 3.1, z / 210, 44)) * 1.7 + fbm2(x / 45, z / 45, 3, 45) * 0.5;
   const flat = r.level[i]! + 1.5 + (terrace + terrace2) * smoothstep(80, 300, r.floor[i]!) + swale;
   h[i] = lerp(h[i]!, Math.min(h[i]!, flat) * 0.25 + flat * 0.75, inside);
+  // Rain washes more off the cliffs than the river would leave lying in a gorge. Remember how high it may pile up.
+  cap[i] =
+    flat +
+    0.8 +
+    smoothstep(width * 0.6, width * 0.95, dist) * 5 +
+    Math.max(0, dist - width * 0.9) * 3.5 +
+    (1 - gorge) * 900;
 }
+const carryAway = (limit: Grid): void => {
+  for (let i = 0; i < n * n; i++) if (h[i]! > limit[i]!) h[i] = lerp(h[i]!, limit[i]!, 0.93);
+};
 
 const settledCoarse = makeGrid(n);
 rain(h, n, WORLD_SIZE / n, g.hard, { drops: 900_000, seed: 71, strength: 1, settled: settledCoarse });
+carryAway(cap);
 say('gullies');
 
 // ---- 3. Full detail.
@@ -156,6 +170,7 @@ say('gullies');
 h = upsample2(h, n);
 const settled = upsample2(settledCoarse, n);
 const area = upsample2(areaHi, n);
+const capFine = upsample2(cap, n);
 n = HEIGHT_GRID;
 const hard = upsample2(g.hard, n / 2);
 const R = river(n);
@@ -176,6 +191,7 @@ for (let i = 0; i < n * n; i++) {
     off * fbm2(x / 30, z / 30, 4, 52, 0.58) * (0.9 + 5.2 * smoothstep(0.35, 1.0, slope) * (0.4 + hard[i]!));
 }
 rain(h, n, HEIGHT_CELL, hard, { drops: 1_700_000, seed: 72, strength: 0.75, settled });
+carryAway(capFine);
 slump(h, n, HEIGHT_CELL, hard, 3, 0.66, 2.3);
 say('detail');
 
@@ -195,7 +211,7 @@ for (let i = 0; i < n * n; i++) {
       0.35 -
       (1 - across * across) * lerp(1.7, 2.6, calm) +
       fbm2(x / 9, z / 9, 2, 62) * lerp(0.9, 0.25, calm);
-    const bank = level + (d - edge) * lerp(0.5, 0.055, calm) + 0.25 + Math.max(0, d - edge - 24) * 0.05;
+    const bank = level + (d - edge) * lerp(0.14, 0.055, calm) + 0.25 + Math.max(0, d - edge - 24) * 0.05;
     const under = 1 - smoothstep(edge - 2, edge + 3, d);
     // Outside the water: never below the bank line, so the river stays in its bed.
     const beside = 1 - smoothstep(edge + 8, edge + 90, d);
@@ -232,7 +248,23 @@ const layRoad = (points: typeof ROAD, width: number, shoulder: number, wear: num
     const cz = Math.min(n - 1, Math.max(0, Math.round((z + HALF) / HEIGHT_CELL - 0.5)));
     return h[cz * n + cx]!;
   };
+  // Over the gorge a road runs level on a bridge, from rim to rim, and leaves the ground below alone.
+  const gorge = (x: number, z: number): number => {
+    const cx = Math.min(n - 1, Math.max(0, Math.round((x + HALF) / HEIGHT_CELL - 0.5)));
+    const cz = Math.min(n - 1, Math.max(0, Math.round((z + HALF) / HEIGHT_CELL - 0.5)));
+    const i = cz * n + cx;
+    return R.floor[i]! < 80 ? R.distance[i]! / R.floor[i]! : 9;
+  };
   let profile = line.map((p) => read(p.x, p.z));
+  const over = line.map((p) => gorge(p.x, p.z) < 1.28);
+  for (let i = 1; i < over.length; i++) {
+    if (!over[i] || over[i - 1]) continue;
+    let end = i;
+    while (end < over.length && over[end]) end++;
+    const a = profile[i - 1]!;
+    const b = profile[Math.min(end, over.length - 1)]!;
+    for (let k = i; k < end; k++) profile[k] = lerp(a, b, (k - i + 1) / (end - i + 1));
+  }
   // A road takes the easy way: smooth its height along its length.
   for (let k = 0; k < 60; k++)
     profile = profile.map(
@@ -243,7 +275,10 @@ const layRoad = (points: typeof ROAD, width: number, shoulder: number, wear: num
     if (d > width + shoulder) continue;
     const target = profile[near.index[i]!]!;
     // Where it would cross the river it simply stops being there.
-    const dry = smoothstep(R.half[i]! + 9, R.half[i]! + 26, R.distance[i]!);
+    const dry =
+      R.floor[i]! < 80
+        ? smoothstep(R.floor[i]! * 1.12, R.floor[i]! * 1.3, R.distance[i]!)
+        : smoothstep(R.half[i]! + 9, R.half[i]! + 26, R.distance[i]!);
     h[i] = lerp(h[i]!, target, (1 - smoothstep(width, width + shoulder, d)) * dry);
     worn[i] = Math.max(worn[i]!, (1 - smoothstep(width * 0.8, width + 2.5, d)) * wear * dry);
   }

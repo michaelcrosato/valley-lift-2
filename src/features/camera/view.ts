@@ -1,0 +1,207 @@
+import {
+  clamp,
+  damp,
+  dampAngle,
+  lerp,
+  quat,
+  quatToHeading,
+  rotate3,
+  smoothstep,
+  vec3,
+  wrapAngle,
+} from '#kernel/index.ts';
+import { playerCraft } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { between, Body } from '#features/physics/api.ts';
+import { screen } from '#ui/screens.ts';
+import { settings } from '#ui/settings.ts';
+import { defineView } from '#view/feature.ts';
+
+/** Where you can watch from. The button goes round them. */
+const VIEWS = ['chase', 'close', 'nose'] as const;
+type ViewName = (typeof VIEWS)[number];
+
+const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: number; fov: number }> = {
+  chase: { back: 15.2, up: 3.5, aim: 1.5, fov: 50 },
+  close: { back: 9.6, up: 2.0, aim: 0.9, fov: 58 },
+};
+/** Seconds after the last touch before a dragged view swings back behind the tail. */
+const REST = 2.2;
+
+export default defineView({
+  id: 'camera',
+  order: 90,
+  create({ stage, input }) {
+    const { camera } = stage;
+    const p = vec3();
+    const q = quat();
+    const v = vec3();
+    let view: ViewName = 'chase';
+    let fresh = true;
+    let yaw = 0;
+    let turning = 0;
+    let slope = 0;
+    let near = 0;
+    let parked = 1;
+    let lean = 0;
+    let speedy = 0;
+    let lift = 0;
+    let orbitX = 0;
+    let orbitY = 0;
+    let dragX = 0;
+    let dragY = 0;
+    let rest = REST;
+    let still = 0;
+    let shown = 0;
+
+    /** Keeps the eye above the ground, and rises before it gets there. */
+    const clear = (
+      ground: { top(x: number, z: number): number },
+      x: number,
+      z: number,
+      y: number,
+    ): number => {
+      let low = ground.top(x, z);
+      for (const [dx, dz] of [
+        [2.5, 0],
+        [-2.5, 0],
+        [0, 2.5],
+        [0, -2.5],
+      ] as const)
+        low = Math.max(low, ground.top(x + dx, z + dz) - 0.4);
+      return Math.max(0, low + 1.5 - y);
+    };
+
+    return {
+      reset() {
+        fresh = true;
+        view = 'chase';
+        orbitX = orbitY = dragX = dragY = 0;
+      },
+      frame({ dt, time, alpha, world }) {
+        const craft = playerCraft(world);
+        if (!craft) return;
+        const ground = world.use(Ground);
+        const b = world.need(craft.entity, Body);
+        const { read, wrecked } = craft.craft;
+        between(b, alpha, p, q);
+        const heading = quatToHeading(q);
+        const speed = Math.hypot(b.v.x, b.v.z);
+
+        if (screen.value === 'title' || screen.value === 'loading') {
+          // Round the camp in the morning light, low, as if walking.
+          shown += dt;
+          const a = heading + 2.45 + Math.sin(shown * 0.045) * 0.5;
+          const far = 12.5 + Math.sin(shown * 0.031 + 1) * 1.6;
+          const x = p.x + Math.sin(a) * far;
+          const z = p.z - Math.cos(a) * far;
+          const y = ground.top(x, z) + 1.75 + 0.5 * Math.sin(shown * 0.05 + 2);
+          camera.fov = 40 * wide(camera.aspect);
+          camera.position.set(x, y, z);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(p.x + Math.cos(a) * 2.6, p.y + 0.9, p.z + Math.sin(a) * 2.6);
+          stage.focus.set(p.x, p.y, p.z);
+          camera.updateProjectionMatrix();
+          fresh = true;
+          return;
+        }
+
+        if (input.take('view')) view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]!;
+        if (input.take('recentre')) {
+          dragX = dragY = 0;
+          rest = REST;
+        }
+
+        // ---- looking around
+
+        const k = settings.lookSpeed.value;
+        const flip = settings.invertLook.value ? -1 : 1;
+        const stickX = input.axes.lookX;
+        const stickY = input.axes.lookY * flip;
+        if (input.drag.x !== 0 || input.drag.y !== 0) {
+          dragX = clamp(dragX + input.drag.x * k, -Math.PI, Math.PI);
+          dragY = clamp(dragY + input.drag.y * k * flip, -0.9, 1.2);
+          rest = 0;
+        } else rest += dt;
+        // Parked, it stays where you left it. In the air it comes back, so you can see where you are going.
+        if (rest > REST && speed > 3) {
+          dragX = damp(dragX, 0, 1.6, dt);
+          dragY = damp(dragY, 0, 1.6, dt);
+        }
+        orbitX = damp(orbitX, stickX * 2.5, 6.5, dt);
+        orbitY = damp(orbitY, stickY * 0.85, 6.5, dt);
+        const lookX = orbitX + dragX;
+        const lookY = orbitY + dragY;
+
+        // ---- following
+
+        // Behind the nose when slow. At speed, partly behind the direction of travel, so a slide can be seen.
+        const course = Math.atan2(b.v.x, -b.v.z);
+        const ahead = Math.cos(wrapAngle(course - heading));
+        const along = smoothstep(9, 24, speed) * smoothstep(0.2, 0.7, ahead);
+        const want = heading + wrapAngle(course - heading) * 0.5 * along;
+        if (fresh) {
+          yaw = want;
+          turning = slope = lean = speedy = near = lift = 0;
+          parked = read.landed ? 1 : 0;
+        }
+        // A spring with no bounce. It starts gently, so small corrections in the hover do not swing the view.
+        const stiff = wrecked ? 1.2 : 5.4;
+        turning += (wrapAngle(want - yaw) * stiff * stiff - turning * 2 * stiff) * Math.min(dt, 0.05);
+        yaw = wrapAngle(yaw + turning * Math.min(dt, 0.05));
+        if (dt > 0.05) yaw = dampAngle(yaw, want, stiff * 0.5, dt - 0.05);
+
+        slope = damp(slope, clamp(Math.atan2(b.v.y, Math.max(speed, 9)), -0.6, 0.6), 1.7, dt);
+        speedy = damp(speedy, smoothstep(6, 58, speed), 1.5, dt);
+        const roll = Math.asin(clamp(rotate3(v, q, { x: 1, y: 0, z: 0 }).y, -1, 1));
+        lean = damp(lean, roll * 0.13, 4, dt);
+        parked = damp(parked, read.landed && read.landedFor > 1 ? 1 : 0, 1.1, dt);
+        // Low and slow, it rises and looks down, so the pad and the skids are in view.
+        const landing = (1 - smoothstep(7, 30, read.height)) * (1 - smoothstep(6, 17, speed)) * (1 - parked);
+        near = damp(near, landing, 1.3, dt);
+
+        still = damp(still, wrecked ? 0 : settings.shake.value ? read.shake : 0, 7, dt);
+        const jx = Math.sin(time * 71.3) * 0.6 + Math.sin(time * 113.7 + 1) * 0.4;
+        const jy = Math.sin(time * 83.1 + 2) * 0.6 + Math.sin(time * 127.9 + 4) * 0.4;
+
+        if (view === 'nose') {
+          // Bolted under the nose: nothing between you and the ground.
+          rotate3(v, q, { x: 0, y: -0.35, z: -4.35 });
+          camera.position.set(p.x + v.x + jx * still * 0.012, p.y + v.y + jy * still * 0.012, p.z + v.z);
+          camera.quaternion.set(q.x, q.y, q.z, q.w);
+          camera.rotateY(-lookX);
+          camera.rotateX(-lookY - lerp(0.12, 0.42, near));
+          camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
+        } else {
+          const c = CHASE[view];
+          const back = c.back * lerp(1, 0.93, near) * lerp(1, 0.86, parked) * lerp(1, 1.06, speedy);
+          const up = c.up * lerp(1, 2.05, near) * lerp(1, 0.72, parked);
+          const tip = Math.atan2(up, back) - slope * 0.4 + lookY;
+          const round = yaw + lookX;
+          const reach = Math.hypot(back, up);
+          const flat = Math.cos(tip) * reach;
+          const x = p.x - Math.sin(round) * flat;
+          const z = p.z + Math.cos(round) * flat;
+          const y = p.y + c.aim * 0.6 + Math.sin(tip) * reach;
+          const need = clear(ground, x, z, y);
+          lift = fresh ? need : need > lift ? damp(lift, need, 14, dt) : damp(lift, need, 2.2, dt);
+          lift = Math.max(lift, clear(ground, x, z, y + 0.9) > 0 ? need - 0.9 : 0);
+          camera.position.set(x + jx * still * 0.05, y + lift + jy * still * 0.05, z + jx * still * 0.05);
+          camera.up.set(0, 1, 0);
+          // Aim over the rotor and ahead of the nose. The machine sits below the middle and leaves room to see.
+          const lead = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
+          const over = lerp(c.aim, 0.2, near) + lerp(0, 1.6, speedy);
+          camera.lookAt(p.x + Math.sin(yaw) * lead, p.y + over, p.z - Math.cos(yaw) * lead);
+          camera.rotateZ(-lean * Math.cos(lookX));
+          camera.fov = lerp(c.fov, c.fov + 9, speedy) * wide(camera.aspect);
+        }
+        camera.updateProjectionMatrix();
+        stage.focus.set(p.x, p.y, p.z);
+        fresh = false;
+      },
+    };
+  },
+});
+
+/** Tall, narrow windows need a wider lens to show as much of the sides. */
+const wide = (aspect: number): number => (aspect >= 1.5 ? 1 : lerp(1.45, 1, clamp((aspect - 0.5) / 1, 0, 1)));
