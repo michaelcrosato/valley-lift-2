@@ -24,23 +24,29 @@ in vec3 vP;
 
 struct Scan { vec3 colour; float height; vec3 tilt; };
 
-Scan scan(int i, vec2 q, vec2 dx, vec2 dy, float far) {
-  float s = 1.0 / TILE[i];
+/** 'foot' is the size of a pixel on the ground, as a power of two of metres. */
+Scan scan(int i, vec2 q, vec2 dx, vec2 dy, float foot, float far) {
+  float s = 1.0 / TILE[i], lod = foot + log2(s * float(textureSize(uGroundColour, 0).x));
   Scan r;
-  vec3 c = textureGrad(uGroundColour, vec3(q * s, float(i)), dx * s, dy * s).rgb;
-  vec3 h = textureGrad(uGroundShape, vec3(q * s, float(i)), dx * s, dy * s).rgb;
-  // The same scan again, larger and turned, breaks up the repeat.
+  vec3 mean = groundMean(i), c = mean, h = vec3(0.5);
+  // Far off the scan is finer than a pixel, and all that is left of it is its average. Do not look it up.
+  if (lod < 7.6) {
+    float fade = smoothstep(7.6, 6.4, lod);
+    c = mix(mean, textureGrad(uGroundColour, vec3(q * s, float(i)), dx * s, dy * s).rgb, fade);
+    h = mix(h, textureGrad(uGroundShape, vec3(q * s, float(i)), dx * s, dy * s).rgb, fade);
+  }
+  // The same scan again, larger and turned, breaks up the repeat. It is soft, so it needs no costly filter.
   const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
-  float s2 = s * 0.173;
-  vec3 c2 = textureGrad(uGroundColour, vec3(turn * q * s2 + 0.37, float(i)), turn * dx * s2, turn * dy * s2).rgb;
+  const float S2 = 0.173, S3 = 0.041;
+  vec3 at2 = vec3(turn * q * s * S2 + 0.37, float(i));
+  vec3 c2 = textureLod(uGroundColour, at2, lod + log2(S2)).rgb;
   float k = i == ROCK ? 0.85 : 0.4 + 0.35 * far;
-  r.colour = c * mix(vec3(1.0), c2 / max(groundMean(i), 0.004), k);
+  r.colour = c * mix(vec3(1.0), c2 / max(mean, 0.004), k);
   r.height = h.b;
   vec2 t = h.rg * 2.0 - 1.0;
   if (i == ROCK || i == SCREE) {
-    vec2 h2 = textureGrad(uGroundShape, vec3(turn * q * s2 + 0.37, float(i)), turn * dx * s2, turn * dy * s2).rg * 2.0 - 1.0;
-    float s3 = s * 0.041;
-    vec3 h3 = textureGrad(uGroundShape, vec3(q * s3 + 0.71, float(i)), dx * s3, dy * s3).rgb;
+    vec2 h2 = textureLod(uGroundShape, at2, lod + log2(S2)).rg * 2.0 - 1.0;
+    vec3 h3 = textureLod(uGroundShape, vec3(q * s * S3 + 0.71, float(i)), lod + log2(S3)).rgb;
     t += (h2 * turn) * 0.8 + (h3.rg * 2.0 - 1.0) * 0.8 * far;
     r.colour *= mix(1.0, 0.62 + 0.75 * h3.b, far);
   }
@@ -65,10 +71,12 @@ void main() {
     else if (w[i] > bw[2]) { bw[2] = w[i]; best[2] = i; }
   }
   vec3 dx = dFdx(vP), dy = dFdy(vP);
+  // Between the long and the short side of the pixel's footprint, so slopes seen edge on keep some life.
+  float dx2 = dot(dx, dx), dy2 = dot(dy, dy), foot = 0.25 * (log2(max(dx2, dy2)) + log2(max(min(dx2, dy2), 1e-8)));
   Scan s[3];
   float level[3] = float[3](0.0, 0.0, 0.0), top = 0.0;
   for (int k = 0; k < 3; k++) {
-    if (bw[k] < 0.03) { s[k] = Scan(vec3(0.0), 0.0, vec3(0.0)); continue; }
+    if (bw[k] < 0.05) { s[k] = Scan(vec3(0.0), 0.0, vec3(0.0)); continue; }
     int i = best[k];
     if (i == ROCK) {
       // Cliffs are seen from the side, so lay the scan on from the side.
@@ -76,11 +84,11 @@ void main() {
       bool alongX = a.x > a.z;
       vec2 side = alongX ? vP.zy : vP.xy, sx = alongX ? dx.zy : dx.xy, sy = alongX ? dy.zy : dy.xy;
       const vec2 flip = vec2(1.0, -1.0);
-      Scan q = scan(i, side * flip, sx * flip, sy * flip, far);
+      Scan q = scan(i, side * flip, sx * flip, sy * flip, foot, far);
       q.tilt = alongX ? vec3(0.0, q.tilt.y, q.tilt.x) : vec3(q.tilt.xy, 0.0);
       s[k] = q;
     } else {
-      s[k] = scan(i, vP.xz, dx.xz, dy.xz, far);
+      s[k] = scan(i, vP.xz, dx.xz, dy.xz, foot, far);
       s[k].tilt = vec3(s[k].tilt.x, 0.0, -s[k].tilt.y);
     }
     level[k] = bw[k] + s[k].height * 0.55 * smoothstep(0.0, 0.2, bw[k]);
@@ -89,7 +97,7 @@ void main() {
   vec3 colour = vec3(0.0), tilt = vec3(0.0);
   float total = 0.0, rough = 0.0;
   for (int k = 0; k < 3; k++) {
-    float b = max(level[k] - top + mix(0.14, 0.4, far), 0.0) * step(0.03, bw[k]);
+    float b = max(level[k] - top + mix(0.14, 0.4, far), 0.0) * step(0.05, bw[k]);
     int i = best[k];
     colour += s[k].colour * b;
     tilt += s[k].tilt * b;

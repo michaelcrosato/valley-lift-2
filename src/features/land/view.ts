@@ -120,7 +120,7 @@ export default defineView({
         GROUNDS.map((g) => `ground/${g}-shape.avif`),
         quality.groundSize,
         false,
-        quality.anisotropy,
+        Math.max(1, quality.anisotropy / 2),
       ),
     ]);
     // Other parts of the picture tint themselves to match the ground, so these are shared.
