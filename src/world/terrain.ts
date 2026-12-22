@@ -1,0 +1,114 @@
+import { clamp, lerp, set3, type Vec3 } from '#kernel/index.ts';
+import { WORLD_SIZE } from './layout.ts';
+import { unpackGrid } from './pack.ts';
+
+const HALF = WORLD_SIZE / 2;
+
+/** What the ground is made of at a spot. Decides dust, sound and how soft a landing is. */
+export type GroundKind = 'grass' | 'forest' | 'dirt' | 'gravel' | 'rock' | 'snow' | 'water';
+
+/** The shape of the land and what covers it. The physics and the picture read the same numbers. */
+export interface Terrain {
+  /** Heights in metres, n by n, row by row from the north-west. Samples sit at cell centres. */
+  readonly heights: Float32Array<ArrayBuffer>;
+  readonly n: number;
+  readonly cell: number;
+  readonly low: number;
+  readonly high: number;
+  /** Four bytes per cell: trees, bare earth, gravel, loose stones. Half the resolution of the heights. */
+  readonly masks: Uint8Array<ArrayBuffer>;
+  /** Four bytes per cell: openness to the sky, dampness, farmed, which crop. */
+  readonly tint: Uint8Array<ArrayBuffer>;
+  readonly m: number;
+  height(x: number, z: number): number;
+  /** Writes the direction the ground faces. */
+  normal(out: Vec3, x: number, z: number): Vec3;
+  /** Reads one of the four masks, 0 to 1. */
+  mask(channel: 0 | 1 | 2 | 3, x: number, z: number): number;
+}
+
+export const TREES = 0;
+export const BARE = 1;
+export const GRAVEL = 2;
+export const SCREE = 3;
+
+/** Above this the ground is under snow, unless it is steep. */
+export const SNOW_LINE = 760;
+
+export const makeTerrain = (
+  heights: Float32Array<ArrayBuffer>,
+  n: number,
+  masks: Uint8Array<ArrayBuffer>,
+  tint: Uint8Array<ArrayBuffer>,
+  m: number,
+): Terrain => {
+  const cell = WORLD_SIZE / n;
+  const mcell = WORLD_SIZE / m;
+  let low = Infinity;
+  let high = -Infinity;
+  for (const v of heights) {
+    if (v < low) low = v;
+    if (v > high) high = v;
+  }
+
+  const height = (x: number, z: number): number => {
+    const u = clamp((x + HALF) / cell - 0.5, 0, n - 1.001);
+    const v = clamp((z + HALF) / cell - 0.5, 0, n - 1.001);
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const fu = u - i;
+    const o = j * n + i;
+    return lerp(
+      lerp(heights[o]!, heights[o + 1]!, fu),
+      lerp(heights[o + n]!, heights[o + n + 1]!, fu),
+      v - j,
+    );
+  };
+
+  return {
+    heights,
+    n,
+    cell,
+    low,
+    high,
+    masks,
+    tint,
+    m,
+    height,
+    normal(out, x, z) {
+      const dx = (height(x + cell, z) - height(x - cell, z)) / (2 * cell);
+      const dz = (height(x, z + cell) - height(x, z - cell)) / (2 * cell);
+      const k = 1 / Math.hypot(dx, 1, dz);
+      return set3(out, -dx * k, k, -dz * k);
+    },
+    mask(channel, x, z) {
+      const u = clamp((x + HALF) / mcell - 0.5, 0, m - 1.001);
+      const v = clamp((z + HALF) / mcell - 0.5, 0, m - 1.001);
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      const fu = u - i;
+      const o = (j * m + i) * 4 + channel;
+      const row = m * 4;
+      return (
+        lerp(lerp(masks[o]!, masks[o + 4]!, fu), lerp(masks[o + row]!, masks[o + row + 4]!, fu), v - j) / 255
+      );
+    },
+  };
+};
+
+export const loadTerrain = async (asset: (name: string) => Promise<ArrayBuffer>): Promise<Terrain> => {
+  const [h, masks, tint] = await Promise.all([
+    asset('terrain/height.bin').then(unpackGrid),
+    asset('terrain/masks.bin').then(unpackGrid),
+    asset('terrain/tint.bin').then(unpackGrid),
+  ]);
+  const heights = new Float32Array(h.data.length);
+  for (let i = 0; i < heights.length; i++) heights[i] = h.data[i]! * h.header.scale + h.header.offset;
+  return makeTerrain(
+    heights,
+    h.header.n,
+    masks.data as Uint8Array<ArrayBuffer>,
+    tint.data as Uint8Array<ArrayBuffer>,
+    masks.header.n,
+  );
+};

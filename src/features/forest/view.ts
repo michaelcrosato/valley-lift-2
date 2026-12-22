@@ -1,0 +1,275 @@
+import {
+  BufferAttribute,
+  Color,
+  DoubleSide,
+  DynamicDrawUsage,
+  Frustum,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Matrix4,
+  Mesh,
+  Sphere,
+  Vector2,
+  Vector3,
+  type BufferGeometry,
+} from 'three';
+import { WORLD_SIZE } from '#world/layout.ts';
+import { TREE_STRIDE, TREE_TILE, treesInTile } from '#world/scatter.ts';
+import { defineView } from '#view/feature.ts';
+import {
+  FAR_FRAGMENT,
+  FAR_VERTEX,
+  SHADE_FRAGMENT,
+  SHADE_VERTEX,
+  TREE_FRAGMENT,
+  TREE_VERTEX,
+} from './view/tree.glsl.ts';
+
+const KINDS = ['spruce', 'larch', 'birch', 'snag'] as const;
+type Info = Record<(typeof KINDS)[number], { size: number; middle: number }>;
+
+/** Tiles on one side of a block. Distant trees are drawn a block at a time. */
+const PER_BLOCK = 4;
+const BLOCK = TREE_TILE * PER_BLOCK;
+const BLOCKS = WORLD_SIZE / BLOCK;
+/** The most models of one kind drawn at once. */
+const MOST = { near: 700, mid: 4000 };
+
+interface Block {
+  readonly mesh: Mesh<InstancedBufferGeometry>;
+  readonly shade: Mesh;
+  readonly count: number;
+  readonly thin: Vector2;
+}
+
+/** A growing list of trees to draw as models this frame. */
+class Batch {
+  readonly mesh: Mesh<InstancedBufferGeometry>;
+  readonly #place: InstancedBufferAttribute;
+  readonly #look: InstancedBufferAttribute;
+  readonly #most: number;
+  count = 0;
+
+  constructor(model: BufferGeometry, material: Mesh['material'], most: number) {
+    this.#most = most;
+    const g = new InstancedBufferGeometry();
+    for (const name of ['position', 'normal', 'uv', 'color']) g.setAttribute(name, model.getAttribute(name));
+    g.setIndex(model.getIndex());
+    this.#place = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage);
+    this.#look = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage);
+    g.setAttribute('aPlace', this.#place);
+    g.setAttribute('aLook', this.#look);
+    this.mesh = new Mesh(g, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 60;
+  }
+
+  add(t: Float32Array, o: number): void {
+    if (this.count >= this.#most) return;
+    const i = this.count++;
+    this.#place.setXYZW(i, t[o]!, t[o + 1]!, t[o + 2]!, t[o + 3]!);
+    this.#look.setXYZW(i, t[o + 4]!, t[o + 5]!, t[o + 6]!, 0);
+  }
+
+  send(): void {
+    for (const a of [this.#place, this.#look]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.count * 4);
+      a.needsUpdate = this.count > 0;
+    }
+    this.mesh.geometry.instanceCount = this.count;
+    this.mesh.visible = this.count > 0;
+    this.count = 0;
+  }
+}
+
+export default defineView({
+  id: 'forest',
+  order: 20,
+  async create({ stage, assets }) {
+    const { quality, renderer, scene } = stage;
+    const farSize = quality.id === 'low' || quality.id === 'medium' ? 640 : 1280;
+    const [models, info, sheetColour, sheetShape, farColour, farShape] = await Promise.all([
+      assets.model('trees/trees.glb'),
+      assets.bytes('trees/trees.json').then((b) => JSON.parse(new TextDecoder().decode(b)) as Info),
+      assets.texture('trees/sheet-colour.avif', true),
+      assets.texture('trees/sheet-shape.avif', false),
+      assets.stack(
+        renderer,
+        KINDS.map((k) => `trees/far-${k}-colour.avif`),
+        farSize,
+        true,
+        1,
+      ),
+      assets.stack(
+        renderer,
+        KINDS.map((k) => `trees/far-${k}-shape.avif`),
+        farSize,
+        false,
+        1,
+      ),
+    ]);
+    const uniforms = {
+      uSheetColour: { value: sheetColour },
+      uSheetShape: { value: sheetShape },
+      uFarColour: { value: farColour },
+      uFarShape: { value: farShape },
+      uSize: { value: KINDS.map((k) => new Vector2(info[k].size, info[k].middle)) },
+      uNear: { value: quality.treeMid },
+      uTintless: { value: new Color(1, 1, 1) },
+    };
+
+    // ---- models, near the camera
+    const batches = (['near', 'mid'] as const).map((level) =>
+      KINDS.map((kind) => {
+        const range =
+          level === 'near'
+            ? new Vector2(0, quality.treeNear)
+            : new Vector2(quality.treeNear, quality.treeMid);
+        const material = stage.material({
+          name: `tree ${level}`,
+          vertex: TREE_VERTEX,
+          fragment: TREE_FRAGMENT,
+          uniforms: { ...uniforms, uRange: { value: range }, uSide: { value: 1 } },
+          side: DoubleSide,
+          coverage: quality.samples > 0,
+        });
+        const model = models.scene.getObjectByName(`${kind}-${level}`) as Mesh;
+        const b = new Batch(model.geometry, material, MOST[level]);
+        scene.add(b.mesh);
+        return b;
+      }),
+    );
+
+    // ---- pictures, everywhere else
+    const quad = {
+      corner: new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2),
+      index: new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1),
+    };
+    const shadeMaterial = stage.shadowMaterial({
+      name: 'tree',
+      vertex: SHADE_VERTEX,
+      fragment: SHADE_FRAGMENT,
+      uniforms,
+    });
+    const tiles = new Map<number, Float32Array>();
+    const blocks: Block[] = [];
+    const perSide = WORLD_SIZE / TREE_TILE;
+
+    const plant = (bx: number, bz: number): void => {
+      const parts: Float32Array[] = [];
+      for (let j = 0; j < PER_BLOCK; j++)
+        for (let i = 0; i < PER_BLOCK; i++) {
+          const tx = bx * PER_BLOCK + i;
+          const tz = bz * PER_BLOCK + j;
+          const t = treesInTile(stage.land.terrain, tx, tz);
+          tiles.set(tz * perSide + tx, t);
+          parts.push(t);
+        }
+      const count = parts.reduce((a, t) => a + t.length / TREE_STRIDE, 0);
+      if (count === 0) return;
+      const place = new Float32Array(count * 4);
+      const look = new Float32Array(count * 4);
+      // Shuffled, so that drawing the first half of the list thins the wood evenly.
+      const step = Math.max(1, Math.round(count * 0.618));
+      const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+      let stride = step;
+      while (gcd(stride, count) !== 1) stride++;
+      let k = 0;
+      let low = Infinity;
+      let high = -Infinity;
+      for (const t of parts)
+        for (let o = 0; o < t.length; o += TREE_STRIDE) {
+          const at = ((k++ * stride) % count) * 4;
+          for (let c = 0; c < 4; c++) place[at + c] = t[o + c]!;
+          for (let c = 0; c < 3; c++) look[at + c] = t[o + 4 + c]!;
+          low = Math.min(low, t[o + 1]!);
+          high = Math.max(high, t[o + 1]!);
+        }
+      const g = new InstancedBufferGeometry();
+      g.setAttribute('corner', quad.corner);
+      g.setIndex(quad.index);
+      g.setAttribute('aPlace', new InstancedBufferAttribute(place, 4));
+      g.setAttribute('aLook', new InstancedBufferAttribute(look, 4));
+      g.instanceCount = count;
+      const centre = new Vector3(
+        (bx + 0.5) * BLOCK - WORLD_SIZE / 2,
+        (low + high) / 2 + 10,
+        (bz + 0.5) * BLOCK - WORLD_SIZE / 2,
+      );
+      g.boundingSphere = new Sphere(centre, Math.hypot(BLOCK * 0.72, (high - low) / 2 + 12));
+      const thin = new Vector2(1, 1);
+      const mesh = new Mesh(
+        g,
+        stage.material({
+          name: 'tree far',
+          vertex: FAR_VERTEX,
+          fragment: FAR_FRAGMENT,
+          uniforms: { ...uniforms, uThin: { value: thin } },
+          side: DoubleSide,
+          coverage: quality.samples > 0,
+        }),
+      );
+      mesh.renderOrder = 70;
+      scene.add(mesh);
+      const shade = stage.cast(new Mesh(g, shadeMaterial), mesh);
+      blocks.push({ mesh, shade, count, thin });
+    };
+
+    for (let bz = 0; bz < BLOCKS; bz++) {
+      for (let bx = 0; bx < BLOCKS; bx++) plant(bx, bz);
+      // Let the loading screen move.
+      await new Promise((r) => setTimeout(r));
+    }
+
+    const frustum = new Frustum();
+    const matrix = new Matrix4();
+    const ball = new Sphere(new Vector3(), 0);
+
+    return {
+      frame() {
+        const cam = stage.camera;
+        const eye = cam.position;
+        frustum.setFromProjectionMatrix(
+          matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+        );
+
+        const reach = quality.treeMid;
+        const lo = (v: number): number => Math.max(0, Math.floor((v - reach + WORLD_SIZE / 2) / TREE_TILE));
+        const hi = (v: number): number =>
+          Math.min(perSide - 1, Math.floor((v + reach + WORLD_SIZE / 2) / TREE_TILE));
+        for (let tz = lo(eye.z); tz <= hi(eye.z); tz++)
+          for (let tx = lo(eye.x); tx <= hi(eye.x); tx++) {
+            const t = tiles.get(tz * perSide + tx);
+            if (!t) continue;
+            for (let o = 0; o < t.length; o += TREE_STRIDE) {
+              const dx = t[o]! - eye.x;
+              const dy = t[o + 1]! - eye.y;
+              const dz = t[o + 2]! - eye.z;
+              const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+              if (d > reach) continue;
+              const s = t[o + 3]!;
+              ball.center.set(t[o]!, t[o + 1]! + 9 * s, t[o + 2]);
+              ball.radius = 11 * s;
+              if (!frustum.intersectsSphere(ball)) continue;
+              const kind = t[o + 5]!;
+              if (d < quality.treeNear) batches[0]![kind]!.add(t, o);
+              if (d > quality.treeNear * 0.9) batches[1]![kind]!.add(t, o);
+            }
+          }
+        for (const level of batches) for (const b of level) b.send();
+
+        for (const b of blocks) {
+          const s = b.mesh.geometry.boundingSphere!;
+          const d = Math.max(0, s.center.distanceTo(eye) - s.radius);
+          // Fewer, larger trees far away. The ground takes on their colour to match.
+          const keep = d < 900 ? 1 : d < 1800 ? 0.6 : d < 3400 ? 0.34 : d < 6000 ? 0.18 : 0;
+          b.mesh.visible = keep > 0;
+          b.shade.visible = d < 700;
+          b.thin.y = Math.min(1.75, 1 / Math.sqrt(Math.max(keep, 0.05)));
+          b.mesh.geometry.instanceCount = b.shade.visible ? b.count : Math.ceil(b.count * keep);
+        }
+      },
+    };
+  },
+});

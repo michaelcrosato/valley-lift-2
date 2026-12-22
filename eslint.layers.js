@@ -1,0 +1,70 @@
+/**
+ * The layers, from the inside out. Each may import itself and what is listed for it, nothing else.
+ *
+ *   kernel        the feature system, world state, events, saves, maths. Imports nothing of ours.
+ *   world         pure data and queries about the valley, for both the simulation and the picture.
+ *   feature sim   api.ts, sim.ts, sim/: what happens. Runs in Node with no graphics.
+ *   hosts         view, ui, input, audio, text: what you see, press, hear and read.
+ *   feature face  view.ts, view/, ui.tsx, ui/, text.ts: what one feature adds to the hosts.
+ *   app           puts it all together.
+ *
+ * tests/layers.test.ts breaks every one of these rules on purpose, to prove they work.
+ */
+const no = (regex, message) => ({ regex, message });
+
+const GRAPHICS = no(
+  '^(three|preact|@preact|idb)(/|$)',
+  "Simulation code must run without a browser. Put this in the feature's view.ts or ui.tsx.",
+);
+const HOSTS = no(
+  '^#(view|ui|input|audio|text|app)/',
+  'Simulation code must not know about screens, sound, words or devices. Emit an event and let them react.',
+);
+const INSIDES = no(
+  '^#features/[^/]+/(?!api\\.ts$)',
+  'Import another feature only through its api.ts. That is the part it promises to keep stable.',
+);
+const FEATURES = no('^#features/', 'Features plug into this. It must work without knowing any of them.');
+const APP = no('^#app/', 'The app puts the parts together. No part may import it.');
+const FACE = no(
+  '^\\.\\.?/(.*/)?(view|ui|text)(\\.tsx?$|/)',
+  "Simulation code must not import its own feature's picture, screens or words.",
+);
+const OUT = no('^\\.\\./\\.\\./', 'Use the # paths to reach another layer, so the rules can see it.');
+
+const layer = (files, patterns) => ({
+  files,
+  ignores: ['**/*.test.ts'],
+  rules: { 'no-restricted-imports': ['error', { patterns }] },
+});
+
+/** @type {import('eslint').Linter.Config[]} */
+export const layers = [
+  layer(
+    ['src/kernel/**/*.ts'],
+    [GRAPHICS, HOSTS, FEATURES, no('^#world/', 'The kernel knows nothing about the game.')],
+  ),
+  layer(['src/world/**/*.ts'], [GRAPHICS, HOSTS, FEATURES]),
+  layer(
+    ['src/features/*/api.ts', 'src/features/*/sim.ts', 'src/features/*/sim/**/*.ts'],
+    [GRAPHICS, HOSTS, INSIDES, FACE, OUT],
+  ),
+  layer(['src/{view,ui,input,audio,text}/**/*.{ts,tsx}'], [FEATURES, APP]),
+  layer(
+    [
+      'src/features/*/{view,audio,text}.ts',
+      'src/features/*/ui.tsx',
+      'src/features/*/{view,ui,audio}/**/*.{ts,tsx}',
+    ],
+    [INSIDES, APP, OUT],
+  ),
+];
+
+/** Files that must give the same answer every time they run. */
+export const SIM_FILES = [
+  'src/kernel/**/*.ts',
+  'src/world/**/*.ts',
+  'src/features/*/api.ts',
+  'src/features/*/sim.ts',
+  'src/features/*/sim/**/*.ts',
+];

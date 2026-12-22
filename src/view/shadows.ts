@@ -1,0 +1,108 @@
+import {
+  Color,
+  DepthTexture,
+  LessEqualCompare,
+  LinearFilter,
+  Matrix4,
+  OrthographicCamera,
+  RedFormat,
+  Scene,
+  UnsignedByteType,
+  UnsignedIntType,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  type WebGLRenderer,
+} from 'three';
+import type { Uniforms } from './pass.ts';
+
+/** Half the width in metres of what each shadow map covers: the helicopter, the landing site, the neighbourhood. */
+const REACH = [17, 95, 520] as const;
+
+/**
+ * Shadows of things, in three maps of growing size and coarseness, all in one picture. Things that cast them are in
+ * their own scene, `casters`, because what casts a shadow is often simpler than what is seen. The shade of the hills is
+ * separate, see Land.shade.
+ */
+export class Shadows {
+  readonly casters = new Scene();
+  readonly #target: WebGLRenderTarget;
+  readonly #cameras = REACH.map(() => new OrthographicCamera(-1, 1, 1, -1, 1, 2000));
+  readonly #size: number;
+  readonly #uniforms: Uniforms;
+  readonly #bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  readonly #clear = new Color(1, 1, 1);
+  readonly #center = new Vector3();
+  readonly #right = new Vector3();
+  readonly #up = new Vector3();
+
+  constructor(size: number, uniforms: Uniforms) {
+    this.#size = size;
+    this.#uniforms = uniforms;
+    this.casters.matrixWorldAutoUpdate = false;
+    const depth = new DepthTexture(size * 2, size * 2, UnsignedIntType);
+    depth.compareFunction = LessEqualCompare;
+    depth.magFilter = depth.minFilter = LinearFilter;
+    this.#target = new WebGLRenderTarget(size * 2, size * 2, {
+      format: RedFormat,
+      type: UnsignedByteType,
+      depthTexture: depth,
+    });
+    this.#target.scissorTest = true;
+    uniforms.uShadow = { value: depth };
+    uniforms.uShadowMatrix = { value: REACH.map(() => new Matrix4()) };
+    uniforms.uShadowInfo = { value: new Vector4(...REACH.map((r) => (r * 2) / size), size) };
+    uniforms.uShadowSpan = { value: new Vector4() };
+  }
+
+  /** Points the maps at `focus`, a little ahead of the camera for the wide ones. */
+  draw(renderer: WebGLRenderer, focus: Vector3, eye: Vector3, forward: Vector3, sun: Vector3): void {
+    const s = this.#size;
+    (this.#uniforms.uShadowSpan!.value as Vector4).set(focus.x, focus.y, focus.z, 0);
+    const matrices = this.#uniforms.uShadowMatrix!.value as Matrix4[];
+    this.#right.set(sun.z, 0, -sun.x).normalize();
+    this.#up.crossVectors(sun, this.#right);
+    this.casters.updateMatrixWorld();
+    REACH.forEach((reach, k) => {
+      const cam = this.#cameras[k]!;
+      const c = this.#center;
+      if (k === 0) c.copy(focus);
+      else c.copy(eye).addScaledVector(forward, reach * 0.72);
+      // Move in whole texels, or edges crawl as the camera moves.
+      const texel = (reach * 2) / s;
+      const x = Math.round(c.dot(this.#right) / texel) * texel;
+      const y = Math.round(c.dot(this.#up) / texel) * texel;
+      const z = c.dot(sun);
+      const back = 700 + reach;
+      cam.position
+        .set(0, 0, 0)
+        .addScaledVector(this.#right, x)
+        .addScaledVector(this.#up, y)
+        .addScaledVector(sun, z + back);
+      cam.matrix.makeBasis(this.#right, this.#up, sun).setPosition(cam.position);
+      cam.matrixAutoUpdate = false;
+      cam.matrixWorld.copy(cam.matrix);
+      cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+      cam.matrixWorldAutoUpdate = false;
+      cam.left = cam.bottom = -reach;
+      cam.right = cam.top = reach;
+      cam.near = 1;
+      cam.far = back + 700 + reach;
+      cam.updateProjectionMatrix();
+      cam.layers.disableAll();
+      cam.layers.enable(k + 1);
+      matrices[k]!.multiplyMatrices(this.#bias, cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+
+      this.#target.viewport.set((k & 1) * s, (k >> 1) * s, s, s);
+      this.#target.scissor.copy(this.#target.viewport);
+      renderer.setRenderTarget(this.#target);
+      renderer.setClearColor(this.#clear, 1);
+      renderer.clear();
+      renderer.render(this.casters, cam);
+    });
+  }
+
+  dispose(): void {
+    this.#target.dispose();
+  }
+}

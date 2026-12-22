@@ -1,0 +1,26 @@
+{
+ "spruce": {
+  "size": 20.281,
+  "middle": 9.624,
+  "near": 1652,
+  "mid": 156
+ },
+ "larch": {
+  "size": 18.188,
+  "middle": 8.624,
+  "near": 1156,
+  "mid": 122
+ },
+ "birch": {
+  "size": 14.45,
+  "middle": 6.397,
+  "near": 1408,
+  "mid": 154
+ },
+ "snag": {
+  "size": 10.597,
+  "middle": 4.85,
+  "near": 114,
+  "mid": 34
+ }
+}

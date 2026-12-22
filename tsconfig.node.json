@@ -8,5 +8,5 @@
     "tsBuildInfoFile": "node_modules/.cache/node.tsbuildinfo",
     "incremental": true
   },
-  "include": ["tools/**/*.ts", "tests/**/*.ts", "src/**/*.test.ts", "*.config.ts"]
+  "include": ["tools/**/*.ts", "tests/**/*.ts", "assets/**/*.ts", "src/**/*.test.ts", "*.config.ts"]
 }

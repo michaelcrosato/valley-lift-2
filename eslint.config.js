@@ -2,38 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
-
-/**
- * The layers, from the inside out. A layer may import itself and anything listed for it, nothing else.
- *
- *   kernel      the feature system, world state, events, saves, maths. Imports nothing of ours.
- *   world       pure data and queries about the valley that both the simulation and the picture need.
- *   feature sim what happens. Runs in Node with no graphics.
- *   view / ui / input / audio / text   hosts for what you see, press, hear and read.
- *   feature view, ui, text             what one feature adds to those hosts.
- *   app         puts it all together.
- */
-const SIM_FILES = [
-  'src/kernel/**/*.ts',
-  'src/world/**/*.ts',
-  'src/features/*/api.ts',
-  'src/features/*/sim.ts',
-  'src/features/*/sim/**/*.ts',
-];
-
-const no = (group, message) => ({ group, message });
-const NO_GRAPHICS = no(
-  ['three', 'three/*', 'preact', 'preact/*', '@preact/*', 'idb'],
-  "Simulation code must run without a browser. Put this in the feature's view.ts or ui.tsx.",
-);
-const NO_HOSTS = no(
-  ['#view/*', '#ui/*', '#input/*', '#audio/*', '#app/*'],
-  'Simulation code must not know about screens, sound or devices. Emit an event and let the view react.',
-);
-const NO_DEEP = no(
-  ['#features/*/!(api.ts)', '#features/*/*/**'],
-  'Import another feature only through its api.ts. That is the part it promises to keep stable.',
-);
+import { layers, SIM_FILES } from './eslint.layers.js';
 
 export default tseslint.config(
   { ignores: ['dist/', 'dist-single/', 'out/', 'coverage/', 'assets/built/', 'node_modules/'] },
@@ -60,11 +29,11 @@ export default tseslint.config(
       'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
+  ...layers,
   {
     files: SIM_FILES,
     ignores: ['**/*.test.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [NO_GRAPHICS, NO_HOSTS, NO_DEEP] }],
       'no-restricted-properties': [
         'error',
         {
@@ -77,50 +46,17 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/kernel/**/*.ts'],
-    ignores: ['**/*.test.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            NO_GRAPHICS,
-            NO_HOSTS,
-            no(
-              ['#features/*', '#world/*'],
-              'The kernel knows nothing about the game. Features plug into it.',
-            ),
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: [
-      'src/features/*/view.ts',
-      'src/features/*/view/**/*.ts',
-      'src/features/*/ui.tsx',
-      'src/features/*/ui/**/*.tsx',
-    ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [NO_DEEP, no(['#app/*'], 'Features plug into the app. They never import it.')] },
-      ],
-    },
-  },
-  {
     files: ['src/**/*.tsx'],
     plugins: { 'react-hooks': reactHooks },
     rules: { ...reactHooks.configs.recommended.rules },
   },
   {
-    files: ['tools/**/*.ts', 'tests/**/*.ts', '**/*.test.ts', '*.config.ts'],
+    files: ['tools/**/*.ts', 'tests/**/*.ts', 'assets/**/*.ts', '**/*.test.ts', '*.config.ts'],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'no-console': 'off' },
   },
   {
-    files: ['eslint.config.js'],
+    files: ['eslint.config.js', 'eslint.layers.js'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { parserOptions: { project: null } },
   },

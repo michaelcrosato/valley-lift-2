@@ -1,0 +1,285 @@
+/**
+ * Shader code every world material shares: numbers, noise, the land, light and air. Included through `world()` in
+ * materials.ts, so a new material gets shadows, haze and mist without asking for them.
+ *
+ * Light is measured so that the sun above the air has an irradiance of pi. A white wall facing it would then have a
+ * radiance of 1.
+ */
+export const HEAD = /* glsl */ `
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+precision highp sampler2DArray;
+precision highp sampler3D;
+precision highp sampler2DShadow;
+#define PI 3.14159265359
+#define sat(x) clamp(x, 0.0, 1.0)
+// A direction as a spot on a square, and back.
+vec2 octUv(vec3 d) {
+  d /= abs(d.x) + abs(d.y) + abs(d.z);
+  vec2 p = d.xz;
+  if (d.y < 0.0) p = (1.0 - abs(p.yx)) * vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+  return p * 0.5 + 0.5;
+}
+vec3 octDir(vec2 uv) {
+  vec2 p = uv * 2.0 - 1.0;
+  vec3 d = vec3(p.x, 1.0 - abs(p.x) - abs(p.y), p.y);
+  if (d.y < 0.0) d.xz = (1.0 - abs(d.zx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.z >= 0.0 ? 1.0 : -1.0);
+  return normalize(d);
+}
+`;
+
+export const NOISE = /* glsl */ `
+uniform sampler2D uNoise;
+float hash12(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+vec2 hash22(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.xx + q.yz) * q.zy);
+}
+vec3 hash32(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+// Even, unpatterned dither. Interleaved gradient noise.
+float dither(vec2 px) { return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715)))); }
+`;
+
+/** Where the ground is, what covers it, and how high the river stands. Mirrored beyond the edge of the map. */
+export const LAND = /* glsl */ `
+#define LAND_SIZE 8192.0
+#define LAND_N 2048
+uniform sampler2D uHeight;
+uniform sampler2D uSlope;
+uniform sampler2D uMasks;
+uniform sampler2D uTint;
+uniform sampler2D uLevel;
+int mirrorIndex(int i) {
+  int k = ((i % (2 * LAND_N)) + 2 * LAND_N) % (2 * LAND_N);
+  return k < LAND_N ? k : 2 * LAND_N - 1 - k;
+}
+float landTexel(ivec2 i) { return texelFetch(uHeight, ivec2(mirrorIndex(i.x), mirrorIndex(i.y)), 0).r; }
+float landHeight(vec2 xz) {
+  vec2 q = (xz + LAND_SIZE * 0.5) / LAND_SIZE * float(LAND_N) - 0.5;
+  ivec2 i = ivec2(floor(q));
+  vec2 f = q - vec2(i);
+  return mix(mix(landTexel(i), landTexel(i + ivec2(1, 0)), f.x), mix(landTexel(i + ivec2(0, 1)), landTexel(i + ivec2(1, 1)), f.x), f.y);
+}
+vec2 landUv(vec2 xz) { return xz / LAND_SIZE + 0.5; }
+vec2 landFlip(vec2 uv) { return 1.0 - 2.0 * mod(floor(uv), 2.0); }
+vec2 landSlope(vec2 xz) { vec2 uv = landUv(xz); return texture(uSlope, uv).rg * landFlip(uv); }
+float riverLevel(vec2 xz) { return texture(uLevel, landUv(xz)).r; }
+`;
+
+/** The air itself, after Hillaire, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique", 2020. */
+export const AIR = /* glsl */ `
+#define RG 6360.0
+#define RT 6460.0
+uniform float uHaze;
+const vec3 GROUND_ALBEDO = vec3(0.105, 0.10, 0.065);
+void airAt(float h, out vec3 ray, out float mie, out vec3 ext) {
+  float dm = exp(-h / 1.05) * uHaze;
+  ray = vec3(5.802, 13.558, 33.1) * 1e-3 * exp(-h / 8.0);
+  mie = 3.996e-3 * dm;
+  ext = ray + mie + 0.5e-3 * dm + vec3(0.650, 1.881, 0.085) * 1e-3 * max(0.0, 1.0 - abs(h - 25.0) / 15.0);
+}
+float hitSphere(vec3 o, vec3 d, float r) {
+  float b = dot(o, d), c = dot(o, o) - r * r, q = b * b - c;
+  if (q < 0.0) return -1.0;
+  q = sqrt(q);
+  float t = -b - q;
+  if (t > 0.0) return t;
+  t = -b + q;
+  return t > 0.0 ? t : -1.0;
+}
+float phaseRay(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
+float phaseMie(float c) {
+  const float g = 0.78;
+  const float g2 = g * g;
+  float hg = 3.0 / (8.0 * PI) * ((1.0 - g2) * (1.0 + c * c)) / ((2.0 + g2) * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5));
+  return hg;
+}
+uniform sampler2D uTransmittance;
+uniform sampler2D uScatter;
+vec2 airUv(float h, float sunCos) { return vec2(0.5 + 0.5 * sunCos, h / (RT - RG)); }
+vec3 sunThrough(float h, float sunCos) { return texture(uTransmittance, airUv(h, sunCos)).rgb; }
+vec3 manyScatter(float h, float sunCos) { return texture(uScatter, airUv(h, sunCos)).rgb; }
+`;
+
+/** Morning mist over the river, in metres. */
+export const MIST = /* glsl */ `
+uniform float uMist;
+float mistAt(vec3 p) {
+  float h = p.y - riverLevel(p.xz);
+  float a = textureLod(uNoise, p.xz / 3900.0 + uTime * 0.00012, 0.0).r;
+  float b = textureLod(uNoise, p.xz / 1150.0 - uTime * 0.0004, 0.0).g;
+  float top = mix(7.0, 44.0, a * a) + b * 9.0;
+  return uMist * smoothstep(0.3, 0.72, a * 0.62 + b * 0.38) * exp(-max(h, 0.0) / top);
+}
+`;
+
+/** The sky as seen from the valley, from a picture that is redrawn only when the sun moves. */
+export const SKY = /* glsl */ `
+uniform sampler2D uSky;
+vec2 skyUv(vec3 d) {
+  float el = asin(clamp(d.y, -1.0, 1.0)) / (0.5 * PI);
+  float v = 0.5 + 0.5 * sign(el) * sqrt(abs(el));
+  vec2 a = normalize(d.xz + 1e-6), s = normalize(uSun.xz);
+  float u = acos(clamp(dot(a, s), -1.0, 1.0)) / PI;
+  return vec2(sqrt(u), v);
+}
+vec3 skyAt(vec3 d) { return texture(uSky, skyUv(d)).rgb; }
+uniform sampler2D uClouds;
+// Clouds were drawn once for the whole sky, onto a disc with straight up in the middle.
+vec4 cloudsAt(vec3 d) {
+  float r = sqrt(1.0 - max(d.y, 0.0)) ;
+  vec2 p = normalize(d.xz + 1e-6) * r;
+  return texture(uClouds, p * 0.5 + 0.5) * smoothstep(-0.005, 0.03, d.y);
+}
+`;
+
+export const LIGHT = /* glsl */ `
+uniform vec3 uAmbient[6];
+uniform sampler2D uEnv;
+uniform sampler2D uShade;
+uniform sampler2DShadow uShadow;
+uniform mat4 uShadowMatrix[3];
+uniform vec4 uShadowInfo;
+uniform vec4 uShadowSpan;
+
+struct Surface {
+  vec3 albedo;
+  float rough;
+  float metal;
+  vec3 n;
+  float ao;
+  float through;   // how much light passes through, for leaves and canvas
+  float gloss;     // strength of the plain reflection, 1 for most things
+};
+
+vec3 ambientAt(vec3 n) {
+  vec3 q = n * n;
+  return q.x * uAmbient[n.x < 0.0 ? 1 : 0] + q.y * uAmbient[n.y < 0.0 ? 3 : 2] + q.z * uAmbient[n.z < 0.0 ? 5 : 4];
+}
+
+float tapShadow(vec3 c, int k, vec2 off) {
+  vec2 uv = (c.xy + off) * vec2(0.5, 0.5) + vec2(float(k & 1), float(k >> 1)) * 0.5;
+  return texture(uShadow, vec3(uv, c.z));
+}
+// Shadows of things near the camera.
+float nearShadow(vec3 p, vec3 n) {
+  float d = distance(p, uShadowSpan.xyz);
+  for (int k = 0; k < 3; k++) {
+    float texel = uShadowInfo[k];
+    vec3 q = p + n * texel * 1.6 + uSun * texel * 1.2;
+    vec3 c = (uShadowMatrix[k] * vec4(q, 1.0)).xyz;
+    vec2 e = abs(c.xy - 0.5);
+    float m = max(e.x, e.y);
+    if (m < 0.492 && c.z < 1.0) {
+      float s = 1.0 / uShadowInfo.w;
+      float v = tapShadow(c, k, vec2(-0.4, -1.1) * s) + tapShadow(c, k, vec2(1.1, -0.4) * s) + tapShadow(c, k, vec2(0.4, 1.1) * s) + tapShadow(c, k, vec2(-1.1, 0.4) * s) + tapShadow(c, k, vec2(0.0)) * 2.0;
+      v /= 6.0;
+      return k == 2 ? mix(v, 1.0, smoothstep(0.40, 0.49, m)) : v;
+    }
+  }
+  return 1.0;
+}
+// Shadows of the mountains, from a map that says how high the shade reaches at each spot.
+float hillShadow(vec3 p) {
+  float top = textureLod(uShade, landUv(p.xz), 0.0).r;
+  return smoothstep(-3.0, 9.0, p.y - top);
+}
+float cloudShadow(vec3 p) {
+  vec2 q = p.xz + uSun.xz / uSun.y * (1700.0 - p.y);
+  float a = textureLod(uNoise, q / 7400.0 + vec2(uTime * 0.00022, 0.13), 0.0).r;
+  float b = textureLod(uNoise, q / 2300.0 + vec2(uTime * 0.0007, 0.4), 0.0).g;
+  return mix(1.0, 0.24, smoothstep(0.53, 0.68, a * 0.72 + b * 0.28));
+}
+float farLight(vec3 p) { return hillShadow(p) * cloudShadow(p); }
+
+vec3 roughSky(vec3 r, float rough) {
+  float l = clamp(rough * 4.0 - 0.6, 0.0, 3.0);
+  float i = floor(l);
+  vec2 uv = clamp(octUv(r), 0.5 / 64.0, 1.0 - 0.5 / 64.0);
+  vec3 a = texture(uEnv, vec2((uv.x + i) * 0.25, uv.y)).rgb;
+  vec3 b = texture(uEnv, vec2((uv.x + min(i + 1.0, 3.0)) * 0.25, uv.y)).rgb;
+  return mix(a, b, l - i);
+}
+
+vec3 lit(Surface s, vec3 p, vec3 v, float sun) {
+  vec3 l = uSun, h = normalize(l + v);
+  float nl = dot(s.n, l), nv = max(dot(s.n, v), 1e-3), nh = sat(dot(s.n, h)), vh = sat(dot(v, h));
+  float a = max(s.rough * s.rough, 0.002), a2 = a * a;
+  vec3 f0 = mix(vec3(0.04 * s.gloss), s.albedo, s.metal);
+  vec3 body = s.albedo * (1.0 - s.metal);
+
+  // Straight from the sun.
+  float dd = nh * nh * (a2 - 1.0) + 1.0;
+  float D = min(a2 / (PI * dd * dd), 600.0);
+  float nls = sat(nl);
+  float V = 0.5 / max(nls * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nls * nls * (1.0 - a2) + a2), 1e-4);
+  float fc = pow(1.0 - vh, 5.0);
+  vec3 F = f0 + (1.0 - f0) * fc * s.gloss;
+  vec3 c = (body * (1.0 - F) + min(D * V, 60.0) * F * PI) * nls;
+  // Through leaves and canvas, brightest looking toward the sun.
+  float back = sat(-nl * 0.7 + 0.3) * (0.45 + 1.4 * pow(sat(dot(-v, l)), 5.0));
+  c += body * vec3(1.0, 0.95, 0.62) * s.through * back;
+  c *= uSunLight * sun;
+
+  // From the sky and the ground around.
+  vec3 r = reflect(-v, s.n);
+  vec4 q = s.rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+  vec2 ab = vec2(-1.04, 1.04) * a004 + q.zw;
+  float occ = sat(pow(nv + s.ao, 16.0 * s.rough + 1.0) - 1.0 + s.ao);
+  c += body * (ambientAt(s.n) + ambientAt(-s.n) * s.through * 0.5) * s.ao;
+  c += (f0 * ab.x + ab.y * s.gloss) * roughSky(r, s.rough) * occ;
+  return c;
+}
+`;
+
+/** Haze and mist between the eye and a point, from a coarse volume filled once a frame. */
+export const HAZE = /* glsl */ `
+#define AIR_FAR 26000.0
+#define AIR_SLICES 32.0
+uniform sampler2D uAir;
+uniform vec4 uAirSize;
+uniform vec2 uScreen;
+vec4 airSlice(vec2 uv, float k) {
+  vec2 tile = vec2(mod(k, 8.0), floor(k / 8.0));
+  return texture(uAir, (tile + clamp(uv, uAirSize.zw, 1.0 - uAirSize.zw)) * vec2(0.125, 0.25));
+}
+vec4 airBetween(vec2 uv, float dist) {
+  float s = sqrt(sat(dist / AIR_FAR)) * AIR_SLICES - 1.0;
+  float i = floor(s);
+  vec4 a = i < 0.0 ? vec4(0.0, 0.0, 0.0, 1.0) : airSlice(uv, i);
+  return mix(a, airSlice(uv, min(i + 1.0, AIR_SLICES - 1.0)), s - i);
+}
+`;
+
+export const FRAME = /* glsl */ `
+uniform float uTime;
+uniform vec3 uEye;
+uniform vec3 uSun;
+uniform vec3 uSunLight;
+// The rotor nearest the ground: where it is, and how hard it blows (0 to about 1).
+uniform vec4 uWash;
+/** Wind at the ground: a steady breeze with gusts travelling along it. Returns a push in metres for something 1 m tall. */
+vec2 breezeAt(vec2 xz, float phase) {
+  float g = sin(dot(xz, vec2(0.045, 0.028)) - uTime * 1.35) * 0.5 + 0.5;
+  float f = sin(uTime * 3.1 + phase * 6.28 + xz.x * 0.6) * 0.35 + sin(uTime * 5.3 + phase * 17.0) * 0.15;
+  return vec2(0.86, 0.5) * (0.05 + 0.13 * g * g) * (1.0 + f);
+}
+/** The blast under a rotor: straight out along the ground, strongest a rotor's width away, with ripples. */
+vec2 washAt(vec3 p) {
+  vec2 d = p.xz - uWash.xy;
+  float r = length(d) + 1e-3, h = max(uWash.z - p.y, 0.0);
+  float k = uWash.w * smoothstep(0.0, 4.5, r) * exp(-r * r / 520.0) * exp(-h * h / 330.0);
+  return d / r * k * (0.75 + 0.25 * sin(r * 1.5 - uTime * 17.0));
+}
+`;

@@ -1,0 +1,202 @@
+import {
+  AddEquation,
+  BufferAttribute,
+  BufferGeometry,
+  CustomBlending,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  RepeatWrapping,
+  RGFormat,
+  WebGLRenderTarget,
+} from 'three';
+import { RIVER_LINE } from '#world/river.ts';
+import { defineView } from '#view/feature.ts';
+import { Pass } from '#view/pass.ts';
+
+/** Columns across the river. */
+const ACROSS = 9;
+/** How far past its bank the sheet of water reaches. The ground cuts it off at the real shore. */
+const SPILL = 16;
+
+const VERTEX = /* glsl */ `
+in vec3 position;
+in vec4 aFlow;
+out vec3 vP;
+out vec4 vFlow;
+void main() {
+  vP = position;
+  vFlow = aFlow;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+uniform sampler2D uRipple;
+in vec3 vP;
+in vec4 vFlow;   // along the river, across it (-1 to 1), speed, half its width
+
+vec2 ripples(vec2 p, vec2 flow, float speed) {
+  // Two copies carried downstream, each fading out before it has stretched too far.
+  float t = uTime * 0.32 * (0.6 + speed * 0.4), a = fract(t), b = fract(t + 0.5);
+  vec2 d = flow * speed * 3.1;
+  vec2 r = vec2(0.0);
+  #define LAYER(f, k) { vec2 q = p - d * (f - 0.5); r += (texture(uRipple, q / 5.3 + k).rg * 0.65 + texture(uRipple, q.yx / 1.9 + k * 1.7).rg * 0.5 + texture(uRipple, q / 19.0 + k).rg * 0.6) * (1.0 - abs(1.0 - 2.0 * f)); }
+  LAYER(a, 0.0)
+  LAYER(b, 0.37)
+  return r;
+}
+
+void main() {
+  float ground = landHeight(vP.xz), depth = vP.y - ground;
+  if (depth < -0.02) discard;
+  float dist = distance(vP, uEye);
+  vec3 v = (uEye - vP) / dist;
+  // vFlow.y tells the shader which way is downstream, from how it changes across the screen.
+  vec2 gx = vec2(dFdx(vFlow.x), dFdy(vFlow.x));
+  vec2 px = dFdx(vP.xz), py = dFdy(vP.xz);
+  float det = px.x * py.y - px.y * py.x;
+  vec2 flow = abs(det) > 1e-9 ? normalize(vec2(gx.x * py.y - gx.y * px.y, gx.y * px.x - gx.x * py.x) / det + 1e-6) : vec2(-1.0, 0.0);
+  float speed = vFlow.z * (1.0 - 0.6 * vFlow.y * vFlow.y);
+
+  float rough = smoothstep(1.2, 3.4, speed);
+  vec2 wave = ripples(vP.xz, flow, speed) * mix(0.16, 0.62, rough) * mix(1.0, 0.45, smoothstep(40.0, 600.0, dist));
+  vec2 w = washAt(vP);
+  float blast = length(w);
+  wave += w * (0.35 + 0.65 * texture(uRipple, vP.xz / 1.3 - w * uTime * 0.6).r) + texture(uRipple, vP.xz / 0.8 + uTime * 0.4).rg * blast * 0.8;
+  vec3 n = normalize(vec3(-wave.x, 1.0, -wave.y));
+
+  float nv = max(dot(n, v), 0.02);
+  float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0) * mix(1.0, 0.75, rough);
+
+  // What the water mirrors: march over the land until the ray meets a bank, a wood or the sky.
+  vec3 r = reflect(-v, normalize(vec3(-wave.x * 0.6, 1.0, -wave.y * 0.6)));
+  r.y = abs(r.y) + 0.012;
+  r = normalize(r);
+  vec3 sky = skyAt(r);
+  vec4 cl = cloudsAt(r);
+  vec3 mirror = sky * (1.0 - cl.a) + cl.rgb;
+  #if STEPS > 0
+  float t = 5.0 + 6.0 * dither(gl_FragCoord.xy), before = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    vec3 q = vP + r * t;
+    if (q.y > 520.0) break;
+    float wood = textureLod(uMasks, landUv(q.xz), 1.0).r;
+    float top = landHeight(q.xz) + smoothstep(0.25, 0.7, wood) * 15.0;
+    if (q.y < top) {
+      float m = 0.5 * (before + t);
+      q = vP + r * m;
+      vec2 s = landSlope(q.xz);
+      vec3 bn = normalize(vec3(-s.x, 1.0, -s.y));
+      vec3 bank = mix(vec3(0.17, 0.145, 0.07), mix(vec3(0.022, 0.032, 0.014), vec3(0.16, 0.1, 0.02), smoothstep(0.55, 0.85, textureLod(uNoise, q.xz / 43.0, 0.0).g)), smoothstep(0.2, 0.6, wood));
+      bank = mix(bank, vec3(0.16, 0.15, 0.13), smoothstep(0.75, 1.0, length(s)));
+      vec3 L = bank * (uSunLight * sat(dot(bn, uSun) * 0.8 + 0.1) * farLight(q + vec3(0, 6, 0)) + ambientAt(bn) * 0.8);
+      float haze = 1.0 - exp(-m / 9000.0);
+      mirror = mix(L, sky, haze);
+      break;
+    }
+    before = t;
+    t *= GROW;
+  }
+  #endif
+
+  float sun = farLight(vP) * nearShadow(vP + vec3(0.0, 0.1, 0.0), vec3(0.0, 1.0, 0.0));
+  vec3 h = normalize(v + uSun);
+  float a2 = pow(mix(0.10, 0.26, rough) + blast * 0.12, 4.0), nh = sat(dot(n, h)), dd = nh * nh * (a2 - 1.0) + 1.0;
+  float glint = min(a2 / (PI * dd * dd), 900.0) * 0.25 / max(sat(dot(n, uSun)) * nv, 0.08) * (0.02 + 0.98 * pow(1.0 - sat(dot(v, h)), 5.0));
+  vec3 L = mirror * F + min(uSunLight * PI * glint * sat(dot(n, uSun)) * sun, vec3(30.0));
+
+  // Snow melt: clear at the edge, green where it is deep.
+  float path = depth / max(nv, 0.25);
+  float clear = exp(-path * 0.85);
+  vec3 body = vec3(0.020, 0.072, 0.062) * (uSunLight * sun * 0.75 * uSun.y * 2.0 + ambientAt(vec3(0, 1, 0)));
+  L += body * (1.0 - clear) * (1.0 - F);
+  float alpha = 1.0 - clear * (1.0 - F);
+
+  // White water over stones, along the edge and under the rotor.
+  float f1 = texture(uNoise, (vP.xz - flow * speed * uTime * 0.7) / 6.1).g, f2 = texture(uNoise, (vP.xz - flow * speed * uTime * 1.05) / 2.3).b;
+  float foam = smoothstep(0.62, 0.95, f1 * 0.55 + f2 * 0.5 + rough * 0.34 + (1.0 - smoothstep(0.0, 0.5, depth)) * 0.26 * smoothstep(0.5, 2.0, speed) - smoothstep(0.4, 1.6, depth) * (0.3 - rough * 0.2));
+  foam = max(foam, smoothstep(0.5, 1.1, blast * (0.6 + 0.8 * f2)) * 0.6);
+  vec3 white = vec3(0.72) * (uSunLight * sun * (0.3 + 0.7 * sat(dot(n, uSun))) + ambientAt(vec3(0, 1, 0)));
+  L = mix(L, white, foam * 0.85);
+  alpha = max(alpha, foam * 0.85);
+
+  float edge = smoothstep(-0.02, 0.10, depth);
+  vec4 air = airBetween(gl_FragCoord.xy / uScreen, dist);
+  alpha *= edge;
+  o = vec4((min(L, vec3(40.0)) * air.a + air.rgb * alpha / max(edge, 1e-3)) * edge, alpha);
+}
+`;
+
+export default defineView({
+  id: 'river',
+  order: 30,
+  create({ stage }) {
+    const { renderer, quality } = stage;
+    const ripple = new WebGLRenderTarget(256, 256, {
+      type: HalfFloatType,
+      format: RGFormat,
+      depthBuffer: false,
+      generateMipmaps: true,
+      magFilter: LinearFilter,
+      minFilter: LinearMipmapLinearFilter,
+      wrapS: RepeatWrapping,
+      wrapT: RepeatWrapping,
+      anisotropy: quality.anisotropy,
+    });
+    const pass = new Pass(
+      'ripples',
+      `uniform sampler2D uNoise; out vec4 o;
+      float h(vec2 q) { vec4 n = textureLod(uNoise, q, 0.0); return n.g * 0.8 + n.b * 0.45 + n.r * 0.5; }
+      void main() { float e = 1.0 / 256.0; o = vec4(vec2(h(vUv + vec2(e, 0.0)) - h(vUv - vec2(e, 0.0)), h(vUv + vec2(0.0, e)) - h(vUv - vec2(0.0, e))) * 7.0, 0.0, 1.0); }`,
+      stage.uniforms,
+    );
+    pass.draw(renderer, ripple);
+    pass.dispose();
+
+    const at: number[] = [];
+    const flow: number[] = [];
+    const index: number[] = [];
+    RIVER_LINE.forEach((p, i) => {
+      // Narrow water runs fast.
+      const speed = Math.min(4.2, 46 / p.half);
+      for (let k = 0; k < ACROSS; k++) {
+        const c = (k / (ACROSS - 1)) * 2 - 1;
+        const w = c * (p.half + SPILL);
+        at.push(p.x - p.dz * w, p.level, p.z + p.dx * w);
+        flow.push(p.s, c * ((p.half + SPILL) / p.half), speed, p.half);
+        if (i > 0 && k > 0) {
+          const b = i * ACROSS + k;
+          index.push(b - ACROSS - 1, b - ACROSS, b - 1, b - 1, b - ACROSS, b);
+        }
+      }
+    });
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+    g.setAttribute('aFlow', new BufferAttribute(new Float32Array(flow), 4));
+    g.setIndex(index);
+    const material = stage.material({
+      name: 'river',
+      vertex: VERTEX,
+      fragment: FRAGMENT,
+      transparent: true,
+      uniforms: { uRipple: { value: ripple.texture } },
+      defines: {
+        STEPS: quality.waterSteps,
+        GROW: (quality.waterSteps > 0 ? (900 / 6) ** (1 / quality.waterSteps) : 2).toFixed(4),
+      },
+    });
+    material.blending = CustomBlending;
+    material.blendEquation = AddEquation;
+    material.blendSrc = OneFactor;
+    material.blendDst = OneMinusSrcAlphaFactor;
+    material.side = 2;
+    const mesh = new Mesh(g, material);
+    mesh.renderOrder = 10;
+    stage.scene.add(mesh);
+    return {};
+  },
+});

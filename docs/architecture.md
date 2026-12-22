@@ -35,15 +35,15 @@ above everything else here:
 
 ### Renderer: three.js on WebGL 2
 
-| Option                      | For                                                                                | Against                                                                                                              |
-| --------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **three.js, WebGLRenderer** | Runs everywhere, lowest CPU cost, most examples, small                             | New effects now go to the WebGPU renderer only                                                                       |
-| three.js, WebGPURenderer    | The project's future, compute shaders                                              | About twice the CPU per draw today, no WebGPU on Linux or on older phones by default, and we cannot test it (below) |
-| Babylon.js 9                | A full engine: physics plugin, inspector, frame graph, strong backwards compatibility | Bigger. We need custom terrain, sky, vegetation and rotor shaders either way, so much of what it adds goes unused |
-| PlayCanvas 2                | Fast, good WebGPU support                                                          | Built around its hosted editor                                                                                       |
-| Godot 4 web export          | A real editor                                                                      | Web builds get only its simplest renderer, and start with a large WebAssembly download                               |
-| Unity 6 web                 | Mature tools                                                                       | Closed, needs a licence and an editor that cloud sessions cannot run, large builds                                   |
-| Bevy (Rust)                 | Excellent ECS, fast                                                                | Slow to compile, few tools, API still changes every release                                                          |
+| Option                      | For                                                                                   | Against                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **three.js, WebGLRenderer** | Runs everywhere, lowest CPU cost, most examples, small                                | New effects now go to the WebGPU renderer only                                                                      |
+| three.js, WebGPURenderer    | The project's future, compute shaders                                                 | About twice the CPU per draw today, no WebGPU on Linux or on older phones by default, and we cannot test it (below) |
+| Babylon.js 9                | A full engine: physics plugin, inspector, frame graph, strong backwards compatibility | Bigger. We need custom terrain, sky, vegetation and rotor shaders either way, so much of what it adds goes unused   |
+| PlayCanvas 2                | Fast, good WebGPU support                                                             | Built around its hosted editor                                                                                      |
+| Godot 4 web export          | A real editor                                                                         | Web builds get only its simplest renderer, and start with a large WebAssembly download                              |
+| Unity 6 web                 | Mature tools                                                                          | Closed, needs a licence and an editor that cloud sessions cannot run, large builds                                  |
+| Bevy (Rust)                 | Excellent ECS, fast                                                                   | Slow to compile, few tools, API still changes every release                                                         |
 
 The deciding point was rule 3. On the cloud machines this repo is developed on there is no graphics card. WebGL 2 runs
 there in software and draws correctly. WebGPU's software adapter lost its device on a simple test scene, so a WebGPU
@@ -51,11 +51,11 @@ build would ship unseen.
 
 Measured on 22 December 2026, 4 CPU cores, no graphics card, 1280×720, 8,000 trees, 600 boxes, one shadow map:
 
-| Renderer                                | CPU time to submit | Whole frame |
-| --------------------------------------- | ------------------ | ----------- |
-| `WebGLRenderer`                         | 4.9 ms             | 132 ms      |
-| `WebGPURenderer`, WebGL fallback        | 6.9 ms             | 140 ms      |
-| `WebGPURenderer`, WebGPU                | device lost        | none        |
+| Renderer                         | CPU time to submit | Whole frame |
+| -------------------------------- | ------------------ | ----------- |
+| `WebGLRenderer`                  | 4.9 ms             | 132 ms      |
+| `WebGPURenderer`, WebGL fallback | 6.9 ms             | 140 ms      |
+| `WebGPURenderer`, WebGPU         | device lost        | none        |
 
 Because three.js is dropping its own WebGL effects, we own ours: sky, haze, shadows, bloom and tone mapping live in
 `src/view`. That also means upgrades cannot take them away.

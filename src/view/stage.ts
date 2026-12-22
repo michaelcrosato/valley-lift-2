@@ -1,0 +1,184 @@
+import {
+  HalfFloatType,
+  LinearFilter,
+  PerspectiveCamera,
+  RGBAFormat,
+  Scene,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  LinearSRGBColorSpace,
+  type Mesh,
+  type Object3D,
+  type RawShaderMaterial,
+} from 'three';
+import type { Terrain } from '#world/terrain.ts';
+import { Land } from './land.ts';
+import { shadowMaterial, worldMaterial, type WorldMaterialOptions } from './materials.ts';
+import type { Uniforms } from './pass.ts';
+import { Post } from './post.ts';
+import type { Quality } from './quality.ts';
+import { Shadows } from './shadows.ts';
+import { Sky } from './sky.ts';
+
+/** Which shadow maps a thing is drawn into: the closest, the middle one, the widest. */
+export interface Reach {
+  readonly near?: boolean;
+  readonly mid?: boolean;
+  readonly far?: boolean;
+}
+
+/** The picture: one scene, one camera, and the steps that turn them into a frame. */
+export class Stage {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(50, 1, 0.6, 30000);
+  readonly uniforms: Uniforms;
+  readonly quality: Quality;
+  readonly land: Land;
+  readonly sky: Sky;
+  readonly shadows: Shadows;
+  readonly post: Post;
+  /** What the player looks at. Shadows are sharpest here. */
+  readonly focus = new Vector3();
+  /** Name of the graphics driver, for bug reports and frame times. */
+  readonly driver: string;
+  /** Set to draw fewer pixels than the screen has. The frame-time governor moves it. */
+  scale = 1;
+
+  #target: WebGLRenderTarget | undefined;
+  readonly #size = new Vector2();
+  readonly #forward = new Vector3();
+  readonly #canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement, terrain: Terrain, quality: Quality) {
+    this.#canvas = canvas;
+    this.quality = quality;
+    const renderer = new WebGLRenderer({
+      canvas,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer = renderer;
+    renderer.autoClear = false;
+    renderer.outputColorSpace = LinearSRGBColorSpace;
+    renderer.info.autoReset = false;
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    this.driver = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    for (const name of ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear'])
+      gl.getExtension(name);
+
+    this.uniforms = {
+      uTime: { value: 0 },
+      uEye: { value: new Vector3() },
+      uScreen: { value: new Vector2(1, 1) },
+      uWash: { value: new Vector4(0, 0, 0, 0) },
+    };
+    this.land = new Land(terrain, renderer, this.uniforms);
+    this.sky = new Sky(quality, this.uniforms);
+    this.shadows = new Shadows(quality.shadowSize, this.uniforms);
+    this.post = new Post(quality.bloom, this.uniforms);
+    this.scene.add(this.sky.mesh);
+  }
+
+  setSun(direction: Vector3): void {
+    this.land.shade(direction);
+    this.sky.setSun(this.renderer, direction);
+  }
+
+  material(o: WorldMaterialOptions): RawShaderMaterial {
+    return worldMaterial(this.uniforms, o);
+  }
+
+  shadowMaterial(o: Parameters<typeof shadowMaterial>[1]): RawShaderMaterial {
+    return shadowMaterial(this.uniforms, o);
+  }
+
+  /**
+   * Makes something cast a shadow. `twin` shares its place with `of`, so moving one moves both. It can use simpler
+   * geometry and must use a shadow material.
+   */
+  cast(twin: Mesh, of: Object3D, reach: Reach = { near: true, mid: true, far: true }): Mesh {
+    twin.matrixAutoUpdate = false;
+    twin.matrixWorldAutoUpdate = false;
+    twin.matrixWorld = of.matrixWorld;
+    twin.layers.disableAll();
+    if (reach.near) twin.layers.enable(1);
+    if (reach.mid) twin.layers.enable(2);
+    if (reach.far) twin.layers.enable(3);
+    this.shadows.casters.add(twin);
+    return twin;
+  }
+
+  /** Fits the picture to the canvas. Cheap when nothing changed. Call it before anything reads the camera. */
+  fit(): void {
+    const css = this.#canvas;
+    const ratio = Math.min(globalThis.devicePixelRatio || 1, this.quality.maxPixelRatio);
+    const full = this.#size.set(Math.max(2, css.clientWidth), Math.max(2, css.clientHeight));
+    const w = Math.round(full.x * ratio);
+    const h = Math.round(full.y * ratio);
+    const buffer = this.renderer.getDrawingBufferSize(new Vector2());
+    if (buffer.x !== w || buffer.y !== h) {
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(w, h, false);
+    }
+    const tw = Math.max(2, Math.round(w * this.scale));
+    const th = Math.max(2, Math.round(h * this.scale));
+    if (this.#target?.width !== tw || this.#target.height !== th) {
+      this.#target?.dispose();
+      this.#target = new WebGLRenderTarget(tw, th, {
+        type: HalfFloatType,
+        format: RGBAFormat,
+        samples: this.quality.samples,
+        magFilter: LinearFilter,
+        minFilter: LinearFilter,
+      });
+      this.post.resize(tw, th);
+      (this.uniforms.uScreen!.value as Vector2).set(tw, th);
+    }
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  draw(time: number): void {
+    const { renderer, camera, uniforms, scene } = this;
+    renderer.info.reset();
+    uniforms.uTime!.value = time;
+    camera.updateMatrixWorld();
+    scene.updateMatrixWorld();
+    (uniforms.uEye!.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
+    const e = camera.matrixWorld.elements;
+    (uniforms.uRayX!.value as Vector3).set(e[0], e[1], e[2]).multiplyScalar(tan * camera.aspect);
+    (uniforms.uRayY!.value as Vector3).set(e[4], e[5], e[6]).multiplyScalar(tan);
+    (uniforms.uRayZ!.value as Vector3).set(-e[8], -e[9], -e[10]);
+    this.#forward.set(-e[8], -e[9], -e[10]);
+
+    this.sky.cloudStep(renderer);
+    this.shadows.draw(
+      renderer,
+      this.focus,
+      uniforms.uEye!.value as Vector3,
+      this.#forward,
+      uniforms.uSun!.value as Vector3,
+    );
+    this.sky.haze(renderer);
+
+    renderer.setRenderTarget(this.#target!);
+    renderer.setClearColor(0, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+    this.post.draw(renderer, this.#target!, this.scale < 0.98 ? 0.5 : 0.18);
+  }
+
+  dispose(): void {
+    this.#target?.dispose();
+    this.shadows.dispose();
+    this.renderer.dispose();
+  }
+}
