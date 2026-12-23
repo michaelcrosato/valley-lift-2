@@ -51,6 +51,8 @@ export interface SimFeature {
   readonly systems?: readonly System[];
   readonly on?: EventHandlers;
   readonly commands?: CommandHandlers;
+  /** Events worth saving the game after. */
+  readonly milestones?: readonly EventName[];
   /** Provides services. Runs at every start, new game or loaded. */
   setup?(world: World, env: SimEnv): void | Promise<void>;
   /** Places the first entities. Runs only for a new game, after every setup. */

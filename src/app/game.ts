@@ -1,9 +1,7 @@
-import { Vector3 } from 'three';
-import { Simulation, TICK, type GameEvent, type SaveData, type SimFeature } from '#kernel/index.ts';
+import { Simulation, TICK, type SaveData, type SimFeature } from '#kernel/index.ts';
 import type { AudioHost } from '#audio/host.ts';
 import type { ControlFeature, ControlPart } from '#input/feature.ts';
 import type { Input } from '#input/input.ts';
-import { MORNING_SUN } from '#world/layout.ts';
 import { loadTerrain } from '#world/terrain.ts';
 import type { UiHost } from '#ui/host.ts';
 import { clockStopped, inMenu, screen } from '#ui/screens.ts';
@@ -16,14 +14,6 @@ import type { Saves } from './saves.ts';
 
 /** The longest gap between frames that is still played in full. Past this the game slows down and does not jump. */
 const LONGEST = 0.25;
-/** Things worth saving after. */
-const MILESTONES = new Set<GameEvent['type']>([
-  'flight:landed',
-  'jobs:accepted',
-  'jobs:paid',
-  'jobs:failed',
-  'player:ready',
-]);
 
 export interface GameParts {
   readonly canvas: HTMLCanvasElement;
@@ -76,14 +66,6 @@ export class Game {
     progress(0.2);
     this.stage = new Stage(canvas, terrain, quality);
     this.governor = new Governor(this.stage.renderer);
-    const { heading, elevation } = MORNING_SUN;
-    this.stage.setSun(
-      new Vector3(
-        Math.sin(heading) * Math.cos(elevation),
-        Math.sin(elevation),
-        -Math.cos(heading) * Math.cos(elevation),
-      ),
-    );
     this.sim = await this.#simulate(save);
     progress(0.35);
     // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -186,7 +168,7 @@ export class Game {
       this.ui?.event(e);
       this.audio?.event(e);
       // A moment later, so everything that follows from it is in the save too.
-      if (MILESTONES.has(e.type) && this.#saveSoon <= 0) this.#saveSoon = 1.5;
+      if (sim.milestones.has(e.type) && this.#saveSoon <= 0) this.#saveSoon = 1.5;
     });
     return sim;
   }

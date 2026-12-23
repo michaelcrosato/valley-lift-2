@@ -2,7 +2,6 @@ import { effect } from '@preact/signals';
 import type { SaveData, SimFeature } from '#kernel/index.ts';
 import type { AudioFeature } from '#audio/feature.ts';
 import { Sound } from '#audio/host.ts';
-import { Jobs } from '#features/jobs/api.ts';
 import type { ControlFeature } from '#input/feature.ts';
 import { Input } from '#input/input.ts';
 import type { TextTable } from '#text/messages.ts';
@@ -72,8 +71,6 @@ const boot = async (): Promise<void> => {
   const act: Actions = {
     play: (save) => void begin(save),
     toTitle: () => void leave(),
-    dropJob: () => game.sim.send('jobs:drop', {}),
-    hasJob: () => game.sim.world.state(Jobs).active !== null,
   };
   const root = new Root({
     element: document.querySelector<HTMLElement>('#ui')!,

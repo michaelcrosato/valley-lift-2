@@ -1,5 +1,4 @@
 import { clamp, defineState, noise1, set3, smoothstep, type Vec3, type World } from '#kernel/index.ts';
-import { MORNING_SUN } from '#world/layout.ts';
 import { Ground } from '#features/ground/api.ts';
 
 export interface WeatherData {
@@ -13,11 +12,14 @@ export interface WeatherData {
   sun: { heading: number; elevation: number };
 }
 
+/** Where the sun stands on the first morning. */
+const MORNING = { heading: 2.02, elevation: 0.36 };
+
 export const Weather = defineState<WeatherData>('weather', () => ({
   toward: 0.95,
   wind: 4.2,
   rough: 0.35,
-  sun: { ...MORNING_SUN },
+  sun: { ...MORNING },
 }));
 
 /** Kilograms in a cubic metre of air at a height above the sea. */

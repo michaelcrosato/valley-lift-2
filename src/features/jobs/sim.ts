@@ -72,6 +72,7 @@ export default defineSim({
   id: 'jobs',
   requires: ['factions', 'outfit', 'flight', 'places'],
   states: [Jobs],
+  milestones: ['jobs:accepted', 'jobs:paid', 'jobs:failed'],
   systems: [{ id: 'jobs.run', phase: 'story', every: 0.1, run }],
   commands: {
     'jobs:accept'(_, world) {

@@ -23,7 +23,6 @@ const text = defineText({
   'ui.quit': ['Back to the title'],
   'ui.back': ['Back'],
   'ui.yes': ['Yes, start over'],
-  'ui.drop': ['Give up this job'],
   'ui.select': ['Select', 'What the confirm button does in menus.'],
   'ui.change': ['Change', 'What left and right do in the options.'],
   'ui.saved.no': ['This browser is not keeping saved games.'],

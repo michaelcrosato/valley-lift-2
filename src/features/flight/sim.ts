@@ -369,6 +369,7 @@ export default defineSim({
   requires: ['physics', 'ground', 'weather'],
   components: [Craft],
   states: [Pilot],
+  milestones: ['flight:landed'],
   systems: [
     { id: 'flight.weigh', phase: 'sense', run: weigh },
     { id: 'flight.engine', phase: 'sense', run: engine },

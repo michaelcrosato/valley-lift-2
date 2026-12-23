@@ -6,7 +6,7 @@
  *   feature sim   api.ts, sim.ts, sim/ and any other .ts of its own: what happens. Runs in Node with no graphics.
  *   hosts         view, ui, input, audio, text: what you see, press, hear and read.
  *   feature face  view.ts, view/, controls.ts, ui.tsx, ui/, audio.ts, text.ts: what one feature adds to the hosts.
- *   app           puts it all together.
+ *   app           puts it all together, without knowing which features there are.
  *
  * tests/layers.test.ts breaks every one of these rules on purpose, to prove they work.
  */
@@ -25,6 +25,7 @@ const INSIDES = no(
   'Import another feature only through its api.ts. That is the part it promises to keep stable.',
 );
 const FEATURES = no('^#features/', 'Features plug into this. It must work without knowing any of them.');
+const NAMES = no('^#features/', 'The app finds features by their file names. It must not know any one of them.');
 const APP = no('^#app/', 'The app puts the parts together. No part may import it.');
 const FACE = no(
   '^\\.\\.?/(.*/)?(view|controls|ui|audio|text)(\\.tsx?$|/)',
@@ -32,9 +33,9 @@ const FACE = no(
 );
 const OUT = no('^\\.\\./\\.\\./', 'Use the # paths to reach another layer, so the rules can see it.');
 
-const layer = (files, patterns) => ({
+const layer = (files, patterns, except = []) => ({
   files,
-  ignores: ['**/*.test.ts'],
+  ignores: ['**/*.test.ts', ...except],
   rules: { 'no-restricted-imports': ['error', { patterns }] },
 });
 
@@ -59,6 +60,8 @@ export const layers = [
     ],
     [INSIDES, APP, OUT],
   ),
+  // The autopilot plays the game for tests, so it has to know what it is playing.
+  layer(['src/app/**/*.{ts,tsx}'], [NAMES], ['src/app/debug/**']),
 ];
 
 /** Files that must give the same answer every time they run. */

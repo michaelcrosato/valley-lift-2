@@ -10,6 +10,8 @@ import type { MessageId } from '#text/messages.ts';
 import { number, say, t } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
+import { Item } from '#ui/menu.tsx';
+import { closeDialog } from '#ui/screens.ts';
 import { distance } from '#ui/units.ts';
 import { waypoint } from '#ui/waypoint.ts';
 import { Jobs, objective, type Job, type Objective, type Slip } from './api.ts';
@@ -146,8 +148,21 @@ export default defineUi({
       </div>
     );
 
+    const Drop = (): JSX.Element | null =>
+      active.value && (
+        <Item
+          onPick={() => {
+            ctx.sim.send('jobs:drop', {});
+            closeDialog('pause');
+          }}
+        >
+          {t('jobs.drop')}
+        </Item>
+      );
+
     return {
       slots: { job: Corner, world: Pin },
+      pause: Drop,
       reset() {
         paper.value = undefined;
         seen = '';

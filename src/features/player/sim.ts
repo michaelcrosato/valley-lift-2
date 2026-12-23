@@ -35,6 +35,7 @@ const spawn = (world: World): Entity => {
 export default defineSim({
   id: 'player',
   requires: ['heron', 'places', 'cargo', 'outfit', 'larkspur'],
+  milestones: ['player:ready'],
   start(world) {
     world.emit('player:ready', { craft: spawn(world), again: false });
   },

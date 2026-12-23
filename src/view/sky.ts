@@ -353,13 +353,17 @@ export class Sky {
         `${FRAME + NOISE + LAND + AIR + MIST + LIGHT + HAZE}
         out vec4 o;
         uniform vec3 uRayX, uRayY, uRayZ;
+        float hazePhase(float g, float c) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
         void main() {
           vec2 t = vUv * vec2(8.0, 4.0), tile = floor(t), q = fract(t) * 2.0 - 1.0;
           int last = int(tile.x + tile.y * 8.0);
           vec3 d = normalize(uRayZ + uRayX * q.x + uRayY * q.y);
           float c = dot(d, uSun), pr = phaseRay(c), pm = phaseMie(c);
-          float g = 0.62, pf = mix(1.0 / (4.0 * PI), (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)), 0.7);
-          vec3 amb = (uAmbient[0] + uAmbient[1] + uAmbient[2] * 2.0 + uAmbient[4] + uAmbient[5]) / 6.0;
+          // Droplets throw light mostly forward. What bounces about between them comes out every way, and is what makes
+          // mist white from all sides.
+          float pf = 0.62 * hazePhase(0.62, c) + 0.3 * hazePhase(0.25, c) + 0.42 / (4.0 * PI);
+          // Mist lies in the open, so the sky lights it more than the hills do.
+          vec3 amb = mix((uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]) * 0.25, uAmbient[2], 0.72) * 1.12;
           vec3 L = vec3(0.0), T = vec3(1.0), ray, ext; float mie, prev = 0.0;
           for (int i = 0; i <= last; i++) {
             float x = (float(i) + 1.0) / AIR_SLICES, end = x * x * AIR_FAR;

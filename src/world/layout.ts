@@ -115,9 +115,6 @@ export const CROSSING = { x: -95, z: 38, heading: 2.624, half: 104, clear: 8.5 }
 /** Where shells have landed, along the line the two armies argue over. */
 export const FRONT_LINE = { x0: -500, z0: -520, x1: 420, z1: 620 } as const;
 
-/** Direction toward the sun this morning, as compass heading and height above the horizon. */
-export const MORNING_SUN = { heading: 2.02, elevation: 0.36 } as const;
-
 /** Turns a spot measured from a site's middle, in the site's own axes, into a place in the world. */
 export const fromSite = (
   s: { x: number; z: number; heading: number },

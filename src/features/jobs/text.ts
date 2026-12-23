@@ -17,6 +17,7 @@ const text = defineText({
   'jobs.read': ['Read it'],
   'jobs.now': ['Job', 'Small label above the job in hand.'],
   'jobs.none': ['No job'],
+  'jobs.drop': ['Give up this job', 'In the pause menu.'],
   'jobs.home': ['Fly home to {place}'],
 
   'jobs.slip': ['Paid', 'A rubber stamp on the pay slip. Keep it to one short word.'],

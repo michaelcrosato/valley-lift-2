@@ -22,6 +22,8 @@ type Handler = (data: unknown, world: World) => void;
 export class Simulation {
   readonly world: World;
   readonly features: readonly SimFeature[];
+  /** Events worth saving the game after. */
+  readonly milestones: ReadonlySet<EventName>;
   readonly #schedule: Schedule;
   readonly #handlers = new Map<EventName, Handler[]>();
   readonly #commands = new Map<CommandName, Handler>();
@@ -32,6 +34,7 @@ export class Simulation {
   private constructor(features: readonly SimFeature[], seed: number) {
     this.features = orderFeatures(features);
     this.world = new World(seed);
+    this.milestones = new Set(this.features.flatMap((f) => f.milestones ?? []));
     this.#schedule = new Schedule(this.features);
     for (const f of this.features) {
       for (const entry of f.content ?? []) this.world.addContent(entry);

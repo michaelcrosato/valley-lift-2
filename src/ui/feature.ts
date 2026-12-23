@@ -29,6 +29,8 @@ export interface UiPart {
   readonly slots?: { readonly [K in Slot]?: ComponentType };
   /** Cards and menus it can open with `openDialog(id)`. */
   readonly dialogs?: Readonly<Record<string, ComponentType>>;
+  /** Its own lines in the pause menu, as `Item`s. */
+  readonly pause?: ComponentType;
   frame?(f: Frame): void;
   event?(e: GameEvent): void;
   /** A game was started or loaded. */

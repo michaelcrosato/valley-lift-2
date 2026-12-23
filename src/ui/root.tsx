@@ -36,6 +36,16 @@ const Fill = ({ slot }: { slot: Slot }): JSX.Element => (
   </div>
 );
 
+/** What the features add to the pause menu. */
+export const PauseItems = (): JSX.Element => (
+  <>
+    {parts.value.map((p, i) => {
+      const View = p.pause;
+      return View ? <View key={i} /> : null;
+    })}
+  </>
+);
+
 const Dialog = ({ own }: { own: RootOptions['dialogs'] }): JSX.Element | null => {
   const id = topDialog.value;
   if (id === undefined || screen.value === 'loading') return null;

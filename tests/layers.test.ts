@@ -44,6 +44,8 @@ describe('layers', () => {
     ['src/view/stage.ts', '#features/flight/api.ts'],
     ['src/ui/hud.tsx', '#app/main.ts'],
     ['src/text/index.ts', '#features/flight/text.ts'],
+    ['src/app/main.ts', '#features/flight/api.ts'],
+    ['src/app/screens/title.tsx', '#features/jobs/api.ts'],
   ])('%s may not import %s', async (file, from) => {
     expect(await complaints(file, from)).toBeGreaterThan(0);
   });
@@ -57,7 +59,8 @@ describe('layers', () => {
     [view, 'three'],
     [view, '#view/feature.ts'],
     ['src/features/cargo/ui.tsx', './text.ts'],
-    ['src/app/main.ts', '#features/flight/sim.ts'],
+    ['src/app/main.ts', '#ui/root.tsx'],
+    ['src/app/debug/autopilot.ts', '#features/flight/api.ts'],
   ])('%s may import %s', async (file, from) => {
     expect(await complaints(file, from)).toBe(0);
   });

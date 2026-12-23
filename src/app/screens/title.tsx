@@ -5,14 +5,13 @@ import { silent } from '#audio/state.ts';
 import { t } from '#text/text.ts';
 import { device } from '#ui/device.ts';
 import { Item, Legend, Menu } from '#ui/menu.tsx';
+import { PauseItems } from '#ui/root.tsx';
 import { openDialog } from '#ui/screens.ts';
 
 /** What the menus can do with the game. */
 export interface Actions {
   readonly play: (save?: SaveData) => void;
   readonly toTitle: () => void;
-  readonly dropJob: () => void;
-  readonly hasJob: () => boolean;
 }
 
 /** The saved game, if there is one. */
@@ -69,16 +68,7 @@ export const pauseMenu = (act: Actions, close: () => void) => (): JSX.Element =>
     </Item>
     <Item onPick={() => openDialog('options', true)}>{t('ui.options')}</Item>
     <Item onPick={() => openDialog('controls', true)}>{t('ui.controls')}</Item>
-    {act.hasJob() && (
-      <Item
-        onPick={() => {
-          act.dropJob();
-          close();
-        }}
-      >
-        {t('ui.drop')}
-      </Item>
-    )}
+    <PauseItems />
     <Item
       onPick={() => {
         close();
