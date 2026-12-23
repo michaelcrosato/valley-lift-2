@@ -18,7 +18,7 @@ export interface Terrain {
   readonly high: number;
   /** Four bytes per cell: trees, bare earth, gravel, loose stones. Half the resolution of the heights. */
   readonly masks: Uint8Array<ArrayBuffer>;
-  /** Four bytes per cell: openness to the sky, dampness, farmed, which crop. */
+  /** Four bytes per cell: openness to the sky, dampness, farmland, how near the woods are. */
   readonly tint: Uint8Array<ArrayBuffer>;
   /** Four bytes per cell: how far off the nearest road and tracks are. See ways.ts. */
   readonly ways: Uint8Array<ArrayBuffer>;
@@ -28,6 +28,8 @@ export interface Terrain {
   normal(out: Vec3, x: number, z: number): Vec3;
   /** Reads one of the four masks, 0 to 1. */
   mask(channel: 0 | 1 | 2 | 3, x: number, z: number): number;
+  /** How much of the ground around here is split into fields, 0 to 1. Which field it is: see plots.ts. */
+  farmed(x: number, z: number): number;
   /** Metres to the middle of the nearest gravel road and of the nearest track, if they are close. */
   way(x: number, z: number): { road: number; track: number };
 }
@@ -101,6 +103,7 @@ export const makeTerrain = (
       return set3(out, -dx * k, k, -dz * k);
     },
     mask: (channel, x, z) => read(masks, channel, x, z) / 255,
+    farmed: (x, z) => read(tint, 2, x, z) / 255,
     way(x, z) {
       if (read(ways, ANY, x, z) < 128) return { road: Infinity, track: Infinity };
       const off = (c: number): number => Math.abs(unpackWay(read(ways, c, x, z)));

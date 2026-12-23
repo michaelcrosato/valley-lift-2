@@ -32,6 +32,7 @@ export const GROUNDS = [
   'scree',
   'snow',
   'field',
+  'sward',
 ] as const;
 
 /** A flat tile, plus a skirt hanging from its rim that hides hairline gaps to coarser neighbours. */

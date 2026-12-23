@@ -457,7 +457,58 @@ def field():
     return p, 0.14
 
 
-GROUNDS = {f.__name__: f for f in (meadow, dry, forest, dirt, gravel, rock, scree, snow, field)}
+def sward():
+    """Rough pasture as you see it from the air: hummocks, tussocks, the lines sheep tread and the hills moles throw up.
+    It is laid over every kind of grass, so only its light and dark matter, not its colour as a whole."""
+    p = Patch(48.0, 61, 1024)
+    u, v = p.grid()
+    rng = p.rng
+    warp_u = u + 0.012 * fbm(u, v, 7, 3, 62)
+    warp_v = v + 0.012 * fbm(u, v, 7, 3, 63)
+    humps = fbm(warp_u, warp_v, 4, 3, 64) * 0.5 + fbm(warp_u, warp_v, 13, 3, 65) * 0.3
+    d1, *_ = cells(warp_u, warp_v, 34, 34, 66)
+    knolls = smooth(0.62, 0.05, d1) * smooth(-0.25, 0.3, fbm(u, v, 5, 3, 67))
+    h = humps + knolls * 0.2 + fbm(u, v, 60, 3, 68) * 0.05
+    # Sheep walk the same lines every day.
+    lines = np.minimum(np.abs(fbm(u, v, 3, 4, 69)), np.abs(fbm(u, v, 3, 4, 70)) * 1.2)
+    trod = smooth(0.016, 0.004, lines) * smooth(-0.35, 0.1, fbm(u, v, 5, 2, 71))
+    h -= trod * 0.07
+    tone = 0.5 + humps * 0.42 + knolls * 0.18 + fbm(u, v, 26, 4, 72, 0.62) * 0.34 + rng.normal(0, 0.09, u.shape)
+    c = mix(srgb(74, 78, 36), srgb(168, 156, 92), np.clip(tone, 0, 1)[..., None])
+    herbs = smooth(0.12, 0.3, fbm(u, v, 40, 3, 73) + 0.5 * fbm(u, v, 9, 2, 74))
+    c = mix(c, srgb(66, 82, 34), (herbs * 0.55)[..., None])
+    c = mix(c, srgb(142, 122, 86), (trod * 0.8)[..., None])
+    p.surface(h, c)
+    here = lambda q, f: f[np.floor((q[:, 1] / p.size + 0.5) * p.detail).astype(int) % p.detail, np.floor((q[:, 0] / p.size + 0.5) * p.detail).astype(int) % p.detail]
+    # Tussocks stand on the high ground between the tracks.
+    clumps = p.spots(15000)
+    keep = here(clumps, humps + knolls * 0.5) + rng.normal(0, 0.18, len(clumps)) > 0.08
+    clumps = clumps[keep & (here(clumps, trod) < 0.2)]
+    m = len(clumps)
+    k = rng.integers(0, m, m * 46)
+    big = (0.55 + 0.9 * rng.random(m) ** 2)[k]
+    q = clumps[k] + rng.normal(0, 0.1, (len(k), 2)) * big[:, None]
+    q = (q + p.size / 2) % p.size - p.size / 2
+    base = pick(rng, [srgb(96, 98, 44), srgb(120, 112, 58), srgb(84, 90, 40)], m, 0.2)[k]
+    tips = pick(rng, [srgb(196, 176, 116), srgb(174, 156, 92), srgb(150, 146, 78), srgb(212, 196, 142)], m, 0.2)[k]
+    n = len(k)
+    p.blades("tussocks", n, q, 0.42 * big * np.exp(rng.normal(0, 0.25, n)), np.full(n, 0.024), np.abs(rng.normal(0.62, 0.3, n)), base, tips, 0.95)
+    # Docks and thistles, gone brown.
+    for tones, count, long in (([srgb(104, 66, 38), srgb(122, 82, 46)], 420, 0.3), ([srgb(70, 88, 38), srgb(88, 100, 48)], 900, 0.26)):
+        at = p.spots(count)
+        k = np.repeat(np.arange(count), 14)
+        n = len(k)
+        tone = pick(rng, tones, count, 0.2)[k]
+        p.blades("herbs", n, at[k], long * (0.6 + 0.7 * rng.random(n)), np.full(n, 0.085), np.abs(rng.normal(1.05, 0.2, n)), tone * 0.8, tone * 1.15, 0.4)
+    stones(p, "stones", 240, 0.07, 0.42, [srgb(150, 146, 136), srgb(128, 124, 116), srgb(166, 160, 148)], sink=0.5, power=2.6)
+    # Molehills, a row at a time.
+    at, _ = p.clumped(90, 9, 1.5)
+    size = 0.14 + 0.12 * rng.random(len(at))
+    p.place("moles", pebble(rng, 0.1), at, p.at(at[:, 0], at[:, 1]), kit.turn(rng.random(len(at)) * 6.283), np.stack([size, size, size * 0.6], 1), pick(rng, [srgb(82, 60, 40), srgb(98, 74, 50)], len(at)), 0.5, True)
+    return p, 0.9
+
+
+GROUNDS = {f.__name__: f for f in (meadow, dry, forest, dirt, gravel, rock, scree, snow, field, sward)}
 
 
 def level(colour, keep=0.08):
@@ -490,7 +541,7 @@ def main():
         shape = np.stack([normal[..., 0] / up, normal[..., 1] / up], -1)
         length = np.sqrt(1 + (shape**2).sum(-1))
         shape = shape / length[..., None]
-        kit.write_png(os.path.join(out, f"{name}-colour.png"), kit.to_srgb(level(colour * mix(1.0, shade, 0.75)[..., None])))
+        kit.write_png(os.path.join(out, f"{name}-colour.png"), kit.to_srgb(level(colour * mix(1.0, shade, 0.75)[..., None], 0.55 if name == "sward" else 0.08)))
         kit.write_png(os.path.join(out, f"{name}-shape.png"), np.dstack([shape * 0.5 + 0.5, height]))
         print(f"ground: {name} {p.size} m, heights {lo:.3f} to {hi:.3f}, mean colour {np.round(kit.to_srgb(colour.mean((0, 1))) * 255)}")
 

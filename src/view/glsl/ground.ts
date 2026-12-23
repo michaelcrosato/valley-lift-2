@@ -1,3 +1,4 @@
+import { HAY, PLOTS_GLSL, PLOUGHED, ROOTS, SPROUTING, STUBBLE, UNCUT } from '#world/plots.ts';
 import { DITCH, ROAD_HALF, RUT, WAY_STEPS, WHEELS } from '#world/ways.ts';
 import { SHORT } from '#world/yard.ts';
 
@@ -14,6 +15,10 @@ export const GROUND_GLSL = /* glsl */ `
 #define RUT ${n(RUT)}
 #define WAY_STEPS ${n(WAY_STEPS)}
 #define SHORT ${n(SHORT)}
+${Object.entries({ HAY, STUBBLE, PLOUGHED, SPROUTING, UNCUT, ROOTS })
+  .map(([name, use]) => `#define USE_${name} ${use}`)
+  .join('\n')}
+${PLOTS_GLSL}
 uniform sampler2DArray uGroundColour, uGroundShape;
 #define MEADOW 0
 #define DRY 1
@@ -24,6 +29,8 @@ uniform sampler2DArray uGroundColour, uGroundShape;
 #define SCREE 6
 #define SNOW 7
 #define FIELD 8
+#define SWARD 9
+#define SWARD_TILE 48.0
 const float TILE[9] = float[9](2.6, 3.0, 2.6, 3.0, 2.6, 7.0, 5.0, 4.0, 4.0);
 vec3 groundMean(int i) { return textureLod(uGroundColour, vec3(0.5, 0.5, float(i)), 12.0).rgb; }
 
@@ -33,6 +40,13 @@ struct Ground {
   float wet;       // puddles and spills
   float kept;      // grass trodden or cut short, 0 to 1. Above 1.1 something lies on it
   float packed;    // pressed flat by wheels
+  vec4 paint;      // the colour of what grows here, and how much of the ground it hides
+  float shade;     // stripes left by scythes and machines
+  float rough;     // how much of it is rough pasture, with tussocks and hummocks
+  float tall;      // how high it stands, where 1 is what is usual for the layer
+  vec2 lean;       // furrows: slope to east and to south
+  vec2 rows;       // where this is along and across its field, for scans that have rows
+  bool turned;
 };
 
 uniform sampler2D uWays, uYard;
@@ -67,6 +81,129 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
   ruts *= 1.0 - road;
 }
 
+/**
+ * Rough pasture as you see it from the air. It comes from two pieces of the same scan, each shifted by chance and
+ * changing over every fifty metres or so, because the eye finds a repeat across a valley at once.
+ */
+struct Sward { vec3 colour; vec2 tilt; float height; };
+Sward swardAt(vec2 xz, vec2 dx, vec2 dy) {
+  float k = texture(uNoise, xz / 430.0 + 0.31).g * 9.0, i = floor(k), f = smoothstep(0.3, 0.7, k - i);
+  vec2 q = xz / SWARD_TILE;
+  dx /= SWARD_TILE; dy /= SWARD_TILE;
+  vec3 c = vec3(0.0), h = vec3(0.0);
+  if (f < 1.0) {
+    vec3 at = vec3(q + hash22(vec2(i, 3.0)), float(SWARD));
+    c += (1.0 - f) * textureGrad(uGroundColour, at, dx, dy).rgb;
+    h += (1.0 - f) * textureGrad(uGroundShape, at, dx, dy).rgb;
+  }
+  if (f > 0.0) {
+    vec3 at = vec3(q + hash22(vec2(i + 1.0, 3.0)), float(SWARD));
+    c += f * textureGrad(uGroundColour, at, dx, dy).rgb;
+    h += f * textureGrad(uGroundShape, at, dx, dy).rgb;
+  }
+  h.rg = h.rg * 2.0 - 1.0;
+  return Sward(c / groundMean(SWARD), vec2(h.r, -h.g), h.b);
+}
+
+/** A wave with its crests 'wide' metres apart, from -1 to 1. It goes flat before it gets finer than a pixel. */
+float crests(float x, float wide, float foot) { return cos(6.2832 * x / wide) * smoothstep(0.55, 0.2, foot / wide); }
+/** A line at every 'wide' metres, 'half_' metres to either side. */
+float lines(float x, float wide, float half_, float foot) {
+  float d = abs(fract(x / wide + 0.5) - 0.5) * wide, e = foot * 0.6;
+  return smoothstep(half_ + e, max(half_ * 0.5 - e, 0.0), d) * min(1.0, half_ * 2.0 / max(foot, 0.01));
+}
+
+/** One field: what is sown, what machines and scythes left, and the strip of rank grass around it. */
+void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, inout Ground g, inout float left) {
+  Plot f = plotAt(xz);
+  g.rows = f.turned ? f.uv.yx : f.uv;
+  g.turned = f.turned;
+  float wander = (n4 - 0.5) * 1.6;
+  float side = min(f.at.y, f.size.y - f.at.y), end = min(f.at.x, f.size.x - f.at.x);
+  float luck = plotLuck(f.id, 311), luck2 = plotLuck(f.id, 312);
+  // Carts go between the blocks, so what is sown there starts further in.
+  float border = min(min(side, end), f.lane - 1.6);
+  float inside = farmed * smoothstep(0.7 - foot * 0.5, 1.5 + foot * 0.5, border + wander * 0.6);
+  if (f.lane < 4.0) {
+    float t = f.lane, rut = smoothstep(RUT * 1.9 + foot * 0.5, RUT * 0.6, abs(t - WHEELS) + (n4 - 0.5) * 0.26) * min(1.0, 1.0 / (0.6 + foot));
+    float worn = farmed * left * max(rut, 0.3 * smoothstep(1.7, 1.0, t + wander * 0.6));
+    g.w[DIRT] += worn;
+    left -= worn;
+    g.packed = max(g.packed, farmed * rut);
+    g.wet = max(g.wet, farmed * rut * smoothstep(0.62, 0.8, n1) * step(foot, 1.0));
+    g.kept = max(g.kept, farmed * smoothstep(2.6, 1.3, t + wander * 0.6) * mix(0.5, 1.0, rut));
+  }
+  float x = f.at.x, y = f.at.y + (n4 - 0.5) * 0.5;
+  // Around the ends the machine turns, and works along the border.
+  float head = smoothstep(9.0, 8.4, end);
+  if (head > 0.5) { float t = x; x = y; y = t; }
+  vec2 across = f.turned ? vec2(${n(0.86)}, ${n(0.510294)}) : vec2(${n(-0.510294)}, ${n(0.86)});
+  if (head > 0.5) across = vec2(-across.y, across.x);
+
+  vec4 paint = vec4(0.0);
+  float shade = 1.0, tall = 1.0, rough = 0.0, wave = 0.0;
+  int layer = -1;
+  float cover = 1.0;
+  if (f.use == USE_HAY) {
+    // Cut some weeks ago. The scythe bends the grass one way and then the other.
+    layer = MEADOW;
+    float swath = clamp(crests(y, 7.6, foot) * 3.0, -1.0, 1.0);
+    vec2 look = normalize(xz - uEye.xz + 1e-3);
+    shade = 1.0 + swath * (0.05 + 0.13 * dot(look, vec2(across.y, -across.x)));
+    paint = vec4(mix(vec3(0.105, 0.135, 0.036), vec3(0.165, 0.16, 0.055), luck), 0.62);
+    paint.rgb = mix(paint.rgb, vec3(0.27, 0.215, 0.105), 0.55 * lines(y + 1.9, 3.8, 0.34, foot) * smoothstep(0.35, 0.6, n2));
+    tall = 0.34;
+    rough = 0.38;
+  } else if (f.use == USE_STUBBLE) {
+    layer = FIELD;
+    shade = 0.92 + 0.22 * luck;
+    paint = vec4(0.39, 0.275, 0.115, 0.42 + 0.36 * lines(y, 4.6, 0.75, foot) * smoothstep(0.2, 0.5, n4 * 0.6 + n1 * 0.4));
+    shade *= 1.0 - 0.2 * lines(abs(fract(y / 4.6) - 0.5) * 4.6 - 1.35, 20.0, 0.24, foot);
+    tall = 0.8;
+  } else if (f.use == USE_PLOUGHED) {
+    layer = DIRT;
+    paint = vec4(mix(vec3(0.062, 0.040, 0.024), vec3(0.105, 0.072, 0.045), luck * 0.7 + 0.3 * n2), 0.7);
+    wave = 0.42;
+    shade = 1.0 + 0.13 * crests(y, wave, foot) - 0.42 * lines(y, 11.0, 0.42, foot) + 0.1 * crests(y, 11.0, foot);
+    g.lean += across * (0.55 * sin(6.2832 * y / wave) * smoothstep(0.5, 0.2, foot / wave));
+  } else if (f.use == USE_SPROUTING) {
+    // Sown in autumn, a hand high, thin where the birds or the water got at it.
+    layer = DIRT;
+    float thin = smoothstep(0.2, 0.55, n1 * 0.5 + n2 * 0.5);
+    paint = vec4(vec3(0.075, 0.125, 0.026), (0.5 + 0.3 * crests(y, 0.32, foot)) * mix(0.35, 1.0, thin));
+    paint.a *= 1.0 - 0.8 * max(lines(y - 0.9, 18.0, 0.25, foot), lines(y + 0.9, 18.0, 0.25, foot));
+    shade = 0.86;
+  } else if (f.use == USE_UNCUT) {
+    // Nobody came back to cut it. It goes grey, and the wind has laid it flat in places.
+    layer = DRY;
+    float laid = smoothstep(0.6, 0.64, n1 * 0.6 + n4 * 0.14 + 0.3 * luck2);
+    paint = vec4(mix(vec3(0.33, 0.255, 0.125), vec3(0.26, 0.225, 0.14), luck), 0.8);
+    shade = mix(0.94, 1.2, laid) * (1.0 - 0.45 * max(lines(y - 0.9, 21.0, 0.3, foot), lines(y + 0.9, 21.0, 0.3, foot)));
+    shade *= 1.0 + 0.05 * crests(y, 0.62, foot);
+    tall = mix(1.75, 0.5, laid);
+  } else if (f.use == USE_ROOTS) {
+    // Beet and cabbage. Part of the field has been dug.
+    layer = DIRT;
+    float dug = smoothstep(-0.5, 0.5, f.at.x - f.size.x * mix(0.3, 1.1, luck2) + wander);
+    float row = 0.5 + 0.5 * crests(y, 0.8, foot);
+    paint = vec4(mix(vec3(0.030, 0.058, 0.018), vec3(0.055, 0.07, 0.022), luck), smoothstep(0.25, 0.7, row) * 0.9 * (1.0 - dug));
+    shade = 0.82;
+    g.lean += across * (0.4 * sin(6.2832 * y / 0.8) * smoothstep(0.5, 0.2, foot / 0.8));
+  }
+  if (layer < 0) return;
+  g.w[layer] += left * inside;
+  g.paint = mix(g.paint, paint, left * inside);
+  g.shade = mix(g.shade, shade, left * inside);
+  g.rough = mix(g.rough, rough, left * inside);
+  g.tall = mix(g.tall, tall, left * inside);
+  left *= 1.0 - inside;
+  // What the plough cannot reach grows rank.
+  float rank = farmed * (1.0 - inside / max(farmed, 0.01)) * left;
+  g.w[DRY] += rank * 0.75;
+  g.tall = mix(g.tall, 1.45, rank);
+  left -= rank * 0.75;
+}
+
 /** What lies at a spot. Pass 0 for 'foot' where there are no pixels. */
 Ground groundAt(vec3 p, vec2 slope, float foot) {
   Ground g;
@@ -74,6 +211,11 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
   g.mask = texture(uMasks, uv);
   g.tint = texture(uTint, uv);
   g.wet = g.kept = g.packed = 0.0;
+  g.paint = vec4(0.0);
+  g.shade = g.rough = g.tall = 1.0;
+  g.lean = vec2(0.0);
+  g.rows = p.xz;
+  g.turned = false;
   float n1 = texture(uNoise, p.xz / 61.0).r, n2 = texture(uNoise, p.xz / 13.7 + 0.3).g, n3 = texture(uNoise, p.xz / 340.0 + 0.7).r;
   float n4 = texture(uNoise, p.xz / 5.3 + 0.1).b;
   float steep = length(slope);
@@ -106,21 +248,36 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
   LAY(SCREE, smoothstep(0.35, 0.7, g.mask.a + (n2 - 0.5) * 0.5));
   LAY(GRAVEL, smoothstep(0.3, 0.6, g.mask.b + (n2 - 0.5) * 0.4));
   LAY(FOREST, smoothstep(0.22, 0.6, g.mask.r + (n2 - 0.5) * 0.35));
-  float farmed = smoothstep(0.35, 0.65, g.tint.b + (n2 - 0.5) * 0.3), crop = g.tint.a;
-  LAY(DRY, farmed * smoothstep(0.76, 0.8, crop) * (1.0 - smoothstep(0.86, 0.9, crop)));
-  LAY(DIRT, farmed * smoothstep(0.86, 0.9, crop) * 0.92);
-  LAY(FIELD, farmed * smoothstep(0.42, 0.46, crop) * (1.0 - smoothstep(0.76, 0.8, crop)));
-  float dry = 0.42 + (n3 - 0.5) * 1.1 + (n1 - 0.5) * 0.5 - g.tint.g * 0.42 + smoothstep(140.0, 460.0, p.y) * 0.6 + (slope.y - slope.x) * 0.35;
-  LAY(DRY, smoothstep(0.25, 0.75, dry));
-  g.w[MEADOW] = left;
+  float farmed = smoothstep(0.42, 0.58, g.tint.b + (n2 - 0.5) * 0.24);
+  if (farmed * left > 0.01) fieldAt(p.xz, farmed, foot, n1, n2, n4, g, left);
+
+  // What nobody sows. Every plant has its own ground, and where one ends the next begins.
+  float wild = left, damp = g.tint.g, high = smoothstep(140.0, 460.0, p.y);
+  float n5 = texture(uNoise, p.xz / 97.0 + 0.57).r;
+  float dry = 0.42 + (n3 - 0.5) * 0.9 + (n1 - 0.5) * 0.45 + (n2 - 0.5) * 0.3 + (n4 - 0.5) * 0.16 - damp * 0.42 + high * 0.6 + (slope.y - slope.x) * 0.35;
+  LAY(DRY, smoothstep(0.40, 0.60, dry));
+  g.w[MEADOW] += left;
+  // Bracken, gone rusty, along the woods and up the banks. Rushes where water stands.
+  float woods = smoothstep(0.02, 0.16, g.tint.a);
+  float fringe = woods * (1.0 + 0.7 * smoothstep(0.10, 0.34, steep)) - 0.6 * smoothstep(0.55, 0.85, damp);
+  float fern = n3 * 0.3 + n5 * 0.42 + n2 * 0.18 + n4 * 0.1, want = 0.80 - 0.19 * min(fringe, 1.6);
+  fern = smoothstep(want, want + 0.035, fern) * wild * woods;
+  float rush = smoothstep(0.60, 0.635, damp * 0.55 + n1 * 0.32 + n4 * 0.13) * wild * (1.0 - fern);
+  g.paint = mix(g.paint, vec4(mix(vec3(0.110, 0.070, 0.030), vec3(0.235, 0.155, 0.065), n4), 0.8), fern);
+  g.paint = mix(g.paint, vec4(mix(vec3(0.050, 0.058, 0.022), vec3(0.120, 0.100, 0.042), n4), 0.8), rush);
+  g.tall = mix(g.tall, 1.7, max(fern, rush));
   return g;
 }
 
-/** The colour of the ground from far away: what grass and distant hills tint themselves with. */
+/** The colour of the ground from far away: what grass tints itself with. */
 vec3 groundTone(Ground g) {
   vec3 c = vec3(0.0);
   for (int i = 0; i < 9; i++) if (g.w[i] > 0.02) c += g.w[i] * groundMean(i);
-  return c;
+  return mix(c, g.paint.rgb, g.paint.a) * g.shade;
+}
+/** How much of it is grass that nobody mows, with tussocks and hummocks. */
+float pasture(Ground g) {
+  return sat((g.w[MEADOW] + g.w[DRY] + g.w[FOREST] * 0.35) * g.rough) * (1.0 - 0.75 * sat(g.kept));
 }
 float groundPatch(vec2 xz) {
   float a = texture(uNoise, xz / 27.0).g, b = texture(uNoise, xz / 173.0).r, c = texture(uNoise, xz / 1130.0 + 0.4).r;

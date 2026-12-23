@@ -22,7 +22,7 @@ export const GROUND_FRAGMENT = /* glsl */ `
 ${GROUND_GLSL}
 in vec3 vP;
 
-struct Scan { vec3 colour; float height; vec3 tilt; };
+struct Scan { vec3 colour, mean; float height; vec3 tilt; };
 
 /** 'foot' is the size of a pixel on the ground, as a power of two of metres. */
 Scan scan(int i, vec2 q, vec2 dx, vec2 dy, float foot, float far) {
@@ -41,6 +41,7 @@ Scan scan(int i, vec2 q, vec2 dx, vec2 dy, float foot, float far) {
   vec3 at2 = vec3(turn * q * s * S2 + 0.37, float(i));
   vec3 c2 = textureLod(uGroundColour, at2, lod + log2(S2)).rgb;
   float k = i == ROCK ? 0.85 : 0.4 + 0.35 * far;
+  r.mean = mean;
   r.colour = c * mix(vec3(1.0), c2 / max(mean, 0.004), k);
   r.height = h.b;
   vec2 t = h.rg * 2.0 - 1.0;
@@ -77,7 +78,7 @@ void main() {
   Scan s[3];
   float level[3] = float[3](0.0, 0.0, 0.0), top = 0.0;
   for (int k = 0; k < 3; k++) {
-    if (bw[k] < 0.05) { s[k] = Scan(vec3(0.0), 0.0, vec3(0.0)); continue; }
+    if (bw[k] < 0.05) { s[k] = Scan(vec3(0.0), vec3(0.0), 0.0, vec3(0.0)); continue; }
     int i = best[k];
     if (i == ROCK) {
       // Cliffs are seen from the side, so lay the scan on from the side.
@@ -88,6 +89,14 @@ void main() {
       Scan q = scan(i, side * flip, sx * flip, sy * flip, foot, far);
       q.tilt = alongX ? vec3(0.0, q.tilt.y, q.tilt.x) : vec3(q.tilt.xy, 0.0);
       s[k] = q;
+    } else if (i == FIELD) {
+      // Its rows run along the field.
+      const mat2 lie = mat2(0.86, -0.510294, 0.510294, 0.86);
+      vec2 qx = lie * dx.xz, qy = lie * dy.xz;
+      s[k] = scan(i, g.rows, g.turned ? qx.yx : qx, g.turned ? qy.yx : qy, foot, far);
+      vec2 t = vec2(s[k].tilt.x, -s[k].tilt.y);
+      t = (g.turned ? t.yx : t) * lie;
+      s[k].tilt = vec3(t.x, 0.0, t.y);
     } else {
       s[k] = scan(i, vP.xz, dx.xz, dy.xz, foot, far);
       s[k].tilt = vec3(s[k].tilt.x, 0.0, -s[k].tilt.y);
@@ -95,7 +104,7 @@ void main() {
     level[k] = bw[k] + s[k].height * 0.55 * smoothstep(0.0, 0.2, bw[k]);
     top = max(top, level[k]);
   }
-  vec3 colour = vec3(0.0), tilt = vec3(0.0);
+  vec3 colour = vec3(0.0), mean = vec3(0.0), tilt = vec3(0.0);
   float total = 0.0, rough = 0.0;
   for (int k = 0; k < 3; k++) {
     int i = best[k];
@@ -103,12 +112,24 @@ void main() {
     bool grassy = i == MEADOW || i == DRY || i == FIELD;
     float b = max(level[k] - top + mix(grassy ? 0.5 : 0.14, 1.0, far), 0.0) * smoothstep(0.03, 0.09, bw[k]);
     colour += s[k].colour * b;
+    mean += s[k].mean * b;
     tilt += s[k].tilt * b;
     rough += (i == ROCK ? 0.74 : i == SNOW ? 0.62 : i == GRAVEL ? 0.8 : 0.93) * b;
     total += b;
   }
   colour /= total; tilt /= total; rough /= total;
+  // What grows here has its own colour, and keeps the light and dark of the scan below it.
+  colour = mix(colour, g.paint.rgb * (colour * total / max(mean, 0.004)), g.paint.a) * g.shade;
   colour *= mix(groundPatch(vP.xz), 1.0, w[SNOW]);
+  tilt.xz += g.lean;
+  float open_ = pasture(g);
+  vec2 hummock = vec2(0.0);
+  if (open_ > 0.03) {
+    Sward sw = swardAt(vP.xz, dx.xz, dy.xz);
+    colour *= mix(vec3(1.0), sw.colour * mix(0.72, 1.18, smoothstep(0.1, 0.7, sw.height)), open_ * mix(0.75, 1.0, far));
+    hummock = sw.tilt * open_;
+    tilt *= 1.0 - 0.4 * open_;
+  }
 
   // Wet along the water's edge.
   float above = vP.y - riverLevel(vP.xz);
@@ -125,7 +146,7 @@ void main() {
   colour *= 1.0 - 0.45 * pool;
   rough = mix(rough, 0.06, pool);
 
-  n = normalize(n + tilt * mix(1.0, mix(0.35, 1.25, w[ROCK]), smoothstep(60.0, 700.0, dist)));
+  n = normalize(n + tilt * mix(1.0, mix(0.35, 1.25, w[ROCK]), smoothstep(60.0, 700.0, dist)) + vec3(hummock.x, 0.0, hummock.y) * 0.9);
   float ao = mix(0.35, 1.0, tint.r);
 
   // Far off the trees thin out, and the ground takes on the colour of the wood.

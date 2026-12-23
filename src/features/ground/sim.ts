@@ -1,5 +1,6 @@
 import { defineSim, type World } from '#kernel/index.ts';
 import { HEIGHT_CELL, WORLD_SIZE } from '#world/layout.ts';
+import { plotAt, PLOUGHED, ROOTS, SPROUTING } from '#world/plots.ts';
 import { waterLevel } from '#world/river.ts';
 import { TREE_SHAPES, TREE_STRIDE, TREE_TILE, TREE_TILES, treesInTile } from '#world/scatter.ts';
 import {
@@ -19,6 +20,8 @@ import { Ground, type GroundService, type TreeSpot } from './api.ts';
 /** The ground is solid only near things that move, one square of this many metres at a time. */
 const TILE = 256;
 const TILE_CELLS = TILE / HEIGHT_CELL;
+/** Fields that are mostly bare earth in autumn. */
+const EARTH: readonly number[] = [PLOUGHED, SPROUTING, ROOTS];
 /** Trees are solid this close to a moving thing. */
 const TREE_REACH = 26;
 
@@ -66,7 +69,8 @@ const makeGround = (terrain: Terrain): GroundService => {
       if (way.road < ROAD_HALF || terrain.mask(GRAVEL, x, z) > 0.42 || terrain.mask(SCREE, x, z) > 0.5)
         return 'gravel';
       if (way.track < WHEELS + RUT || terrain.mask(BARE, x, z) > 0.4) return 'dirt';
-      return terrain.mask(TREES, x, z) > 0.35 ? 'forest' : 'grass';
+      if (terrain.mask(TREES, x, z) > 0.35) return 'forest';
+      return terrain.farmed(x, z) > 0.5 && EARTH.includes(plotAt(x, z).use) ? 'dirt' : 'grass';
     },
     trees(x, z, reach) {
       const out: TreeSpot[] = [];

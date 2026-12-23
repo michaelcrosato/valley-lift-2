@@ -75,7 +75,10 @@ void main() {
   float w[9] = g.w;
   float tall = w[MEADOW] * 0.30 + w[DRY] * 0.46 + w[FIELD] * 0.17 + w[FOREST] * 0.12 + w[SCREE] * 0.06;
   float patchy = texture(uNoise, xz / 11.0).g, wide = texture(uNoise, xz / 47.0 + 0.2).r;
-  tall *= 0.45 + 1.1 * patchy * wide + 0.35 * wide;
+  // Up here it stands as high as the picture of the pasture says it does from the air.
+  float open_ = pasture(g);
+  Sward sw = swardAt(xz, vec2(0.3, 0.0), vec2(0.0, 0.3));
+  tall *= g.tall * mix(0.45 + 1.1 * patchy * wide + 0.35 * wide, 0.42 + 1.5 * sw.height * sw.height + 0.4 * wide, open_);
   tall *= g.kept > 1.1 ? 0.0 : 1.0 - 0.72 * min(g.kept, 1.0);
   tall *= smoothstep(0.75, 0.35, length(slope));
   float above = root.y - riverLevel(xz);
@@ -118,10 +121,10 @@ void main() {
     // Blades seen edge on would vanish and flicker, so they never get thinner than about a pixel.
     float least = d * 0.00085;
     p += vec3(off.x + across.x * side * max(width, least) * (1.0 - t * 0.6), h * t * max(drop, 0.12), off.y + across.y * side * max(width, least) * (1.0 - t * 0.6));
-    vec3 tone = groundTone(g) * groundPatch(xz);
+    vec3 tone = groundTone(g) * groundPatch(xz) * mix(vec3(1.0), sw.colour, open_ * 0.8);
     vec3 straw = vec3(0.42, 0.33, 0.165), fresh = vec3(0.115, 0.15, 0.045);
     float dryness = sat(w[DRY] * 0.75 + w[FIELD] * 0.8 + 0.25 * patchy + (q.x - 0.5) * 0.5);
-    vec3 colour = mix(tone, mix(fresh, straw, dryness), 0.5) * mix(0.62, 1.24, t) * (0.8 + 0.4 * r2.y);
+    vec3 colour = mix(tone, mix(fresh, straw, dryness), 0.5 * (1.0 - g.paint.a)) * mix(0.62, 1.24, t) * (0.8 + 0.4 * r2.y);
     vec3 n = normalize(vec3(out2.x * 0.55, 1.0, out2.y * 0.55));
     float ao = mix(0.35, 1.0, t), through = 0.75;
   #endif

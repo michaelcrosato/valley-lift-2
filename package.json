@@ -35,6 +35,7 @@
     "browser:screens": "node tools/browser/screens.ts",
     "browser:sound": "node tools/browser/sound.ts",
     "browser:perf": "node tools/browser/perf.ts",
+    "browser:agree": "node tools/browser/agree.ts",
     "check": "node tools/check.ts",
     "assets": "node tools/assets.ts"
   },

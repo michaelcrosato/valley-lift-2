@@ -51,6 +51,7 @@ jobs:
       # These machines have no graphics card, so the picture is small and simple. The game underneath is the same.
       - run: npm run browser:play -- --built --quality low --size 640x360
       - run: npm run browser:screens
+      - run: npm run browser:agree
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v7

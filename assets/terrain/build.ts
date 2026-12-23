@@ -10,10 +10,11 @@ import { globSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { clamp01, fbm2, hash2, lerp, noise2, Rng, smoothstep } from '#kernel/index.ts';
+import { clamp01, fbm2, lerp, noise2, Rng, smoothstep } from '#kernel/index.ts';
 import { FRONT_LINE, HEIGHT_CELL, HEIGHT_GRID, RIVER, ROAD, WORLD_SIZE } from '#world/layout.ts';
 import { packGrid } from '#world/pack.ts';
 import { alongPath, samplePath } from '#world/path.ts';
+import { plotAt, WOODLOT } from '#world/plots.ts';
 import { toSite, type Road, type Site } from '#world/site.ts';
 import { ANY, beside, packWay, ROADS, TRACKS, WAY_STEPS, WAYS } from '#world/ways.ts';
 import { paintYard, YARD } from '#world/yard.ts';
@@ -434,6 +435,8 @@ const open = makeGrid(m);
 const masks = new Uint8Array(m * m * 4);
 const tint = new Uint8Array(m * m * 4);
 const treeAt = makeGrid(m);
+/** 0 where people live, 1 further out. */
+const lived = makeGrid(m);
 const byte = (v: number): number => Math.round(clamp01(v) * 255);
 for (let y = 0; y < m; y++) {
   for (let x = 0; x < m; x++) {
@@ -483,6 +486,10 @@ for (let y = 0; y < m; y++) {
       Math.max(bankside * 0.75, smoothstep(0.42, 0.55, glades + clumps * 0.4)),
       floor * smoothstep(80, 220, Rm.floor[i]!),
     );
+    const flat = floor * smoothstep(90, 220, Rm.floor[i]!) * (1 - smoothstep(0.07, 0.16, slope));
+    // Little woods among the fields, though not where somebody has to fly in.
+    const nearSite = Math.min(...sites.map((s) => Math.hypot(p.x - s.x, p.z - s.z) - s.radius));
+    if (flat > 0.5 && nearSite > 320 && plotAt(p.x, p.z).use === WOODLOT) trees = Math.max(trees, 0.85);
     trees *= 1 - smoothstep(0.03, 0.14, wm[i]!);
     trees *= 1 - gravel * 0.9;
     if (d < Rm.half[i]! + 3) trees = 0;
@@ -511,23 +518,9 @@ for (let y = 0; y < m; y++) {
     masks[i * 4 + 2] = byte(gravel);
     masks[i * 4 + 3] = byte(scree);
 
-    // Fields: crooked strips on the valley floor, each with its own crop and colour.
-    const warpX = p.x + fbm2(p.x / 300, p.z / 300, 2, 88) * 90;
-    const warpZ = p.z + fbm2(p.x / 300 + 7, p.z / 300, 2, 88) * 90;
-    const u = warpX * 0.86 + warpZ * 0.51;
-    const v = -warpX * 0.51 + warpZ * 0.86;
-    const col = Math.floor(v / 165);
-    const cellU = Math.floor((u + hash2(col, 1, 89) * 200) / (90 + hash2(col, 2, 89) * 80));
-    const crop = hash2(cellU, col, 90);
-    const farmed =
-      floor *
-      smoothstep(90, 220, Rm.floor[i]!) *
-      (1 - smoothstep(0.07, 0.16, slope)) *
-      smoothstep(40, 80, d) *
-      (1 - trees) *
-      (hash2(cellU, col, 91) > 0.28 ? 1 : 0);
-    const nearSite = Math.min(...sites.map((s) => Math.hypot(p.x - s.x, p.z - s.z) - s.radius));
-
+    // Where there are fields at all. Which one a spot belongs to follows from its position, see src/world/plots.ts.
+    const farmed = flat * smoothstep(40, 80, d) * (1 - smoothstep(0.05, 0.3, trees));
+    lived[i] = smoothstep(-10, 45, nearSite);
     tint[i * 4] = byte(open[i]! ** 1.4);
     tint[i * 4 + 1] = byte(
       0.35 +
@@ -536,9 +529,11 @@ for (let y = 0; y < m; y++) {
         (1 - smoothstep(0, 60, d)) * 0.3,
     );
     tint[i * 4 + 2] = byte(farmed * smoothstep(0, 30, nearSite));
-    tint[i * 4 + 3] = byte(crop);
   }
 }
+// How near the woods are: ferns and bushes keep to their edge.
+const near = blur(treeAt, m, 3);
+for (let i = 0; i < m * m; i++) tint[i * 4 + 3] = byte(near[i]! * lived[i]!);
 say('ground');
 
 // ---- 7. Write it down.
@@ -576,7 +571,21 @@ if (previewDir) {
       const mix = (to: [number, number, number], k: number): void => {
         c = [lerp(c[0], to[0], k), lerp(c[1], to[1], k), lerp(c[2], to[2], k)];
       };
-      mix([176, 156, 90], (tint[i * 4 + 2]! / 255) * (tint[i * 4 + 3]! / 255));
+      const at = pos(i, m);
+      const use = plotAt(at.x, at.z).use;
+      mix(
+        [
+          [150, 148, 92],
+          [124, 138, 66],
+          [192, 164, 96],
+          [96, 76, 56],
+          [112, 124, 62],
+          [186, 166, 116],
+          [84, 92, 52],
+          [40, 62, 38],
+        ][use] as [number, number, number],
+        tint[i * 4 + 2]! / 255,
+      );
       mix([130, 126, 120], smoothstep(0.7, 1.1, slope));
       mix([238, 240, 246], smoothstep(700, 800, hm[i]!) * (1 - smoothstep(0.9, 1.3, slope)));
       mix([128, 104, 74], wm[i]!);
