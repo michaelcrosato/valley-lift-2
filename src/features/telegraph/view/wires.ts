@@ -66,6 +66,8 @@ void main() {
   float shine = sqrt(max(1.0 - pow(dot(t, normalize(uSun + v)), 2.0), 0.0));
   vec3 c = colour * (uSunLight * vSunny.x * side * 0.55 + ambientAt(vec3(0.0, 1.0, 0.0)) * 0.6 + ambientAt(vec3(0.0, -1.0, 0.0)) * 0.4);
   c += uSunLight * vSunny.x * vec3(0.9, 0.7, 0.5) * (pow(shine, 260.0) * 0.6 + pow(shine, 40.0) * 0.07);
+  // In a landing light they shine out of the dark, which is the only way to find them at night.
+  c += lampsOn(vP, v, 1.0) * vec3(0.30, 0.25, 0.19);
   vec4 air = airBetween(gl_FragCoord.xy / uScreen, dist);
   o = vec4((c * air.a + air.rgb) * alpha, alpha);
 }

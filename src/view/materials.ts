@@ -1,9 +1,9 @@
 import { DoubleSide, FrontSide, GLSL3, NoBlending, RawShaderMaterial, type Side } from 'three';
-import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, SKY } from './glsl/common.ts';
+import { AIR, FRAME, HAZE, HEAD, LAMPLIGHT, LAND, LIGHT, MIST, NOISE, SKY, SURFACE } from './glsl/common.ts';
 import type { Uniforms } from './pass.ts';
 
 /** Everything a shader in the world can call: noise, land, sky, light, haze. */
-export const WORLD_GLSL = HEAD + FRAME + NOISE + LAND + AIR + MIST + SKY + LIGHT + HAZE;
+export const WORLD_GLSL = HEAD + FRAME + NOISE + LAND + AIR + MIST + SKY + LIGHT + LAMPLIGHT + SURFACE + HAZE;
 
 export interface WorldMaterialOptions {
   readonly name: string;
@@ -24,10 +24,11 @@ export const worldMaterial = (shared: Uniforms, m: WorldMaterialOptions): RawSha
     glslVersion: GLSL3,
     // The shared entries are the same objects in every material, so one change reaches all of them.
     uniforms: { ...shared, ...m.uniforms },
-    defines: { ...m.defines },
+    defines: { LAMPS: (shared.uLampAt!.value as unknown[]).length, ...m.defines },
     side: m.side ?? FrontSide,
     transparent: m.transparent ?? false,
-    ...(m.transparent ? { depthWrite: false } : {}),
+    // Colours that come out of here already count how much they cover, so nothing may multiply them by that again.
+    ...(m.transparent ? { depthWrite: false, premultipliedAlpha: true } : {}),
     alphaToCoverage: m.coverage ?? false,
     vertexShader: `${WORLD_GLSL}
       uniform mat4 modelMatrix, viewMatrix, projectionMatrix;

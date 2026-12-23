@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { vec3, type World } from '#kernel/index.ts';
 import { siteQuat, siteSpot } from '#world/site.ts';
+import { hourOf, lightsOn } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { onNet } from '#features/net/api.ts';
@@ -23,7 +24,8 @@ export default defineView({
     const [solids, file] = await Promise.all([solidsFor(stage, assets), assets.model('places/sorrel.glb')]);
     const place = world.content(PLACES).get('sorrel')!;
     const base = world.use(Ground).height(place.x, place.z);
-    const { root, part } = solids.build(file, { reach: { near: true, mid: true, far: true } });
+    const awake = { value: 0 };
+    const { root, part } = solids.build(file, { reach: { near: true, mid: true, far: true }, awake });
     root.position.copy(siteSpot(place, base));
     root.quaternion.copy(siteQuat(place));
     stage.scene.add(root);
@@ -73,6 +75,9 @@ export default defineView({
         sign.plume.frame(dt, due ? eye.distanceTo(sign.at) : Infinity);
         aerial.visible = heard;
         wind(world);
+        // A town that has nobody to talk to keeps its shutters closed. The more it has to look forward to, the more
+        // windows are lit.
+        awake.value = lightsOn(hourOf(world)) * (heard ? 1 : 0.5);
       },
     };
   },

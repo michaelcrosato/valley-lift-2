@@ -75,6 +75,7 @@ const text = defineText({
   'ui.control.look': ['Look around'],
   'ui.control.engine': ['Engine on or off'],
   'ui.control.view': ['Change view'],
+  'ui.control.lamp': ['Landing light on or off'],
   'ui.control.pause': ['Pause'],
   'ui.control.job': ['Read the job'],
 

@@ -22,6 +22,7 @@ import { smoothstep } from '#kernel/index.ts';
 import { heavensAt, MORNING, type Heavens } from '#world/heavens.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { GUSTS } from './glsl/common.ts';
+import { Lamps } from './lamps.ts';
 import { Land } from './land.ts';
 import { shadowMaterial, worldMaterial, type WorldMaterialOptions } from './materials.ts';
 import { Motion, type Riding } from './motion.ts';
@@ -48,6 +49,7 @@ export class Stage {
   readonly land: Land;
   readonly sky: Sky;
   readonly shadows: Shadows;
+  readonly lamps: Lamps;
   readonly post: Post;
   readonly #motion: Motion | undefined;
   /** What the player looks at. Shadows are sharpest here. */
@@ -117,9 +119,16 @@ export class Stage {
     this.land = new Land(terrain, renderer, this.uniforms);
     this.sky = new Sky(quality, this.uniforms);
     this.shadows = new Shadows(quality.shadowSize, this.uniforms);
+    const { light } = this.sky;
+    this.lamps = new Lamps(
+      quality.lamps,
+      this.uniforms,
+      (o) => this.material(o),
+      () => light.lamps,
+    );
     if (quality.smear > 0) this.#motion = new Motion();
     this.post = new Post(quality.bloom, this.uniforms, this.#motion, quality.smear);
-    this.scene.add(this.sky.mesh);
+    this.scene.add(this.sky.mesh, this.lamps.mesh);
     this.setHeavens(heavensAt(MORNING));
   }
 
@@ -203,9 +212,10 @@ export class Stage {
     return twin;
   }
 
-  /** Takes something out of the picture for good, shadow and all. */
+  /** Takes something out of the picture for good, with its shadow and its lamps. */
   drop(o: Object3D): void {
     this.shadows.remove(o);
+    this.lamps.remove(o);
     o.removeFromParent();
   }
 
@@ -279,6 +289,7 @@ export class Stage {
     );
     for (const f of this.choose) f();
     scene.updateMatrixWorld();
+    this.lamps.choose(eye, this.sight, time);
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const e = camera.matrixWorld.elements;
     (uniforms.uRayX!.value as Vector3).set(e[0], e[1], e[2]).multiplyScalar(tan * camera.aspect);

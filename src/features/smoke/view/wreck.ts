@@ -1,10 +1,12 @@
 /** What comes out of a wreck: a black trail on the way down, earth where it hits, then smoke and small flames. */
+import { Vector3 } from 'three';
 import { rotate3, smoothstep, vec3, type Vec3, type World } from '#kernel/index.ts';
 import type { CraftData, CrashCause } from '#features/flight/api.ts';
 import { Ground, type GroundService } from '#features/ground/api.ts';
 import type { BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
-import type { Puffs } from '#view/puffs.ts';
+import type { Lamp, Lamps } from '#view/lamps.ts';
+import { flame, type Puffs } from '#view/puffs.ts';
 import { Fire } from '../fire.ts';
 
 type Colour = readonly [number, number, number];
@@ -91,8 +93,16 @@ export class Wreck {
   /** Whether it still has its windows. */
   #glazed = true;
 
-  constructor(puffs: Puffs) {
+  /** The light of its fire, and what puts that out for good. */
+  readonly #light: Lamp = {
+    ...{ at: new Vector3(), colour: new Vector3(15, 6.4, 1.4), level: 0 },
+    ...{ reach: 34, glow: 0, flicker: 0.75, lift: 1.4 },
+  };
+  readonly leave: () => void;
+
+  constructor(puffs: Puffs, lamps: Lamps) {
     this.#puffs = puffs;
+    this.leave = lamps.add(this.#light);
   }
 
   #any<T>(list: readonly T[]): T {
@@ -230,6 +240,8 @@ export class Wreck {
       return;
     }
     this.#slide(world, dt, b);
+    this.#light.at.set(at.x, at.y, at.z);
+    this.#light.level = this.#fire.flames;
     if (this.#fire.wet) this.#steam(dt);
     else this.#burn(dt, b);
   }
@@ -318,14 +330,9 @@ export class Wreck {
     for (let n = this.#due('fire', 17 * (fire > 0.02 ? 0.4 + 0.6 * fire : 0), dt); n > 0; n--) {
       // It starts in one place and spreads.
       const wide = (0.2 + 0.8 * fire) * (0.4 + 0.6 * chance());
-      const { x, y, z } = spot(1.1 * wide, 0.2, 1.8 * wide);
+      const at = spot(1.1 * wide, 0.2, 1.8 * wide);
       const size = (0.34 + 0.6 * chance() ** 1.5) * (0.45 + 0.55 * fire);
-      this.#puffs.add({
-        ...{ x, y, z, vx: wind.x * 0.05, vy: 0.5 + 0.5 * chance(), vz: wind.z * 0.05 },
-        ...{ wx: wind.x * 0.14, wy: 0.8, wz: wind.z * 0.14, drag: 1.2 },
-        ...{ size, grow: size * 1.35, life: 0.45 + 0.5 * chance() },
-        ...{ r: 0, g: 0, b: 0, thick: 1, speck: 4 },
-      });
+      this.#puffs.add(flame(chance, at, wind, size));
     }
     for (let n = this.#due('sparks', 5 * fire, dt); n > 0; n--) {
       const { x, y, z } = spot(0.8, 0.2, 1.2);

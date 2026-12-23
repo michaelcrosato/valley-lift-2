@@ -18,6 +18,7 @@ import {
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Assets } from './assets.ts';
+import type { Lamp } from './lamps.ts';
 import type { Uniforms } from './pass.ts';
 import type { Reach, Stage } from './stage.ts';
 
@@ -192,6 +193,7 @@ uniform vec3 uHearth; // the middle of the fire
 in vec3 vOwn;
 #endif
 uniform float uGlow;
+uniform float uAwake; // share of the windows with somebody up behind them
 in vec3 vP;
 in vec3 vN;
 in vec2 vUv;
@@ -237,7 +239,9 @@ void main() {
     rough = vRough + q.b - 0.5;
     s = q.rg * 2.0 - 1.0;
   }
-  float metal = vSurf.z;
+  // A window has no metal in it. It has a number that says how late somebody is up behind it.
+  bool pane = abs(vSurf.w - 0.165) < 0.02;
+  float metal = pane ? 0.0 : vSurf.z;
   #ifdef SKIN
   if (uKink.z > 0.0) {
     // Folds have edges, and the paint has come off along them.
@@ -264,6 +268,12 @@ void main() {
   float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
   vec3 c = lit(Surface(albedo, rough, metal, n, vTint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
   if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + vTint.rgb * uGlow * 5.0;
+  if (pane && uAwake > vSurf.z) {
+    // A lamp somewhere in the room, seen through a curtain.
+    vec3 warm = mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.66, 0.36), fract(vSurf.z * 37.0));
+    float folds = 0.82 + 0.18 * sin(vUv.x * 31.0 + 2.0 * sin(vUv.x * 11.0));
+    c += warm * uGlow * (0.9 + 1.1 * fract(vSurf.z * 91.0)) * folds * sat((uAwake - vSurf.z) * 300.0);
+  }
   o = finish(c, dist);
 }
 `;
@@ -314,12 +324,24 @@ export interface SolidOptions {
 export interface Built {
   readonly root: Group;
   readonly part: (name: string) => Object3D;
+  /** The lamps that belong to it, by name. They go where it goes, and are off while it is hidden. */
+  readonly lamps: ReadonlyMap<string, Lamp>;
+}
+
+/** What assets/blender/solid.py writes about a lamp. `home` is for one behind a window, see `uAwake`. */
+interface LampNote {
+  readonly colour: readonly [number, number, number];
+  readonly reach: number;
+  readonly glow: number;
+  readonly flicker?: number;
+  readonly lift?: number;
+  readonly home?: number;
 }
 
 /** Draws everything people made: helicopters, tents, houses, crates. One material for all of them. */
 export class Solids {
-  /** Brightness of lamps, for all solids made from here. */
-  readonly glow = { value: 1 };
+  /** Brightness of whatever shines by itself, for all solids made from here. A lamp left on by day still looks it. */
+  readonly glow: { readonly value: number };
   readonly #stage: Stage;
   readonly #uniforms: Uniforms;
   /** For models without a flag. One that has a flag brings its own `uFlag`. */
@@ -333,11 +355,18 @@ export class Solids {
 
   constructor(stage: Stage, colour: Texture, shape: Texture) {
     this.#stage = stage;
+    const { light } = stage.sky;
+    this.glow = {
+      get value() {
+        return Math.max(0.15, light.lamps);
+      },
+    };
     this.#uniforms = {
       uSurfColour: { value: colour },
       uSurfShape: { value: shape },
       uSurfSize: { value: SURFACES.map((s) => s[1]) },
       uGlow: this.glow,
+      uAwake: { value: 0 },
       uFlag: this.#calm,
     };
   }
@@ -387,16 +416,23 @@ export class Solids {
 
   /**
    * Makes a drawable copy of a model, or of `only` some of its top parts. Copies share their shapes and textures. Parts
-   * named in `quiet` cast no shadow.
+   * named in `quiet` cast no shadow. `awake` is the share of its windows with a light on, and may change.
    */
   build(
     model: GLTF,
-    o: SolidOptions & { reach?: Reach; quiet?: readonly string[]; only?: readonly string[] } = {},
+    o: SolidOptions & {
+      reach?: Reach;
+      quiet?: readonly string[];
+      only?: readonly string[];
+      awake?: { readonly value: number };
+    } = {},
   ): Built {
-    const solid = this.material(o);
+    const { awake } = o;
+    const solid = this.material(awake ? { ...o, uniforms: { ...o.uniforms, uAwake: awake } } : o);
     const glass = this.glass(o);
     const shadow = this.shadow(o);
     const parts = new Map<string, Object3D>();
+    const lamps = new Map<string, Lamp>();
     const copy = (from: Object3D): Object3D => {
       const see = from.name.endsWith('-glass');
       const to =
@@ -407,6 +443,16 @@ export class Solids {
       to.position.copy(from.position);
       if (see) to.renderOrder = 5;
       parts.set(from.name, to);
+      const note = from.userData.lamp as LampNote | undefined;
+      if (note) {
+        const { colour, home, ...rest } = note;
+        const lamp: Lamp = {
+          ...{ ...rest, at: new Vector3(), on: to, colour: new Vector3(...colour), level: 1 },
+          ...(home !== undefined && awake ? { when: () => awake.value > home } : {}),
+        };
+        lamps.set(from.name, lamp);
+        this.#stage.lamps.add(lamp);
+      }
       if (to instanceof Mesh && !see && !o.quiet?.includes(from.name))
         this.#stage.cast(new Mesh(to.geometry as BufferGeometry, shadow), to, o.reach);
       for (const c of from.children) to.add(copy(c));
@@ -416,6 +462,7 @@ export class Solids {
     for (const c of model.scene.children) if (o.only?.includes(c.name) !== false) root.add(copy(c));
     return {
       root,
+      lamps,
       part(name) {
         const p = parts.get(name);
         if (!p)

@@ -62,6 +62,7 @@ def pad(m, half=7.6):
             x, z = sx * (half - 0.35), sz * (half - 0.35)
             m.lathe([(0.11, 0.03), (0.11, 0.09), (0.085, 0.13), (0.085, 0.13)], (x, 0, z), None, 10, colour="#e2b23a", surf=PAINT, rough=0.5)
             m.lathe([(0.08, 0.13), (0.07, 0.20), (0, 0.225)], (x, 0, z), None, 10, colour="#ffd9a0", surf=PAINT, rough=0.2, flag="glow")
+            m.lamp((x, 0.17, z), colour="#ffcb8a", bright=1.2, reach=9, glow=0.42, lift=0.26)
 
 
 def duckboard(m, a, b, seed=0):
@@ -98,6 +99,7 @@ def ops_tent(m, w, h, l):
         for i in range(4):
             m.box((0.3, 0.22, 0.3), (2.2, y + 0.125, 0.35 + i * 0.42), None, 0.01, colour=("#7d6a48", "#5d6247", "#8b3b28", "#a29573")[(i + int(y * 3)) % 4], surf=PAINT, rough=0.8)
     m.lathe([(0, 0), (0.07, 0.01), (0.08, 0.05), (0.06, 0.18), (0.03, 0.21), (0, 0.215)], (0.3, 2.15, -l / 2 + 0.9), None, 10, colour="#ffcf8a", surf=PAINT, flag="glow")
+    m.lamp((0.3, 2.12, -l / 2 + 0.9), name="lamp-tent", colour="#ffb765", bright=4.5, reach=13, glow=0.6)
     m.tube([(0.3, 2.35, -l / 2 + 0.9), (0.3, 3.0, -l / 2 + 0.9)], 0.006, 4, caps=False, colour=BLACK)
     # Stove pipe.
     m.tube([(1.2, 0.3, 2.4), (1.2, 3.0, 2.4), (1.2, 3.55, 2.4)], 0.06, 10, colour="#5b554d", surf=WORN, rough=0.6, metal=0.4)
@@ -162,6 +164,7 @@ def radio_table(m, w, h, l):
     m.lathe([(0.0, 0.0), (0.09, 0), (0.08, 0.03), (0.06, 0.05), (0.06, 0.06)], (0.24, 0.78, 0.28), None, 12, colour="#46503c", surf=PAINT, rough=0.4)
     m.lathe([(0.05, 0.06), (0.06, 0.12), (0.05, 0.19), (0.03, 0.21)], (0.24, 0.78, 0.28), None, 12, colour="#ffdca0", surf=PAINT, flag="glow")
     m.lathe([(0.07, 0.21), (0.03, 0.27), (0, 0.28)], (0.24, 0.78, 0.28), None, 12, colour="#46503c", surf=PAINT, rough=0.4)
+    m.lamp((0.24, 1.08, 0.28), name="lamp-radio", colour="#ffb765", bright=1.8, reach=9, glow=0.4, flicker=0.1)
     # Batteries underneath.
     for x in (-0.4, -0.08):
         m.box((0.28, 0.24, 0.2), (x, 0.13, 0.1), None, 0.01, colour="#2a2b29", surf=PAINT, rough=0.5)
@@ -197,6 +200,7 @@ def mast(m, w, h, l):
     m.lathe([(0.42, 0.12), (0.3, 0.05), (0.15, 0.01), (0, 0)], (0.25, h * 0.52, -0.1), rot(x=-70, y=-60), 16, inside=True, colour="#cfcabb", surf=PAINT, rough=0.6)
     m.lathe([(0.42, 0.12), (0.3, 0.05), (0.15, 0.01), (0, 0)], (0.25, h * 0.52, -0.1), rot(x=-70, y=-60), 16, colour="#a5a194", surf=PAINT, rough=0.6)
     m.lathe([(0.05, 0), (0.06, 0.05), (0.05, 0.13), (0, 0.16)], (0, h + 0.02, 0.0), None, 10, colour="#ff4a30", surf=PAINT, flag="glow")
+    m.lamp((0, h + 0.1, 0), name="lamp-mast", colour="#ff3a22", bright=5, reach=24, glow=1.5)
 
 
 def generator(m, w, h, l):
@@ -346,6 +350,7 @@ def fire(m, w, h, l):
         a = i * 1.26
         m.tube([(0.38 * math.cos(a), 0.05, 0.38 * math.sin(a)), (-0.05 * math.cos(a), 0.24, -0.05 * math.sin(a))], 0.05, 7, colour="#2a211b", surf=PLANKS, rough=1)
         m.box((0.09, 0.03, 0.09), (0.16 * math.cos(a + 0.5), 0.09, 0.16 * math.sin(a + 0.5)), rot(y=i * 40), 0.01, colour="#ff6a1e", surf=PAINT, flag="glow")
+    m.lamp((0, 0.12, 0), name="lamp-fire", colour="#ffa24a", bright=4.5, reach=17, glow=0, flicker=0.8, lift=0.5)
     for a in (0.2, 0.2 + 2 * math.pi / 3, 0.2 + 4 * math.pi / 3):
         m.tube([(0.7 * math.cos(a), 0, 0.7 * math.sin(a)), (0, 1.25, 0)], 0.016, 6, colour=IRONGREY, surf=METAL, metal=0.6)
     m.tube([(0, 1.2, 0), (0, 0.72, 0)], 0.006, 4, caps=False, colour=IRONGREY, surf=METAL, metal=0.6)

@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { JSX } from 'preact';
+import type { ComponentChildren, JSX } from 'preact';
 import type { Action } from '#input/bindings.ts';
 import type { Input } from '#input/input.ts';
 import { device } from './device.ts';
@@ -76,13 +76,20 @@ const Thumb = ({ side }: { side: Side }): JSX.Element => {
   );
 };
 
-const Round = ({ action, input }: { action: Action; input: Input }): JSX.Element => (
+/** A round button under the thumb's reach, for something that is on a button on the other devices. */
+export const Round = ({ action, input }: { action: Action; input: Input }): JSX.Element => (
   <button type="button" class={`round ${action}`} onPointerDown={() => input.tap(action)}>
     <Icon name={action} />
   </button>
 );
 
-export const Touch = ({ input }: { input: Input }): JSX.Element | null => {
+export const Touch = ({
+  input,
+  children,
+}: {
+  input: Input;
+  children: ComponentChildren;
+}): JSX.Element | null => {
   if (device.value !== 'touch' || screen.value !== 'play' || inMenu.value) return null;
   return (
     <div class="touch">
@@ -92,6 +99,7 @@ export const Touch = ({ input }: { input: Input }): JSX.Element | null => {
         <Round action="engine" input={input} />
         <Round action="view" input={input} />
         <Round action="job" input={input} />
+        {children}
         <Round action="pause" input={input} />
       </div>
     </div>

@@ -136,7 +136,17 @@ void main() {
   // Snow melt: clear at the edge, green where it is deep.
   float path = depth / max(nv, 0.25);
   float clear = exp(-path * 0.85);
-  vec3 body = vec3(0.020, 0.072, 0.062) * (uSunLight * sun * 1.5 * max(uSun.y, 0.0) + ambientAt(vec3(0, 1, 0)));
+  // Lamps lie on it as long, broken streaks, and shine into it.
+  vec3 lamps = vec3(0.0);
+  if (uLamps > 0) for (int i = 0; i < LAMPS; i++) {
+    if (i >= uLamps) break;
+    vec3 way, light = lampAt(i, vP, way);
+    vec3 q = normalize(v + way);
+    float qn = sat(dot(n, q)), qd = qn * qn * (a2 - 1.0) + 1.0;
+    lamps += light * sat(way.y);
+    L += light * min(a2 / (qd * qd * 4.0), 60.0) * (0.02 + 0.98 * pow(1.0 - sat(dot(v, q)), 5.0));
+  }
+  vec3 body = vec3(0.020, 0.072, 0.062) * (uSunLight * sun * 1.5 * max(uSun.y, 0.0) + ambientAt(vec3(0, 1, 0)) + lamps);
   L += body * (1.0 - clear) * (1.0 - F);
   float alpha = 1.0 - clear * (1.0 - F);
 
@@ -155,7 +165,7 @@ void main() {
     float lace = texture(uNoise, run / vec2(7.3, 5.1)).g * 0.55 + texture(uNoise, run / vec2(2.7, 1.9) + 0.3).b * 0.45;
     foam = max(foam, smoothstep(0.8 - 0.7 * froth, 1.08 - 0.7 * froth, lace) * (0.6 + 0.4 * froth));
   }
-  vec3 white = vec3(0.72) * (uSunLight * sun * (0.3 + 0.7 * sat(dot(n, uSun))) + ambientAt(vec3(0, 1, 0)));
+  vec3 white = vec3(0.72) * (uSunLight * sun * (0.3 + 0.7 * sat(dot(n, uSun))) + ambientAt(vec3(0, 1, 0)) + lamps);
   L = mix(L, white, foam * 0.8);
   alpha = max(alpha, foam * 0.8);
 

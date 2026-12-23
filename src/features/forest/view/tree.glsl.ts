@@ -71,6 +71,7 @@ void main() {
     vec3 v = (uEye - world) / dist;
     bool wood = uv.x > 0.75;
     vec3 light = leafLight(n, color.r, uSunLight * sun * shadeAt(world, 1), backlight(v, wood ? 0.0 : through(aLook.y)));
+    light += lampsOn(world, n, wood ? 0.0 : 0.7) * mix(0.5, 1.0, color.r);
     vLight = vec4(light * paleness(aLook.z, color.b), 1.0 - inTheWay(world));
     vAir = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);
     vAir.rgb += sheen(n, v) * color.r * vAir.a;
@@ -130,7 +131,7 @@ void main() {
     float sun = vSun * nearShadow(vP, n * 0.3);
     vec3 L;
     if (wood) L = lit(Surface(c, 0.9, 0.0, n, vAo.x, 0.0, 0.5), vP, v, sun);
-    else L = c * leafLight(n, vAo.x, uSunLight * sun, backlight(v, through(vKind))) + sheen(n, v) * vAo.x;
+    else L = c * (leafLight(n, vAo.x, uSunLight * sun, backlight(v, through(vKind))) + lampsOn(vP, n, 0.7) * mix(0.5, 1.0, vAo.x)) + sheen(n, v) * vAo.x;
     o = finish(L, dist);
     o.a = a;
   #endif
@@ -182,6 +183,7 @@ uniform vec2 uThin;
 out vec2 vUv;
 out float vUp;
 flat out vec4 vBox, vTone, vAir;
+flat out vec3 vLamp;
 // The way its pictures are turned, how strongly light comes through, which kind. Then the sun on it, and how much is there.
 flat out vec4 vTurn, vSun;
 void main() {
@@ -213,6 +215,7 @@ void main() {
   vTone.rgb *= paleness(aLook.z, 0.5);
   vTurn = vec4(sin(aLook.x), cos(aLook.x), backlight(toEye, through(aLook.y)), aLook.y);
   vSun.rgb = uSunLight * farLight(mid);
+  vLamp = lampsOn(mid, toEye, 0.7) * 0.7;
   vec4 middle = projectionMatrix * viewMatrix * vec4(mid, 1.0);
   vAir = airBetween(middle.xy / max(middle.w, 1.0) * 0.5 + 0.5, d);
   vAir.rgb += sheen(normalize(vec3(toEye.x, 0.5, toEye.z)), toEye) * 0.75 * vAir.a;
@@ -225,6 +228,7 @@ uniform sampler2DArray uFarColour, uFarShape;
 in vec2 vUv;
 in float vUp;
 flat in vec4 vBox, vTone, vAir;
+flat in vec3 vLamp;
 flat in vec4 vTurn, vSun;
 void main() {
   if (vSun.a < 1.0 && dither(gl_FragCoord.xy) > vSun.a) discard;
@@ -238,7 +242,7 @@ void main() {
   // Pictures are flat and cannot shade themselves: darken the low, inner part instead.
   float ao = mix(0.42, 1.0, smoothstep(-0.85, 0.55, vUp));
   float self = mix(0.5, 1.0, smoothstep(-0.9, 0.2, vUp + n.y * 0.4));
-  vec3 L = c * leafLight(n, ao, vSun.rgb * self, vTurn.z);
+  vec3 L = c * (leafLight(n, ao, vSun.rgb * self, vTurn.z) + vLamp * ao);
   o = vec4(min(L, vec3(60.0)) * vAir.a + vAir.rgb, sat(a));
 }
 `;

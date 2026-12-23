@@ -29,6 +29,8 @@ export interface RootOptions {
 const parts = signal<readonly UiPart[]>([]);
 /** These share the middle of the bottom edge, one above the other. */
 const FOOT: readonly Slot[] = ['hints', 'radio'];
+/** Slots with a place of their own. The rest lie side by side in the page and are put in place by the style sheet. */
+const ELSEWHERE: readonly Slot[] = [...FOOT, 'buttons'];
 
 const Fill = ({ slot }: { slot: Slot }): JSX.Element => (
   <div class={`slot ${slot}`}>
@@ -67,7 +69,7 @@ const Screen = ({ o }: { o: RootOptions }): JSX.Element => {
     <>
       {at === 'play' && (
         <div class={inMenu.value ? 'hud behind' : 'hud'}>
-          {SLOTS.filter((s) => !FOOT.includes(s)).map((s) => (
+          {SLOTS.filter((s) => !ELSEWHERE.includes(s)).map((s) => (
             <Fill key={s} slot={s} />
           ))}
           <div class="foot">
@@ -77,7 +79,9 @@ const Screen = ({ o }: { o: RootOptions }): JSX.Element => {
           </div>
         </div>
       )}
-      <Touch input={o.input} />
+      <Touch input={o.input}>
+        <Fill slot="buttons" />
+      </Touch>
       {at === 'title' && topDialog.value === undefined && <Title />}
       <Dialog own={o.dialogs} />
       {at === 'loading' ? <LoadingScreen /> : <Meter />}

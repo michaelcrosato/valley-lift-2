@@ -1,11 +1,11 @@
 import type { Vector3 } from 'three';
-import { damp, dampAngle, smoothstep, vec3 } from '#kernel/index.ts';
+import { damp, dampAngle, smoothstep, TAU, vec3 } from '#kernel/index.ts';
 import { siteQuat, siteSpot } from '#world/site.ts';
 import { Ground } from '#features/ground/api.ts';
 import { PLACES } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
-import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
+import { flame, Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
 
 export default defineView({
@@ -54,6 +54,21 @@ export default defineView({
       ),
     ];
 
+    // Small flames under the kettle.
+    const hearth = root.localToWorld(part('lamp-fire').position.clone());
+    const under = vec3();
+    const fire = new Plume(puffs, {
+      ...{ rate: 13, life: 1, reach: 420 },
+      make(chance) {
+        const a = chance() * TAU;
+        const r = 0.24 * Math.sqrt(chance());
+        under.x = hearth.x + Math.cos(a) * r;
+        under.y = hearth.y - 0.03;
+        under.z = hearth.z + Math.sin(a) * r;
+        return flame(chance, under, windAt(air, ctx.sim.world, hearth), (0.16 + 0.2 * chance()) * (1.2 - r));
+      },
+    });
+
     return {
       frame({ dt, time, world }) {
         windAt(wind, world, at);
@@ -65,6 +80,7 @@ export default defineView({
         sock.rotation.x = -droop + 0.04 * Math.sin(time * 3.1);
 
         for (const q of smokes) q.plume.frame(dt, stage.camera.position.distanceTo(q.at));
+        fire.frame(dt, stage.camera.position.distanceTo(hearth));
       },
     };
   },

@@ -66,6 +66,7 @@ export const HERON: Airframe = {
     { z: -1, wide: 2.4, long: 5.2 },
     { z: 7, wide: 2.8, long: 11 },
   ],
+  lamp: vec3(0, -1.16, -3.02),
   // The engine bay behind the left-hand door, the shaft along the tail, and the nose. All on one side, so nobody has to
   // duck under the tail.
   panels: [

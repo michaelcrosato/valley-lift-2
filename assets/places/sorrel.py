@@ -53,9 +53,10 @@ def openings(width, y0, y1, count, wide=0.92, off=0.0):
     return [(-width / 2 + (i + 0.5) * pitch - wide / 2 + off, y0, -width / 2 + (i + 0.5) * pitch + wide / 2 + off, y1) for i in range(count)]
 
 
-def attic(m, x, y, w, h, frame, rng):
+def attic(m, x, y, w, h, frame, home):
     """A small window set on the wall and not into it."""
-    m.add([(x - w / 2, y - h / 2, -0.015), (x - w / 2, y + h / 2, -0.015), (x + w / 2, y + h / 2, -0.015), (x + w / 2, y - h / 2, -0.015)], [(0, 1, 2, 3)], colour="#1b2327", surf=PAINT, rough=0.08)
+    lit = {"metal": home, "flag": "pane"} if home is not None else {}
+    m.add([(x - w / 2, y - h / 2, -0.015), (x - w / 2, y + h / 2, -0.015), (x + w / 2, y + h / 2, -0.015), (x + w / 2, y - h / 2, -0.015)], [(0, 1, 2, 3)], colour="#1b2327", surf=PAINT, rough=0.08, **lit)
     for s in (-1, 1):
         m.box((0.08, h + 0.14, 0.06), (x + s * w / 2, y, -0.03), None, 0, colour=frame, surf=PAINT)
         m.box((w, 0.08, 0.06), (x, y + s * h / 2, -0.03), None, 0, colour=frame, surf=PAINT)
@@ -71,6 +72,17 @@ def house(m, w, h, l, seed, timber=False):
     split = 2.75
     frame = "#d9d2c0" if seed % 3 else "#8a7a62"
     burnt = seed in (3, 8, 13)
+    # Who is up late, by house and then by room. Nobody lives in the burnt ones.
+    late_rng = np.random.default_rng(seed * 31 + 5)
+    late = late_rng.random()
+    panes = []
+
+    def home(x, y, z):
+        if burnt:
+            return None
+        n = 0.04 + 0.92 * (0.55 * late + 0.45 * late_rng.random())
+        panes.append((n, here(m, (x, y, z - 0.8))))
+        return n
 
     def pick():
         r = rng.random()
@@ -114,10 +126,11 @@ def house(m, w, h, l, seed, timber=False):
                         door(m, q[0], q[2], q[3] - q[1], shades(rng, paint, 0.1) if s != "gone" else "#2a231c", rng)
                     continue
                 with m.put(0, 0, -0.22 if timber and q[1] > split else 0):
-                    window(m, *q, frame, paint, s, rng, sill=PLANKS if timber and q[1] > split else STONE)
+                    n = home((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0) if s == "whole" else None
+                    window(m, *q, frame, paint, s, rng, sill=PLANKS if timber and q[1] > split else STONE, home=n)
             if gable:
                 with m.put(0, 0, -0.22 if timber else 0):
-                    attic(m, 0, top + rise * 0.42, 0.62, 0.72, frame, rng)
+                    attic(m, 0, top + rise * 0.42, 0.62, 0.72, frame, home(0, top + rise * 0.42, 0))
             if timber and end == "front":
                 d = 1.15
                 m.box((wide + 0.3, 0.12, d), (0, split + 0.02, -0.22 - d / 2), None, 0.01, along=0, colour="#7b6549", surf=PLANKS, rough=0.9)
@@ -151,6 +164,10 @@ def house(m, w, h, l, seed, timber=False):
         with m.put(side * (w / 2 + 0.5), 0, -l * 0.1, 8):
             crate(m, (0.7, 0.5, 0.8), "#8f8064", seed, rope=False)
     m.tube([(side * (w / 2 + extra + 0.07), top - 0.05, -l / 2 + 0.1), (side * (w / 2 + extra + 0.07), 0.1, -l / 2 + 0.1)], 0.045, 7, colour="#6f7472", surf=WORN, rough=0.6, metal=0.3)
+    # The window that is lit the longest throws some of its light outside.
+    if panes:
+        n, spot = min(panes, key=lambda p: p[0])
+        m.lamp(m.frame[0].T @ (spot - m.frame[1]), colour="#ffa54f", bright=1.3, reach=10, glow=1.1, home=n)
     return chim
 
 
@@ -209,6 +226,7 @@ def clock(m, at, r, size, time=(7, 50), face="#ece7d8", ink="#24221d", rim="#8c4
 def shop(m, w, h, l):
     """The old school. Its long side, towards -x, faces the landing field. Emil mends clocks in it, and says so."""
     rng = np.random.default_rng(77)
+    up = np.random.default_rng(78)
     rise = w * 0.40
     top = h - rise
     m.box((w + 0.2, 0.9, l + 0.2), (0, 0.05, 0), None, 0.03, colour="#a39783", surf=STONE, rough=0.95)
@@ -227,7 +245,7 @@ def shop(m, w, h, l):
                     with m.put(0, q[1], 0):
                         door(m, q[0], q[2], q[3] - q[1], "#7d3f2c", rng)
                     continue
-                window(m, *q, "#6f6a4f", "#5a7486" if end == "gable" else None, "boarded" if rng.random() < 0.08 else "whole", rng)
+                window(m, *q, "#6f6a4f", "#5a7486" if end == "gable" else None, "boarded" if rng.random() < 0.08 else "whole", rng, home=0.02 + 0.5 * up.random())
             for _ in range(3):
                 x, y = rng.uniform(-wide / 2 + 0.6, wide / 2 - 0.6), rng.uniform(0.5, top - 0.4)
                 if not any(q[0] - 0.5 < x < q[2] + 0.5 and q[1] - 0.5 < y < q[3] + 0.5 for q in holes):
@@ -239,6 +257,7 @@ def shop(m, w, h, l):
                     m.box((0.12, 2.5, 0.12), (x + s * 1.35, 1.25, -1.5), None, 0.01, colour="#7b6a52", surf=PLANKS, rough=0.9)
                 m.box((3.2, 0.06, 2.0), (x, 2.72, -0.9), rot(x=9), 0, along=2, colour="#b59a86", surf=IRON, rough=0.6, metal=0.3)
                 m.lathe([(0.08, 0), (0.09, 0.06), (0.04, 0.12), (0, 0.13)], (x, 2.45, -0.5), None, 10, colour="#ffd9a0", surf=PAINT, flag="glow")
+                m.lamp((x, 2.5, -0.5), name="lamp-porch", colour="#ffb765", bright=3.2, reach=13, glow=0.7, lift=-0.14)
                 m.box((1.7, 0.06, 0.4), (x + 3.0, 0.48, -0.4), None, 0.008, colour="#8a7759", surf=PLANKS, rough=0.9)
                 for s in (-1, 1):
                     m.box((0.08, 0.46, 0.36), (x + 3.0 + s * 0.7, 0.23, -0.4), None, 0, colour="#8a7759", surf=PLANKS, rough=0.9)
@@ -501,6 +520,10 @@ def sheets(m, w, h, l):
             for sx in (-1, 1):
                 for sz in (-1, 1):
                     m.box((0.21, 0.13, 0.17), (sx * wide * 0.44, 0.075, sz * long * 0.45), rot(y=rng.uniform(0, 90), z=rng.uniform(-6, 6)), 0.04, colour=shades(rng, "#9d9282", 0.12), surf=PLASTER, rough=0.95)
+    # For whoever comes in the dark.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            lantern(m, sx * (w / 2 + 1.0), 0, sz * (l / 2 + 0.7), "#5a4a3c")
 
 
 def hay_fire(m, w, h, l):

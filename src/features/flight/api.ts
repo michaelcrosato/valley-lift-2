@@ -3,10 +3,12 @@ import {
   defineComponent,
   defineRegistry,
   defineState,
+  smoothstep,
   type Entity,
   type Vec3,
   type World,
 } from '#kernel/index.ts';
+import { Body } from '#features/physics/api.ts';
 
 /** A spot on its skin that opens up, and where somebody stands on the ground to get at it. In the craft's own axes. */
 export interface Panel {
@@ -101,6 +103,8 @@ export interface Airframe {
   readonly cabin?: Cabin;
   /** Boxes nobody walks through while it stands: the body, and a good stretch behind it for the tail rotor. */
   readonly keepOff: readonly { readonly z: number; readonly wide: number; readonly long: number }[];
+  /** Where its landing light hangs. One without a landing light stays in the dark. */
+  readonly lamp?: Vec3;
   /** Where it is opened up to be mended, in the order somebody goes round it. */
   readonly panels?: readonly Panel[];
 }
@@ -239,6 +243,14 @@ export const Pilot = defineState<{ craft: Entity | null; assist: Assist }>('flig
   craft: null,
   assist: 'full',
 }));
+
+/** How loud helicopters are at a spot, 0 to 1. For whatever holds its breath while one is near. */
+export const dinAt = (world: World, x: number, z: number): number => {
+  let loud = 0;
+  for (const [, c, b] of world.query(Craft, Body))
+    loud = Math.max(loud, c.read.rotor * smoothstep(500, 120, Math.hypot(b.p.x - x, b.p.z - z)));
+  return loud;
+};
 
 export const playerCraft = (world: World): { entity: Entity; craft: CraftData } | undefined => {
   const e = world.state(Pilot).craft;

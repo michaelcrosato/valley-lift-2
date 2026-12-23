@@ -182,23 +182,46 @@ vec4 cloudDisc(sampler2D disc, vec3 d, vec2 gone) {
 vec4 cloudsAt(vec3 d) { return cloudDisc(uClouds, d, uCloudsGone.xy) * vec4(uCloudsTint, 1.0); }
 `;
 
+/** A beam is as strong as this many square metres further away from it. */
+export const BEAM_SOFT = 25;
+
+/**
+ * The few lamps that matter most for this picture. By day there are none, and none of this costs more than one question.
+ * LAMPS is how many there can be at once.
+ */
+export const LAMPLIGHT = /* glsl */ `
+#define BEAM_SOFT ${BEAM_SOFT.toFixed(1)}
+uniform int uLamps;
+uniform vec4 uLampAt[LAMPS];    // where it is, and one over the square of its reach
+uniform vec4 uLampLight[LAMPS]; // its light a metre away, and how sharp the edge of its beam is
+uniform vec4 uLampAim[LAMPS];   // the way its beam points, and the cosine of where that ends. 0, 0, 0, -1 shines all round
+// The light of one lamp at a spot, and the way to it.
+vec3 lampAt(int i, vec3 p, out vec3 l) {
+  vec4 at = uLampAt[i], light = uLampLight[i], aim = uLampAim[i];
+  vec3 to = at.xyz - p;
+  float d2 = dot(to, to), near = sat(1.0 - d2 * d2 * at.w * at.w), edge;
+  l = to * inversesqrt(max(d2, 1e-4));
+  edge = sat((-dot(l, aim.xyz) - aim.w) * light.w);
+  return light.rgb * (near * near * edge * edge / (d2 + (aim.w > -1.0 ? BEAM_SOFT : 0.12)));
+}
+// All of them on something that is not shiny. What is soft, such as leaves and smoke, is lit on its far side too: 0 to 1.
+vec3 lampsOn(vec3 p, vec3 n, float soft) {
+  vec3 sum = vec3(0.0);
+  if (uLamps > 0) for (int i = 0; i < LAMPS; i++) {
+    if (i >= uLamps) break;
+    vec3 l, light = lampAt(i, p, l);
+    sum += light * sat(mix(dot(n, l), 1.0, soft * 0.5));
+  }
+  return sum;
+}
+`;
+
 export const LIGHT = /* glsl */ `
 uniform vec3 uAmbient[6];
-uniform sampler2D uEnv;
 uniform sampler2D uShade;
 uniform sampler2DShadow uShadow;
 uniform mat4 uShadowMatrix[3];
 uniform vec4 uShadowInfo;
-
-struct Surface {
-  vec3 albedo;
-  float rough;
-  float metal;
-  vec3 n;
-  float ao;
-  float through;   // how much light passes through, for leaves and canvas
-  float gloss;     // strength of the plain reflection, 1 for most things
-};
 
 vec3 ambientAt(vec3 n) {
   vec3 q = n * n;
@@ -260,6 +283,20 @@ float cloudShadow(vec3 p) {
   return mix(max(light, 0.2), 1.0, smoothstep(CLOUD_BASE, CLOUD_BASE + 900.0, p.y));
 }
 float farLight(vec3 p) { return hillShadow(p) * cloudShadow(p); }
+`;
+
+/** What light does on something solid. */
+export const SURFACE = /* glsl */ `
+uniform sampler2D uEnv;
+struct Surface {
+  vec3 albedo;
+  float rough;
+  float metal;
+  vec3 n;
+  float ao;
+  float through;   // how much light passes through, for leaves and canvas
+  float gloss;     // strength of the plain reflection, 1 for most things
+};
 
 vec3 roughSky(vec3 r, float rough) {
   float l = clamp(rough * 4.0 - 0.6, 0.0, 3.0);
@@ -309,6 +346,18 @@ vec3 lit(Surface s, vec3 p, vec3 v, float sun) {
   float occ = sat(pow(nv + s.ao, 16.0 * s.rough + 1.0) - 1.0 + s.ao);
   c += body * (ambientAt(s.n) + ambientAt(-s.n) * s.through * 0.5) * s.ao;
   c += (f0 * ab.x + ab.y * s.gloss) * roughSky(r, s.rough) * occ;
+
+  if (uLamps > 0) for (int i = 0; i < LAMPS; i++) {
+    if (i >= uLamps) break;
+    vec3 way, light = lampAt(i, p, way);
+    if (light.g + light.r <= 0.0) continue;
+    float wl = dot(s.n, way);
+    vec3 half_ = normalize(way + v);
+    float hn = sat(dot(s.n, half_)), hv = dot(v, half_), dl = hn * hn * (a2 - 1.0) + 1.0;
+    // The usual shine, with its smaller terms run together.
+    float shine = min(a2 / (dl * dl * max(hv * hv, 0.1) * (4.0 * s.rough + 2.0)), 40.0);
+    c += light * ((body * mix(0.6, 1.0, s.ao) + shine * f0) * sat(wl) + body * vec3(1.0, 0.95, 0.62) * s.through * sat(0.2 - wl));
+  }
   return c;
 }
 `;

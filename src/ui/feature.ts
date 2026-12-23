@@ -13,8 +13,19 @@ import type { Stage } from '#view/stage.ts';
  *   aid           bottom right
  *   hints, radio  middle of the bottom edge, hints above
  *   world         the whole screen, behind the rest, for marks that stick to things in the valley
+ *   buttons       on a touch screen, beside the round buttons that are always there. Fill it with `Round`
  */
-export const SLOTS = ['world', 'top', 'job', 'money', 'instruments', 'aid', 'hints', 'radio'] as const;
+export const SLOTS = [
+  'world',
+  'top',
+  'job',
+  'money',
+  'instruments',
+  'aid',
+  'hints',
+  'radio',
+  'buttons',
+] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export interface UiContext {

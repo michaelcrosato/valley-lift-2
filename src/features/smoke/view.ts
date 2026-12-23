@@ -70,8 +70,12 @@ export default defineView({
     const wrecks = new Map<Entity, Wreck>();
     const wreckOf = (e: Entity): Wreck => {
       let w = wrecks.get(e);
-      if (!w) wrecks.set(e, (w = new Wreck(puffs)));
+      if (!w) wrecks.set(e, (w = new Wreck(puffs, stage.lamps)));
       return w;
+    };
+    const forget = (e: Entity): void => {
+      wrecks.get(e)?.leave();
+      wrecks.delete(e);
     };
 
     const stir = (f: Frame, c: Readonly<CraftData>, b: Readonly<BodyData>, count: number): void => {
@@ -154,7 +158,7 @@ export default defineView({
             wreckOf(e).frame(f.world, f.dt, c, b);
             continue;
           }
-          wrecks.delete(e);
+          forget(e);
           const wash = c.read.wash;
           if (wash <= 0.04) continue;
           const due = (owed.get(e) ?? 0) + f.dt * 120 * share * wash ** 1.3;
@@ -166,7 +170,7 @@ export default defineView({
       reset() {
         puffs.clear();
         owed.clear();
-        wrecks.clear();
+        for (const e of [...wrecks.keys()]) forget(e);
       },
     };
   },

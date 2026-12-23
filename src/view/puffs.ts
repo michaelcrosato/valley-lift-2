@@ -64,6 +64,7 @@ out vec3 vP;
 flat out vec4 vLook;
 flat out vec4 vColour;
 flat out vec2 vSunny;
+flat out vec3 vLamp;
 flat out vec3 vAcross;
 flat out vec3 vUp;
 void main() {
@@ -86,6 +87,7 @@ void main() {
   // Thins out when the eye is inside it.
   vColour = vec4(aColour.rgb, aColour.a * smoothstep(0.35, 1.1, dist / max(aAt.w, 1.5)));
   vSunny = vec2(farLight(aAt.xyz) * nearShadow(aAt.xyz, uSun), aLit);
+  vLamp = lampsOn(aAt.xyz, f, 1.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
 }
 `;
@@ -96,6 +98,7 @@ in vec3 vP;
 flat in vec4 vLook;
 flat in vec4 vColour;
 flat in vec2 vSunny;
+flat in vec3 vLamp;
 flat in vec3 vAcross;
 flat in vec3 vUp;
 // A tongue of flame: hot at the foot and in the middle, ragged and red where it goes out. The noise runs down past it.
@@ -172,7 +175,7 @@ void main() {
   float around = 0.26 + 0.74 * sat(dot(n, uSun) * 0.55 + 0.45), through = pow(sat(dot(-v, uSun)), 5.0) * 1.5 * (1.0 - alpha * 0.6);
   float lit = vSunny.y;
   vec3 c = vColour.rgb * (uSunLight * vSunny.x * (around * mix(0.12, 1.0, lit) + through * lit) + ambientAt(n) * mix(0.6, 1.1, lit));
-  c += vec3(1.0, 0.36, 0.07) * vLook.z;
+  c += vColour.rgb * vLamp + vec3(1.0, 0.36, 0.07) * vLook.z;
   vec4 air = airBetween(gl_FragCoord.xy / uScreen, dist);
   o = vec4((c * air.a + air.rgb) * alpha, alpha);
 }
@@ -466,6 +469,20 @@ export class Plume {
     for (; this.#owed >= 1; this.#owed--) this.#puffs.add(this.#make(chance), chance() * dt);
   }
 }
+
+/** A tongue of flame about `size` metres wide, standing on (x, y, z). */
+export const flame = (
+  chance: () => number,
+  from: { readonly x: number; readonly y: number; readonly z: number },
+  wind: { readonly x: number; readonly z: number },
+  size: number,
+): Puff => ({
+  ...{ x: from.x, y: from.y, z: from.z },
+  ...{ vx: wind.x * 0.05, vy: 0.5 + 0.5 * chance(), vz: wind.z * 0.05 },
+  ...{ wx: wind.x * 0.14, wy: 0.8, wz: wind.z * 0.14, drag: 1.2 },
+  ...{ size, grow: size * 1.35, life: 0.45 + 0.5 * chance() },
+  ...{ r: 0, g: 0, b: 0, thick: 1, speck: 4 },
+});
 
 /** Ordinary smoke rising from (x, y, z) in a wind. `warm` is how fast it climbs, `size` how wide it gets. */
 export const smoke = (

@@ -229,6 +229,7 @@ def picket(m):
                 a = i * 2 * math.pi / 3 + 0.4
                 m.tube([(0.2 * math.cos(a), 0.10, 0.2 * math.sin(a)), (0.3 * math.cos(a), 0, 0.3 * math.sin(a))], 0.014, 5, colour="#3b3632", surf=METAL, metal=0.5)
             m.lathe([(0.255, 0.335), (0.12, 0.40), (0, 0.41)], (0, 0, 0), None, 12, colour="#d2491a", surf=PAINT, flag="glow")
+            m.lamp((0, 0.32, -0.1), name="lamp-stove", colour="#ff9c44", bright=2, reach=12, glow=0.45, flicker=0.6, lift=0.35)
             m.lathe([(0.10, 0.535), (0.185, 0.55), (0.20, 0.60), (0.20, 0.79), (0.212, 0.80), (0.192, 0.795), (0.188, 0.70), (0, 0.70)], (0, 0, 0), None, 16, colour="#3d4a55", surf=WORN, rough=0.45, metal=0.3, smooth=35)
             m.lathe([(0.188, 0.725), (0, 0.735)], (0, 0, 0), None, 14, colour="#a8632a", surf=PAINT, rough=0.3)
             m.tube([(0.05, 0.74, 0), (0.15, 0.95, 0.05), (0.21, 1.06, 0.07)], 0.009, 5, colour=STEEL, surf=METAL, metal=0.8, rough=0.4)
@@ -256,6 +257,7 @@ def picket(m):
             m.tube([(0.0, 0.98, -0.05), (0.03, 2.2, -0.07), (0.12, 3.3, -0.12)], [0.006, 0.005, 0.003], 5, colour="#2b2c29", surf=METAL, metal=0.6)
             m.lathe([(0.055, 0), (0.06, 0.02), (0.05, 0.03), (0.045, 0.17), (0.058, 0.18), (0.03, 0.21), (0, 0.215)], (0.32, 0.74, 0.02), None, 10, colour="#a03524", surf=PAINT, rough=0.4)
             m.lathe([(0.042, 0.04), (0.046, 0.10), (0.042, 0.165)], (0.32, 0.74, 0.02), None, 10, colour="#ffc877", surf=PAINT, flag="glow")
+            m.lamp((0.32, 0.84, 0.02), name="lamp-radio", colour="#ffb765", bright=2, reach=12, glow=0.6, flicker=0.1, lift=0.18)
             # A mug, and a map held down with cartridges.
             m.lathe([(0.036, 0), (0.038, 0.08), (0.034, 0.08), (0.032, 0.01), (0, 0.01)], (0.17, 0.74, 0.16), None, 11, colour="#e4e0d3", surf=PAINT, rough=0.3)
             m.box((0.34, 0.003, 0.24), (0.10, 0.742, -0.10), rot(y=8), 0, colour="#d8cba6", surf=PAINT, rough=0.9)

@@ -22,7 +22,9 @@ SKIN = 255
 
 # What the last byte of _surf means.
 # "wave" is a flag: its node's x and y are the pole's, it flies towards -z, and the shader makes the waves.
-FLAG = {"none": 0, "glow": 85, "cloth": 170, "wave": 212, "glass": 255}
+# "pane" is a window with a room behind it. Its `metal` is a number of its own, 0 to 1: the lower, the later somebody is
+# still up in there.
+FLAG = {"none": 0, "pane": 42, "glow": 85, "cloth": 170, "wave": 212, "glass": 255}
 
 
 def vec(*a):
@@ -81,6 +83,25 @@ class Model:
             self.order.append(name)
         self.at = name
         return self
+
+    def lamp(self, at=(0, 0, 0), name=None, colour="#ffb765", bright=2.0, reach=10.0, glow=0.5, flicker=0.0, home=None, lift=0.0):
+        """Something that lights what is around it, in the game. It hangs on the part that is being made. `bright` is its
+        light a metre away: a full moon has 0.2. Nothing of it arrives beyond `reach` metres. `glow` is how wide a glow is
+        seen around it, also from afar. `flicker` goes from 0 for a bulb to 1 for a fire. `home` is the number of the
+        window it stands behind. The light itself comes from `lift` metres above it, so that a lamp on the ground does
+        not only light the blades of grass beside it."""
+        was = self.at
+        name = name or f"lamp-{sum('lamp' in n for n in self.nodes.values())}"
+        self.node(name, self.frame[0] @ vec(*at) + self.frame[1], was)
+        note = {"colour": [round(float(c), 4) for c in hexc(colour) ** 2.2 * bright], "reach": reach, "glow": glow}
+        if flicker:
+            note["flicker"] = flicker
+        if lift:
+            note["lift"] = lift
+        if home is not None:
+            note["home"] = round(round(float(home) * 255) / 255, 5)
+        self.nodes[name]["lamp"] = note
+        self.at = was
 
     @contextlib.contextmanager
     def put(self, x=0.0, y=0.0, z=0.0, turn=0.0, r=None):
@@ -609,7 +630,8 @@ class Model:
         p = node["pivot"]
         if node["parent"]:
             p = p - self.nodes[node["parent"]]["pivot"]
-        return {"name": name, "translation": [round(float(x), 5) for x in p]}
+        lamp = {"extras": {"lamp": node["lamp"]}} if "lamp" in node else {}
+        return {"name": name, "translation": [round(float(x), 5) for x in p], **lamp}
 
 
 def pchip(x, y, q):

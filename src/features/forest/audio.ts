@@ -1,10 +1,10 @@
-import { damp, smoothstep, TAU } from '#kernel/index.ts';
+import { damp, TAU } from '#kernel/index.ts';
 import { burst, filter, hiss, peak, mix as add, RATE, ring, samples, type Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { Rush, whoosh } from '#audio/rush.ts';
-import { Craft } from '#features/flight/api.ts';
+import { daily, hourOf } from '#features/clock/api.ts';
+import { dinAt } from '#features/flight/api.ts';
 import { Ground, type TreeSpot } from '#features/ground/api.ts';
-import { Body } from '#features/physics/api.ts';
 
 /** One whistled note sliding from one pitch to another, in hertz. */
 const note = (
@@ -32,7 +32,23 @@ const phrase = (seconds: number, sing: (x: Samples, next: () => number) => void,
   return peak(x, 0.6);
 };
 
-const BIRDS = ['tit', 'warbler', 'finch', 'thrush', 'crow', 'pecker'] as const;
+/** Who sings, how loud, and how much of it there is at each hour. */
+const SINGERS = {
+  // All of them at once when it gets light, and hardly anybody at noon.
+  tit: { loud: 0.2, when: daily([5.4, 0], [6, 1.5], [8, 1], [13, 0.6], [17.4, 0.8], [18.2, 0]) },
+  warbler: { loud: 0.2, when: daily([5.3, 0], [5.9, 1.8], [8, 1], [13, 0.4], [17.4, 0.7], [18.2, 0]) },
+  finch: { loud: 0.2, when: daily([5.6, 0], [6.2, 1.3], [9, 1], [13, 0.7], [17.2, 0.5], [18, 0]) },
+  // First in the morning, last in the evening.
+  thrush: {
+    loud: 0.2,
+    when: daily([4.9, 0], [5.4, 2.4], [7, 1.2], [12, 0.4], [16.5, 0.8], [18, 2.2], [18.8, 0]),
+  },
+  crow: { loud: 0.3, when: daily([5.7, 0], [6.4, 0.9], [9, 1], [16, 0.9], [17.8, 1.6], [18.3, 0]) },
+  pecker: { loud: 0.2, when: daily([6, 0], [7, 1.2], [10, 1], [15, 0.6], [17, 0]) },
+  owl: { loud: 0.3, when: daily([0, 0.5], [4.8, 0.45], [5.4, 0], [18.3, 0], [19.2, 0.75], [22, 0.6]) },
+  answer: { loud: 0.26, when: daily([0, 0.35], [4.8, 0.35], [5.4, 0], [18.6, 0], [20, 0.3]) },
+} as const;
+const NAMES = Object.keys(SINGERS) as (keyof typeof SINGERS)[];
 
 /** Tallest tree there is, and some more. Higher up there is nothing to rush past. */
 const TALL = 42;
@@ -121,6 +137,28 @@ export default defineAudio({
       }
       return peak(filter(filter(x, 'band', 1250, 0.8, false), 'low', 3600, 0.7, false), 0.6);
     },
+    // A long call, a breath, and then the shaking one that everybody knows.
+    owl: () =>
+      phrase(
+        4.4,
+        (x) => {
+          note(x, 0, 0.72, 760, 735, 0.75, 0.004);
+          note(x, 1.75, 0.13, 720, 700, 0.3);
+          for (let k = 0; k < 5; k++) note(x, 2.1 + k * 0.105, 0.115, 765, 745, 0.42 + 0.08 * k);
+          note(x, 2.6, 1.15, 770, 725, 1, 0.007);
+        },
+        841,
+      ),
+    // The other one answers.
+    answer: () =>
+      phrase(
+        0.8,
+        (x) => {
+          note(x, 0, 0.12, 1250, 2050, 0.7, 0.03);
+          note(x, 0.15, 0.3, 2350, 1500, 1, 0.045);
+        },
+        842,
+      ),
     pecker: () => {
       const x = samples(1.4);
       const knock = add(
@@ -147,16 +185,18 @@ export default defineAudio({
         const woods = world.use(Ground);
         const low = ear.y - woods.height(ear.x, ear.z) < TALL;
         rush.frame(dt, (x, z, reach) => (low ? woods.trees(x, z, reach).map(crown) : []));
-        let noise = 0;
-        for (const [, c, b] of world.query(Craft, Body)) {
-          const away = Math.hypot(b.p.x - ear.x, b.p.z - ear.z);
-          noise = Math.max(noise, c.read.rotor * smoothstep(500, 120, away));
-        }
-        calm = noise > 0.15 ? damp(calm, 0, 2, dt) : damp(calm, 1, 0.12, dt);
+        calm = dinAt(world, ear.x, ear.z) > 0.15 ? damp(calm, 0, 2, dt) : damp(calm, 1, 0.12, dt);
         wait -= dt;
         if (wait > 0) return;
-        wait = 1.2 + Math.random() * 5.5;
+        // The more there are to choose from, the sooner the next one.
+        const hour = hourOf(world);
+        const all = NAMES.map((n) => SINGERS[n].when(hour));
+        const sum = all.reduce((n, v) => n + v, 0);
+        wait = (1.2 + Math.random() * 5.5) * Math.min(6 / Math.max(sum, 0.2), 6);
         if (calm < 0.3) return;
+        let pick = Math.random() * sum;
+        const who = NAMES[all.findIndex((v) => (pick -= v) < 0)];
+        if (!who) return;
         const ground = world.use(Ground);
         if (ear.y - ground.height(ear.x, ear.z) > 90) return;
         // Somewhere near, but only where there is a tree to sit in.
@@ -165,14 +205,14 @@ export default defineAudio({
           const r = 22 + Math.random() * 120;
           const [tree] = ground.trees(ear.x + Math.cos(a) * r, ear.z + Math.sin(a) * r, 14);
           if (!tree) continue;
-          const who = BIRDS[Math.floor(Math.random() * BIRDS.length)]!;
           mix.shot(sound(who), {
             at: { x: tree.x, y: tree.y + tree.height * 0.7, z: tree.z },
             near: 16,
             reach: 260,
-            gain: calm * (who === 'crow' ? 0.3 : 0.2) * (0.6 + 0.4 * Math.random()),
+            gain: calm * SINGERS[who].loud * (0.6 + 0.4 * Math.random()),
             speed: 0.93 + Math.random() * 0.14,
-            echo: 0.25,
+            // What calls at night is heard across half the valley.
+            echo: who === 'owl' ? 0.5 : 0.25,
           });
           break;
         }

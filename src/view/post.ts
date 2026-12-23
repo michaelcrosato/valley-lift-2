@@ -8,7 +8,7 @@ const LEVELS = 6;
  * Brightness that needs no help: the sunlit valley floor in the morning. Shade is brightened from here. At night the
  * valley floor in the moonlight has to do, or a night would look like a day.
  */
-const NORMAL = 'mix(0.053, 0.009, uNight)';
+const NORMAL = 'mix(0.053, 0.0135, uNight)';
 
 /** What a camera does to light: glare, exposure, film response, a little grain. */
 export class Post {
@@ -76,7 +76,7 @@ export class Post {
           float w = exp(-dot(d, d) * 1.6), l = dot(min(textureLod(uFrom, q, 0.0).rgb, vec3(4.0)), vec3(0.2126, 0.7152, 0.0722));
           sum += w * log2(max(l, 1e-4)); all += w;
         }
-        float seen = exp2(sum / all), want = clamp(pow(${NORMAL} / seen, 0.5), 0.85, mix(1.9, 1.35, uNight));
+        float seen = exp2(sum / all), want = clamp(pow(${NORMAL} / seen, 0.5), mix(0.85, 1.05, uNight), mix(1.9, 1.6, uNight));
         float was = texelFetch(uPupil, ivec2(0), 0).r;
         o = vec4(uEase >= 1.0 ? want : mix(was, want, uEase), seen, 0.0, 1.0);
       }`,

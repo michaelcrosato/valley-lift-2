@@ -13,8 +13,14 @@ commits.
   Sorrel's clock is mended it shows the time.
 - An old mistake is out: the first look at the light from the sky saw the clouds in the wrong place and found it twice too
   bright. The look was tuned to that, so it is kept on purpose now (`sky.ts`, the factor 1.8).
+- **Lamps light what is around them** (`src/view/lamps.ts`): the pad, the tent, the radio, the camp fire, lanterns and
+  lit windows in Sorrel, the post on the bridge, a burning wreck. The model scripts say where lamps hang (`m.lamp`).
+- **The Heron has a landing light** (`src/features/lights`). It goes on by itself in the dark, looks further ahead the
+  faster you go and steeper down the slower, and shows as a beam in the mist. L, down on the cross, or a button.
+- **The night has its own sounds**: owls, crickets while it is mild. In the morning the birds sing most.
+- Another old mistake is out: glows such as the beacon and the position lamps had never been visible.
 - Tools: `shots --hour 6,12,18` and `film --hour 17.6`.
-- Still to do: lamps that light what is around them, a landing light, what the hour means for jobs and people.
+- Still to do: what the hour means for jobs and people.
 
 ## 23 December 2026, night
 

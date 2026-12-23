@@ -25,6 +25,8 @@ export interface Quality {
   readonly grassStep: number;
   /** Steps when the river looks for reflections of its banks. */
   readonly waterSteps: number;
+  /** How many lamps can light what is around them at once. */
+  readonly lamps: number;
   readonly bloom: boolean;
   /** Looks at the picture for every spot that is smeared by speed. */
   readonly smear: number;
@@ -47,6 +49,7 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassReach: 0,
     grassStep: 1,
     waterSteps: 0,
+    lamps: 3,
     bloom: false,
     smear: 0,
   },
@@ -66,6 +69,7 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassReach: 34,
     grassStep: 0.55,
     waterSteps: 8,
+    lamps: 5,
     bloom: true,
     smear: 6,
   },
@@ -85,6 +89,7 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassReach: 58,
     grassStep: 0.42,
     waterSteps: 14,
+    lamps: 7,
     bloom: true,
     smear: 8,
   },
@@ -104,6 +109,7 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassReach: 85,
     grassStep: 0.36,
     waterSteps: 20,
+    lamps: 8,
     bloom: true,
     smear: 12,
   },

@@ -1,6 +1,5 @@
 import {
   Box3,
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   CustomBlending,
@@ -19,6 +18,7 @@ import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
+import type { Lamp } from '#view/lamps.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import { HERON } from './numbers.ts';
@@ -55,7 +55,7 @@ void main() {
   float lo = max(a - half_, -arc * 0.5), hi = min(a + half_, arc * 0.5);
   float cover = sat((hi - lo) / arc);
   // Never quite steady: the next arcs overlap a little.
-  cover = mix(cover, uBlade.z * 2.0 * half_ / 6.2831853, 0.35);
+  cover = mix(cover, uBlade.z * 2.0 * half_ / 6.2831853, 0.5);
   // An eye makes more of it than a stopwatch would.
   cover = 1.0 - pow(1.0 - cover, 2.4);
   cover *= smoothstep(uSpan.y, uSpan.y - 0.06, r) * smoothstep(uSpan.x, uSpan.x + 0.1, r) * uBlade.w;
@@ -71,35 +71,6 @@ void main() {
   vec3 c = paint * (uSunLight * sun * sat(dot(n, uSun)) + ambientAt(n)) + (uSunLight * sun * 0.4 + skyAt(reflect(-v, n)) * 0.3) * shine * 0.22;
   vec4 air = airBetween(gl_FragCoord.xy / uScreen, dist);
   o = vec4((c * air.a + air.rgb) * cover, cover);
-}
-`;
-
-/** A soft glow around a lamp, always facing the eye. */
-const LAMP_VERTEX = /* glsl */ `
-in vec3 position;
-in vec2 aCorner;
-in vec4 aLamp;         // colour and size
-in float aBlink;       // 0 steady, 1 and 2 flash
-uniform vec2 uFlash;
-out vec2 vC;
-out vec3 vColour;
-void main() {
-  vec4 c = viewMatrix * modelMatrix * vec4(position, 1.0);
-  float on = aBlink < 0.5 ? 1.0 : aBlink < 1.5 ? uFlash.x : uFlash.y;
-  c.z += 0.25;
-  c.xy += aCorner * aLamp.w * (0.7 + 0.012 * -c.z) * (on > 0.01 ? 1.0 : 0.0);
-  vC = aCorner;
-  vColour = aLamp.rgb * on;
-  gl_Position = projectionMatrix * c;
-}
-`;
-const LAMP_FRAGMENT = /* glsl */ `
-in vec2 vC;
-in vec3 vColour;
-void main() {
-  float r = length(vC);
-  float g = pow(sat(1.0 - r), 3.0) * 0.55 + smoothstep(0.16, 0.05, r) * 2.0;
-  o = vec4(vColour * g, 0.0);
 }
 `;
 
@@ -123,55 +94,35 @@ const ring = (inner: number, outer: number, sides: number): BufferGeometry => {
   return g;
 };
 
-/** Where the lamps are, their colour, size in metres and way of flashing. */
-const LAMPS = [
-  [-1.2, -0.62, 0.8, 3.0, 0.28, 0.12, 0.34, 0],
-  [1.2, -0.62, 0.8, 0.25, 2.6, 0.7, 0.34, 0],
-  [0, 0.5, 8.44, 2.2, 2.0, 1.6, 0.26, 0],
-  [0, 2.14, 8.55, 9.0, 0.9, 0.35, 0.8, 1],
-  [0, -1.2, -0.75, 9.0, 0.9, 0.35, 0.7, 2],
+/**
+ * Lamps so that others see it: red on the left, green on the right, white behind, and two that flash, on the fin and
+ * under the belly. Where they are, their light, and how wide they glow.
+ */
+const MARKS = [
+  [-1.22, -0.62, 0.8, 1.6, 0.13, 0.06],
+  [1.22, -0.62, 0.8, 0.12, 1.3, 0.34],
+  [0, 0.5, 8.46, 1.2, 1.1, 0.9],
 ] as const;
-
-const lamps = (): BufferGeometry => {
-  const p: number[] = [];
-  const corner: number[] = [];
-  const lamp: number[] = [];
-  const blink: number[] = [];
-  const index: number[] = [];
-  LAMPS.forEach(([x, y, z, r, g, b, size, flash], i) => {
-    for (const [cx, cy] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ] as const) {
-      p.push(x, y, z);
-      corner.push(cx, cy);
-      lamp.push(r, g, b, size);
-      blink.push(flash);
-    }
-    index.push(...[0, 1, 2, 0, 2, 3].map((k) => k + i * 4));
-  });
-  const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
-  geo.setAttribute('aCorner', new BufferAttribute(new Float32Array(corner), 2));
-  geo.setAttribute('aLamp', new BufferAttribute(new Float32Array(lamp), 4));
-  geo.setAttribute('aBlink', new BufferAttribute(new Float32Array(blink), 1));
-  geo.setIndex(index);
-  return geo;
-};
+const FLASHES = [
+  [0, 2.16, 8.55],
+  [0, -1.24, -0.75],
+] as const;
+const FLASH = new Vector3(9, 0.8, 0.3);
+/** The lamp over the seats, for whoever is loading. */
+const CABIN = { at: [0, 0.12, -0.35], light: new Vector3(0.62, 0.44, 0.21) } as const;
 
 interface Shown {
   readonly model: Built;
   readonly broken: Broken;
-  readonly light: Mesh;
+  /** The two that flash, and the one in the cabin. */
+  readonly flashes: readonly Lamp[];
+  readonly cabin: Lamp;
   readonly rotorBlur: Mesh;
   readonly tailBlur: Mesh;
   readonly rotorBlade: { value: Vector4 };
   readonly rotorSpan: Vector4;
   readonly tailBlade: { value: Vector4 };
   readonly cone: { value: number };
-  readonly flash: { value: { x: number; y: number } };
   readonly doors: { left: number; right: number };
   /** Puffs still to come, of exhaust and of burning oil. */
   smoke: number;
@@ -204,7 +155,6 @@ export default defineView({
     ]);
     const disc = ring(0.7, HERON.rotor.radius, 72);
     const small = ring(0.12, 1.3, 40);
-    const glow = lamps();
 
     const blur = (span: Vector4, uBlade: object, uCone: object) => {
       const m: RawShaderMaterial = stage.material({
@@ -248,36 +198,48 @@ export default defineView({
       const rotorBlade = { value: new Vector4(0, 1, 4, 1) };
       const tailBlade = { value: new Vector4(0, 1, 2, 1) };
       const cone = { value: 0 };
-      const flash = { value: { x: 0, y: 0 } };
       const rotorSpan = new Vector4(0.8, HERON.rotor.radius, 0.42, 0);
       const rotorBlur = new Mesh(disc, blur(rotorSpan, rotorBlade, cone));
       const tailBlur = new Mesh(small, blur(new Vector4(0.14, 1.3, 0.2, 1), tailBlade, { value: 0 }));
       rotorBlur.renderOrder = 7;
       tailBlur.renderOrder = 6;
-      const lampMaterial = stage.material({
-        name: 'lamps',
-        vertex: LAMP_VERTEX,
-        fragment: LAMP_FRAGMENT,
-        transparent: true,
-        uniforms: { uFlash: flash },
+      // They go out with it.
+      const when = (): boolean => broken.lit > 0;
+      for (const [x, y, z, ...light] of MARKS)
+        stage.lamps.hang(model.root, [x, y, z], {
+          colour: new Vector3(...light),
+          level: 1,
+          reach: 0,
+          glow: 0.34,
+          when,
+        });
+      const flashes = FLASHES.map((at, i) =>
+        stage.lamps.hang(model.root, at, {
+          ...{ colour: FLASH, level: 0, flashes: true, glow: 0.75, byDay: 0.22, when },
+          // The one on the fin has nothing around it that it could light.
+          reach: i === 0 ? 0 : 15,
+        }),
+      );
+      const cabin = stage.lamps.hang(model.root, CABIN.at, {
+        colour: CABIN.light,
+        level: 0,
+        reach: 5,
+        glow: 0,
+        when,
       });
-      lampMaterial.blending = AdditiveBlending;
-      const light = new Mesh(glow, lampMaterial);
-      light.renderOrder = 8;
-      light.frustumCulled = false;
-      model.root.add(rotorBlur, tailBlur, light);
+      model.root.add(rotorBlur, tailBlur);
       stage.scene.add(model.root);
       return {
         model,
         broken,
-        light,
+        flashes,
+        cabin,
         rotorBlur,
         tailBlur,
         rotorBlade,
         rotorSpan,
         tailBlade,
         cone,
-        flash,
         doors: { left: 0, right: 0 },
         smoke: 0,
         oil: 0,
@@ -412,10 +374,11 @@ export default defineView({
       }
 
       const beat = (f.time * 0.9) % 1;
-      s.light.visible = !c.wrecked;
-      const powered = c.engine !== 'off' && !c.wrecked;
-      s.flash.value.x = powered ? Math.exp(-(((beat - 0.1) / 0.05) ** 2)) : 0;
-      s.flash.value.y = powered ? Math.exp(-(((beat - 0.6) / 0.05) ** 2)) : 0;
+      const powered = c.engine !== 'off';
+      s.flashes.forEach((lamp, i) => {
+        lamp.level = powered ? Math.exp(-(((beat - 0.1 - 0.5 * i) / 0.05) ** 2)) : 0;
+      });
+      s.cabin.level = Math.max(s.doors.left, s.doors.right);
     };
 
     return {
@@ -461,7 +424,7 @@ export default defineView({
         }
         for (const [e, s] of shown)
           if (!seen.has(e)) {
-            s.model.root.removeFromParent();
+            stage.drop(s.model.root);
             shown.delete(e);
           }
         pieces.frame(f.dt, (x, z) => ground.height(x, z));

@@ -527,8 +527,8 @@ def wall(m, w, h, holes=(), gable=0.0, step=1.1, deep=0.24, top=None, thick=0.0,
         m.add([(x0, y0, 0), (x1, y0, 0), (x1, y0, d), (x0, y0, d)], [(0, 1, 2, 3)], **r)
 
 
-def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng=None, deep=0.24, sill=STONE):
-    """Fills an opening made by `wall`."""
+def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng=None, deep=0.24, sill=STONE, home=None):
+    """Fills an opening made by `wall`. `home` is for one with people behind it, see FLAG in solid.py."""
     w, h, x, y = x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2
     k = {"surf": PAINT, "rough": 0.6}
     z = deep * 0.62
@@ -539,7 +539,8 @@ def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng
         m.box((0.045, h - 0.14, 0.045), (x, y, z), None, 0, colour=frame, **k)
         m.box((w - 0.14, 0.035, 0.04), (x, y + h * 0.14, z), None, 0, colour=frame, **k)
     glass = "#10130f" if state in ("gone", "boarded") else "#1b2327"
-    m.add([(x0, y0, deep * 0.8), (x0, y1, deep * 0.8), (x1, y1, deep * 0.8), (x1, y0, deep * 0.8)], [(0, 1, 2, 3)], colour=glass, surf=PAINT, rough=0.9 if state in ("gone", "boarded") else 0.07, metal=0.0)
+    lit = {"metal": home, "flag": "pane"} if home is not None and state == "whole" else {}
+    m.add([(x0, y0, deep * 0.8), (x0, y1, deep * 0.8), (x1, y1, deep * 0.8), (x1, y0, deep * 0.8)], [(0, 1, 2, 3)], colour=glass, surf=PAINT, rough=0.9 if state in ("gone", "boarded") else 0.07, **lit)
     m.box((w + 0.22, 0.09, deep + 0.10), (x, y0 - 0.045, deep / 2 - 0.09), None, 0.012, colour="#b9ae99", surf=sill, rough=0.85)
     m.box((w + 0.26, 0.15, 0.06), (x, y1 + 0.075, -0.012), None, 0.01, colour="#b9ae99" if sill == STONE else "#6d5c45", surf=sill, rough=0.85)
     if state == "boarded" and rng is not None:
@@ -555,6 +556,18 @@ def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng
                 m.box((w / 2, h + 0.02, 0.03), (s * w / 4, 0, 0), None, 0.004, along=1, colour=shades(rng, shutters, 0.1), surf=PLANKS, rough=0.72)
                 for yy in (-h * 0.32, h * 0.32):
                     m.box((w / 2 - 0.04, 0.08, 0.02), (s * w / 4, yy, -0.025), None, 0, colour=shades(rng, shutters, 0.1), surf=PLANKS, rough=0.72)
+
+
+def lantern(m, x, y, z, colour="#46503c", bright=1.6, reach=11.0):
+    """A storm lantern, lit."""
+    with m.put(x, y, z):
+        m.lathe([(0.0, 0.0), (0.085, 0), (0.09, 0.05), (0.06, 0.07)], (0, 0, 0), None, 12, colour=colour, surf=WORN, rough=0.5)
+        m.lathe([(0.048, 0.07), (0.062, 0.13), (0.048, 0.20)], (0, 0, 0), None, 12, colour="#ffc877", surf=PAINT, flag="glow")
+        m.lathe([(0.066, 0.20), (0.05, 0.24), (0.028, 0.26), (0, 0.27)], (0, 0, 0), None, 12, colour=colour, surf=WORN, rough=0.5)
+        for s in (-1, 1):
+            m.tube([(s * 0.078, 0.05, 0), (s * 0.082, 0.15, 0), (s * 0.05, 0.23, 0)], 0.006, 5, colour=colour, surf=METAL, metal=0.5)
+        m.tube([(-0.06, 0.24, 0), (-0.05, 0.33, 0), (0, 0.36, 0), (0.05, 0.33, 0), (0.06, 0.24, 0)], 0.004, 4, caps=False, colour=colour, surf=METAL, metal=0.5)
+        m.lamp((0, 0.135, 0), colour="#ffb765", bright=bright, reach=reach, glow=0.5, flicker=0.15, lift=0.2)
 
 
 def door(m, x0, x1, h, colour="#6a4a30", rng=None, deep=0.24, step=True, leaf=2):

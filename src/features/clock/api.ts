@@ -40,6 +40,28 @@ export const daily =
     return lerp(v0, v1, (hour - h0) / (h1 - h0));
   };
 
+/** Lamps go on a little after the sun has set, and off a little before it comes up. */
+export const isDark = (world: World): boolean => {
+  const hour = hourOf(world);
+  return hour > 18.15 || hour < 5.85;
+};
+
+/** Share of the rooms people live in that have a light on. */
+export const lightsOn = daily(
+  ...([
+    [0.5, 0.06],
+    [4.5, 0.03],
+    [5.5, 0.28],
+    [6.5, 0.45],
+    [7.6, 0],
+    [16.8, 0],
+    [17.6, 0.3],
+    [18.6, 0.75],
+    [20.5, 0.7],
+    [22.5, 0.35],
+  ] as const),
+);
+
 declare module '#kernel/events.ts' {
   interface GameEvents {
     /** Hours went by at once, because everybody slept or waited. */

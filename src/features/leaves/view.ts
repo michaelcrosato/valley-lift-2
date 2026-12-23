@@ -84,7 +84,7 @@ void main() {
   // Thin enough for the sun to shine through, so the ones between you and it are the brightest.
   float through = pow(max(dot(-to, uSun), 0.0), 5.0);
   float lit = abs(dot(face, uSun)) * 0.8 + 0.35 + through * mix(1.6, 5.0, down);
-  vec3 c = albedo * (uSunLight * sun * lit * 0.9 + ambientAt(vec3(0.0, 1.0, 0.0)) * 0.8 + ambientAt(vec3(0.0, -1.0, 0.0)) * 0.6);
+  vec3 c = albedo * (uSunLight * sun * lit * 0.9 + ambientAt(vec3(0.0, 1.0, 0.0)) * 0.8 + ambientAt(vec3(0.0, -1.0, 0.0)) * 0.6 + lampsOn(p, to, 1.0));
   vAt = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
   vec4 air = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);

@@ -120,6 +120,7 @@ const HELP: readonly (readonly [GlyphName, MessageId])[] = [
   ['look', 'ui.control.look'],
   ['engine', 'ui.control.engine'],
   ['view', 'ui.control.view'],
+  ['lamp', 'ui.control.lamp'],
   ['job', 'ui.control.job'],
   ['pause', 'ui.control.pause'],
 ];
