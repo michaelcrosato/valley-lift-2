@@ -1,14 +1,16 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
+import { between, isDark, strikes } from '#features/clock/api.ts';
 import '#features/countryside/api.ts';
-import { mine } from '#features/flight/api.ts';
+import { mine, playerCraft } from '#features/flight/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { Jobs, perJob, working } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
+import { unlit } from '#features/lights/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
-import { onSite, PLACES } from '#features/places/api.ts';
+import { onSite, playerAt, PLACES } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
-import { remark } from '#features/talk/api.ts';
+import { remark, said } from '#features/talk/api.ts';
 import { mended } from './clock.ts';
 import { beds, freight, solids, spots } from './layout.ts';
 import site from './site.json' with { type: 'json' };
@@ -24,11 +26,19 @@ const paidFor =
     e.slip.job.about === id;
 const bound = (world: World): boolean => world.state(Jobs).active?.to === 'sorrel';
 const via = ['gorge', 'six-arch'];
+const here = (_: World, e: GameEvents['landmark:in']): boolean => e.id === 'sorrel';
+/** It comes without a light. */
+const hidden = (world: World): boolean => {
+  const you = playerCraft(world);
+  return you !== undefined && unlit(world, you.entity);
+};
+/** Past the bedtime of an eleven-year-old, and of nearly everybody else. */
+const late = between(21.4, 4.8);
 
 /** A town that was silent for four years. Once it has a radio, a girl called Tilda does the talking. */
 export default defineSim({
   id: 'sorrel',
-  requires: ['clock', 'people', 'haul', 'net', 'talk', 'landmarks'],
+  requires: ['clock', 'people', 'haul', 'net', 'talk', 'landmarks', 'lights'],
   content: [
     PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, spots, beds }),
     LANDMARKS.entry('sorrel', { name: 'places.sorrel', x: site.x, z: site.z, radius: 1150 }),
@@ -138,8 +148,36 @@ export default defineSim({
       on: 'landmark:in',
       who: 'tilda',
       ways: 3,
-      when: [(_, e) => e.id === 'sorrel', working('fly'), bound, calls],
+      when: [here, working('fly'), bound, calls],
       once: perJob,
+    }),
+    remark('sorrel.near.dark', {
+      on: 'landmark:in',
+      who: 'tilda',
+      when: [here, working('fly'), bound, calls, (world) => isDark(world) && !hidden(world)],
+      once: true,
+    }),
+    remark('sorrel.near.hidden', {
+      on: 'landmark:in',
+      who: 'tilda',
+      when: [here, working('fly'), calls, isDark, hidden],
+      once: true,
+    }),
+    remark('sorrel.late', {
+      on: 'flight:touchdown',
+      who: 'tilda',
+      ways: 3,
+      when: [mine, calls, late, (world) => playerAt(world)?.place === 'sorrel'],
+      every: 1500,
+      after: 4,
+      urgency: 'chat',
+    }),
+    remark('sorrel.goodnight', {
+      on: 'clock:struck',
+      who: 'tilda',
+      ways: 4,
+      when: [strikes(20), calls, said('narrows.goodnight')],
+      urgency: 'chat',
     }),
     remark('sorrel.hay', {
       on: 'countryside:ruined',

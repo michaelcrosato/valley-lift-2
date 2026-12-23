@@ -80,6 +80,21 @@ describe('the clock', () => {
     ]);
   });
 
+  it('strikes every half hour, but not for the hours you sleep through', async () => {
+    const sim = await start();
+    const heard: number[] = [];
+    sim.listen((e) => {
+      if (e.type === 'clock:struck') heard.push(e.data.hour);
+    });
+    sim.advance(HOUR * 1.5);
+    expect(heard).toEqual([9, 9.5, 10]);
+    passTo(sim.world, 23.4, 4);
+    sim.advance(5);
+    expect(heard.length).toBe(3);
+    sim.advance(HOUR * 0.7);
+    expect(heard.slice(3)).toEqual([23.5, 0]);
+  });
+
   it('has things go by the hour, through midnight too', () => {
     const cold = daily([4, 10], [14, 0], [22, 6]);
     expect([4, 9, 14, 18, 22].map(cold)).toEqual([10, 5, 0, 3, 6]);

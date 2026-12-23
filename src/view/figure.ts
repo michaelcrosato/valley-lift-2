@@ -81,6 +81,9 @@ export interface Doing {
   hold: number;
   /** One hand flat on what is being mended, the other with a hammer. Where, and the blows, are in `job`. */
   mend: number;
+  /** A light in the left hand: carried beside the leg, or held up to see by and be seen. It goes into `light`. */
+  lantern: number;
+  aloft: number;
 }
 const nothing = (): Doing => ({
   push: 0,
@@ -92,6 +95,8 @@ const nothing = (): Doing => ({
   sit: 0,
   hold: 0,
   mend: 0,
+  lantern: 0,
+  aloft: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
@@ -124,6 +129,8 @@ export class Figure {
   readonly arms = new Object3D();
   /** In the right hand. Its handle lies along -z, and it strikes towards -y. */
   readonly tool = new Object3D();
+  /** Hangs from the left hand, always upright. */
+  readonly light = new Object3D();
   readonly doing: Doing = nothing();
   /** For `doing.mend`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. */
   readonly job = { high: 1.3, blow: 0 };
@@ -151,7 +158,8 @@ export class Figure {
     this.root.scale.setScalar(size);
     // A child does not carry a smaller radio.
     this.arms.scale.setScalar(1 / size);
-    this.root.add(this.arms, this.tool);
+    this.light.scale.setScalar(1 / size);
+    this.root.add(this.arms, this.tool, this.light);
     this.#joints = Object.fromEntries(
       JOINTS.map((j) => {
         const o = new Object3D();
@@ -292,6 +300,8 @@ export class Figure {
     this.#hand('r', now.hips, 0.17, 1.0, -0.03, 1);
     this.#hand('l', now.folded, 0.09, 1.2, -0.19, 0.2);
     this.#hand('r', now.folded, -0.09, 1.24, -0.22, 0.2);
+    this.#hand('l', now.lantern, -0.34, 0.98, -0.13 + 0.05 * Math.sin(phase) * walk, 0.3);
+    this.#hand('l', now.aloft, -0.36, 1.62, -0.36, 0.7, true);
     this.#hand('l', now.listen, -0.115, 1.625, -0.035, 0.9, true);
     this.#hand('r', now.brace, 0.03, 1.56 - 0.36 * now.brace, -0.52 * now.brace - 0.02, 0.5, true);
     this.#hand('l', now.brace * 0.8, -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
@@ -309,6 +319,9 @@ export class Figure {
 
     this.#body.updateMatrixWorld(true);
     JOINTS.forEach((k, i) => this.#bones[i]!.copy(j[k].matrixWorld));
+    // It swings a little with every step, and turns round when somebody lifts it.
+    this.light.position.set(0, -LOWER - 0.03, 0).applyMatrix4(j['fore-l'].matrixWorld);
+    this.light.rotation.set(0.13 * Math.sin(phase - 0.9) * walk, 0.5 * now.aloft, 0.03 * Math.sin(t * 1.3));
     // Carried, a tool points where the fist points. At work the wrist lays it back and brings it down.
     const fore = j['fore-r'].matrixWorld;
     this.tool.position.set(0, -LOWER, 0).applyMatrix4(fore);

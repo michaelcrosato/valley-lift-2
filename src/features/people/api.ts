@@ -12,7 +12,8 @@ import { fromSite } from '#world/site.ts';
 import { hourOf } from '#features/clock/api.ts';
 import { AIRFRAMES, carry, Craft, Pilot, type Cabin } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
-import { PLACES, standAt, type Place } from '#features/places/api.ts';
+import { PLACES, standAt, type Place, type Spot } from '#features/places/api.ts';
+import { climbed, doorways, goesThrough, hides, type Doorway } from './doors.ts';
 import { route, type Point, type Wall } from './route.ts';
 
 /** Where somebody lives. The spots are the ones the place has in its layout.json. */
@@ -195,21 +196,37 @@ export const asleep = (world: World, who: string): boolean => {
   return h > lerp(...BED, k) || h < lerp(...UP, k);
 };
 
-/** The step outside a door, when somewhere is indoors in the place where they live. */
-export const doorOf = (world: World, { lives }: Pick<PersonData, 'lives'>, at: Point): Point | undefined => {
-  if ('y' in lives) return undefined;
-  const place = world.content(PLACES).get(lives.place);
-  if (!place || Math.hypot(place.x - at.x, place.z - at.z) > 200) return undefined;
-  for (const s of Object.values(place.spots ?? {})) {
-    if (!s.door) continue;
-    const q = standAt(place, s);
-    if (Math.hypot(q.x - at.x, q.z - at.z) < 0.6) return fromSite(place, s.door.x, s.door.z);
-  }
-  return undefined;
+/** The doors of the place where somebody lives, as long as they are about there. */
+const doors = (world: World, { lives }: Pick<PersonData, 'lives'>, at: Point): readonly Doorway[] => {
+  const place = 'y' in lives ? undefined : world.content(PLACES).get(lives.place);
+  return place && Math.hypot(place.x - at.x, place.z - at.z) < 200 ? doorways(place) : [];
 };
+/** The step outside the door, when somewhere is indoors in the place where they live. */
+export const doorOf = (world: World, p: Pick<PersonData, 'lives'>, at: Point): Point | undefined =>
+  doors(world, p, at).find((d) => hides(d, at))?.step;
 /** They are inside, and nobody can see them. */
 export const indoors = (world: World, p: PersonData): boolean =>
   p.aboard === null && p.y === null && doorOf(world, p, p) !== undefined;
+/** Somebody is on their way in or out by the door of this spot. */
+export const passing = (world: World, place: Place, spot: Spot): boolean => {
+  const d = doorways(place).find((w) => w.spot === spot);
+  if (d) for (const [, p] of world.query(Person)) if (!p.aboard && goesThrough(d, p)) return true;
+  return false;
+};
+/** How far the steps before a door have brought them up from the ground. */
+export const upSteps = (world: World, p: PersonData, at: Point = p): number =>
+  doors(world, p, at).reduce((most, d) => Math.max(most, climbed(d, at)), 0);
+
+/** They stand under a lamp, or have their own where they keep watch. */
+export const litUp = (world: World, p: PersonData): boolean => {
+  if ('y' in p.lives) return true;
+  const place = world.content(PLACES).get(p.lives.place);
+  return Object.values(place?.spots ?? {}).some((s) => {
+    if (!s.lit || !place) return false;
+    const q = standAt(place, s);
+    return Math.hypot(q.x - p.x, q.z - p.z) < 1;
+  });
+};
 
 /** They wave for so many seconds, if they have a hand free. */
 export const wave = (world: World, who: string, seconds: number): void => {

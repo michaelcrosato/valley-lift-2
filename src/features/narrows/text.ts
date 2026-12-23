@@ -20,6 +20,16 @@ const text = defineText({
   'narrows.hello.2': ['You again. Mind the wind in the gap.'],
   'narrows.hello.3': ['Go on through. And slow down, you’re blowing the soup about.'],
 
+  'narrows.goodnight.1': [
+    'Goodnight Larkspur. Goodnight Six Arch. Goodnight whoever’s listening. Over.',
+    'Tilda, eleven, says goodnight to everybody on the radio.',
+  ],
+  'narrows.goodnight.2': [
+    'Goodnight, Sorrel. This is a military frequency.',
+    'Ylva, on guard at the bridge. She is fond of Tilda and tries to sound strict.',
+  ],
+  'narrows.goodnight.3': ['Goodnight, military frequency. Over.', 'Tilda takes everything literally.'],
+
   'narrows.night.1': [
     'Six Arch. I can see your lights from here. So can everybody else. Go on through.',
     'At night. The helicopter has its lights on.',

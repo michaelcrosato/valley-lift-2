@@ -63,6 +63,10 @@ def attic(m, x, y, w, h, frame, home):
     m.box((0.04, h, 0.04), (x, y, -0.03), None, 0, colour=frame, surf=PAINT)
 
 
+# Whose front door is on which house, by its seed. The names are those of the spots in layout.json.
+LIVES = {1: "oleg-in", 2: "yara-in", 5: "hedda-in"}
+
+
 def house(m, w, h, l, seed, timber=False):
     """A gabled house, front to -z. `timber` gives it a wooden upper floor with a balcony."""
     rng = np.random.default_rng(seed * 7 + 1)
@@ -99,7 +103,8 @@ def house(m, w, h, l, seed, timber=False):
             if end == "front":
                 i = int(rng.integers(0, 3))
                 x = (low[i][0] + low[i][2]) / 2
-                entry = (x - 0.55, 0.12, x + 0.55, 2.25)
+                # On top of the stone base, and high enough for a grown man in a hat.
+                entry = (x - 0.55, 0.48, x + 0.55, 2.55)
                 low[i] = entry
             high = openings(wide, split + 0.62, split + 0.62 + min(1.2, top - split - 0.8), 2 if end == "back" else 3, 0.85) if top - split > 1.5 else []
             states = {q: pick() for q in low + high}
@@ -123,14 +128,24 @@ def house(m, w, h, l, seed, timber=False):
             for q, s in states.items():
                 if q == entry:
                     with m.put(0, q[1], 0):
-                        door(m, q[0], q[2], q[3] - q[1], shades(rng, paint, 0.1) if s != "gone" else "#2a231c", rng)
+                        door(m, q[0], q[2], q[3] - q[1], shades(rng, paint, 0.1) if s != "gone" else "#2a231c", rng, sill=q[1], name=LIVES.get(seed))
                     continue
                 with m.put(0, 0, -0.22 if timber and q[1] > split else 0):
                     n = home((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0) if s == "whole" else None
                     window(m, *q, frame, paint, s, rng, sill=PLANKS if timber and q[1] > split else STONE, home=n)
             if gable:
                 with m.put(0, 0, -0.22 if timber else 0):
-                    attic(m, 0, top + rise * 0.42, 0.62, 0.72, frame, home(0, top + rise * 0.42, 0))
+                    spot = (0, top + rise * 0.42, 0)
+                    up = home(*spot)
+                    if seed == 5 and end == "front":
+                        # Hedda's own window keeps its own hours.
+                        panes.pop()
+                        was, up = m.at, 0.5
+                        m.node("window-hedda", here(m, spot))
+                        m.lamp((0, spot[1], -0.8), name="lamp-hedda", colour="#ffa54f", bright=1.6, reach=12, glow=1.4, home=up)
+                    attic(m, *spot[:2], 0.62, 0.72, frame, up)
+                    if up == 0.5:
+                        m.node(was)
             if timber and end == "front":
                 d = 1.15
                 m.box((wide + 0.3, 0.12, d), (0, split + 0.02, -0.22 - d / 2), None, 0.01, along=0, colour="#7b6549", surf=PLANKS, rough=0.9)
@@ -237,13 +252,13 @@ def shop(m, w, h, l):
             entry = None
             if end == "front":
                 x = (holes[2][0] + holes[3][2]) / 2
-                entry = (x - 0.95, 0.1, x + 0.95, 2.45)
+                entry = (x - 0.95, 0.5, x + 0.95, 2.62)
                 holes[2:4] = [entry]
             wall(m, wide, top, holes, rise if end == "gable" else 0, colour="#e3d5b4", surf=PLASTER, rough=0.95, tint=stains(m, top, (), 5))
             for q in holes:
                 if q == entry:
                     with m.put(0, q[1], 0):
-                        door(m, q[0], q[2], q[3] - q[1], "#7d3f2c", rng)
+                        door(m, q[0], q[2], q[3] - q[1], "#7d3f2c", rng, sill=q[1], name="shop-in")
                     continue
                 window(m, *q, "#6f6a4f", "#5a7486" if end == "gable" else None, "boarded" if rng.random() < 0.08 else "whole", rng, home=0.02 + 0.5 * up.random())
             for _ in range(3):

@@ -162,6 +162,11 @@ for (let n = ['chase', 'close', 'nose'].indexOf(o.view); n > 0; n--)
     lift.stage.drawing = true;
   });
 
+const hours = o.hour?.split(',').map(Number) ?? [];
+/** The hour it was last. Before the helicopter hangs in the air, so that people have gone to bed or to work by then. */
+let was = hours[0];
+if (was !== undefined) await passTo(g.page, was);
+
 if (o.hover)
   await g.page.evaluate(async ([x = 0, z = 0, height = 3, heading = 0, speed = 0]) => {
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -171,7 +176,6 @@ if (o.hover)
 
 const times = o.job.split(',').map(Number);
 const waits = o.wait.split(',').map(Number);
-const hours = o.hour?.split(',').map(Number) ?? [];
 /** Seconds that go by while a picture is taken. */
 const TAKES = 0.067;
 for (const [time, wait, from, hour] of times.flatMap((t) =>
@@ -181,7 +185,8 @@ for (const [time, wait, from, hour] of times.flatMap((t) =>
     ),
   ),
 )) {
-  if (hour !== undefined) await passTo(g.page, hour);
+  if (hour !== undefined && hour !== was) await passTo(g.page, hour);
+  was = hour;
   if (from === 0) {
     await playTo(time);
     if (o.condition)

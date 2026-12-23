@@ -54,6 +54,28 @@ const text = defineText({
   'sorrel.near.2': ['I heard you before I saw you. Everybody did. The hens did. Over.'],
   'sorrel.near.3': ['Oleg says a bit to the left. No. The other left. Over.'],
 
+  'sorrel.near.dark': ['I can see your light! It’s like a star, but loud. Over.', 'At night.'],
+  'sorrel.near.hidden': [
+    'I can hear you but I can’t see you. Are you a secret? Over.',
+    'At night. The helicopter comes with its lights off.',
+  ],
+  'sorrel.late.1': [
+    'You woke everybody up. Now they’re all in the street in their socks. It’s the best night. Over.',
+    'The helicopter landed beside the town in the middle of the night.',
+  ],
+  'sorrel.late.2': ['I’m not supposed to be up. So this isn’t me. Over.', 'In the middle of the night.'],
+  'sorrel.late.3': [
+    'Oleg asked if you know what time it is. I said you do. You’ve got a clock in there. Over.',
+    'In the middle of the night. Oleg meant it as a complaint.',
+  ],
+  'sorrel.goodnight.1': ['Goodnight, everybody. I’ve counted you. You’re all there. Over.'],
+  'sorrel.goodnight.2': [
+    'Goodnight. Oleg says the batteries are for emergencies. This is one. Over.',
+    'The town’s radio runs on batteries.',
+  ],
+  'sorrel.goodnight.3': ['Goodnight, Larkspur. Hedda says pilots need sleep too. She shouted it. Over.'],
+  'sorrel.goodnight.4': ['Goodnight, valley. Over.'],
+
   'sorrel.hay': [
     'Hedda said a word about your helicopter that I’m not allowed to say. It’s because of the hay. Over.',
     'The wind from the rotor scattered hay that was drying on poles beside the town.',

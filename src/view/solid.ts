@@ -324,6 +324,8 @@ export interface SolidOptions {
 export interface Built {
   readonly root: Group;
   readonly part: (name: string) => Object3D;
+  /** The same for a part that not every model has. */
+  readonly find: (name: string) => Object3D | undefined;
   /** The lamps that belong to it, by name. They go where it goes, and are off while it is hidden. */
   readonly lamps: ReadonlyMap<string, Lamp>;
 }
@@ -463,6 +465,7 @@ export class Solids {
     return {
       root,
       lamps,
+      find: (name) => parts.get(name),
       part(name) {
         const p = parts.get(name);
         if (!p)

@@ -36,8 +36,13 @@ export interface Spot {
   readonly x: number;
   readonly z: number;
   readonly turn: number;
-  /** For a spot indoors: the step outside the door people come and go by. Nobody sees who is in there. */
-  readonly door?: { readonly x: number; readonly z: number };
+  /**
+   * For a spot indoors: where people come and go, a metre outside the door, straight in front of it. `up` is how high its
+   * sill is above the ground, with steps up to it. Nobody sees who is in there.
+   */
+  readonly door?: { readonly x: number; readonly z: number; readonly up?: number };
+  /** A lamp burns here at night, so nobody has to bring one. */
+  readonly lit?: boolean;
 }
 
 /** A box that stands on the ground, in the pad's own axes: -z is ahead. `turn` is degrees clockwise from above. */
@@ -50,6 +55,12 @@ export interface Block {
 }
 
 export const PLACES = defineRegistry<Place>('places');
+
+/**
+ * Windows that keep their own hours, by the name of their part in the model of a place, which begins with "window-". 1
+ * while a light burns behind it, 0 while it is dark. One that is not in here goes by the hour like all the others.
+ */
+export const WINDOWS = defineRegistry<(world: World) => number>('windows');
 
 /** Where a place is, from its site.json. */
 export const onSite = (site: Site): Pick<Place, 'x' | 'z' | 'heading' | 'radius' | 'site'> => ({

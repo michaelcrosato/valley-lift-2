@@ -1,5 +1,5 @@
 import { defineSim, vec3, type GameEvents, type World } from '#kernel/index.ts';
-import { between, isDark } from '#features/clock/api.ts';
+import { between, isDark, strikes } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { workedBefore } from '#features/jobs/api.ts';
@@ -124,6 +124,14 @@ export default defineSim({
       ways: 3,
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light],
       every: 100,
+      urgency: 'chat',
+    }),
+    // Everybody hears everybody. The first time, somebody has to ask what this is supposed to be.
+    remark('narrows.goodnight', {
+      on: 'clock:struck',
+      who: ['tilda', 'ylva', 'tilda'],
+      when: [strikes(20), onNet('sorrel'), said('narrows.mother')],
+      once: true,
       urgency: 'chat',
     }),
     // In the dark she knows you by your lights, and without them she does not know you at all.

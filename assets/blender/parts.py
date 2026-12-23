@@ -496,6 +496,16 @@ def wall(m, w, h, holes=(), gable=0.0, step=1.1, deep=0.24, top=None, thick=0.0,
                 q = (j * nx + i, (j + 1) * nx + i, (j + 1) * nx + i + 1, j * nx + i + 1)
                 f.append(q[::-1] if turned else q)
         m.add(v, f, **k)
+    # The depth of the wall, seen at the sides of every opening. Without it you look past the frame into the house.
+    for x0, y0, x1, y1 in holes:
+        d, high = thick or deep, y1 if top is None else min(y1, top(x0), top(x1))
+        if high <= y0:
+            continue
+        m.add([(x0, y0, 0), (x0, high, 0), (x0, high, d), (x0, y0, d)], [(0, 1, 2, 3)], **k)
+        m.add([(x1, y0, 0), (x1, y0, d), (x1, high, d), (x1, high, 0)], [(0, 1, 2, 3)], **k)
+        m.add([(x0, y0, 0), (x0, y0, d), (x1, y0, d), (x1, y0, 0)], [(0, 1, 2, 3)], **k)
+        if high == y1:
+            m.add([(x0, y1, 0), (x1, y1, 0), (x1, y1, d), (x0, y1, d)], [(0, 1, 2, 3)], **k)
     if thick:
         for i in range(nx - 1):
             mid = (xs[i] + xs[i + 1]) / 2
@@ -558,8 +568,8 @@ def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng
                     m.box((w / 2 - 0.04, 0.08, 0.02), (s * w / 4, yy, -0.025), None, 0, colour=shades(rng, shutters, 0.1), surf=PLANKS, rough=0.72)
 
 
-def lantern(m, x, y, z, colour="#46503c", bright=1.6, reach=11.0):
-    """A storm lantern, lit."""
+def lantern(m, x, y, z, colour="#46503c", bright=1.6, reach=11.0, lift=0.2):
+    """A storm lantern, lit. 0.36 m from its foot to where a hand holds it."""
     with m.put(x, y, z):
         m.lathe([(0.0, 0.0), (0.085, 0), (0.09, 0.05), (0.06, 0.07)], (0, 0, 0), None, 12, colour=colour, surf=WORN, rough=0.5)
         m.lathe([(0.048, 0.07), (0.062, 0.13), (0.048, 0.20)], (0, 0, 0), None, 12, colour="#ffc877", surf=PAINT, flag="glow")
@@ -567,21 +577,68 @@ def lantern(m, x, y, z, colour="#46503c", bright=1.6, reach=11.0):
         for s in (-1, 1):
             m.tube([(s * 0.078, 0.05, 0), (s * 0.082, 0.15, 0), (s * 0.05, 0.23, 0)], 0.006, 5, colour=colour, surf=METAL, metal=0.5)
         m.tube([(-0.06, 0.24, 0), (-0.05, 0.33, 0), (0, 0.36, 0), (0.05, 0.33, 0), (0.06, 0.24, 0)], 0.004, 4, caps=False, colour=colour, surf=METAL, metal=0.5)
-        m.lamp((0, 0.135, 0), colour="#ffb765", bright=bright, reach=reach, glow=0.5, flicker=0.15, lift=0.2)
+        m.lamp((0, 0.135, 0), colour="#ffb765", bright=bright, reach=reach, glow=0.5, flicker=0.15, lift=lift)
 
 
-def door(m, x0, x1, h, colour="#6a4a30", rng=None, deep=0.24, step=True, leaf=2):
-    """A plank door in an opening that starts at the ground."""
+def passage(m, x, w, h, front, deep):
+    """What you see through an open door in the evening: a lit passage, and at its end the way on into the house."""
+    lit = {"surf": PLASTER, "rough": 0.95, "flag": "glow", "shade": 1.0, "least": 1.0}
+    a, b, z0, z1 = x - w / 2, x + w / 2, front, front + deep
+
+    def glow(v):
+        """Brighter towards the lamp under the ceiling. Near the floor there is only what is left over."""
+        up = np.clip((np.linalg.inv(m.frame[0]) @ (v - m.frame[1]).T).T[:, 1] / h, 0, 1)
+        return (0.30 + 0.70 * up**1.5)[:, None] * np.ones(3)
+
+    ys = np.linspace(0, h, 5)
+    for i in range(4):
+        y0, y1 = ys[i], ys[i + 1]
+        m.add([(a, y0, z0), (a, y1, z0), (a, y1, z1), (a, y0, z1)], [(0, 1, 2, 3)], "#7a5630", tint=glow, **lit)
+        m.add([(b, y0, z0), (b, y0, z1), (b, y1, z1), (b, y1, z0)], [(0, 1, 2, 3)], "#7a5630", tint=glow, **lit)
+        m.add([(a, y0, z1), (a, y1, z1), (b, y1, z1), (b, y0, z1)], [(0, 1, 2, 3)], "#8a6236", tint=glow, **lit)
+    m.add([(a, h, z0), (b, h, z0), (b, h, z1), (a, h, z1)], [(0, 1, 2, 3)], "#7a5630", **lit)
+    m.add([(a, 0.02, z0), (a, 0.02, z1), (b, 0.02, z1), (b, 0.02, z0)], [(0, 1, 2, 3)], "#33241a", **{**lit, "surf": PLANKS})
+    m.add([(x - 0.46, 0.02, z1 - 0.02), (x - 0.46, 2.02, z1 - 0.02), (x + 0.46, 2.02, z1 - 0.02), (x + 0.46, 0.02, z1 - 0.02)], [(0, 1, 2, 3)], "#120c07", **{**lit, "surf": PAINT})
+    # Coats on their hooks.
+    for i, c in enumerate(("#2a2018", "#38291d", "#221f1c")):
+        m.box((0.05, 0.75 - 0.1 * i, 0.2), (a + 0.05, 1.32 + 0.04 * i, z0 + 0.55 + i * 0.3), None, 0.02, colour=c, **{**lit, "surf": CLOTH})
+
+
+def door(m, x0, x1, h, colour="#6a4a30", rng=None, deep=0.24, sill=0.0, name=None):
+    """A plank door in an opening that starts `sill` above the ground, with steps up to it. With a name, the game can open it inwards: "door-<name>"
+    is hinged at x0, "door-<name>-2" at x1 if it is wide enough for two, and behind them is a hall with a light on."""
     w, x = x1 - x0, (x0 + x1) / 2
     n = max(3, round(w / 0.17))
+    was, two = m.at, name is not None and w > 1.4
+
+    def leaf(second):
+        if name is not None:
+            hinge = m.frame[0] @ vec(x1 if second else x0, 0, deep * 0.6) + m.frame[1]
+            m.node(f"door-{name}-2" if second else f"door-{name}", hinge, was)
+
     for i in range(n):
+        leaf(two and i >= n / 2)
         m.box((w / n - 0.006, h - 0.02, 0.05), (x0 + (i + 0.5) * w / n, h / 2, deep * 0.6), None, 0.004, colour=shades(rng, colour, 0.08), surf=PLANKS, rough=0.72)
-    for yy in (h * 0.2, h * 0.8):
-        m.box((w - 0.08, 0.12, 0.03), (x, yy, deep * 0.6 - 0.035), None, 0.004, colour=colour, surf=PLANKS, rough=0.72)
-    m.lathe([(0.03, 0), (0.035, 0.03), (0, 0.045)], (x + w * 0.36, h * 0.48, deep * 0.6 - 0.03), rot(x=-90), 8, colour="#3a352c", surf=METAL, metal=0.7, rough=0.5)
+    halves = [(x0 + 0.04, x - 0.01, False), (x + 0.01, x1 - 0.04, True)] if two else [(x0 + 0.04, x1 - 0.04, False)]
+    for a, b, second in halves:
+        leaf(second)
+        for yy in (h * 0.2, h * 0.8):
+            m.box((b - a, 0.12, 0.03), ((a + b) / 2, yy, deep * 0.6 - 0.035), None, 0.004, colour=colour, surf=PLANKS, rough=0.72)
+        if name is not None:
+            # Boarded on the inside too, or the hall shines through between the planks and over the top.
+            m.box((b - a + 0.07, h + 0.03, 0.016), ((a + b) / 2, h / 2 + 0.015, deep * 0.6 + 0.033), None, 0, colour=colour, surf=PLANKS, rough=0.8)
+    leaf(two)
+    m.lathe([(0.03, 0), (0.035, 0.03), (0, 0.045)], (x + (0.09 if two else w * 0.36), h * 0.48, deep * 0.6 - 0.03), rot(x=-90), 8, colour="#3a352c", surf=METAL, metal=0.7, rough=0.5)
+    if name is not None:
+        m.node(was)
+        passage(m, x, w + 0.5, h + 0.15, deep * 0.6 + 0.04, 1.7)
+        m.node(f"hall-{name}", m.frame[0] @ vec(x, h - 0.4, 1.0) + m.frame[1], was)
+        m.node(was)
     m.box((w + 0.4, 0.2, 0.08), (x, h + 0.1, -0.015), None, 0.012, colour="#b9ae99", surf=STONE, rough=0.85)
-    if step:
-        m.box((w + 0.5, 0.18, 0.5), (x, 0.05, -0.24), None, 0.02, colour="#aaa08d", surf=STONE, rough=0.85)
+    n = round(sill / 0.16)
+    for i in range(1, n):
+        top, out = -i * sill / n, 0.10 + i * 0.30
+        m.box((w + 0.35 + 0.12 * i, 0.5, out), (x, top - 0.25, -out / 2), None, 0.02, colour="#aaa08d", surf=STONE, rough=0.85, tint=grime(-sill, 0.1, 0.3, 0.12, i))
 
 
 def roof(m, w, l, at, rise, over=0.5, ends=0.4, sag=0.09, surf=SLATE, colour="#a9aeb4", seed=0, holes=0, cell=0.9, boards="#7a6a53"):

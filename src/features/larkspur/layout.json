@@ -2,7 +2,7 @@
   "about": "Camp Larkspur, in the pad's own axes: x to the right, z back, metres. turn is degrees clockwise from above, 0 faces -z. Read by layout.ts for collisions and by assets/places/larkspur.py for the model.",
   "freight": { "x": 6.6, "z": 1.4, "turn": 0, "raise": 0.14, "hands": ["dagny"] },
   "spots": {
-    "radio": { "x": -11.7, "z": -7.4, "turn": 76 },
+    "radio": { "x": -11.7, "z": -7.4, "turn": 76, "lit": true },
     "guest": { "x": -13.6, "z": 1.6, "turn": 74 },
     "tent": { "x": -17.6, "z": 5.5, "turn": 78, "door": { "x": -14.3, "z": 4.8 } }
   },

@@ -1,4 +1,4 @@
-import { defineState, lerp, smoothstep, type World } from '#kernel/index.ts';
+import { defineState, lerp, smoothstep, type GameEvents, type World } from '#kernel/index.ts';
 import { MORNING } from '#world/heavens.ts';
 
 /** Seconds of play an hour in the valley takes. A day of light is a good half hour. */
@@ -10,9 +10,16 @@ export interface ClockData {
   since: number;
   /** While everybody sleeps: the hour it will be then, and how many seconds of play it takes to get there. */
   rush: { readonly to: number; readonly lasts: number } | null;
+  /** The last half hour that struck, counted from the same midnight. */
+  struck: number;
 }
 
-export const Clock = defineState<ClockData>('clock', () => ({ hours: MORNING, since: 0, rush: null }));
+export const Clock = defineState<ClockData>('clock', () => ({
+  hours: MORNING,
+  since: 0,
+  rush: null,
+  struck: Math.floor(MORNING * 2),
+}));
 
 /** Hours since the midnight before the first morning. */
 export const hoursAt = (world: World): number => {
@@ -34,6 +41,12 @@ export const between =
     const h = hourOf(world);
     return from <= to ? h >= from && h < to : h >= from || h < to;
   };
+
+/** Condition for `clock:struck`: it is this hour. */
+export const strikes =
+  (hour: number) =>
+  (_: World, e: GameEvents['clock:struck']): boolean =>
+    e.hour === hour;
 
 /** Hours are going by like seconds. */
 export const rushing = (world: World): boolean => world.state(Clock).rush !== null;
@@ -62,6 +75,8 @@ export const arrive = (world: World): void => {
   s.hours = to;
   s.since = world.time;
   s.rush = null;
+  // Nobody was awake to hear those.
+  s.struck = Math.floor(to * 2 + 1e-6);
   world.emit('clock:passed', { hours: to - from, hour: to % 24 });
 };
 
@@ -104,6 +119,8 @@ declare module '#kernel/events.ts' {
   interface GameEvents {
     /** Hours went by like seconds, because everybody slept or waited. */
     'clock:passed': { hours: number; hour: number };
+    /** It is this hour of the day, or half past it: 17.5 is half past five. Not for hours that rush by. */
+    'clock:struck': { hour: number };
   }
   interface GameCommands {
     /** Lets time go by at once until the next time it is this hour of the day. For tools and tests. */

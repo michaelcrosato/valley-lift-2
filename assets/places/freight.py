@@ -160,6 +160,9 @@ def build():
     m = Model()
     m.apart = True
     cart(m)
+    # To carry: it hangs down from the hand.
+    m.node("lantern")
+    lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)
     m.node("hammer")
     hammer(m)
     m.node("radio")

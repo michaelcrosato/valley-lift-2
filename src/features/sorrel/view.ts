@@ -1,16 +1,25 @@
 import { Vector3 } from 'three';
 import { vec3, type World } from '#kernel/index.ts';
 import { siteQuat, siteSpot } from '#world/site.ts';
-import { hourOf, lightsOn } from '#features/clock/api.ts';
+import { hourOf, isDark, lightsOn } from '#features/clock/api.ts';
+import { dinAt } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { onNet } from '#features/net/api.ts';
-import { PLACES } from '#features/places/api.ts';
+import { PLACES, WINDOWS } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
 import { clockTurns } from './clock.ts';
+import { Doors } from './view/doors.ts';
+
+/** A helicopter over the roofs at night: the share of windows that light up, and seconds until then and until all is quiet. */
+const WOKEN = 0.6;
+const WAKES = 7;
+const CALMS = 100;
+/** How loud that has to be, see `dinAt`. */
+const LOUD = 0.25;
 
 /** Which way each face of the clock tower looks. */
 const FACES = [new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(-1, 0, 0)];
@@ -25,10 +34,22 @@ export default defineView({
     const place = world.content(PLACES).get('sorrel')!;
     const base = world.use(Ground).height(place.x, place.z);
     const awake = { value: 0 };
-    const { root, part } = solids.build(file, { reach: { near: true, mid: true, far: true }, awake });
+    const reach = { near: true, mid: true, far: true };
+    const parts = file.scene.children.map((c) => c.name);
+    const own = parts.filter((name) => name.startsWith('window-'));
+    const town = solids.build(file, { reach, awake, only: parts.filter((name) => !own.includes(name)) });
+    const { root, part } = town;
     root.position.copy(siteSpot(place, base));
     root.quaternion.copy(siteQuat(place));
     stage.scene.add(root);
+    const windows = own.map((name) => {
+      const lit = { value: 0 };
+      root.add(solids.build(file, { reach: { near: true }, awake: lit, only: [name] }).root);
+      return { name, lit };
+    });
+    const doors = new Doors(stage, place, town);
+    /** How much a helicopter has woken them up, 0 to 1. */
+    let stir = 0;
 
     // The mast you brought. It stands once they are on the net.
     const aerial = part('aerial');
@@ -77,7 +98,12 @@ export default defineView({
         wind(world);
         // A town that has nobody to talk to keeps its shutters closed. The more it has to look forward to, the more
         // windows are lit.
-        awake.value = lightsOn(hourOf(world)) * (heard ? 1 : 0.5);
+        const lit = lightsOn(hourOf(world)) * (heard ? 1 : 0.5);
+        const loud = isDark(world) && dinAt(world, place.x, place.z) > LOUD;
+        stir = loud ? Math.min(1, stir + dt / WAKES) : Math.max(0, stir - dt / CALMS);
+        awake.value = Math.max(lit, isDark(world) ? WOKEN * stir : 0);
+        for (const w of windows) w.lit.value = world.content(WINDOWS).get(w.name)?.(world) ?? awake.value;
+        doors.frame(world, dt);
       },
     };
   },

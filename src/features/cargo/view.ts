@@ -1,5 +1,6 @@
-import { Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
+import { Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
 import { clamp01, headingToQuat, lerp, quat, smoothstep, vec3, type World } from '#kernel/index.ts';
+import { isDark } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
@@ -9,8 +10,12 @@ import { solidsFor, type Built } from '#view/solid.ts';
 import { cartAt, Depot, freeSlot, freeSpot, Hold, type CartData, type Crate } from './api.ts';
 import { along, type Stop } from './cart.ts';
 
-/** The one thing in the freight model that is not freight. */
+/** What is in the freight model and is not freight. */
 const CART = 'cart';
+const LANTERN = 'lantern';
+const TOOLS: readonly string[] = [CART, LANTERN, 'hammer'];
+/** Where the lantern hangs on the cart after dark: at its front, out of the way of what is on it. */
+const HOOK = [0.34, 0.75, -0.72] as const;
 /** Most of one kind drawn at once. */
 const MANY = 16;
 /** Height of the cart's deck. */
@@ -26,6 +31,7 @@ interface Yard {
   readonly raise: number;
   readonly pile: Stop;
   readonly model: Built;
+  readonly lantern: Group;
   /** How far its wheels have turned, and where it was. */
   rolled: number;
   was: { readonly x: number; readonly z: number };
@@ -54,7 +60,7 @@ export default defineView({
     const [solids, file] = await Promise.all([solidsFor(stage, assets), assets.model('places/freight.glb')]);
     const piles = new Map<string, InstancedMesh>();
     for (const { name: kind } of file.scene.children) {
-      if (kind === CART) continue;
+      if (TOOLS.includes(kind)) continue;
       const mesh = solids.many(file, kind, MANY, { near: true, mid: true });
       mesh.count = 0;
       stage.scene.add(mesh);
@@ -72,9 +78,12 @@ export default defineView({
     for (const [id, place] of sim.world.content(PLACES)) {
       if (!place.freight) continue;
       const model = solids.build(file, { reach: { near: true, mid: true }, only: [CART] });
+      const lantern = solids.build(file, { reach: { near: true }, only: [LANTERN] }).root;
+      lantern.position.set(...HOOK);
+      model.root.add(lantern);
       stage.scene.add(model.root);
       const pile = standAt(place, place.freight);
-      yards.set(id, { place, raise: place.freight.raise, pile, model, rolled: 0, was: pile });
+      yards.set(id, { place, raise: place.freight.raise, pile, model, lantern, rolled: 0, was: pile });
     }
 
     /** Draws a crate that is on the cart, or being shifted between the cart and where it stands. */
@@ -117,6 +126,7 @@ export default defineView({
           if (root.visible !== seen) root.visible = seen;
           if (!seen) continue;
           const cart = cartAt(world, id);
+          y.lantern.visible = cart.crew.length > 0 && isDark(world);
           const at = cart.round ? along(cart.round, lerp(cart.u0, cart.u, alpha)) : y.pile;
           root.position.set(at.x, ground.height(at.x, at.z), at.z);
           root.rotation.y = -at.heading;
