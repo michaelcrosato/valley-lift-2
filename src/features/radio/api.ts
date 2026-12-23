@@ -1,4 +1,4 @@
-import { defineRegistry, type World } from '#kernel/index.ts';
+import { defineRegistry, defineState, type World } from '#kernel/index.ts';
 
 /** Somebody you hear on the radio. */
 export interface Speaker {
@@ -29,8 +29,58 @@ export const say = (
   urgency: Urgency = 'next',
 ): void => world.emit('radio:say', { who, line, params, urgency });
 
+/** Something somebody asks you, and what you can say back. Saying nothing is an answer too. */
+export interface Question {
+  /** Comes back with the answer, so whoever asked knows what it was about. */
+  readonly id: string;
+  readonly who: string;
+  readonly line: string;
+  readonly params: Params;
+  /** One or two. `text` is the message id of what you say. */
+  readonly answers: readonly { readonly id: string; readonly text: string }[];
+  readonly asked: number;
+  readonly until: number;
+}
+export const Radio = defineState<{ question: Question | null }>('radio', () => ({ question: null }));
+
+/** Asks the player something. It cuts in, and stays up until it is answered or the time is over. */
+export const ask = (
+  world: World,
+  q: Pick<Question, 'id' | 'who' | 'line' | 'answers'> & {
+    readonly params?: Params;
+    readonly seconds: number;
+  },
+): void => {
+  const { seconds, params = {}, ...rest } = q;
+  // Whoever was left without an answer draws their own conclusion.
+  answer(world, null);
+  world.state(Radio).question = { ...rest, params, asked: world.time, until: world.time + seconds };
+  say(world, q.who, q.line, params, 'now');
+};
+
+/** Closes the open question. Null is silence. */
+export const answer = (world: World, given: string | null): void => {
+  const s = world.state(Radio);
+  const { question } = s;
+  if (!question) return;
+  s.question = null;
+  world.emit('radio:answered', { id: question.id, who: question.who, answer: given });
+};
+
+/** Whatever was waiting to be said is not worth saying any more. An open question is dropped without an answer. */
+export const hush = (world: World): void => {
+  world.state(Radio).question = null;
+  world.emit('radio:hush', {});
+};
+
 declare module '#kernel/events.ts' {
   interface GameEvents {
     'radio:say': { who: string; line: string; params: Params; urgency: Urgency };
+    'radio:answered': { id: string; who: string; answer: string | null };
+    'radio:hush': Record<string, never>;
+  }
+  interface GameCommands {
+    /** One of the answers of the open question. */
+    'radio:answer': { answer: string };
   }
 }

@@ -7,9 +7,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { TextTable } from '#text/messages.ts';
 import { addText, allText, hasText, say, setLanguage, TEST_LANGUAGE } from '#text/text.ts';
 import { reading } from '#features/radio/ui/air.ts';
+import { linesOf, REMARKS, type Remark } from '#features/talk/api.ts';
+import { allFeatures } from './support/headless.ts';
 
 const src = join(import.meta.dirname, '../src');
 const files: { path: string; code: string }[] = [];
+/** Everything anybody might say on the radio. */
+let remarks: { id: string; r: Remark }[] = [];
 
 beforeAll(async () => {
   for (const path of await readdir(src, { recursive: true }))
@@ -17,6 +21,10 @@ beforeAll(async () => {
   for (const { path } of files)
     if (/(^|\/)text\.ts$/.test(path) && !path.startsWith('text/'))
       addText(((await import(join(src, path))) as { default: TextTable }).default);
+  remarks = (await allFeatures())
+    .flatMap((f) => f.content ?? [])
+    .filter((c) => c.registry === REMARKS.id)
+    .map((c) => ({ id: c.id, r: c.value as Remark }));
 });
 
 /** Values that fit whatever a line asks for. */
@@ -56,15 +64,19 @@ describe('the text', () => {
         // Names of systems, states and lists have dots in them too, but nobody reads those.
         .replace(/\bid: '[^']+'/g, '')
         .replace(/\b(after|before): \[[^\]]*\]/g, '')
-        .replace(/\bdefine\w+(<[\s\S]*?>)?\(\s*'[^']+'/g, '');
-      const ask = (id: string): void => {
+        .replace(/\bdefine\w+(<[\s\S]*?>)?\(\s*'[^']+'/g, '')
+        // A remark's name is the start of its lines. Those are looked up below.
+        .replace(/\b(remark|said|unsaid|answered)\(\s*'[^']+'/g, '');
+      for (const [, id] of own.matchAll(/'([a-z]\w*(?:\.\w+)+)'/g)) {
         asked++;
-        if (!hasText(id)) missing.push(`${path}: ${id}`);
-      };
-      for (const [, id, ways] of own.matchAll(/\bvary\(world, '([\w.]+)', (\d)\)/g))
-        for (let n = 1; n <= Number(ways); n++) ask(`${id!}.${n}`);
-      for (const [, id] of own.replace(/\bvary\([^)]*\)/g, '').matchAll(/'([a-z]\w*(?:\.\w+)+)'/g)) ask(id!);
+        if (!hasText(id!)) missing.push(`${path}: ${id!}`);
+      }
     }
+    for (const { id, r } of remarks)
+      for (const line of linesOf(id, r)) {
+        asked++;
+        if (!hasText(line)) missing.push(`remark ${id}: ${line}`);
+      }
     expect(missing).toEqual([]);
     expect(asked).toBeGreaterThan(60);
   });
@@ -92,22 +104,30 @@ describe('the text', () => {
   });
 
   it('is short on the radio, because the listener is flying', () => {
-    for (const [id, line] of allText()) {
-      if (!id.startsWith('story.')) continue;
-      const shown = say(id, samples(line));
-      expect(shown.length, id).toBeLessThan(150);
-      expect(reading(shown), id).toBeLessThan(10.5);
+    expect(remarks.length).toBeGreaterThan(20);
+    for (const { id, r } of remarks) {
+      const answers = (r.ask?.answers ?? []).map((a) => `${id}.${a}`);
+      for (const line of linesOf(id, r)) {
+        const shown = say(line, samples(allText().get(line)!));
+        if (answers.includes(line)) {
+          // Two of these stand side by side on a phone.
+          expect(shown.length, line).toBeLessThan(24);
+          continue;
+        }
+        expect(shown.length, line).toBeLessThan(150);
+        expect(reading(shown), line).toBeLessThan(10.5);
+      }
     }
   });
 
   it('has a test language that is longer and leaves the values alone', async () => {
-    const id = [...allText().keys()].find((k) => k === 'story.offer.3')!;
-    const english = say(id, { place: 'Sorrel', pay: 420 });
+    const id = 'dagny.loaded.2';
+    const english = say(id, { kg: 420 });
     await setLanguage(TEST_LANGUAGE);
-    const test = say(id, { place: 'Sorrel', pay: 420 });
+    const test = say(id, { kg: 420 });
     await setLanguage('en');
     expect(test.length).toBeGreaterThan(english.length * 1.25);
     expect(test).toContain('420');
-    expect(test).not.toContain('Work');
+    expect(test).not.toContain('That');
   });
 });

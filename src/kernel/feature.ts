@@ -1,4 +1,4 @@
-import type { CommandName, EventName, GameCommands, GameEvents } from './events.ts';
+import type { CommandName, EventName, GameCommands, GameEvent, GameEvents } from './events.ts';
 import type { ComponentType, ContentEntry, StateType, World } from './world.ts';
 
 /**
@@ -50,6 +50,8 @@ export interface SimFeature {
   readonly content?: readonly ContentEntry[];
   readonly systems?: readonly System[];
   readonly on?: EventHandlers;
+  /** Hears every event, after the features that asked for it by name. For one whose content decides what matters. */
+  readonly any?: (e: GameEvent, world: World) => void;
   readonly commands?: CommandHandlers;
   /** Events worth saving the game after. */
   readonly milestones?: readonly EventName[];

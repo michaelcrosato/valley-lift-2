@@ -95,6 +95,29 @@ describe('adding a feature', () => {
     expect(withTax.world.state(Money).cash).toBe(140);
   });
 
+  it('can hear everything that happens, after the features that asked by name', async () => {
+    const heard: string[] = [];
+    const gossip = defineSim({
+      id: 'a-gossip',
+      any(e, world) {
+        heard.push(`gossip ${e.type}`);
+        if (e.type === 'test:paid') world.emit('test:echo', { depth: e.data.amount });
+      },
+    });
+    const bank = defineSim({ id: 'bank', on: { 'test:paid': () => heard.push('bank test:paid') } });
+    const sim = await boot([work(), gossip, bank]);
+    sim.listen((e) => heard.push(`outside ${e.type}`));
+    sim.send('test:work', { hours: 1 });
+    sim.tick();
+    expect(heard).toEqual([
+      'bank test:paid',
+      'gossip test:paid',
+      'outside test:paid',
+      'gossip test:echo',
+      'outside test:echo',
+    ]);
+  });
+
   it('can add entries to a list another feature reads', async () => {
     const Jobs = defineRegistry<{ pay: number }>('jobs');
     const sim = await boot([

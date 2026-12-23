@@ -24,9 +24,15 @@ describe('the first job', () => {
 
     const story = log
       .filter((e) =>
-        /^(jobs|cargo:(un)?loaded|flight:(engine|liftoff|landed|crash|damage)|narrows)/.test(e.type),
+        /^(jobs|cargo:(un)?loaded|flight:(engine|liftoff|landed|crash|damage)|landmark)/.test(e.type),
       )
-      .map((e) => (e.type === 'flight:engine' ? `${e.type} ${String(e.data.state)}` : e.type));
+      .map((e) =>
+        e.type === 'flight:engine'
+          ? `${e.type} ${String(e.data.state)}`
+          : e.type.startsWith('landmark')
+            ? `${e.type} ${String(e.data.id)}`
+            : e.type,
+      );
     // Nothing went wrong on the way.
     expect(story).not.toContain('flight:crash');
     expect(story).not.toContain('flight:damage');
@@ -38,8 +44,8 @@ describe('the first job', () => {
       'flight:engine running',
       'jobs:stage',
       'flight:liftoff',
-      'narrows:in',
-      'narrows:out',
+      'landmark:in six-arch',
+      'landmark:out six-arch',
       'flight:landed',
       'cargo:unloaded',
       'jobs:paid',

@@ -51,6 +51,52 @@
 .wave i:nth-child(5) {
   animation-duration: 0.57s;
 }
+.radio-line.quiet .wave i {
+  animation: none;
+}
+.answers {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.4rem;
+  margin-top: 0.7rem;
+}
+#ui .answer {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.45rem 1.3rem 0.45rem 0.6rem;
+  font-size: 2.05rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 0.3rem;
+}
+#ui .answer:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.clock {
+  grid-column: 2;
+  height: 0.35rem;
+  margin-top: 0.9rem;
+  background: rgb(255 255 255 / 0.12);
+}
+.clock i {
+  display: block;
+  height: 100%;
+  background: var(--yellow);
+  transform-origin: left;
+}
+[dir='rtl'] .clock i {
+  transform-origin: right;
+}
+[data-device='touch'] #ui .answer {
+  padding: 0.9rem 1.8rem;
+}
+[data-device='touch'] .answer kbd {
+  display: none;
+}
 @keyframes talk {
   to {
     transform: scaleY(0.95);

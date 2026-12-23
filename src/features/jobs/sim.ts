@@ -49,23 +49,24 @@ const run = (world: World): void => {
     const type = world.define(JOB_TYPES, job.type);
     const before = job.stage;
     const end = type.step(world, job);
-    if (job.stage !== before) world.emit('jobs:stage', { job, stage: job.stage, before });
+    if (job.stage !== before) {
+      job.since = world.time;
+      world.emit('jobs:stage', { job, stage: job.stage, before });
+    }
     if (end === 'done') over(world, 'done');
     else if (end === 'failed') over(world, 'crash');
     return;
   }
   if (s.offer || s.slip || world.time < s.quietUntil || !free(world)) return;
-  const id = s.next;
-  const again = s.again;
-  const types = [...world.content(JOB_TYPES).values()];
-  const made = again
-    ? world.define(JOB_TYPES, again.type).make(world, id)
-    : types.map((t) => t.make(world, id)).find((j) => j !== undefined);
-  if (!made) return;
-  s.next++;
-  s.again = null;
-  s.offer = made;
-  world.emit('jobs:offered', { job: made });
+  for (const [type, t] of world.content(JOB_TYPES)) {
+    if (s.again && s.again.type !== type) continue;
+    const made = t.make(world);
+    if (!made) continue;
+    s.offer = { ...made, id: s.next++, type, since: world.time };
+    s.again = null;
+    world.emit('jobs:offered', { job: s.offer });
+    return;
+  }
 };
 
 export default defineSim({
@@ -81,6 +82,7 @@ export default defineSim({
       const job = s.offer;
       s.offer = null;
       s.active = job;
+      job.since = world.time;
       world.define(JOB_TYPES, job.type).begin(world, job);
       world.emit('jobs:accepted', { job });
     },

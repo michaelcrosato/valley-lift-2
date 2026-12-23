@@ -27,6 +27,8 @@ export const reading = (text: string): number => Math.max(2.4, 1.3 + text.length
 export class Air {
   /** What is being said. The screen shows it and the sound murmurs along. */
   readonly now = signal<Spoken | undefined>(undefined);
+  /** A question that waits for its answer. It stays up after it was spoken, and small talk waits. */
+  readonly open = signal<Spoken | undefined>(undefined);
   #waiting: Waiting[] = [];
   #left = 0;
   #time = 0;
@@ -46,6 +48,21 @@ export class Air {
     } else this.#waiting.push(next);
   }
 
+  /** Keeps this line up. Undefined lets it go, and cuts it short if it is still being spoken. */
+  hold(q: { who: string; line: string; params: GameEvents['radio:say']['params'] } | undefined): void {
+    const was = this.open.value;
+    if (!q) {
+      this.open.value = undefined;
+      if (was && this.now.value?.key === was.key) this.#end();
+      return;
+    }
+    const text = this.#words(q.line, q.params);
+    if (was?.text === text) return;
+    // The same line, whether it is waiting, being spoken or was never spoken because the game was loaded here.
+    const said = [this.now.value, ...this.#waiting].find((w) => w?.text === text);
+    this.open.value = { key: said?.key ?? ++this.#key, who: q.who, text };
+  }
+
   /** Seconds left of the line on the air, for the sound. */
   get left(): number {
     return this.now.value ? this.#left : 0;
@@ -56,25 +73,34 @@ export class Air {
     this.#left -= dt;
     if (this.#left > 0) return;
     if (this.now.value) {
-      this.now.value = undefined;
-      this.#left = GAP;
+      this.#end();
       return;
     }
     this.#waiting = this.#waiting.filter((w) => w.urgency !== 'chat' || this.#time - w.since < STALE);
-    // Small talk lets everything else go first.
-    const at = Math.max(
-      0,
-      this.#waiting.findIndex((w) => w.urgency !== 'chat'),
-    );
-    const [next] = this.#waiting.splice(at, 1);
+    // Small talk lets everything else go first, and everybody waits for an answer except to shout a warning.
+    const open = this.open.value !== undefined;
+    const first = this.#waiting.findIndex((w) => (open ? w.urgency === 'now' : w.urgency !== 'chat'));
+    if (open && first < 0) return;
+    const [next] = this.#waiting.splice(Math.max(0, first), 1);
     if (!next) return;
     this.now.value = next;
     this.#left = reading(next.text);
   }
 
+  /** Nothing that was waiting is worth saying now. */
+  hush(): void {
+    this.#waiting = [];
+  }
+
   clear(): void {
     this.#waiting = [];
     this.now.value = undefined;
+    this.open.value = undefined;
     this.#left = 0;
+  }
+
+  #end(): void {
+    this.now.value = undefined;
+    this.#left = GAP;
   }
 }

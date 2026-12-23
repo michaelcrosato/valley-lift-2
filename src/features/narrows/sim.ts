@@ -1,27 +1,12 @@
-import { defineSim, type World } from '#kernel/index.ts';
-import { playerCraft } from '#features/flight/api.ts';
-import { Body, Physics } from '#features/physics/api.ts';
+import { defineSim } from '#kernel/index.ts';
+import { LANDMARKS } from '#features/landmarks/api.ts';
+import { Physics } from '#features/physics/api.ts';
 import { BRIDGE, inBridge, PIECES } from './bridge.ts';
-import { Narrows } from './api.ts';
-
-/** Within this many metres of the bridge you are in the Narrows. */
-const NEAR = 230;
-
-const watch = (world: World): void => {
-  const p = playerCraft(world);
-  if (!p) return;
-  const at = world.need(p.entity, Body).p;
-  const s = world.state(Narrows);
-  const inside = Math.hypot(at.x - BRIDGE.x, at.z - BRIDGE.z) < NEAR && at.y < BRIDGE.deck + 90;
-  if (inside === s.inside) return;
-  s.inside = inside;
-  world.emit(inside ? 'narrows:in' : 'narrows:out', { craft: p.entity });
-};
 
 export default defineSim({
   id: 'narrows',
-  requires: ['flight', 'physics'],
-  states: [Narrows],
+  requires: ['physics'],
+  content: [LANDMARKS.entry('six-arch', { x: BRIDGE.x, z: BRIDGE.z, radius: 230, below: BRIDGE.deck + 90 })],
   setup(world) {
     const physics = world.use(Physics);
     physics.addSolid(
@@ -35,5 +20,4 @@ export default defineSim({
       }),
     );
   },
-  systems: [{ id: 'narrows.watch', phase: 'react', every: 0.25, run: watch }],
 });

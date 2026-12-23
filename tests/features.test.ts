@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, defineState, type SimFeature } from '#kernel/index.ts';
 import { Craft, playerCraft } from '#features/flight/api.ts';
+import { Talk } from '#features/talk/api.ts';
 import { allFeatures, startSim } from './support/headless.ts';
 
 let features: SimFeature[];
@@ -40,15 +41,16 @@ describe('the features', () => {
   it('keep the data of one that is missing for a while', async () => {
     const all = await startSim(features);
     all.advance(20);
-    const gone = leaning('story');
+    const gone = leaning('talk');
     const without = await startSim(
       features.filter((f) => !gone.has(f.id)),
       { save: all.save() },
     );
     without.advance(1);
     const back = await startSim(features, { save: without.save() });
-    const story = (s: ReturnType<typeof all.save>): unknown => s.states.story ?? s.states['story.told'];
-    expect(story(back.save())).toEqual(story(all.save()));
+    const told = (sim: typeof all): Record<string, unknown> => sim.world.state(Talk).told;
+    expect(Object.keys(told(all)).length).toBeGreaterThan(0);
+    expect(told(back)).toEqual(told(all));
   });
 
   it('can be added to from outside: hail that slowly wears the helicopter down', async () => {

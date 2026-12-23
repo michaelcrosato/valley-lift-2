@@ -1,19 +1,50 @@
+import { signal } from '@preact/signals';
+import { createRef, type JSX } from 'preact';
+import { clamp01 } from '#kernel/index.ts';
 import { say } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
-import { SPEAKERS } from './api.ts';
+import { Glyph } from '#ui/glyph.tsx';
+import { Radio, SPEAKERS, type Question } from './api.ts';
 import { air } from './ui/shared.ts';
 import './ui.css';
 
-/** What is said on the radio, written out. */
+const BUTTONS = ['first', 'second'] as const;
+
+/** What is said on the radio, written out, and what you can say back. */
 export default defineUi({
   id: 'radio',
   create(ctx) {
-    const Line = () => {
-      const line = air.now.value;
+    const question = signal<Question | null>(null);
+    const clock = createRef<HTMLElement>();
+
+    const Answers = ({ of }: { of: Question }): JSX.Element => (
+      <>
+        <div class="answers">
+          {of.answers.map((a, i) => (
+            <button
+              type="button"
+              class="answer"
+              key={a.id}
+              onClick={() => ctx.sim.send('radio:answer', { answer: a.id })}
+            >
+              <Glyph name={BUTTONS[i] ?? 'second'} />
+              {say(a.text, of.params)}
+            </button>
+          ))}
+        </div>
+        <div class="clock" aria-hidden="true">
+          <i ref={clock} />
+        </div>
+      </>
+    );
+
+    const Line = (): JSX.Element | null => {
+      const spoken = air.now.value;
+      const line = spoken ?? air.open.value;
       if (!line) return null;
       const who = ctx.sim.world.define(SPEAKERS, line.who);
       return (
-        <div class="radio-line" key={line.key} role="status">
+        <div class={spoken ? 'radio-line' : 'radio-line quiet'} key={line.key} role="status">
           <div class="wave" aria-hidden="true">
             <i />
             <i />
@@ -26,15 +57,24 @@ export default defineUi({
             {say(who.role)}
           </header>
           <p>{line.text}</p>
+          {question.value && <Answers of={question.value} />}
         </div>
       );
     };
     return {
       slots: { radio: Line },
       reset: () => air.clear(),
-      frame: ({ dt }) => air.frame(dt),
+      frame({ dt, world }) {
+        const q = world.state(Radio).question;
+        question.value = q;
+        air.hold(q ?? undefined);
+        if (q && clock.current)
+          clock.current.style.transform = `scaleX(${clamp01((q.until - world.time) / (q.until - q.asked)).toFixed(3)})`;
+        air.frame(dt);
+      },
       event(e) {
         if (e.type === 'radio:say') air.say(e.data);
+        else if (e.type === 'radio:hush') air.hush();
       },
     };
   },

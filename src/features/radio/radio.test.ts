@@ -58,6 +58,26 @@ describe('the radio', () => {
     expect(listen(4)).toEqual(['nice weather']);
   });
 
+  it('keeps a question up until it is answered, and lets only a warning interrupt', () => {
+    const { air, say, listen } = radio();
+    const q = { who: 'dagny', line: 'what are you carrying?', params: {} };
+    say(q.line, 'now');
+    air.hold(q);
+    const { key } = air.open.value!;
+    expect(listen(1)).toEqual([q.line]);
+    // The same line on the screen, so it does not jump when the voice stops.
+    expect(air.now.value?.key).toBe(key);
+    say('by the way');
+    expect(listen(6)).toEqual([]);
+    expect(air.now.value).toBeUndefined();
+    expect(air.open.value?.text).toBe(q.line);
+    say('look out', 'now');
+    expect(listen(6)).toEqual(['look out']);
+    expect(air.open.value?.text).toBe(q.line);
+    air.hold(undefined);
+    expect(listen(4)).toEqual(['by the way']);
+  });
+
   it('forgets everything when another game is loaded', () => {
     const { air, say, listen } = radio();
     say('one');

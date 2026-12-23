@@ -19,7 +19,10 @@ const ARROWS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', Arrow
 
 const Key = ({ code }: { code: string }): JSX.Element => {
   const named = NAMED[code];
-  const letter = keyLetters.value.get(code) ?? code.replace(/^Key|^Digit/, '');
+  // The number keys give other signs on some boards, but the number is printed on all of them.
+  const letter = /^Digit/.test(code)
+    ? code.slice(5)
+    : (keyLetters.value.get(code) ?? code.replace(/^Key/, ''));
   return <kbd class="key">{named ? t(named) : (ARROWS[code] ?? letter.toUpperCase())}</kbd>;
 };
 

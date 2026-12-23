@@ -34,13 +34,17 @@ export interface Job {
   /** Facts for the card: message id and values. */
   readonly facts: readonly { readonly label: string; readonly value: string; readonly params: Params }[];
   stage: string;
+  /** When this stage began. */
+  since: number;
   readonly data: Record<string, unknown>;
 }
+/** What a kind of job knows about a new one. The rest is filled in for it. */
+export type NewJob = Omit<Job, 'id' | 'type' | 'since'>;
 
 /** How a kind of job works. Add one with JOB_TYPES.entry in any feature. */
 export interface JobType {
   /** A new job of this kind that would make sense now, or nothing. */
-  make(world: World, id: number): Job | undefined;
+  make(world: World): NewJob | undefined;
   /** It was accepted. Put things in place. */
   begin(world: World, job: Job): void;
   /** Called ten times a second. Change `job.stage` as it goes on. */
@@ -82,6 +86,26 @@ export const Jobs = defineState<JobsData>('jobs', () => ({
   again: null,
   quietUntil: 15,
 }));
+
+/** Conditions for things that are said about work. */
+export const firstJob = (world: World): boolean => world.state(Jobs).done.length === 0;
+export const workedBefore = (world: World): boolean => !firstJob(world);
+export const working =
+  (stage?: string) =>
+  (world: World): boolean => {
+    const { active } = world.state(Jobs);
+    return active !== null && (stage === undefined || active.stage === stage);
+  };
+/** The job has been at this stage for so many seconds. */
+export const waited =
+  (stage: string, seconds: number) =>
+  (world: World): boolean => {
+    const { active } = world.state(Jobs);
+    return active?.stage === stage && world.time - active.since >= seconds;
+  };
+export const idle = (world: World): boolean => world.state(Jobs).active === null;
+/** For things said once in every job. */
+export const perJob = (world: World): number => world.state(Jobs).active?.id ?? 0;
 
 export const objective = (world: World): Objective | undefined => {
   const { active } = world.state(Jobs);

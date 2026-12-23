@@ -1,6 +1,7 @@
-import { defineRegistry, type World } from '#kernel/index.ts';
+import { defineRegistry, type Entity, type World } from '#kernel/index.ts';
 import type { Site } from '#world/site.ts';
-import type { ColliderDesc, Rapier, SolidKind } from '#features/physics/api.ts';
+import { playerCraft, type CraftData } from '#features/flight/api.ts';
+import { Body, type ColliderDesc, type Rapier, type SolidKind } from '#features/physics/api.ts';
 
 /** Somewhere with a name where a helicopter can land and be loaded. */
 export interface Place {
@@ -50,6 +51,25 @@ export const onSite = (site: Site): Pick<Place, 'x' | 'z' | 'heading' | 'radius'
 export const placeAt = (world: World, x: number, z: number): string | undefined => {
   for (const [id, p] of world.content(PLACES)) if (Math.hypot(p.x - x, p.z - z) <= p.radius) return id;
   return undefined;
+};
+
+/** The helicopter the player flies, where it is, and the place whose pad it is over. Needs the flight feature. */
+export const playerAt = (
+  world: World,
+):
+  | {
+      readonly entity: Entity;
+      readonly craft: CraftData;
+      readonly x: number;
+      readonly y: number;
+      readonly z: number;
+      readonly place: string | undefined;
+    }
+  | undefined => {
+  const p = playerCraft(world);
+  if (!p) return undefined;
+  const { x, y, z } = world.need(p.entity, Body).p;
+  return { ...p, x, y, z, place: placeAt(world, x, z) };
 };
 
 /** One thing in a layout.json file. See the "about" line in src/features/larkspur/layout.json. */

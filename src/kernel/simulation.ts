@@ -26,6 +26,8 @@ export class Simulation {
   readonly milestones: ReadonlySet<EventName>;
   readonly #schedule: Schedule;
   readonly #handlers = new Map<EventName, Handler[]>();
+  /** Features that hear everything. */
+  readonly #curious: readonly SimFeature[];
   readonly #commands = new Map<CommandName, Handler>();
   readonly #pending: { type: CommandName; data: unknown }[] = [];
   readonly #listeners = new Set<(e: GameEvent) => void>();
@@ -36,6 +38,7 @@ export class Simulation {
     this.world = new World(seed);
     this.milestones = new Set(this.features.flatMap((f) => f.milestones ?? []));
     this.#schedule = new Schedule(this.features);
+    this.#curious = this.features.filter((f) => f.any);
     for (const f of this.features) {
       for (const entry of f.content ?? []) this.world.addContent(entry);
       for (const [type, fn] of Object.entries(f.on ?? {}) as [EventName, Handler][]) {
@@ -110,8 +113,10 @@ export class Simulation {
       const events = this.world.takeEvents();
       if (events.length === 0) return;
       for (const e of events) {
+        const event = e as unknown as GameEvent;
         for (const fn of this.#handlers.get(e.type) ?? []) fn(e.data, this.world);
-        for (const fn of this.#listeners) fn(e as unknown as GameEvent);
+        for (const f of this.#curious) f.any?.(event, this.world);
+        for (const fn of this.#listeners) fn(event);
       }
     }
     throw new Error('Events keep causing more events. Two features are answering each other in a loop.');

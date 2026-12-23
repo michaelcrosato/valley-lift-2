@@ -198,6 +198,10 @@ export const playerCraft = (world: World): { entity: Entity; craft: CraftData } 
   return craft && e !== null ? { entity: e, craft } : undefined;
 };
 
+/** Condition: it happened to the helicopter the player flies. */
+export const mine = (world: World, e: { readonly craft: Entity }): boolean =>
+  world.state(Pilot).craft === e.craft;
+
 export const totalMass = (a: Airframe, c: CraftData): number => a.emptyMass + a.crewMass + c.fuel + c.load;
 
 export const newCraft = (airframe: string, a: Airframe, fuel: number): CraftData => ({

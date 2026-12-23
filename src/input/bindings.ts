@@ -14,6 +14,8 @@ export const ACTIONS = [
   'left',
   'right',
   'recentre',
+  'first',
+  'second',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -50,6 +52,8 @@ export const PAD_BUTTONS: Record<Action, PadButton> = {
   left: 'left',
   right: 'right',
   recentre: 'rs',
+  first: 'a',
+  second: 'b',
 };
 
 /** Keys by where they are on the board, not by the letter on them, so they stay put on every layout. */
@@ -65,6 +69,8 @@ export const KEYS: Record<Action, readonly string[]> = {
   left: ['ArrowLeft'],
   right: ['ArrowRight'],
   recentre: ['KeyX'],
+  first: ['Digit1', 'Numpad1'],
+  second: ['Digit2', 'Numpad2'],
 };
 
 /** Keys that push an axis down and up. */
