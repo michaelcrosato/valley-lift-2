@@ -111,6 +111,30 @@ const rattle = (): Samples => {
   return level(x, 0.13);
 };
 
+/**
+ * Blades that catch air they have just stirred up: the whole skin drums, twice a turn and never twice alike, until the
+ * machine flies clear of it.
+ */
+const buffet = (): Samples => {
+  const seconds = 2.8;
+  const beats = 28;
+  const next = hiss(63);
+  const hard = Array.from({ length: beats }, () => 0.35 + 0.65 * Math.abs(next()));
+  const late = Array.from({ length: beats }, () => 0.16 * next());
+  const skin = filter(filter(whiteNoise(seconds, 64), 'low', 330), 'high', 45);
+  const tin = filter(whiteNoise(seconds, 65), 'band', 720, 1.1);
+  add(skin, tin, 0.5);
+  return level(
+    shape(skin, (t) => {
+      const beat = (t / seconds) * beats;
+      const k = Math.floor(beat);
+      const u = beat - k - 0.3 - late[k % beats]!;
+      return 0.1 + hard[k % beats]! * Math.exp(-((u / (u < 0 ? 0.1 : 0.24)) ** 2));
+    }),
+    0.2,
+  );
+};
+
 /** A panel that has lost its screws. It claps once every turn of the rotor, never twice alike, and bounces. */
 const TURNS = 9;
 const TURN = 0.2;
@@ -154,6 +178,7 @@ export default defineAudio({
       return level([one(81), one(91)] as const, 0.2);
     },
     rattle,
+    buffet,
     panel,
     scrape: () => {
       const x = filter(whiteNoise(2.2, 41), 'band', 1500, 0.45);
@@ -198,6 +223,7 @@ export default defineAudio({
     const wind = mix.loop(sound('wind'), bus);
     const shaking = mix.loop(sound('rattle'), bus);
     const loose = mix.loop(sound('panel'), bus);
+    const drumming = mix.loop(sound('buffet'), bus);
     const scrape = mix.loop(sound('scrape'), bus);
     const horn = mix.loop(sound('horn'), bus);
     let shake = 0;
@@ -225,6 +251,8 @@ export default defineAudio({
           });
         }
         shaking.set(0.9 * smoothstep(0.08, 0.9, shake), 0.9 + 0.15 * rush);
+        // Not while it stands: then the skids hold it still.
+        drumming.set(wrecked || read.landed ? 0 : 0.62 * read.passing, 0.9 + 0.25 * read.rotor * rush, 0.1);
         const spin = wrecked ? 0 : smoothstep(0.12, 0.7, read.rotor);
         loose.set(0.75 * spin * smoothstep(0.95, 0.25, condition), Math.max(0.2, read.rotor));
         const slide = read.landed ? Math.hypot(v.x, v.z) : 0;

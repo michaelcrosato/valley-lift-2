@@ -1,9 +1,11 @@
-import { clamp, clamp01, damp, smoothstep, TAU, type Entity } from '#kernel/index.ts';
+import { clamp, clamp01, damp, lerp, smoothstep, TAU, type Entity } from '#kernel/index.ts';
+import type { GroundKind } from '#world/terrain.ts';
 import { burst, filter, peak, ring, mix as add } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
-import type { Loop, Spot } from '#audio/mixer.ts';
+import { detour, type Bounce, type Loop, type Spot } from '#audio/mixer.ts';
 import { exhaustRoar, rotorSounds, turbineWhine, type RotorSounds } from '#audio/rotor.ts';
 import { Craft } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { HERON } from './numbers.ts';
 
@@ -17,11 +19,15 @@ const rotor = (): RotorSounds =>
     seed: 1971,
   }));
 
-type LoopName = 'thump' | 'slap' | 'swish' | 'tail' | 'gear' | 'whine' | 'roar';
+type LoopName = 'thump' | 'slap' | 'swish' | 'tail' | 'gear' | 'groan' | 'whine' | 'roar';
 
 interface Voice {
   readonly spot: Spot;
   readonly loops: Readonly<Record<LoopName, Loop>>;
+  /** All of it again, off the ground between it and you. */
+  readonly below: Bounce;
+  /** What that ground is, and seconds until it is looked at again. */
+  ground: { kind: GroundKind; height: number; wait: number };
   /** Speed of the turbine itself, 0 to 1. It winds up long before the rotor does. */
   core: number;
   slap: number;
@@ -41,6 +47,7 @@ export default defineAudio({
     swish: () => rotor().swish,
     tail: () => rotor().tail,
     gear: () => rotor().gear,
+    groan: () => rotor().groan,
     whine: () => turbineWhine(31),
     roar: () => exhaustRoar(47),
     // The igniters, snapping away until the fuel catches.
@@ -71,15 +78,17 @@ export default defineAudio({
     const start = (): Voice => {
       const spot = mix.spot(15, 2600);
       spot.in.gain.value = LOUD;
+      const all = mix.ctx.createGain();
+      all.connect(spot.in);
       // The deep part rolls round the hills. The thin part does not carry that far.
       const beat = mix.ctx.createGain();
-      beat.connect(spot.in);
+      beat.connect(all);
       const send = mix.ctx.createGain();
       send.gain.value = 0.5 * LOUD;
       beat.connect(send).connect(mix.echo);
       const now = mix.ctx.currentTime + 0.02;
       const loop = (name: LoopName): Loop =>
-        mix.loop(sound(name), name === 'thump' || name === 'slap' || name === 'swish' ? beat : spot.in, now);
+        mix.loop(sound(name), name === 'thump' || name === 'slap' || name === 'swish' ? beat : all, now);
       return {
         spot,
         loops: {
@@ -88,9 +97,12 @@ export default defineAudio({
           swish: loop('swish'),
           tail: loop('tail'),
           gear: loop('gear'),
+          groan: loop('groan'),
           whine: loop('whine'),
           roar: loop('roar'),
         },
+        below: mix.bounce(all, spot.in),
+        ground: { kind: 'grass', height: 0, wait: 0 },
         core: 0,
         slap: 0,
         since: 0,
@@ -108,6 +120,24 @@ export default defineAudio({
           const { read } = c;
           const away = stage.camera.position.distanceTo(b.p);
           const inside = smoothstep(6, 3, away);
+
+          // ---- the ground
+          const { ground } = v;
+          const { ear } = mix;
+          ground.wait -= dt;
+          if (ground.wait <= 0) {
+            ground.wait = 0.1;
+            const g = world.use(Ground);
+            // It comes back from the spot that lies between you, nearer to whoever is lower.
+            const under = g.top(b.p.x, b.p.z);
+            const a = Math.max(0.5, b.p.y - under);
+            const share = a / (a + Math.max(0.5, ear.y - under));
+            const x = lerp(b.p.x, ear.x, share);
+            const z = lerp(b.p.z, ear.z, share);
+            ground.height = g.top(x, z);
+            ground.kind = g.kind(x, z);
+          }
+          v.below.set(detour(b.p, ear, ground.height), away, ground.kind);
 
           // ---- the engine
           const starting = c.engine === 'starting';
@@ -145,8 +175,10 @@ export default defineAudio({
             smoothstep(0.8, 3.2, -climb) * smoothstep(8, 18, airspeed) * smoothstep(56, 38, airspeed);
           const fast = smoothstep(36, 62, airspeed);
           const pull = smoothstep(1, 1.4, load);
-          v.slap = damp(v.slap, 0.3 + 0.7 * Math.max(wake, 0.55 * fast, 0.7 * pull), 3.5, dt);
-          v.loops.thump.set(loud * (0.3 + 0.75 * load) * (1 - 0.2 * inside), n);
+          // On the way out of the hover they run over the edge of it, all four in turn.
+          const over = 0.6 * read.passing;
+          v.slap = damp(v.slap, 0.3 + 0.7 * Math.max(wake, over, 0.55 * fast, 0.7 * pull), 3.5, dt);
+          v.loops.thump.set(loud * (0.3 + 0.75 * load) * (1 + 0.3 * read.passing) * (1 - 0.2 * inside), n);
           v.loops.slap.set(loud * n * v.slap * (1 - 0.6 * inside), n);
           v.loops.swish.set(
             loud * (0.42 + 0.3 * load + 0.3 * smoothstep(5, 50, airspeed)) * (1 - 0.4 * inside),
@@ -154,6 +186,8 @@ export default defineAudio({
           );
           v.loops.tail.set(loud * (0.12 + 0.34 * clamp01(Math.abs(c.tail.thrust) / HERON.tail.thrustMax)), n);
           v.loops.gear.set(loud * (0.035 + 0.05 * clamp01(read.torque) + 0.16 * inside), n);
+          // The needle is on its way into the red, and the gearbox knows it first.
+          v.loops.groan.set(loud * 0.34 * smoothstep(0.88, 1.12, read.torque) * (1 + 0.4 * inside), n, 0.15);
 
           // The loose panel Dagny keeps hearing.
           if (n > 0.3 && Math.random() < dt * (0.5 + 7 * read.shake) * n)

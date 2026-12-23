@@ -291,15 +291,15 @@ const readings = (world: World, dt: number): void => {
     // Rattles: leaving the hover, sinking in its own wash, pushing too hard or too fast, and a slow rotor.
     const spin = r.rotor;
     const lift = clamp(c.rotor.thrust / (b.mass * 9.81), 0, 1.5);
-    const passing =
-      smoothstep(0.024, 0.045, p.advance) * smoothstep(0.1, 0.06, p.advance) * lift * spin * 0.42;
+    const passing = smoothstep(0.024, 0.045, p.advance) * smoothstep(0.1, 0.06, p.advance) * lift * spin;
+    r.passing = damp(r.passing, passing, 6, dt);
     const fast = smoothstep(0.27, 0.34, p.advance) * smoothstep(0.7, 0.9, spin) * 0.6;
     const hard = smoothstep(1, 1.12, r.torque) * 0.35;
     const slowSpin = smoothstep(0.12, 0.3, spin) * smoothstep(0.75, 0.4, spin) * 0.35;
     // What is broken goes round with the rotor and will not lie still.
     const loose = (1 - c.condition) ** 1.2 * 0.5 * spin;
     s.jolt = damp(s.jolt, 0, 3.2, dt);
-    const shake = 0.055 * spin + passing + fast + hard + slowSpin + p.vortex * 0.8 + loose + s.jolt;
+    const shake = 0.055 * spin + passing * 0.42 + fast + hard + slowSpin + p.vortex * 0.8 + loose + s.jolt;
     r.shake = damp(r.shake, Math.min(1, shake), s.jolt > 0.1 ? 30 : 6, dt);
 
     // What the seat feels: how its speed changes, less how it has been changing for a while.

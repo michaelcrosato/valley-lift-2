@@ -22,9 +22,8 @@ import type * as Hover from '#app/debug/hover.ts';
 import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
-import { folder, open } from './lib.ts';
+import { folder, open, planOf } from './lib.ts';
 
-type Axis = 'pitch' | 'roll' | 'yaw' | 'climb';
 /** One frame: seconds, across and up in the picture from -1 to 1, metres from the eye, knots, feet, shake. */
 type Seen = readonly [number, number, number, number, number, number, number];
 
@@ -48,21 +47,7 @@ const { values: o } = parseArgs({
   },
 });
 
-const plan = o.fly
-  .split(';')
-  .map((s) => s.trim())
-  .filter(Boolean)
-  .map((s) => {
-    const words = s.split(/\s+/);
-    const stick: Partial<Record<Axis, number>> = {};
-    if (words.length > 1)
-      for (const part of words[0]!.split(',')) {
-        const [axis = '', to = ''] = part.split('=');
-        if (!['pitch', 'roll', 'yaw', 'climb'].includes(axis)) throw new Error(`No axis is called ${axis}`);
-        stick[axis as Axis] = Number(to);
-      }
-    return { stick, seconds: Number(words.at(-1)) };
-  });
+const plan = planOf(o.fly);
 const whole = plan.length > 0 ? plan.reduce((n, p) => n + p.seconds, 0) : Number(o.for);
 
 const [width = 640, height = 360] = o.size.split('x').map(Number);

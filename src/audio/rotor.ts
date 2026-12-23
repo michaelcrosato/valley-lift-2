@@ -1,4 +1,4 @@
-import { filter, hiss, level, RATE, samples, sweep, whiteNoise, type Samples } from './dsp.ts';
+import { drive, filter, hiss, level, RATE, samples, sweep, whiteNoise, type Samples } from './dsp.ts';
 
 /** What decides how a helicopter sounds. */
 export interface RotorSpec {
@@ -19,8 +19,9 @@ export interface RotorSounds {
   /** Air rushing past the blades, left and right. */
   readonly swish: readonly [Samples, Samples];
   readonly tail: Samples;
-  /** Gears between the engine and the mast. */
+  /** Gears between the engine and the mast, and the same gears when they carry more than they should. */
   readonly gear: Samples;
+  readonly groan: Samples;
 }
 
 const TAU = 2 * Math.PI;
@@ -145,12 +146,35 @@ export const rotorSounds = (o: RotorSpec): RotorSounds => {
     }
   }
 
+  // Too much load bends the teeth, and the coarse ones start to growl.
+  const groan = samples(seconds);
+  for (const [teeth, gain] of [
+    [31, 1],
+    [62, 0.8],
+    [93, 0.62],
+    [131, 0.5],
+    [217, 0.3],
+  ] as const) {
+    const start = next() * Math.PI;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU * turns;
+      groan[i]! +=
+        gain *
+        (0.55 + 0.3 * Math.cos(a * 2 + teeth) + 0.15 * Math.cos(a * o.blades)) *
+        Math.sin(a * teeth + start);
+    }
+  }
+  drive(groan, 1.7);
+  filter(groan, 'high', 110);
+  filter(groan, 'low', 2400);
+
   return {
     thump: level(thump, 0.24),
     slap: level(slap, 0.16),
     swish: level(swish, 0.16),
     tail: level(tail, 0.18),
     gear: level(gear, 0.2),
+    groan: level(groan, 0.2),
   };
 };
 

@@ -102,3 +102,29 @@ export const folder = async (path: string): Promise<string> => {
   await mkdir(path, { recursive: true });
   return path;
 };
+
+const AXES = ['pitch', 'roll', 'yaw', 'climb'] as const;
+type Axis = (typeof AXES)[number];
+/** What the hands do, and for how many seconds. */
+export interface Move {
+  readonly stick: Readonly<Record<Axis, number>>;
+  readonly seconds: number;
+}
+
+/** Reads a flight plan: `roll=1,pitch=0.4 3; climb=-1 2` is three seconds of one thing and two of another. */
+export const planOf = (text: string): Move[] =>
+  text
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => {
+      const words = s.split(/\s+/);
+      const stick = { pitch: 0, roll: 0, yaw: 0, climb: 0 };
+      if (words.length > 1)
+        for (const part of words[0]!.split(',')) {
+          const [axis = '', to = ''] = part.split('=');
+          if (!AXES.includes(axis as Axis)) throw new Error(`No axis is called ${axis}`);
+          stick[axis as Axis] = Number(to);
+        }
+      return { stick, seconds: Number(words.at(-1)) };
+    });

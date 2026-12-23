@@ -1,8 +1,9 @@
 import { damp, smoothstep, TAU } from '#kernel/index.ts';
 import { burst, filter, hiss, peak, mix as add, RATE, ring, samples, type Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { Rush, whoosh } from '#audio/rush.ts';
 import { Craft } from '#features/flight/api.ts';
-import { Ground } from '#features/ground/api.ts';
+import { Ground, type TreeSpot } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 
 /** One whistled note sliding from one pitch to another, in hertz. */
@@ -33,10 +34,20 @@ const phrase = (seconds: number, sing: (x: Samples, next: () => number) => void,
 
 const BIRDS = ['tit', 'warbler', 'finch', 'thrush', 'crow', 'pecker'] as const;
 
-/** Birds. They stop when a helicopter comes and take their time to start again. */
+/** Tallest tree there is, and some more. Higher up there is nothing to rush past. */
+const TALL = 42;
+const crown = (t: TreeSpot): { x: number; z: number; top: number; wide: number } => ({
+  x: t.x,
+  z: t.z,
+  top: t.y + t.height,
+  wide: t.crown * 0.4,
+});
+
+/** Birds. They stop when a helicopter comes and take their time to start again. And trees, when you fly between them. */
 export default defineAudio({
   id: 'forest',
   sounds: {
+    whoosh: () => whoosh(501),
     tit: () =>
       phrase(
         1.5,
@@ -128,10 +139,14 @@ export default defineAudio({
   create({ mix, sound }) {
     let wait = 1.5;
     let calm = 1;
+    const rush = new Rush(mix, sound('whoosh'), { gain: 0.75, reach: 22 });
     return {
       frame({ dt, world }) {
         if (dt === 0) return;
         const { ear } = mix;
+        const woods = world.use(Ground);
+        const low = ear.y - woods.height(ear.x, ear.z) < TALL;
+        rush.frame(dt, (x, z, reach) => (low ? woods.trees(x, z, reach).map(crown) : []));
         let noise = 0;
         for (const [, c, b] of world.query(Craft, Body)) {
           const away = Math.hypot(b.p.x - ear.x, b.p.z - ear.z);
@@ -163,6 +178,7 @@ export default defineAudio({
         }
       },
       reset() {
+        rush.reset();
         wait = 1.5;
         calm = 1;
       },

@@ -1,6 +1,9 @@
 import { burst, filter, hiss, mix as add, peak, RATE, ring, samples, type Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { Rush, whoosh, type Upright } from '#audio/rush.ts';
 import { Body } from '#features/physics/api.ts';
+import { PIN_HEIGHT } from '#world/line.ts';
+import { Telegraph } from './api.ts';
 
 /**
  * A blow running along a wire. High notes travel faster than low ones in a stiff wire, so far away the knock has become a
@@ -81,13 +84,27 @@ const creak = (): Samples => {
   return peak(x, 0.7);
 };
 
-/** What the wires have to say about it. */
+/** What the wires have to say about it, and the poles as you go past. */
 export default defineAudio({
   id: 'telegraph',
-  sounds: { snap, lash, creak },
+  sounds: { snap, lash, creak, whoosh: () => whoosh(731) },
   create(ctx) {
     const { mix, sound } = ctx;
+    // Thin and close: over almost before it is there.
+    const rush = new Rush(mix, sound('whoosh'), { gain: 0.6, pitch: 1.6, reach: 16 });
     return {
+      frame({ dt, world }) {
+        if (dt === 0) return;
+        const { poles } = world.use(Telegraph).line;
+        rush.frame(dt, (x, z, reach) => {
+          const near: Upright[] = [];
+          for (const p of poles)
+            if (Math.abs(p.x - x) < reach && Math.abs(p.z - z) < reach)
+              near.push({ x: p.x, z: p.z, top: p.y + PIN_HEIGHT, wide: 0.6 });
+          return near;
+        });
+      },
+      reset: () => rush.reset(),
       event(e) {
         if (e.type === 'telegraph:caught') {
           const { x, y, z } = e.data;

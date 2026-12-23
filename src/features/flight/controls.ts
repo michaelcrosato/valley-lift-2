@@ -1,3 +1,4 @@
+import { smoothstep } from '#kernel/index.ts';
 import { defineControls } from '#input/feature.ts';
 import { settings } from '#ui/settings.ts';
 import { Pilot, playerCraft } from './api.ts';
@@ -26,8 +27,11 @@ export default defineControls({
         rattle -= dt;
         const shake = wrecked || engine === 'off' ? 0 : Math.max(0, read.shake - 0.12);
         const bump = Math.max(0, Math.hypot(read.bump, read.sway * 0.6) - 0.35) * 0.2;
-        if (rattle <= 0 && shake + bump > 0.03) {
-          input.rumble(Math.min(1, shake * 0.55 + bump), Math.min(1, shake * 0.3 + bump * 0.35), 90);
+        // Air that comes back up off the ground tickles, more and more over the last few metres.
+        const low =
+          read.landed || wrecked ? 0 : 0.13 * Math.min(1, read.blow) * smoothstep(5, 0.3, read.height);
+        if (rattle <= 0 && shake + bump + low > 0.03) {
+          input.rumble(Math.min(1, shake * 0.55 + bump), Math.min(1, shake * 0.3 + bump * 0.35 + low), 90);
           rattle = 0.08;
         }
       },

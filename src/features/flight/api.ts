@@ -207,6 +207,8 @@ export interface Readings {
   weight: number;
   /** 0 smooth, 1 rattling teeth. What is broken shakes along with the rotor. */
   shake: number;
+  /** 0 to 1, how much it shudders on its way from the hover into flight, across the edge of its own downwash. */
+  passing: number;
   /** How the air just kicked it, up and to its right, m/s2. Only what is sudden: a steady climb or turn is not in it. */
   bump: number;
   sway: number;
@@ -228,7 +230,7 @@ export const Craft = defineComponent<CraftData>('flight.craft', {
   // anybody feel a gust.
   migrate: (old) => {
     const c = old as CraftData;
-    return { ...c, hold: { ...newHold(), ...c.hold }, read: { ...c.read, bump: 0, sway: 0 } };
+    return { ...c, hold: { ...newHold(), ...c.hold }, read: { ...c.read, passing: 0, bump: 0, sway: 0 } };
   },
 });
 
@@ -296,6 +298,7 @@ export const newCraft = (airframe: string, a: Airframe, fuel: number): CraftData
     rotor: 0,
     weight: 0,
     shake: 0,
+    passing: 0,
     bump: 0,
     sway: 0,
     vortex: 0,

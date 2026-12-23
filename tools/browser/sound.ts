@@ -5,7 +5,8 @@
  *   npm run browser:sound -- --from 0 --seconds 60
  *   options: --out out/sound  --radio 0 (radio volume, 0 to 1)  --built (dist/, without the options from here on)
  *            --hover=x,z,height   instead of the job: hang in the air there, so many metres up. A fourth number is the
- *                                 heading in degrees
+ *                                 heading in degrees, a fifth how fast it is going, m/s
+ *            --fly "2; pitch=0.6 8"   and then this is what the hands do, as in film.ts. --seconds can be left out
  *            --condition 0.4      this much of the helicopter is in order. With --still nobody starts it, so at the camp it
  *                                 gets mended
  *            --every 1            seconds in each line of the table
@@ -22,7 +23,7 @@ import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as Settings from '#ui/settings.ts';
 import type { Sound } from '#audio/host.ts';
-import { folder, open } from './lib.ts';
+import { folder, open, planOf } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -34,17 +35,19 @@ interface Tool {
 const { values: o } = parseArgs({
   options: {
     from: { type: 'string', default: '0' },
-    seconds: { type: 'string', default: '60' },
+    seconds: { type: 'string' },
     out: { type: 'string', default: 'out/sound' },
     built: { type: 'boolean', default: false },
     radio: { type: 'string', default: '' },
     hover: { type: 'string' },
+    fly: { type: 'string', default: '' },
     condition: { type: 'string', default: '1' },
     still: { type: 'boolean', default: false },
     every: { type: 'string', default: '4' },
   },
 });
-const seconds = Number(o.seconds);
+const plan = planOf(o.fly);
+const seconds = Number(o.seconds ?? (plan.reduce((n, p) => n + p.seconds, 0) || 60));
 const from = performance.now();
 const print = (m: string): void => console.log(`${((performance.now() - from) / 1000).toFixed(1)} s  ${m}`);
 const out = await folder(o.out);
@@ -62,7 +65,7 @@ print('ready');
 
 const RATE = 48000;
 const notes = await page.evaluate(
-  async ({ seconds, before, rate, radio, hover, condition, still }) => {
+  async ({ seconds, before, rate, radio, hover, plan, condition, still }) => {
     const w = window as unknown as Tool;
     const { lift } = w;
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -74,8 +77,8 @@ const notes = await page.evaluate(
     const pilot = hover || still ? undefined : await w.autopilot();
     if (hover) {
       const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
-      const [x = 0, z = 0, height = 3, heading = 0] = hover;
-      hoverAt(lift.sim, x, z, height, (heading * Math.PI) / 180);
+      const [x = 0, z = 0, height = 3, heading = 0, speed = 0] = hover;
+      hoverAt(lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
     }
     if (condition < 1) {
       const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
@@ -83,11 +86,18 @@ const notes = await page.evaluate(
     }
     const step = 0.032;
     let n = 0;
+    let began = 0;
     const play = (): void => {
       if (n++ % 2 === 0) pilot?.work();
+      if (plan.length > 0) {
+        let left = lift.sim.world.time - began;
+        const now = plan.find((p) => (left -= p.seconds) < 0) ?? plan.at(-1)!;
+        Object.assign(lift.input.touch, now.stick);
+      }
       lift.frame(step * 1000);
     };
     while (lift.sim.world.time < before) play();
+    began = lift.sim.world.time;
 
     const log: string[] = [];
     const start = lift.sim.world.time;
@@ -125,6 +135,7 @@ const notes = await page.evaluate(
     rate: RATE,
     radio: o.radio,
     hover: o.hover?.split(',').map(Number),
+    plan,
     condition: Number(o.condition),
     still: o.still,
   },

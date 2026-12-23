@@ -1,4 +1,5 @@
-import { type Vec3 } from '#kernel/index.ts';
+import { clamp, type Vec3 } from '#kernel/index.ts';
+import type { GroundKind } from '#world/terrain.ts';
 import { burst, filter, mix, RATE, samples, strength, type Samples } from './dsp.ts';
 
 /** `world` stops with the clock. `radio` has its own volume. `ui` is always heard. */
@@ -75,6 +76,60 @@ export const heard = (
     dull: Math.max(500, 20000 * Math.exp(-d / 420)),
   };
 };
+
+/** Metres a second. */
+const SOUND = 343;
+
+/** What part of a sound each kind of ground gives back, and up to what pitch. Grass and snow swallow most of it. */
+const GIVES: Readonly<Record<GroundKind, readonly [much: number, hertz: number]>> = {
+  water: [0.75, 9000],
+  rock: [0.62, 7000],
+  gravel: [0.58, 4500],
+  dirt: [0.5, 3200],
+  grass: [0.42, 1500],
+  forest: [0.2, 800],
+  snow: [0.14, 600],
+};
+
+/** How much further it is from one place to another by way of the ground, in metres, where that is flat and `ground` high. */
+export const detour = (from: Vec3, to: Vec3, ground: number): number => {
+  const flat = (from.x - to.x) ** 2 + (from.z - to.z) ** 2;
+  const a = Math.max(0, from.y - ground);
+  const b = Math.max(0, to.y - ground);
+  return Math.sqrt(flat + (a + b) ** 2) - Math.sqrt(flat + (a - b) ** 2);
+};
+
+/**
+ * The same sound a second time, off the ground and a moment later. The two blend, and the blend slides up in pitch as
+ * something comes down: that is how you hear that a helicopter is about to land.
+ */
+export class Bounce {
+  readonly #ctx: BaseAudioContext;
+  readonly #delay: DelayNode;
+  readonly #dull: BiquadFilterNode;
+  readonly #gain: GainNode;
+
+  constructor(ctx: BaseAudioContext, from: AudioNode, to: AudioNode) {
+    this.#ctx = ctx;
+    this.#delay = ctx.createDelay(0.4);
+    this.#dull = ctx.createBiquadFilter();
+    this.#dull.type = 'lowpass';
+    this.#gain = ctx.createGain();
+    this.#gain.gain.value = 0;
+    from.connect(this.#delay).connect(this.#dull).connect(this.#gain).connect(to);
+  }
+
+  /** How much further it goes by way of the ground, in metres, how far it is without, and what the ground is. */
+  set(further: number, straight: number, off: GroundKind): void {
+    const now = this.#ctx.currentTime;
+    const [much, hertz] = GIVES[off];
+    // Beyond that it would be an echo, and those have their own place.
+    const near = clamp(1 - further / 55, 0, 1);
+    glide(this.#delay.delayTime, clamp(further / SOUND, 0, 0.4), now, 0.06);
+    glide(this.#dull.frequency, hertz, now, 0.2);
+    glide(this.#gain.gain, much * near * (straight / Math.max(1, straight + further)), now, 0.1);
+  }
+}
 
 /** Something that goes on and on. It is silent until told otherwise. */
 export class Loop {
@@ -237,7 +292,12 @@ export class Mixer {
     return s;
   }
 
-  /** `with_` starts it at the same instant as others, so they keep in step. */
+  /** What goes into `from` comes out at `to` once more, by way of the ground. */
+  bounce(from: AudioNode, to: AudioNode): Bounce {
+    return new Bounce(this.ctx, from, to);
+  }
+
+  /** `when` starts it at the same instant as others, so they keep in step. */
   loop(sound: AudioBuffer, to: AudioNode, when = this.ctx.currentTime, from = 0): Loop {
     return new Loop(this.ctx, sound, to, when, from);
   }
@@ -283,7 +343,7 @@ export class Mixer {
     [left, right].forEach((d, i) => {
       const w = this.#walls[i]!;
       glide(w.gain.gain, d < 230 ? 0.55 * (1 - d / 230) ** 1.2 : 0, now, 0.15);
-      if (d < 230) glide(w.delay.delayTime, Math.max(0.03, (2 * d) / 343), now, 0.2);
+      if (d < 230) glide(w.delay.delayTime, Math.max(0.03, (2 * d) / SOUND), now, 0.2);
     });
   }
 
