@@ -21,8 +21,8 @@ commits.
 - Tools: `film` and `sound` fly a plan (`--fly`) and can break the helicopter (`--break 2,tree`). `browser:speed` checks that
   speed blurs the ground close by and nothing else.
 - Checked: 286 unit tests, the whole job in the finished build with a pretend controller, with keys and with touch
-  (paid each time), every screen in four window shapes and the test language, films of crashes into a wood, a field, the
-  river and the wires, and that a game saved by the version on the owner's page still loads.
+  (paid each time), every screen in four window shapes and the test language, films of crashes into a field, the river
+  and the wires and of one with a passenger, and that a game saved by the version on the owner's page still loads.
 - Not checked: a real graphics card, controller or phone. Nobody has listened to the sound. Only forced crashes were
   filmed, not a landing that went wrong by itself.
 

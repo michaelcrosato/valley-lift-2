@@ -128,10 +128,10 @@ camera. In water it floats for a few seconds, then goes under. Out of 24 directi
 
 | Crashed at         | Down after | First blow, m/s: least, middle, most | Still after  | Slid       |
 | ------------------ | ---------- | ------------------------------------ | ------------ | ---------- |
-| 6 m up, 40 knots   | 1.1 s      | 2.4, 9.1, 13.4                       | 1.2 to 5.5 s |            |
+| 6 m up, 40 knots   | 1.1 s      | 2.4, 9.1, 13.4                       | 1.2 to 5.5 s | 6 to 20 m  |
 | 14 m up, 75 knots  | 1.8 s      | 5.6, 11.5, 24                        | 2.1 to 4.9 s | 21 to 50 m |
-| 30 m up, standing  | 2.4 s      | 9.5, 16.3, 23.5                      | 0.7 to 4.4 s |            |
-| 80 m up, 100 knots | 4.2 s      | 19, 22.6, 52                         | 1.8 to 6.1 s |            |
+| 30 m up, standing  | 2.4 s      | 9.5, 16.3, 23.5                      | 0.7 to 4.4 s | 0 to 3 m   |
+| 80 m up, 100 knots | 4.2 s      | 19, 22.6, 52                         | 1.8 to 6.1 s | 14 to 43 m |
 
 Everybody walks away from it. That is a decision about the game, not about physics.
 
