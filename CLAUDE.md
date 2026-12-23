@@ -30,6 +30,7 @@ anything structural.
 | `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                        |
 | `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`   |
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                       |
+| `npm run browser:models`        | Pictures of built models by themselves: `-- countryside barn wall`                   |
 | `npm run browser:screens`       | Every menu and card in four window shapes and the test language; no button buried    |
 | `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
 | `npm run browser:sound`         | Records the game's sound to a file and measures it                                   |
@@ -39,7 +40,9 @@ anything structural.
 
 Each file in `tools/browser` starts with its options. `shots` is the one to know: `--site larkspur --at=x,y,z,tx,ty,tz`
 puts the camera in a place's own axes, and `player --job 20,45` lets the autopilot play and shows what the player sees at
-those seconds. `--clear` leaves out the clouds and is twice as fast, but colder in the shade than the real thing.
+those seconds. `--clear` leaves out the clouds and is twice as fast, but colder in the shade than the real thing. `player
+--hover=x,z,height,heading,speed --condition 0.4 --wait 3,8` starts in the air, damaged, and takes a picture at each time
+(write `=` before a value that begins with a minus).
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
 quote a frame time. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
@@ -87,6 +90,9 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **A place**: a folder with `site.json`, `layout.json`, `sim.ts` (an entry in `PLACES`), `view.ts`, and a script in
   `assets/places`. See `src/features/larkspur`.
 - **A spot worth a remark on the way**: an entry in `LANDMARKS`.
+- **Something solid that is not part of a place**: an entry in `STANDING`. It exists only while a helicopter is near.
+- **Something to look at beside a parked helicopter**: an entry in `SIGHTS`.
+- **Harm to a helicopter**: `hurt(world, craft, amount, cause)`. Never set its condition yourself.
 - **Weight in a helicopter or an open door**: `carry(craft, 'your feature', kg, z)` and `craft.doors['your feature']`.
 
 ### The land
@@ -96,6 +102,9 @@ picture, the collisions and the tests, so no two can disagree:
 
 - `src/world/plots.ts`: fields and what is sown. Also written as GLSL, because the ground shader draws them.
 - `src/world/scatter.ts`: every tree and bush. The kinds are numbered like the rows in `assets/trees/trees.py`.
+- `src/world/farm.ts`: walls, fences, barns, hay, boulders. The kinds are numbered like the models in
+  `assets/places/countryside.py`. A place adds its own under `farm` in its `site.json`, and needs no rebuilt map for it.
+- `src/world/line.ts`: the telegraph along the road. `line` in a `site.json` brings a branch to a place.
 - `src/world/ways.ts`: roads, tracks and paths. `site.json` of a place flattens the land and keeps the trees away.
 
 Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view/glsl/ground.ts`.

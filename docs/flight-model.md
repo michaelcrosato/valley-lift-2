@@ -76,7 +76,23 @@ Let go at 59 knots and it stands still after 14 seconds and 230 metres, 0.7 m hi
   at about 32 m gets every weight down in one piece. Much earlier or later does not.
 - **A hard landing.** Below 3 m/s the ground forgives it. From there to 6.2 m/s it breaks something, and above that it
   breaks everything, as does landing at more than 14 m/s across the ground. Full help held right down is always soft.
+- **Wires.** With the nose at 40 knots, about half of the helicopter; with the skids a third; with the blades four fifths.
+  At a walking pace they only push back.
 - **Wind.** It comes from `src/features/weather` and pushes on everything, less near the ground.
+
+## Bent, but flying
+
+`craft.condition` is how much of it is in order, from 1 to 0, and `hurt` is the only thing that lowers it. Nothing stops
+working at some number. It gets rougher all the way down, so a pilot feels how bad it is before reading the dial.
+
+| In order                         | 100%  | 60%   | 40%   | 20%   | 5%    |
+| -------------------------------- | ----- | ----- | ----- | ----- | ----- |
+| Shake, on a scale to 1           | 0.05  | 0.2   | 0.3   | 0.4   | 0.5   |
+| Rolls to and fro, let go, by     | 1.5°  | 1.7°  | 3.6°  | 6.2°  | 7.4°  |
+| Moves about over its spot, up to | 0.4 m | 0.4 m | 0.5 m | 0.6 m | 0.6 m |
+
+A panel rattles from about 95% on, oil smoke begins at about half, and a bent rotor pulls from 75% down. The third gauge is
+there below 99%.
 
 ## Changing the feel
 

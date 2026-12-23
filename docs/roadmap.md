@@ -5,30 +5,30 @@ move it to `log.md` in a line or two. Keep this list short: things for later bel
 
 ## Done: the first playable slice
 
-One small area, the Heron, the camp with Dagny on the radio, and one complete job: "A radio for Sorrel". What was built
-and how it was checked is in `log.md`. Nobody has played it with a real controller, on a phone or on a graphics card yet,
-so whatever the owner says about it goes to the top of the list below.
+One small area, the Heron, the camp with Dagny on the radio, and one complete job: "A radio for Sorrel". Since then the
+land has filled with what people put on it, wires bite, and damage is felt and gets mended. What was built and how it was
+checked is in `log.md`. Nobody has played it with a real controller, on a phone or on a graphics card yet, so whatever the
+owner says about it goes to the top of the list below.
 
 ## Next: make it good before making it big
 
-1. **Things in the fields.** A `countryside` feature: barns, haycocks, dry-stone walls and fences along the field borders,
-   boulders, and telegraph poles beside the road with their wires down near the gorge. They give scale from the air, they
-   say why a town needs a radio, and wires are a real danger to a helicopter.
-2. **Flying feel.** Play every device again. Ground effect, translational lift and settling should be felt through sound,
+1. **Flying feel.** Play every device again. Ground effect, translational lift and settling should be felt through sound,
    shake and camera before they are read on a dial. Wind through the gorge that pushes.
-3. **Frame time.** Measure on a real graphics chip as soon as anyone can. Until then: fewer triangles in the forest, and
-   less memory for the distant trees (about 140 MB at high).
-4. **Time of day.** A sun that moves, and jobs at dawn and dusk. The low light is the game's best look. `sky.setSun` is
+2. **Frame time.** Measure on a real graphics chip as soon as anyone can. Until then: a cheaper ground shader (two layers
+   instead of three far away, averages instead of reads), fewer triangles in the forest, and less memory for the distant
+   trees (about 140 MB at high).
+3. **Time of day.** A sun that moves, and jobs at dawn and dusk. The low light is the game's best look. `sky.setSun` is
    cheap except for the clouds and the shade on the land, which can be spread over many frames.
-5. **Weather as a flying problem.** A wall of fog, rain on the glass, a crosswind on the pad.
-6. **More kinds of flying in the same small area.** A sling load; a patient who must not be shaken; one skid on the
-   bridge.
-7. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.
-8. **The second silent place**, found from the air before it is heard.
+4. **Weather as a flying problem.** A wall of fog, rain on the glass, a crosswind on the pad.
+5. **More kinds of flying in the same small area.** A sling load; a patient who must not be shaken; one skid on the
+   bridge; a drum of cable for the telegraph.
+6. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.
+7. **The second silent place**, found from the air before it is heard.
 
 Small and still open: it is very dark inside dense woods · mist over the camp a little thick · wheels of the cart and
 footsteps make no sound · nobody shoves the crates, they glide off the cart · sheets on the pad should tear loose if you
-land too hard · sheep that run from the noise · a tool that puts two pictures side by side.
+land too hard · sheep that run from the noise · a tool that puts two pictures side by side · wheel ruts that begin
+abruptly beside the road near (−1560, 600) · the beacon is a flat blob up close.
 
 ## Later, one line each
 

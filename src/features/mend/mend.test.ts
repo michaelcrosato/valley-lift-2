@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { playerCraft, type CraftData } from '#features/flight/api.ts';
 import { Outfit } from '#features/outfit/api.ts';
 import { findPerson } from '#features/people/api.ts';
+import { PLACES } from '#features/places/api.ts';
 import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { Mend, PRICE } from './api.ts';
@@ -114,4 +115,11 @@ it('takes about as long as it takes somebody to say what they think of it', asyn
   const seconds = b.sim.world.time - t;
   expect(seconds).toBeGreaterThan(10);
   expect(seconds).toBeLessThan(40);
+});
+
+it('is done by somebody who lives there', async () => {
+  const { sim } = await bench(1);
+  const places = [...sim.world.content(PLACES)].filter(([, p]) => p.mends !== undefined);
+  expect(places.length).toBeGreaterThan(0);
+  for (const [id, p] of places) expect(findPerson(sim.world, p.mends!)?.lives).toMatchObject({ place: id });
 });

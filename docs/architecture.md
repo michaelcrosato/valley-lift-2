@@ -215,6 +215,12 @@ right light and the right distance without knowing how.
   there. The generator reads all of them, so a new place is a new folder and a rebuilt map.
 - **What stands in a place** is in its `layout.json`, read by the Blender script that models it and by the simulation that
   makes it solid. A wall cannot be in one and not in the other.
+- **What people have put on their land** follows from the fields in the same way: walls, fences, barns, hay, boulders
+  (`farm.ts`), and a telegraph line along the road (`line.ts`). Near the front more of it is down (`front.ts`). A place
+  adds its own under `farm` and `line` in its `site.json`. About 15,000 things, worked out in a fifth of a second.
+- **Only what is near is solid.** Walls and barns become bodies in the physics when a helicopter comes close and go again
+  when it leaves (`STANDING` in `ground/api.ts`). Hay is not a body: it slows you and is gone, and that is remembered.
+  Wires are lines that a helicopter's parts are tested against, and broken ones are remembered too.
 
 ### People, talk and jobs
 
@@ -223,6 +229,11 @@ right light and the right distance without knowing how.
 - **What people say** is data: `remark(id, { on, who, when })`. When several fit, the one that knows the most about the
   moment is said. That is how the game gets wordy without a tree of dialogue. A remark can be a question.
 - **The net** (`net`) is who has a radio. Only places on it can call, and calls are where work comes from.
+- **Damage** goes through one door: `hurt` in `flight/api.ts`, whatever did it. The machine then shakes, sways, rattles
+  and smokes by how much of it is left. Where a place `mends`, that person comes over with a hammer while the engine is
+  off, and an airframe says where its panels are and where to stand to reach them.
+- **What there is to see** at a parked helicopter is a registry too (`SIGHTS` in `camera/api.ts`): loading, mending and
+  climbing in each say where they happen, and the camera goes round to that side.
 - **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where
   to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`.
 

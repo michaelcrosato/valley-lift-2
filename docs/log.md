@@ -3,6 +3,28 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 23 December 2026, later
+
+- **Things in the fields.** Dry-stone walls, fences, gates, barns, shelters, ruins, haycocks, sheaves, boulders, cairns,
+  troughs, wagons, scarecrows and stacked timber, about 15,000 of them, all following from where the fields are. The
+  helicopter stops at walls and barns. Hay gives way: the wash blows it apart if you hover low, the skids flatten it, and
+  it stays gone.
+- **A telegraph line** along the valley road, down for the most part near the front. Its wires are thin from a distance and
+  hum up close. Flying into one costs a third to a half of the helicopter, and with the blades much more. Dagny warns.
+- **Damage matters.** A bent helicopter shakes, rattles, sways and trails oil smoke, more the worse it is, and a third
+  gauge appears. It stays flyable. At the camp Dagny comes over with a hammer while the engine is off.
+- **The parked camera goes round** to where people are at work, and is behind the tail again before the skids leave the
+  ground. Before, all of the loading happened out of sight behind the helicopter.
+- A test loads two games that were saved by the version on the owner's page. Never change those files.
+- Tools: `browser:models` photographs built models by themselves. `shots` can hover (`--hover=x,z,height`), start damaged
+  (`--condition`) and take several times in one run (`--wait 5,12`). `browser:screens` has a damaged state.
+- Checked: about 220 unit tests, the whole job in the finished build with a pretend controller, its parked moments on a
+  phone both ways, every screen in four window shapes and the test language, and that shaders and simulation agree about
+  the fields.
+- Frame times without a graphics card, 1280×720, high: camp 5.7 s, cruise 5.2 s, river 5.4 s, Sorrel 5.8 s. That is no
+  more than before the fields were filled. It says nothing about how fast the game runs for a player.
+- Not checked: the same as before. A real graphics card, controller and phone, and nobody has listened to the sound.
+
 ## 23 December 2026
 
 - **The first slice is complete.** "A radio for Sorrel": Emil Wick walked four days to ask for a radio for a silent town.
