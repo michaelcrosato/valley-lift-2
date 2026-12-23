@@ -47,6 +47,8 @@ export default defineUi({
     const sinking = signal(false);
     /** On the ground with the engine off there is only the fuel to read. */
     const parked = signal(false);
+    /** A wreck has nothing to say. */
+    const gone = signal(false);
     const warning = signal<Warning | undefined>(undefined);
     const bars = {
       vsi: createRef<HTMLElement>(),
@@ -63,7 +65,7 @@ export default defineUi({
     const lasting = Object.fromEntries(WARNINGS.map((w) => [w, 0])) as Record<Warning, number>;
 
     const Dials = () => (
-      <div class={parked.value ? 'dials parked' : 'dials'}>
+      <div class={gone.value ? 'dials gone' : parked.value ? 'dials parked' : 'dials'}>
         <div class="dial">
           <span>{t('flight.speed')}</span>
           <div>
@@ -114,7 +116,7 @@ export default defineUi({
     const marks = Array.from({ length: 73 }, (_, i) => -180 + i * 10);
     const Compass = () => (
       <>
-        <div class="compass">
+        <div class={gone.value ? 'compass gone' : 'compass'}>
           <div class="strip">
             <div ref={tape}>
               {marks.map((d) => {
@@ -155,6 +157,7 @@ export default defineUi({
         const { read, fuel, airframe, engine } = p.craft;
         const a = world.define(AIRFRAMES, airframe);
         parked.value = engine === 'off' && read.landed;
+        gone.value = p.craft.wrecked;
         speed.value = speedIn(read.speed);
         height.value = heightIn(read.landed ? 0 : read.height);
         torque = damp(torque, engine === 'off' ? 0 : read.torque, 9, dt);

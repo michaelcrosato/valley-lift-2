@@ -128,6 +128,16 @@ export default defineSim({
       after: 1,
     }),
 
+    remark('emil.crash', {
+      on: 'flight:crash',
+      who: ['dagny', 'emil'],
+      when: [mine, beside('emil')],
+      once: true,
+      hush: true,
+      after: 0.9,
+      urgency: 'now',
+    }),
+
     remark(HAIL, {
       on: 'landmark:in',
       who: 'ylva',

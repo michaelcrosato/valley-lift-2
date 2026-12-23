@@ -305,12 +305,20 @@ uniform vec3 uWind;
 uniform float uGust;
 // The rotor nearest the ground: where it is, and how hard it blows (0 to about 1).
 uniform vec4 uWash;
+// What the player must not lose sight of, and how many metres around it. 0 for nothing.
+uniform vec4 uSubject;
 #define GUSTS ${GUSTS}
 /** Wind at the ground: a steady breeze with gusts travelling along it. Returns a push in metres for something 1 m tall. */
 vec2 breezeAt(vec2 xz, float phase) {
   float g = sin(dot(xz - uEye.xz, uWind.xy) * GUSTS + uGust) * 0.5 + 0.5;
   float f = sin(uTime * 3.1 + phase * 6.28 + xz.x * 0.6) * 0.35 + sin(uTime * 5.3 + phase * 17.0) * 0.15;
   return uWind.xy * (0.012 + 0.031 * g * g) * uWind.z * (1.0 + f);
+}
+/** How much of something at p has to give way, because it stands between the eye and what the player looks at. */
+float inTheWay(vec3 p) {
+  vec3 to = uSubject.xyz - uEye;
+  float along = dot(p - uEye, to) / dot(to, to), off = length(p - uEye - to * along);
+  return smoothstep(1.0, 0.6, off / max(uSubject.w * (0.5 + 0.5 * along), 1e-3)) * smoothstep(1.0, 0.86, along) * step(0.0, along) * step(1e-3, uSubject.w);
 }
 /** The blast under a rotor: straight out along the ground, strongest a rotor's width away, with ripples. */
 vec2 washAt(vec3 p) {

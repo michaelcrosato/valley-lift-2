@@ -1,4 +1,4 @@
-import { clamp01, damp, smoothstep, TAU, type Entity } from '#kernel/index.ts';
+import { clamp01, damp, smoothstep, TAU, type Entity, type World } from '#kernel/index.ts';
 import type { GroundKind } from '#world/terrain.ts';
 import {
   burst,
@@ -6,6 +6,7 @@ import {
   hiss,
   level,
   mix as add,
+  peak,
   RATE,
   ring,
   samples,
@@ -18,6 +19,7 @@ import type { Loop, Spot } from '#audio/mixer.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground, type GroundService } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
+import { Fire } from './fire.ts';
 
 type Stereo = readonly [Samples, Samples];
 
@@ -67,6 +69,21 @@ const HEARD: Readonly<Record<GroundKind, readonly [Name, number]>> = {
 const NAMES = ['grass', 'leaves', 'grit', 'spray'] as const;
 type Name = (typeof NAMES)[number];
 type Shares = Record<Name, number>;
+
+/** Things in a fire that burst, dry and small. */
+const pop = (seed: number): Samples =>
+  add(
+    burst(0.05, seed, { from: 900, to: 9000, dies: 0.0018, rise: 0.0002 }),
+    burst(0.09, seed + 1, { from: 140, to: 900, dies: 0.007, rise: 0.0006 }),
+    0.9,
+  );
+
+/** Something that burns, and its place. */
+interface Burning {
+  readonly fire: Fire;
+  spot?: Spot;
+  loop?: Loop;
+}
 
 interface Voice {
   readonly spot: Spot;
@@ -160,8 +177,56 @@ export default defineAudio({
         0.2,
       );
     },
+    // Small flames. They flap more than they roar.
+    fire: () => {
+      const x = filter(filter(whiteNoise(4.4, 481), 'high', 70), 'low', 520);
+      const flaps = level(filter(whiteNoise(4.4, 482), 'low', 7), 0.42);
+      add(x, filter(filter(whiteNoise(4.4, 483), 'high', 900), 'low', 4200), 0.22);
+      return level(
+        shape(x, (_, i) => Math.max(0.08, 0.8 + flaps[i]!)),
+        0.16,
+      );
+    },
+    pop: () => peak(pop(491), 0.6),
+    snap: () => peak(add(pop(493), pop(495), 0.7), 0.6),
   },
-  create({ mix, sound }) {
+  create(ctx) {
+    const { mix, sound } = ctx;
+    const burning = new Map<Entity, Burning>();
+    const burningOf = (e: Entity): Burning => {
+      let b = burning.get(e);
+      if (!b) burning.set(e, (b = { fire: new Fire() }));
+      return b;
+    };
+    const putOut = (e: Entity): void => {
+      burning.get(e)?.loop?.stop();
+      burning.delete(e);
+    };
+    const burn = (
+      dt: number,
+      e: Entity,
+      world: World,
+      c: Readonly<CraftData>,
+      b: Readonly<BodyData>,
+    ): void => {
+      const a = burningOf(e);
+      a.fire.step(dt, world, c, b);
+      const { flames } = a.fire;
+      if (flames <= 0 && !a.loop) return;
+      a.spot ??= mix.spot(9, 260);
+      a.loop ??= mix.loop(sound('fire'), a.spot.in);
+      a.spot.place(b.p.x, b.p.y + 0.8, b.p.z);
+      a.loop.set(0.55 * flames, 0.9 + 0.2 * flames, 0.3);
+      // Never the same twice, or the ear finds the loop.
+      if (Math.random() < dt * 11 * flames)
+        mix.shot(sound(Math.random() < 0.7 ? 'pop' : 'snap'), {
+          at: b.p,
+          near: 9,
+          reach: 260,
+          gain: 0.08 + 0.5 * Math.random() ** 3,
+          speed: 0.6 + 0.9 * Math.random(),
+        });
+    };
     const voices = new Map<Entity, Voice>();
     const start = (): Voice => {
       const spot = mix.spot(14, 420);
@@ -175,6 +240,12 @@ export default defineAudio({
       };
     };
     return {
+      event(e) {
+        if (e.type === 'flight:crash') burningOf(e.data.craft).fire.fall();
+        if (e.type !== 'flight:impact') return;
+        const b = ctx.sim.world.get(e.data.craft, Body);
+        if (b) burningOf(e.data.craft).fire.land(ctx.sim.world, b);
+      },
       frame({ dt, world }) {
         if (dt === 0) return;
         const ground = world.use(Ground);
@@ -182,6 +253,8 @@ export default defineAudio({
           let v = voices.get(e);
           if (!v) voices.set(e, (v = start()));
           v.spot.place(b.p.x, ground.top(b.p.x, b.p.z), b.p.z);
+          if (c.wrecked) burn(dt, e, world, c, b);
+          else if (burning.has(e)) putOut(e);
           v.wait -= dt;
           if (v.wait <= 0) {
             v.wait = 0.12;
@@ -197,6 +270,7 @@ export default defineAudio({
       reset() {
         for (const v of voices.values()) for (const l of Object.values(v.loops)) l.stop();
         voices.clear();
+        for (const e of [...burning.keys()]) putOut(e);
       },
     };
   },

@@ -76,6 +76,7 @@ void main() {
   float lod = textureQueryLodish(vUv);
   float a = (shape.b * (1.0 + lod * 0.1) - 0.42) / max(fwidth(shape.b), 0.02) + 0.5;
   a = mix(a, shape.b * 1.35, smoothstep(1.2, 3.6, lod));
+  a = sat(a) * (1.0 - inTheWay(vP));
   #ifdef SAMPLES
     if (a < 0.02) discard;
   #else
@@ -92,7 +93,7 @@ void main() {
   float sun = vSun * nearShadow(vP, n * 0.3);
   vec3 L = wood ? lit(Surface(c, 0.9, 0.0, n, vTone.x, 0.0, 0.5), vP, v, sun) : leafLight(c, n, v, vTone.x, sun, through(vTone.z));
   o = finish(L, dist);
-  o.a = sat(a);
+  o.a = a;
 }
 `.replace(
   'textureQueryLodish(vUv)',

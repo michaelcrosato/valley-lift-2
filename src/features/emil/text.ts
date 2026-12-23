@@ -46,6 +46,14 @@ const text = defineText({
     'Seventy kilos is Emil. She/her is the helicopter.',
   ],
   'emil.up': ['Follow the river. It goes to Sorrel and it doesn’t ask questions. Stay low.'],
+  'emil.crash.1': [
+    'Larkspur to pilot. You had Emil in there. One of you had better answer me.',
+    'After a crash with him aboard.',
+  ],
+  'emil.crash.2': [
+    'We’re here. Both of us. I said this was fine. I take that back.',
+    'He said it when they took off.',
+  ],
   'emil.fear': [
     'Oh. Oh, that’s… no, it’s fine. I mend clocks. This is fine.',
     'His first time off the ground.',

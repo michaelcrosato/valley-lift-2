@@ -336,6 +336,7 @@ export default defineSim({
       who: 'dagny',
       ways: 2,
       when: [(_, e) => e.again],
+      hush: true,
       after: 1,
       params: () => ({ cost: RECOVERY }),
     }),

@@ -510,7 +510,7 @@ kbd svg,
   width: min(48rem, 100vw - 40rem);
   gap: 0.5rem;
 }
-[data-device='touch'] .hud:has(.paper, .wreck) .slot.instruments {
+[data-device='touch'] .hud:has(.paper) .slot.instruments {
   visibility: hidden;
 }
 

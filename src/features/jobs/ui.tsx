@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { createRef, Fragment, type JSX } from 'preact';
 import { Vector3 } from 'three';
 import { clamp } from '#kernel/index.ts';
+import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
@@ -218,7 +219,8 @@ export default defineUi({
         const home = world.define(PLACES, HOME);
         const next: Objective | undefined =
           objective(world) ??
-          (placeAt(world, x, z) === HOME
+          // With no helicopter there is nowhere to fly.
+          (placeAt(world, x, z) === HOME || playerCraft(world)?.craft.wrecked
             ? undefined
             : {
                 text: 'jobs.home',

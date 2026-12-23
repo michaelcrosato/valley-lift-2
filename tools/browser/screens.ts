@@ -183,7 +183,8 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await shot('paid');
   await tap('confirm');
   await play(0.1);
-  await craft({ wrecked: true, since: 9 });
+  await craft({ wrecked: true, since: 0 });
+  await play(3);
   await shot('crashed');
   await page.keyboard.press('Escape');
   await shot('pause');

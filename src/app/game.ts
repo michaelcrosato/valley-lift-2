@@ -125,6 +125,7 @@ export class Game {
       this.pose(stage.camera);
       // Whoever puts the camera somewhere by hand is not flying there.
       stage.shutter = 0;
+      stage.subject.w = 0;
     }
     this.governor.begin();
     stage.draw(this.time, f.dt);

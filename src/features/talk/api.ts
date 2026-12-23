@@ -34,6 +34,7 @@ export interface Remark<K extends Occasion = Occasion> {
    */
   readonly when?: readonly When<K>[];
   readonly params?: (world: World, moment: Moment<K>) => Params;
+  /** How soon. In an exchange only the first line cuts in on somebody else. */
   readonly urgency?: Urgency;
   /** Seconds to wait before saying it. */
   readonly after?: number;

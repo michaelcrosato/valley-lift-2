@@ -14,6 +14,7 @@ import {
 } from '#audio/dsp.ts';
 import type { Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { Craft, playerCraft } from './api.ts';
 
@@ -80,6 +81,72 @@ const crash = (): Samples => {
     );
   }
   return peak(x, 0.98);
+};
+
+/** Metal that gives way a little more. */
+const crumple = (): Samples => {
+  const x = burst(1.1, 111, { from: 40, to: 420, dies: 0.08, rise: 0.003 });
+  peak(x, 0.8);
+  add(x, burst(0.5, 112, { from: 700, to: 5200, dies: 0.05, rise: 0.001 }), 0.3);
+  const next = hiss(113);
+  for (let k = 0; k < 9; k++) {
+    const after = 0.012 * k + 0.5 * Math.abs(next()) ** 2;
+    const low = 210 + 640 * Math.abs(next());
+    const dies = 0.02 + 0.07 * Math.abs(next());
+    add(
+      x,
+      ring(0.4, [
+        { hertz: low, gain: 0.4, dies },
+        { hertz: low * 2.43, gain: 0.26, dies: dies * 0.6 },
+        { hertz: low * 4.1, gain: 0.14, dies: dies * 0.4 },
+      ]),
+      0.7 * Math.exp(-after * 2),
+      Math.round(after * RATE),
+    );
+  }
+  return peak(x, 0.85);
+};
+
+/** Blades that hit something, twenty a second, each a little shorter than the last, and their ends whirling off. */
+const shatter = (): Samples => {
+  const x = samples(2.2);
+  const next = hiss(121);
+  let at = 0;
+  for (let k = 0; k < 7; k++) {
+    const hard = 1 - 0.1 * k;
+    const place = Math.round(at * RATE);
+    add(
+      x,
+      burst(0.3, 122 + k, { from: 260, to: 8000, dies: 0.013 + 0.008 * Math.abs(next()), rise: 0.0005 }),
+      hard,
+      place,
+    );
+    add(x, burst(0.4, 132 + k, { from: 32, to: 230, dies: 0.05, rise: 0.0015 }), 2.6 * hard, place);
+    add(
+      x,
+      ring(0.25, [
+        { hertz: 290 + 80 * next(), gain: 0.42, dies: 0.03 },
+        { hertz: 760 + 190 * next(), gain: 0.3, dies: 0.019 },
+        { hertz: 1810 + 420 * next(), gain: 0.18, dies: 0.011 },
+      ]),
+      hard,
+      place,
+    );
+    at += 0.046 + 0.013 * next();
+  }
+  // Two ends, not in step.
+  for (const [seed, from, pitch, late] of [
+    [141, 12.5, 700, 0.16],
+    [142, 9.3, 460, 0.24],
+  ] as const) {
+    let turns = 0;
+    const whirl = shape(filter(whiteNoise(1.8, seed), 'band', pitch, 0.9, false), (t) => {
+      turns += (from * Math.exp(-0.35 * t)) / RATE;
+      return (0.5 + 0.5 * Math.cos(Math.PI * 2 * turns)) ** 3 * smoothstep(0, 0.08, t) * Math.exp(-t / 0.55);
+    });
+    add(x, peak(whirl, 0.36), 1, Math.round(late * RATE));
+  }
+  return peak(x, 0.95);
 };
 
 const splash = (): Samples => {
@@ -203,7 +270,9 @@ export default defineAudio({
     },
     thud,
     creak,
+    shatter,
     crash,
+    crumple,
     splash,
     knock: () =>
       peak(
@@ -236,7 +305,8 @@ export default defineAudio({
         const v = world.need(p.entity, Body).v;
         const inside = smoothstep(6, 3, stage.camera.position.distanceTo(world.need(p.entity, Body).p));
         const rush = clamp01(read.airspeed / 62);
-        wind.set(wrecked ? 0 : (0.75 + 0.35 * inside) * rush ** 1.9, 0.75 + 0.5 * rush, 0.12);
+        // What tumbles whistles more than what flies.
+        wind.set((wrecked ? 1.5 : 0.75 + 0.35 * inside) * rush ** 1.9, 0.75 + 0.5 * rush, 0.12);
         const bump = Math.abs(read.bump);
         shake = damp(shake, wrecked ? 0 : read.shake + 0.16 * bump, 6, dt);
         // A good jolt makes the whole airframe groan.
@@ -255,8 +325,13 @@ export default defineAudio({
         drumming.set(wrecked || read.landed ? 0 : 0.62 * read.passing, 0.9 + 0.25 * read.rotor * rush, 0.1);
         const spin = wrecked ? 0 : smoothstep(0.12, 0.7, read.rotor);
         loose.set(0.75 * spin * smoothstep(0.95, 0.25, condition), Math.max(0.2, read.rotor));
-        const slide = read.landed ? Math.hypot(v.x, v.z) : 0;
-        scrape.set(0.7 * smoothstep(0.25, 3, slide), 0.8 + 0.3 * smoothstep(0, 5, slide));
+        const { x, y, z } = world.need(p.entity, Body).p;
+        const dragging = wrecked && y - world.use(Ground).top(x, z) < 2;
+        const slide = read.landed || dragging ? Math.hypot(v.x, v.z) : 0;
+        scrape.set(
+          (dragging ? 1 : 0.7) * smoothstep(0.25, 3, slide),
+          (dragging ? 0.6 : 0.8) + 0.3 * smoothstep(0, 5, slide),
+        );
         const slow =
           !wrecked && !read.landed && engine !== 'starting' && read.rotor < 0.92 && rotor.speed > 5;
         horn.set(slow ? 0.5 : 0, 1, 0.02);
@@ -264,10 +339,11 @@ export default defineAudio({
       event(e) {
         if (!e.type.startsWith('flight:') || !('data' in e)) return;
         const { world } = ctx.sim;
-        const craft =
-          'craft' in e.data ? world.get(e.data.craft, Craft) && world.get(e.data.craft, Body) : undefined;
-        if (!craft) return;
-        const here = { at: craft.p, near: 15 };
+        if (!('craft' in e.data)) return;
+        const craft = world.get(e.data.craft, Craft);
+        const body = world.get(e.data.craft, Body);
+        if (!craft || !body) return;
+        const here = { at: body.p, near: 15 };
         if (e.type === 'flight:touchdown') {
           const hit = smoothstep(0.1, 3.2, e.data.speed);
           mix.shot(sound('thud'), {
@@ -280,9 +356,29 @@ export default defineAudio({
         } else if (e.type === 'flight:liftoff') mix.shot(sound('creak'), { ...here, gain: 0.3, speed: 1.2 });
         else if (e.type === 'flight:damage')
           mix.shot(sound('knock'), { ...here, gain: 0.3 + 0.7 * clamp01(e.data.amount * 3), echo: 0.3 });
-        else if (e.type === 'flight:crash') {
-          mix.shot(sound('crash'), { ...here, gain: 1, echo: 1 });
-          if (e.data.cause === 'water') mix.shot(sound('splash'), { ...here, gain: 0.9, echo: 0.4 });
+        // Blades that stand still break nothing.
+        else if (e.type === 'flight:crash' && craft.read.rotor > 0.25)
+          mix.shot(sound('shatter'), { ...here, gain: 1.4, echo: 1 });
+        else if (e.type === 'flight:impact') {
+          const hit = smoothstep(1, 14, e.data.speed);
+          const wet = world.use(Ground).kind(body.p.x, body.p.z) === 'water';
+          if (wet) mix.shot(sound('splash'), { ...here, gain: 0.45 + 0.5 * hit, echo: 0.4 * hit });
+          if (hit > 0.3) {
+            mix.shot(sound('crash'), {
+              ...here,
+              gain: (wet ? 0.5 : 1) * (0.5 + 1.2 * hit),
+              speed: (wet ? 0.85 : 1.14) - 0.14 * hit,
+              echo: hit,
+            });
+            // Three tonnes, felt more than heard.
+            mix.shot(sound('thud'), { ...here, gain: (wet ? 0.8 : 2.4) * hit, speed: 0.6, echo: 0.6 * hit });
+          } else
+            mix.shot(sound('crumple'), {
+              ...here,
+              gain: (wet ? 0.4 : 1) * (0.3 + 1.2 * hit),
+              speed: 0.85 + 0.3 * Math.random(),
+              echo: 0.3,
+            });
         }
       },
     };

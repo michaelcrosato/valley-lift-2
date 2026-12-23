@@ -5,6 +5,7 @@ import { Ground, type GroundService } from '#features/ground/api.ts';
 import type { BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import type { Puffs } from '#view/puffs.ts';
+import { Fire } from '../fire.ts';
 
 type Colour = readonly [number, number, number];
 type Kind = ReturnType<GroundService['kind']>;
@@ -49,7 +50,7 @@ const DUG: Record<Kind, { readonly dust: Colour; readonly lumps: readonly Colour
     ],
   },
   snow: { dust: [0.86, 0.89, 0.93], lumps: [[0.8, 0.84, 0.9]] },
-  water: { dust: [0.78, 0.83, 0.85], lumps: [[0.85, 0.9, 0.92]] },
+  water: { dust: [0.92, 0.96, 0.98], lumps: [[0.95, 0.98, 1]] },
 };
 /** What flies off whatever the blades hit first. */
 const CHIPS: Record<CrashCause, readonly Colour[]> = {
@@ -76,9 +77,6 @@ const GLASS: Colour = [0.62, 0.72, 0.74];
 const HEARTH = { x: 0, y: 0.45, z: 2.1 };
 const OPEN = 0.62;
 const HUB = { x: 0, y: 1.75, z: -0.1 };
-/** Seconds after it came down: the fire has caught, begins to go out, is out. Then the same for the smoke. */
-const FIRE = [1, 4, 26, 44] as const;
-const SMOKE = [0.2, 3, 50, 110] as const;
 
 type Stream = 'trail' | 'dust' | 'smoke' | 'fire' | 'sparks';
 
@@ -89,10 +87,7 @@ export class Wreck {
   readonly #puffs: Puffs;
   /** Puffs still to come. */
   readonly #owed: Record<Stream, number> = { trail: 0, dust: 0, smoke: 0, fire: 0, sparks: 0 };
-  /** Seconds since it came down. Below 0 it is still falling. */
-  #down = -1;
-  #wet = false;
-  #seen = false;
+  readonly #fire = new Fire();
   /** Whether it still has its windows. */
   #glazed = true;
 
@@ -142,9 +137,8 @@ export class Wreck {
 
   /** The blades hit something. */
   crash(cause: CrashCause, b: Readonly<BodyData>): void {
-    this.#seen = this.#glazed = true;
-    this.#down = -1;
-    this.#wet = false;
+    this.#glazed = true;
+    this.#fire.fall();
     rotate3(at, b.q, HUB);
     at.x += b.p.x;
     at.y += b.p.y;
@@ -159,11 +153,7 @@ export class Wreck {
     const kind = ground.kind(b.p.x, b.p.z);
     const look = DUG[kind];
     const hard = smoothstep(1, 15, speed);
-    const wet = kind === 'water';
-    if (this.#down < 0) {
-      this.#down = 0;
-      this.#wet = wet;
-    }
+    this.#fire.land(world, b);
     if (this.#glazed && hard > 0.08) {
       this.#glazed = false;
       this.#chips(b.p, b.v, [GLASS], 12 + 30 * hard, 6, 0.07);
@@ -171,47 +161,76 @@ export class Wreck {
     at.x = b.p.x;
     at.y = ground.top(b.p.x, b.p.z);
     at.z = b.p.z;
-    this.#chips(at, b.v, look.lumps, 20 + 110 * hard, 4 + 8 * hard, wet ? 0.12 : 0.22);
     windAt(wind, world, b.p);
+    if (kind === 'water') {
+      this.#splash(b.v, hard);
+      return;
+    }
+    this.#chips(at, b.v, look.lumps, 20 + 110 * hard, 4 + 8 * hard, 0.22);
     for (let i = Math.round(this.#share(14 + 60 * hard)); i > 0; i--) {
       const a = chance() * 6.283;
       const from = 0.4 + 2.4 * chance();
       const out = (1.5 + 8 * chance()) * (0.35 + 0.65 * hard);
       const shade = 0.82 + chance() * 0.32;
-      const up = (wet ? 3 + 9 * chance() : 0.5 + 3.4 * chance() ** 2) * (0.4 + 0.6 * hard);
+      const up = (0.5 + 3.4 * chance() ** 2) * (0.4 + 0.6 * hard);
       this.#puffs.add({
         ...{ x: at.x + Math.cos(a) * from, y: at.y + 0.3, z: at.z + Math.sin(a) * from },
         ...{ vx: b.v.x * 0.35 + Math.cos(a) * out, vy: up, vz: b.v.z * 0.35 + Math.sin(a) * out },
-        ...{ wx: wind.x * 0.8, wy: 0.15, wz: wind.z * 0.8, drag: wet ? 0.7 : 1.5 },
-        ...{ size: 0.9 + 1.3 * chance(), grow: (wet ? 2.5 : 4.5) + 4 * chance() * (0.4 + hard) },
-        life: wet ? 1 + 0.9 * chance() : 1.8 + 2.8 * chance(),
+        ...{ wx: wind.x * 0.8, wy: 0.15, wz: wind.z * 0.8, drag: 1.5 },
+        ...{ size: 0.9 + 1.3 * chance(), grow: 4.5 + 4 * chance() * (0.4 + hard) },
+        life: 1.8 + 2.8 * chance(),
         ...{ r: look.dust[0] * shade, g: look.dust[1] * shade, b: look.dust[2] * shade },
-        thick: (wet ? 0.5 : 0.3 + 0.4 * hard) * (0.6 + 0.4 * chance()),
-        rise: wet ? -9 : 0.4,
+        thick: (0.3 + 0.4 * hard) * (0.6 + 0.4 * chance()),
+        rise: 0.4,
+      });
+    }
+  }
+
+  /** Water stands up in a ring, falls back as drops, and leaves a mist behind. */
+  #splash(v: Vec3, hard: number): void {
+    const { chance } = this.#hand;
+    this.#chips(at, v, DUG.water.lumps, 40 + 190 * hard, 6 + 8 * hard, 0.1);
+    for (let i = Math.round(this.#share(14 + 40 * hard)); i > 0; i--) {
+      const a = chance() * 6.283;
+      const from = 1 + 2.4 * chance();
+      const white = 0.9 + 0.2 * chance();
+      // The nearer to the middle, the higher.
+      const high = (1.1 + 2.9 * chance() ** 1.5) * (0.35 + 0.65 * hard) * (1.25 - 0.2 * from);
+      this.#puffs.add({
+        ...{ x: at.x + Math.cos(a) * from, y: at.y - 0.05, z: at.z + Math.sin(a) * from },
+        ...{ vx: v.x * 0.15 + Math.cos(a) * 1.2, vy: 0, vz: v.z * 0.15 + Math.sin(a) * 1.2 },
+        ...{ wx: 0, wy: 0, wz: 0, drag: 1, size: 0.25, grow: high },
+        // As long as anything takes to go up so high and come down.
+        life: 1.1 * Math.sqrt(high),
+        ...{ r: white * 0.93, g: white * 0.98, b: white, thick: 0.75 + 0.2 * chance(), speck: 5 },
+      });
+    }
+    for (let i = Math.round(this.#share(8 + 14 * hard)); i > 0; i--) {
+      const a = chance() * 6.283;
+      this.#puffs.add({
+        ...{ x: at.x + Math.cos(a) * 1.8, y: at.y + 0.5 + chance(), z: at.z + Math.sin(a) * 1.8 },
+        ...{ vx: Math.cos(a) * 2, vy: 1 + 1.6 * chance(), vz: Math.sin(a) * 2 },
+        ...{ wx: wind.x * 0.8, wy: 0.1, wz: wind.z * 0.8, drag: 1.2 },
+        ...{ size: 1.4, grow: 4 + 3 * chance(), life: 1.8 + 1.6 * chance() },
+        ...{ r: 0.86, g: 0.9, b: 0.92, thick: 0.12 + 0.12 * chance() },
       });
     }
   }
 
   frame(world: World, dt: number, c: Readonly<CraftData>, b: Readonly<BodyData>): void {
-    // Nobody saw it happen: a game was loaded.
-    if (!this.#seen) {
-      this.#seen = true;
-      this.#down = c.since;
-      this.#wet = world.use(Ground).kind(b.p.x, b.p.z) === 'water';
-    }
+    this.#fire.step(dt, world, c, b);
     windAt(wind, world, b.p);
     // Fire finds its way up and out, whichever side that is.
     rotate3(at, b.q, HEARTH);
     at.x += b.p.x;
     at.y += b.p.y + OPEN;
     at.z += b.p.z;
-    if (this.#down < 0) {
+    if (this.#fire.down < 0) {
       this.#trail(dt, b);
       return;
     }
-    this.#down += dt;
     this.#slide(world, dt, b);
-    if (this.#wet) this.#steam(dt);
+    if (this.#fire.wet) this.#steam(dt);
     else this.#burn(dt, b);
   }
 
@@ -264,9 +283,7 @@ export class Wreck {
 
   #burn(dt: number, b: Readonly<BodyData>): void {
     const { chance } = this.#hand;
-    const age = this.#down;
-    const smoke = smoothstep(SMOKE[0], SMOKE[1], age) * smoothstep(SMOKE[3], SMOKE[2], age);
-    const fire = smoothstep(FIRE[0], FIRE[1], age) * smoothstep(FIRE[3], FIRE[2], age);
+    const { smoke, flames: fire } = this.#fire;
     const own = vec3();
     const spot = (x: number, y: number, z: number): Vec3 => {
       rotate3(own, b.q, { x: (chance() - 0.5) * x, y: (chance() - 0.5) * y, z: (chance() - 0.5) * z });
@@ -299,7 +316,9 @@ export class Wreck {
       });
     }
     for (let n = this.#due('fire', 17 * (fire > 0.02 ? 0.4 + 0.6 * fire : 0), dt); n > 0; n--) {
-      const { x, y, z } = spot(1, 0.3, 1.7);
+      // It starts in one place and spreads.
+      const wide = (0.2 + 0.8 * fire) * (0.4 + 0.6 * chance());
+      const { x, y, z } = spot(1.1 * wide, 0.2, 1.8 * wide);
       const size = (0.34 + 0.6 * chance() ** 1.5) * (0.45 + 0.55 * fire);
       this.#puffs.add({
         ...{ x, y, z, vx: wind.x * 0.05, vy: 0.5 + 0.5 * chance(), vz: wind.z * 0.05 },
@@ -336,7 +355,7 @@ export class Wreck {
   /** A hot engine in cold water. */
   #steam(dt: number): void {
     const { chance } = this.#hand;
-    for (let n = this.#due('smoke', 16 * smoothstep(14, 1, this.#down), dt); n > 0; n--) {
+    for (let n = this.#due('smoke', 16 * smoothstep(14, 1, this.#fire.down), dt); n > 0; n--) {
       const pale = 0.7 + 0.16 * chance();
       this.#puffs.add({
         ...{ x: at.x + (chance() - 0.5) * 2.2, y: at.y - 0.4, z: at.z + (chance() - 0.5) * 2.2 },

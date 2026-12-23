@@ -148,6 +148,8 @@ export default defineAudio({
               ? 0.22 * smoothstep(0, 2.6, c.since) + 0.5 * smoothstep(2.4, 10.5, c.since)
               : 0;
           v.core = damp(v.core, core, core > v.core ? 2.4 : running ? 1.4 : 0.32, dt);
+          // The blades are gone from one moment to the next, and for that moment nothing holds the turbine back.
+          if (c.wrecked && c.since < 0.3) v.core = damp(v.core, 1.2, 5, dt);
           if (starting) {
             const beat = (t: number): number => Math.floor(t * 6.5);
             if (c.since > 1.1 && c.since < 3.4 && beat(c.since) !== beat(v.since))
@@ -167,6 +169,15 @@ export default defineAudio({
           // ---- the rotor
           const n = c.rotor.speed / HERON.rotor.speed;
           const loud = clamp(n, 0, 1.1) ** 3;
+          if (c.wrecked) {
+            // Stubs do not beat the air. They only swish, over a gearbox full of teeth.
+            for (const name of ['thump', 'slap', 'tail'] as const)
+              v.loops[name].set(0, Math.max(n, 0.2), 0.02);
+            v.loops.swish.set(0.3 * loud, n);
+            v.loops.gear.set(0.3 * loud, n);
+            v.loops.groan.set(0.4 * loud, 0.7 * n, 0.1);
+            continue;
+          }
           const load = clamp(c.rotor.thrust / (HERON.grossMax * 9.81), 0, 1.5);
           // Blades crack when they fly through their own wake, which is on the way down, and when they go fast or
           // pull hard.

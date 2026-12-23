@@ -136,6 +136,8 @@ export default defineView({
 
     return {
       event(e) {
+        // Hours have gone by, and so has the smoke.
+        if (e.type === 'player:ready' && e.data.again) puffs.clear();
         if (e.type !== 'flight:crash' && e.type !== 'flight:impact') return;
         const { world } = ctx.sim;
         const b = world.get(e.data.craft, Body);

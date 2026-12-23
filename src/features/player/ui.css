@@ -1,9 +1,27 @@
+/* Between the wreck and the pad. Only a voice goes on. */
+.dark {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: #000;
+  opacity: 0;
+  animation: comes-back 2s ease-in;
+}
+.hud:has(.dark) .foot {
+  z-index: 4;
+}
+@keyframes comes-back {
+  0%,
+  35% {
+    opacity: 1;
+  }
+}
 .wreck {
   position: absolute;
-  left: 50%;
-  top: 44%;
-  translate: -50% -50%;
-  width: min(46rem, 60vw);
+  /* Where the dials were. The wreck itself stays in view. */
+  left: var(--edge-x);
+  bottom: var(--edge-y);
+  width: min(44rem, 46vw);
   padding: 2.2rem 2.8rem;
   background: var(--plate-2);
   border-top: 0.3rem solid var(--red);
@@ -12,7 +30,25 @@
   animation: rise 0.5s ease-out;
 }
 [data-room='narrow'] .wreck {
-  width: min(46rem, 100vw - 2 * var(--edge-x));
+  width: calc(100vw - 2 * var(--edge-x));
+}
+/* What is said meanwhile goes beside it, or above. */
+.hud:has(.wreck) .foot {
+  left: auto;
+  right: var(--edge-x);
+  bottom: var(--edge-y);
+  translate: none;
+  width: min(54rem, 100vw - 3 * var(--edge-x) - min(44rem, 46vw));
+}
+[data-room='narrow'] .hud:has(.wreck) .foot {
+  top: calc(var(--edge-y) + 18rem);
+  bottom: auto;
+  width: calc(100vw - 2 * var(--edge-x));
+}
+/* Nothing to steer: the thumbs may press buttons instead. */
+#ui:has(.wreck) .zone {
+  opacity: 0;
+  pointer-events: none;
 }
 .wreck h2 {
   font-size: 3.6rem;

@@ -9,6 +9,7 @@
  *            --fly "2; pitch=0.6 8"   and then this is what the hands do, as in film.ts. --seconds can be left out
  *            --condition 0.4      this much of the helicopter is in order. With --still nobody starts it, so at the camp it
  *                                 gets mended
+ *            --break 1.5,tree     when its blades hit something, and what, as in film.ts
  *            --every 1            seconds in each line of the table
  *
  * Writes flight.wav to listen to, and flight.png to look at: time runs right, pitch runs up from 20 Hz to 20 kHz.
@@ -43,6 +44,7 @@ const { values: o } = parseArgs({
     fly: { type: 'string', default: '' },
     condition: { type: 'string', default: '1' },
     still: { type: 'boolean', default: false },
+    break: { type: 'string', default: '' },
     every: { type: 'string', default: '4' },
   },
 });
@@ -65,7 +67,7 @@ print('ready');
 
 const RATE = 48000;
 const notes = await page.evaluate(
-  async ({ seconds, before, rate, radio, hover, plan, condition, still }) => {
+  async ({ seconds, before, rate, radio, hover, plan, condition, still, breaks, cause }) => {
     const w = window as unknown as Tool;
     const { lift } = w;
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -74,26 +76,28 @@ const notes = await page.evaluate(
       settings.radioVolume.value = Number(radio);
     }
     lift.stage.drawing = false;
+    const flight = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
     const pilot = hover || still ? undefined : await w.autopilot();
     if (hover) {
       const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
       const [x = 0, z = 0, height = 3, heading = 0, speed = 0] = hover;
       hoverAt(lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
     }
-    if (condition < 1) {
-      const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
-      playerCraft(lift.sim.world)!.craft.condition = condition;
-    }
+    if (condition < 1) flight.playerCraft(lift.sim.world)!.craft.condition = condition;
     const step = 0.032;
     let n = 0;
-    let began = 0;
+    /** When the tape started. Below 0 it has not. */
+    let began = -1;
     const play = (): void => {
       if (n++ % 2 === 0) pilot?.work();
       if (plan.length > 0) {
-        let left = lift.sim.world.time - began;
+        let left = lift.sim.world.time - Math.max(began, 0);
         const now = plan.find((p) => (left -= p.seconds) < 0) ?? plan.at(-1)!;
         Object.assign(lift.input.touch, now.stick);
       }
+      const { world } = lift.sim;
+      const mine = breaks >= 0 && began >= 0 && world.time - began >= breaks && flight.playerCraft(world);
+      if (mine) flight.crash(world, mine.entity, mine.craft, cause as FlightApi.CrashCause);
       lift.frame(step * 1000);
     };
     while (lift.sim.world.time < before) play();
@@ -103,7 +107,7 @@ const notes = await page.evaluate(
     const start = lift.sim.world.time;
     lift.sim.listen((e) => {
       if (
-        /^(flight:(engine|liftoff|touchdown|landed|crash)|cargo:(loaded|unloaded)|narrows|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
+        /^(flight:(engine|liftoff|touchdown|landed|crash|impact)|cargo:(loaded|unloaded)|narrows|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
           e.type,
         )
       )
@@ -138,6 +142,8 @@ const notes = await page.evaluate(
     plan,
     condition: Number(o.condition),
     still: o.still,
+    breaks: o.break === '' ? -1 : Number.parseFloat(o.break),
+    cause: o.break.split(',')[1] ?? 'tree',
   },
 );
 print('recorded');

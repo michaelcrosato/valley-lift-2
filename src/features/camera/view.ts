@@ -18,6 +18,7 @@ import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
 import { Parked } from './parked.ts';
+import { Round } from './round.ts';
 import { Tow } from './tow.ts';
 
 /** Where you can watch from. The button goes round them. */
@@ -28,6 +29,8 @@ const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: 
   chase: { back: 15.2, up: 3.5, aim: 1.5, fov: 50 },
   close: { back: 10.8, up: 3.1, aim: 0.9, fov: 58 },
 };
+/** Metres around the machine that trees keep out of when they stand in front of it. */
+const ROOM = 5.5;
 /** Seconds the film is exposed for each picture. Longer smears more. */
 const SHUTTER = 1 / 80;
 /** Seconds after the last touch before a dragged view swings back behind the tail. */
@@ -65,6 +68,7 @@ export default defineView({
     /** The last knock: metres sideways and up, and how long ago. */
     const knock = { x: 0, y: 0, ago: 9 };
     const beside = new Parked();
+    const round = new Round();
     const tow = new Tow();
     const hit = (x: number, y: number): void => {
       const left = Math.exp(-DIES * knock.ago);
@@ -96,10 +100,15 @@ export default defineView({
         orbitX = orbitY = dragX = dragY = 0;
         knock.ago = 9;
         beside.reset();
+        round.reset();
       },
       event(e) {
         const { world } = ctx.sim;
         const side = Math.random() < 0.5 ? -1 : 1;
+        if (e.type === 'player:ready') {
+          fresh = true;
+          beside.reset();
+        }
         // The ground comes from below. Anything else comes from wherever it was.
         if (e.type === 'flight:touchdown' && mine(world, e.data))
           hit(0, -Math.min(0.3, Math.max(0, e.data.speed - 0.35) * 0.075));
@@ -136,6 +145,7 @@ export default defineView({
           stage.focus.set(p.x, p.y, p.z);
           camera.updateProjectionMatrix();
           fresh = true;
+          stage.subject.w = 0;
           beside.reset();
           tow.reset(p, b.v);
           return;
@@ -176,7 +186,10 @@ export default defineView({
         const ahead = Math.cos(wrapAngle(course - heading));
         const along = smoothstep(9, 24, speed) * smoothstep(0.2, 0.7, ahead);
         // A wreck may tumble as it likes. Whoever watches it stands still.
-        const want = wrecked && !fresh ? yaw : heading + wrapAngle(course - heading) * 0.5 * along;
+        if (!wrecked) round.reset();
+        const rests = wrecked && !fresh ? round.step(world, b.p, b.v, yaw, dt) : undefined;
+        const behind = wrecked && !fresh ? yaw : heading + wrapAngle(course - heading) * 0.5 * along;
+        const want = rests ?? behind;
         if (fresh) {
           yaw = want;
           turning = slope = lean = speedy = near = lift = 0;
@@ -185,7 +198,7 @@ export default defineView({
         }
         tow.step(p, b.v, dt);
         // A spring with no bounce. It starts gently, so small corrections in the hover do not swing the view.
-        const stiff = wrecked ? 1.2 : 5.4;
+        const stiff = rests !== undefined ? 0.55 : wrecked ? 1.2 : 5.4;
         turning += (wrapAngle(want - yaw) * stiff * stiff - turning * 2 * stiff) * Math.min(dt, 0.05);
         yaw = wrapAngle(yaw + turning * Math.min(dt, 0.05));
         if (dt > 0.05) yaw = dampAngle(yaw, want, stiff * 0.5, dt - 0.05);
@@ -239,19 +252,19 @@ export default defineView({
           const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy) * lerp(1, 0.86, flank);
           const up = c.up * lerp(1, 1.45, near) * lerp(1, 0.72, parked) * lerp(1, 0.6, flank);
           const tip = Math.atan2(up, back) - slope * 0.4 + lookY;
-          const round = yaw + lookX;
+          const facing = yaw + lookX;
           const reach = Math.hypot(back, up);
           const flat = Math.cos(tip) * reach;
-          const x = o.x - Math.sin(round) * flat;
-          const z = o.z + Math.cos(round) * flat;
+          const x = o.x - Math.sin(facing) * flat;
+          const z = o.z + Math.cos(facing) * flat;
           const y = o.y + c.aim * 0.6 + Math.sin(tip) * reach;
           const need = clear(ground, x, z, y);
           lift = fresh ? need : need > lift ? damp(lift, need, 14, dt) : damp(lift, need, 2.2, dt);
           lift = Math.max(lift, clear(ground, x, z, y + 0.9) > 0 ? need - 0.9 : 0);
           camera.position.set(
-            x + jx * still * 0.05 + Math.cos(round) * kx,
+            x + jx * still * 0.05 + Math.cos(facing) * kx,
             y + lift + jy * still * 0.05 + ky,
-            z + jx * still * 0.05 + Math.sin(round) * kx,
+            z + jx * still * 0.05 + Math.sin(facing) * kx,
           );
           camera.up.set(0, 1, 0);
           // Aim ahead of the nose. The machine sits just below the middle: there is room to see where it is going, and
@@ -271,6 +284,7 @@ export default defineView({
         }
         camera.updateProjectionMatrix();
         stage.focus.set(p.x, p.y, p.z);
+        stage.subject.set(p.x, p.y, p.z, from === 'nose' ? 0 : ROOM);
         fresh = false;
       },
     };

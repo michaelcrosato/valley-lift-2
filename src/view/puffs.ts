@@ -40,7 +40,8 @@ export interface Puff {
   readonly glow?: number;
   /**
    * 1 is a hard speck such as a leaf or a drop, not a soft ball. 2 is a stalk of straw, 3 a wisp of several. 4 is a tongue
-   * of flame, standing on its spot and half as high again as it is wide. It has its own colours.
+   * of flame, standing on its spot and half as high again as it is wide. It has its own colours. 5 is a sheet of water
+   * thrown up from its spot: it stands `grow` metres high halfway through its life, and falls back.
    */
   readonly speck?: number;
   /** Extra pull upwards (or down, below 0), m/s2, fading as it thins. */
@@ -70,15 +71,17 @@ void main() {
   float dist = length(to);
   vec3 f = to / dist;
   vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), f)), up = cross(f, across);
-  bool flame = aLook.w > 3.5;
-  float c = flame ? 1.0 : cos(aLook.x), s = flame ? 0.0 : sin(aLook.x);
+  bool stands = aLook.w > 3.5;
+  // Water thrown up leans this way or that.
+  float turn = aLook.w > 4.5 ? (aLook.y - 0.5) * 0.9 : stands ? 0.0 : aLook.x;
+  float c = cos(turn), s = sin(turn);
   vec2 q = position.xy;
   vC = q;
   vAcross = across * c + up * s;
   vUp = up * c - across * s;
   // Specks are thin and tumble. Stalks are thinner still.
-  float narrow = flame ? 1.6 : aLook.w > 2.5 ? 0.85 : aLook.w > 1.5 ? 0.05 : mix(1.0, 0.35 + 0.3 * abs(sin(aLook.x * 1.7)), aLook.w);
-  vP = aAt.xyz + (vAcross * q.x + vUp * (flame ? q.y + 0.8 : q.y) * narrow) * aAt.w * 0.5;
+  float narrow = aLook.w > 4.5 ? 0.6 + 1.1 * fract(aLook.y * 7.0) : stands ? 1.6 : aLook.w > 2.5 ? 0.85 : aLook.w > 1.5 ? 0.05 : mix(1.0, 0.35 + 0.3 * abs(sin(aLook.x * 1.7)), aLook.w);
+  vP = aAt.xyz + (vAcross * q.x + vUp * (stands ? q.y + 0.8 : q.y) * narrow) * aAt.w * 0.5;
   vLook = aLook;
   // Thins out when the eye is inside it.
   vColour = vec4(aColour.rgb, aColour.a * smoothstep(0.35, 1.1, dist / max(aAt.w, 1.5)));
@@ -106,16 +109,29 @@ vec4 flame(float much) {
   vec3 c = mix(vec3(0.55, 0.05, 0.006), vec3(2.0, 0.55, 0.06), smoothstep(0.06, 0.4, heat));
   return vec4(mix(c, vec3(3.6, 2.2, 0.8), smoothstep(0.42, 0.85, heat)), smoothstep(0.02, 0.28, heat));
 }
+// A sheet of water: jets side by side, each as high as it likes, that come apart into drops toward the top.
+float sheet() {
+  float t = vC.y * 0.5 + 0.5;
+  vec2 at = vec2(vC.x * 0.12, t * 0.05 + uTime * 0.04) + vLook.y * vec2(9.7, 3.3);
+  vec4 q = texture(uNoise, at), q2 = texture(uNoise, at * vec2(2.1, 3.7) + 0.37);
+  float reach = 0.44 + 0.95 * (q.g - 0.5) + 0.3 * (q2.r - 0.5);
+  // Narrow at the foot, and no straight edge anywhere.
+  float side = 1.0 - vC.x * vC.x * (1.9 - 0.8 * t);
+  float body = smoothstep(reach + 0.34, reach - 0.2, t) * smoothstep(0.0, 0.7, side + (q2.g - 0.5) * 0.5);
+  body *= smoothstep(1.0, 0.82, t) * smoothstep(0.0, 0.14, t + (q2.r - 0.5) * 0.14);
+  return sat(body * mix(1.0, smoothstep(0.34, 0.68, q2.b) * 1.4, smoothstep(0.05, 0.7, t)));
+}
 void main() {
   float r2 = dot(vC, vC), dist = distance(vP, uEye);
-  if (vLook.w > 3.5) {
+  bool water = vLook.w > 4.5;
+  if (vLook.w > 3.5 && !water) {
     vec4 f = flame(vColour.a), air = airBetween(gl_FragCoord.xy / uScreen, dist);
     if (f.a < 0.004) discard;
     // Mostly light: what is behind it shows through.
     o = vec4(f.rgb * f.a * air.a + air.rgb * f.a * 0.4, f.a * 0.4);
     return;
   }
-  if (r2 > 1.0) discard;
+  if (r2 > 1.0 && !water) discard;
   vec3 v = (uEye - vP) / dist;
   float alpha = vColour.a;
   vec3 n = normalize(vAcross * vC.x + vUp * vC.y + v * sqrt(max(1.0 - r2, 0.0)));
@@ -125,7 +141,10 @@ void main() {
     float a = atan(vC.y, vC.x);
     if (r2 > 0.62 + 0.38 * sin(a * 2.0 + vLook.y * 40.0) * sin(a * 3.0 + vLook.y * 90.0)) discard;
   }
-  if (vLook.w < 0.5) {
+  if (water) {
+    alpha *= sheet();
+    n = normalize(v + vUp * 0.7);
+  } else if (vLook.w < 0.5) {
     vec4 q = texture(uNoise, vC * 0.145 + vec2(vLook.y, vLook.y * 1.7)), q2 = texture(uNoise, vC * 0.33 - vec2(vLook.y * 2.3, vLook.y));
     float lump = q.g * 0.62 + q2.b * 0.38;
     float ball = 1.0 - sqrt(r2);
@@ -281,6 +300,8 @@ export class Puffs {
   #size(o: number): number {
     const n = this.#n;
     const t = n[o + 12]! / n[o + 13]!;
+    // Thrown up, it slows down, stops and falls.
+    if (n[o + 22] === 5) return n[o + 10]! + n[o + 11]! * 4 * t * (1 - t);
     const burst = 1 - (1 - t) * (1 - t);
     return n[o + 10]! + (n[o + 11]! - n[o + 10]!) * (burst + (t - burst) * n[o + 24]!);
   }

@@ -7,7 +7,7 @@
  *
  *   options: --hover=x,z,height,heading,speed   where it starts in the air, as in shots.ts. Without it, parked at the camp
  *            --fly "roll=1,pitch=0.4 3; climb=-1 2"   what the hands do: axes from -1 to 1 and for how long, with ; between
- *            --every 0.5     seconds between pictures
+ *            --every 0.5     seconds between pictures, and --from 2 when the first is taken
  *            --view close    or nose, for the other two places to watch from
  *            --break 1.5,tree   when its blades hit something, and what: tree, wire, rotor, building, ground or water
  *            --rate 60       frames a second the game runs at between the pictures
@@ -35,6 +35,7 @@ const { values: o } = parseArgs({
     job: { type: 'string', default: '0' },
     for: { type: 'string', default: '6' },
     every: { type: 'string', default: '0.5' },
+    from: { type: 'string', default: '0' },
     break: { type: 'string', default: '' },
     rate: { type: 'string', default: '60' },
     view: { type: 'string', default: 'chase' },
@@ -106,6 +107,7 @@ await g.page.evaluate(
 );
 
 const [breaks = '', cause = 'tree'] = o.break.split(',');
+let broken = breaks === '';
 const seen: Seen[] = [];
 /** Lets the game run for a while without drawing, and draws only the last frame. */
 const run = async (from: number, to: number): Promise<void> => {
@@ -131,8 +133,11 @@ const run = async (from: number, to: number): Promise<void> => {
         stage.drawing = i === frames;
         lift.frame(1000 / rate);
         const { entity, craft } = playerCraft(lift.sim.world)!;
-        // Once is enough: a wreck cannot be wrecked again.
-        if (t > breaks - 1e-6) crash(lift.sim.world, entity, craft, cause);
+        // Once is enough. The autopilot has it brought home and carries on.
+        if (t > breaks - 1e-6) {
+          crash(lift.sim.world, entity, craft, cause);
+          breaks = Infinity;
+        }
         const { p } = lift.sim.world.need(entity, Body);
         const at = stage.camera.position.clone().set(p.x, p.y, p.z);
         const far = at.distanceTo(stage.camera.position);
@@ -144,16 +149,19 @@ const run = async (from: number, to: number): Promise<void> => {
     },
     {
       ...{ from, to, rate: Number(o.rate), plan, free: plan.length === 0 },
-      ...{ breaks: breaks === '' ? Infinity : Number(breaks), cause: cause as FlightApi.CrashCause },
+      ...{ breaks: broken ? Infinity : Number(breaks), cause: cause as FlightApi.CrashCause },
     },
   );
+  broken ||= to > Number(breaks) - 1e-6;
   seen.push(...(got as unknown as Seen[]));
 };
 
 const every = Number(o.every);
 const pictures: Buffer[] = [];
-for (let t = 0; t <= whole + 1e-6; t += every) {
-  await run(t === 0 ? -1 / 60 : t - every, t);
+let last = -1 / 60;
+for (let t = Number(o.from); t <= whole + 1e-6; t += every) {
+  await run(last, t);
+  last = t;
   const shot = await g.page.screenshot({ type: 'jpeg', quality: 90 });
   const label = `<svg width="${width}" height="${height}"><text x="10" y="${Math.round(height * 0.56)}" font-family="sans-serif" font-size="${Math.round(height / 18)}" font-weight="bold" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${t.toFixed(1)} s</text></svg>`;
   pictures.push(

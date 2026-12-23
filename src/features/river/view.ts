@@ -11,9 +11,15 @@ import {
   OneMinusSrcAlphaFactor,
   RepeatWrapping,
   RGFormat,
+  Vector3,
+  Vector4,
   WebGLRenderTarget,
 } from 'three';
+import { smoothstep } from '#kernel/index.ts';
 import { RIVER_LINE } from '#world/river.ts';
+import { Craft } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { Body } from '#features/physics/api.ts';
 import { defineView } from '#view/feature.ts';
 import { Pass } from '#view/pass.ts';
 
@@ -36,6 +42,8 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D uRipple;
+uniform vec4 uFell;  // where something fell in, seconds ago, how hard
+uniform vec3 uLies;  // where something lies in the stream, and how much froth it makes
 in vec3 vP;
 in vec4 vFlow;   // along the river, across it (-1 to 1), speed, half its width
 
@@ -67,6 +75,22 @@ void main() {
   vec2 w = washAt(vP);
   float blast = length(w);
   wave += w * (0.35 + 0.65 * texture(uRipple, vP.xz / 1.3 - w * uTime * 0.6).r) + texture(uRipple, vP.xz / 0.8 + uTime * 0.4).rg * blast * 0.8;
+  // Something fell in here. Rings run outward, and froth spreads, breaks up and goes off with the current.
+  float froth = 0.0;
+  if (uFell.w > 0.01) {
+    vec2 from = vP.xz - uFell.xy;
+    float age = uFell.z, run = length(from) - 1.0 - 2.7 * age;
+    wave += normalize(from + 1e-4) * sin(run * 2.3) * exp(-run * run / (5.0 + 5.0 * age)) * exp(-age / 2.6) * 0.75 * uFell.w;
+    float far = length(from - flow * speed * age * 0.5), reach = (1.8 + 3.0 * sqrt(min(age, 5.0))) * (0.45 + 0.55 * uFell.w);
+    froth = uFell.w * exp(-age / 4.0) * smoothstep(reach + 1.6, reach - 1.4, far) * (0.62 + 0.38 * smoothstep(reach - 3.5, reach, far));
+  }
+  if (uLies.z > 0.01) {
+    // More of it behind, where the current is broken.
+    vec2 from = vP.xz - uLies.xy;
+    float along = dot(from, flow), aside = dot(from, vec2(-flow.y, flow.x));
+    froth = max(froth, uLies.z * smoothstep(6.5, 2.2, length(vec2(along * (along > 0.0 ? 0.42 : 1.0), aside))));
+  }
+  wave += texture(uRipple, vP.xz / 0.7 + uTime * 0.5).rg * froth * 0.7;
   vec3 n = normalize(vec3(-wave.x, 1.0, -wave.y));
 
   float nv = max(dot(n, v), 0.02);
@@ -127,6 +151,10 @@ void main() {
   float line = mix(0.98, 0.40, sat(0.2 * rough + 0.55 * rapid + 0.42 * shore));
   float foam = smoothstep(line - 0.03, line + 0.2, streak) * (0.55 + 0.45 * f2);
   foam = max(foam, smoothstep(0.5, 1.1, blast * (0.6 + 0.8 * f2)) * 0.6);
+  if (froth > 0.0) {
+    float lace = texture(uNoise, run / vec2(7.3, 5.1)).g * 0.55 + texture(uNoise, run / vec2(2.7, 1.9) + 0.3).b * 0.45;
+    foam = max(foam, smoothstep(0.8 - 0.7 * froth, 1.08 - 0.7 * froth, lace) * (0.6 + 0.4 * froth));
+  }
   vec3 white = vec3(0.72) * (uSunLight * sun * (0.3 + 0.7 * sat(dot(n, uSun))) + ambientAt(vec3(0, 1, 0)));
   L = mix(L, white, foam * 0.8);
   alpha = max(alpha, foam * 0.8);
@@ -138,11 +166,17 @@ void main() {
 }
 `;
 
+/** How much of a ring is left. The shader fades it the same way. */
+const left = (fell: Vector4): number => fell.w * Math.exp(-fell.z / 4);
+
 export default defineView({
   id: 'river',
   order: 30,
-  create({ stage }) {
+  create(ctx) {
+    const { stage } = ctx;
     const { renderer, quality } = stage;
+    const fell = new Vector4(0, 0, 0, 0);
+    const lies = new Vector3();
     const ripple = new WebGLRenderTarget(256, 256, {
       type: HalfFloatType,
       format: RGFormat,
@@ -190,7 +224,7 @@ export default defineView({
       vertex: VERTEX,
       fragment: FRAGMENT,
       transparent: true,
-      uniforms: { uRipple: { value: ripple.texture } },
+      uniforms: { uRipple: { value: ripple.texture }, uFell: { value: fell }, uLies: { value: lies } },
       defines: {
         STEPS: quality.waterSteps,
         GROW: (quality.waterSteps > 0 ? (900 / 6) ** (1 / quality.waterSteps) : 2).toFixed(4),
@@ -204,6 +238,33 @@ export default defineView({
     const mesh = new Mesh(g, material);
     mesh.renderOrder = 10;
     stage.scene.add(mesh);
-    return {};
+    return {
+      frame: ({ dt, world }) => {
+        fell.z += dt;
+        if (left(fell) < 0.01) fell.w = 0;
+        lies.z = 0;
+        for (const [, craft, { p }] of world.query(Craft, Body)) {
+          if (!craft.wrecked) continue;
+          const level = world.use(Ground).water(p.x, p.z);
+          if (level === undefined) continue;
+          // Air comes out of it for a while. After that the current breaks on whatever sticks out.
+          const much =
+            (0.36 + 0.46 * smoothstep(10, 3, craft.since)) * smoothstep(2.6, 1, Math.abs(p.y - level));
+          if (much > lies.z) lies.set(p.x, p.z, much);
+        }
+      },
+      event: (e) => {
+        if (e.type !== 'flight:impact') return;
+        const { world } = ctx.sim;
+        const at = world.get(e.data.craft, Body)?.p;
+        if (!at || world.use(Ground).water(at.x, at.z) === undefined) return;
+        const hard = smoothstep(0.5, 11, e.data.speed);
+        if (hard > left(fell)) fell.set(at.x, at.z, 0, hard);
+      },
+      reset: () => {
+        fell.w = 0;
+        lies.z = 0;
+      },
+    };
   },
 });

@@ -37,7 +37,10 @@ const utter = (world: World, l: Later): void => {
     ask(world, { id: l.id, who, line, params: l.params, answers, seconds: r.ask.seconds });
     return;
   }
-  for (const [who, line] of l.lines) say(world, who, line, l.params, r.urgency);
+  // Only the first of an exchange cuts in. Whoever answers lets them finish.
+  l.lines.forEach(([who, line], i) =>
+    say(world, who, line, l.params, i > 0 && r.urgency === 'now' ? 'next' : r.urgency),
+  );
 };
 
 const speak = (world: World, id: string, r: Remark, m: Moment<Occasion>): void => {

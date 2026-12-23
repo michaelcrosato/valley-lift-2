@@ -41,6 +41,12 @@
 .parked .gauges > :nth-child(-n + 3) {
   opacity: 0;
 }
+:is(.dials, .compass) {
+  transition: opacity 0.8s;
+}
+:is(.dials, .compass).gone {
+  opacity: 0;
+}
 /* Up or down, and how fast: a bar that grows from the middle. */
 .vsi {
   position: absolute;

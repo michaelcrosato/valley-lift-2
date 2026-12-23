@@ -89,6 +89,7 @@ export class Stage {
       uWind: { value: new Vector3(1, 0, 3) },
       uGust: { value: 0 },
       uWash: { value: new Vector4(0, 0, 0, 0) },
+      uSubject: { value: new Vector4(0, 0, 0, 0) },
       uHullA: { value: new Vector4(0, -1e5, 0, 1) },
       uHullB: { value: new Vector4(0, -1e5, 1, 0) },
     };
@@ -135,6 +136,11 @@ export class Stage {
     const k = 11 * w.w * smoothstep(0, 4.5, r) * Math.exp((-r * r) / 520) * Math.exp((-h * h) / 330);
     out.x = (dx / r) * k;
     out.z = (dz / r) * k;
+  }
+
+  /** What the player must not lose sight of: x, y, z and how many metres around it. Trees in front of it give way. */
+  get subject(): Vector4 {
+    return this.uniforms.uSubject!.value as Vector4;
   }
 
   setSun(direction: Vector3): void {

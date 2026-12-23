@@ -80,6 +80,16 @@ describe('remarks', () => {
     expect(heard).toEqual(['ada: long.1', 'bo: long.2', 'ada: long.3']);
   });
 
+  it('lets only the first of an exchange cut in on somebody else', async () => {
+    const { rain, sim } = await start(remark('alarm', { on, who: ['ada', 'bo'], urgency: 'now' }));
+    const how: string[] = [];
+    sim.listen((e) => {
+      if (e.type === 'radio:say') how.push(e.data.urgency);
+    });
+    rain();
+    expect(how).toEqual(['now', 'next']);
+  });
+
   it('forgets what was waiting when something drowns it out', async () => {
     const { rain, sim, heard } = await start(
       remark('calm', { on, who: 'ada', after: 3 }),
