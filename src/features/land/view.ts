@@ -15,6 +15,7 @@ import { WORLD_SIZE } from '#world/layout.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { defineView } from '#view/feature.ts';
 import { GROUNDS } from '#view/glsl/ground.ts';
+import { ORDER } from '#view/order.ts';
 import { Pass, picture } from '#view/pass.ts';
 import { GROUND_FRAGMENT, GROUND_VERTEX } from './view/ground.glsl.ts';
 
@@ -156,7 +157,7 @@ export default defineView({
       }),
     );
     mesh.frustumCulled = false;
-    mesh.renderOrder = 100;
+    mesh.renderOrder = ORDER.ground;
     stage.scene.add(mesh);
 
     const heights = bounds(land.terrain);

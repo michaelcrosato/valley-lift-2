@@ -54,6 +54,12 @@ export interface Job {
 /** What a kind of job knows about a new one. The rest is filled in for it. */
 export type NewJob = Omit<Job, 'id' | 'type' | 'since'>;
 
+/**
+ * The stage of a job of which everything has been handed over, and only the thanks are left. Nothing can go wrong with it
+ * any more, whatever happens to the helicopter.
+ */
+export const GIVEN = 'given';
+
 /** How a kind of job works. Add one with JOB_TYPES.entry in any feature. */
 export interface JobType {
   /** A new job of this kind that would make sense now, or nothing. */
@@ -63,6 +69,8 @@ export interface JobType {
    * for it, and comes up again afterwards.
    */
   presses?(world: World, but: Job | null): boolean;
+  /** Nobody has said yes yet. Whether it still makes sense, or is taken back, because the hour for it has passed. */
+  stands?(world: World, job: Job): boolean;
   /** It will be offered next time you are at home. Put things where you will find them, while nobody is looking. */
   prepare?(world: World, job: Job): void;
   /** Somebody has told you about it. */
@@ -173,6 +181,8 @@ export const objective = (world: World): Objective | undefined => {
 declare module '#kernel/events.ts' {
   interface GameEvents {
     'jobs:offered': { job: Job };
+    /** It was on offer, or about to be, and no longer makes sense. */
+    'jobs:withdrawn': { job: Job };
     'jobs:accepted': { job: Job };
     'jobs:stage': { job: Job; stage: string; before: string };
     'jobs:paid': { slip: Slip };

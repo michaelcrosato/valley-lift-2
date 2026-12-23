@@ -4,7 +4,7 @@ import type { Input } from '#input/input.ts';
 import type { GameEvent } from '#kernel/index.ts';
 import { direction, language } from '#text/text.ts';
 import type { Frame } from '#view/feature.ts';
-import { aside } from './aside.ts';
+import { aside, closeUp } from './aside.ts';
 import { device, watchDevice } from './device.ts';
 import { SLOTS, type Slot, type UiContext, type UiFeature, type UiPart } from './feature.ts';
 import type { UiHost } from './host.ts';
@@ -107,6 +107,7 @@ export class Root implements UiHost {
     addEventListener('resize', measureRoom);
     effect(() => void (page.dataset.room = narrow.value ? 'narrow' : 'wide'));
     effect(() => page.style.setProperty('--aside', `${(aside.value * 100).toFixed(2)}vw`));
+    effect(() => void page.toggleAttribute('data-close-up', closeUp.value));
   }
 
   add(features: readonly UiFeature[], ctx: UiContext): void {

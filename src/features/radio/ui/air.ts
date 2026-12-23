@@ -8,6 +8,9 @@ export interface Spoken {
   readonly text: string;
 }
 interface Waiting extends Spoken {
+  readonly line: string;
+  /** The key of the first line of what this one belongs to. */
+  readonly talk: number;
   readonly urgency: Urgency;
   readonly since: number;
 }
@@ -16,6 +19,8 @@ interface Waiting extends Spoken {
 const STALE = 7;
 /** Silence between two lines. */
 const GAP = 0.55;
+/** How many lines back somebody can still answer. */
+const RECALLS = 6;
 
 /** Seconds a line stays up: long enough to read it twice at an easy pace. */
 export const reading = (text: string): number => Math.max(2.4, 1.3 + text.length * 0.058);
@@ -30,6 +35,8 @@ export class Air {
   /** A question that waits for its answer. It stays up after it was spoken, and small talk waits. */
   readonly open = signal<Spoken | undefined>(undefined);
   #waiting: Waiting[] = [];
+  /** What was on the air, the latest last. */
+  #said: Waiting[] = [];
   #left = 0;
   #time = 0;
   #key = 0;
@@ -39,13 +46,24 @@ export class Air {
     this.#words = words;
   }
 
-  say({ who, line, params, urgency }: GameEvents['radio:say']): void {
-    const next = { key: ++this.#key, who, text: this.#words(line, params), urgency, since: this.#time };
-    if (urgency === 'now') {
+  say({ who, line, params, urgency, behind }: GameEvents['radio:say']): void {
+    const key = ++this.#key;
+    const next = { key, who, line, text: this.#words(line, params), talk: key, urgency, since: this.#time };
+    const to = [...this.#said, ...this.#waiting].findLast((w) => w.line === behind);
+    if (to) {
+      this.#follow({ ...next, talk: to.talk, urgency: to.urgency, since: to.since });
+    } else if (urgency === 'now') {
       this.#waiting = [next, ...this.#waiting.filter((w) => w.urgency !== 'chat')];
       this.now.value = undefined;
       this.#left = 0.12;
     } else this.#waiting.push(next);
+  }
+
+  /** Right behind the last of its own that is waiting, or, when they have all been said, before everybody else. */
+  #follow(next: Waiting): void {
+    let last = this.#waiting.findLastIndex((w) => w.talk === next.talk);
+    if (last < 0) while (this.#waiting[last + 1]?.urgency === 'now') last++;
+    this.#waiting.splice(last + 1, 0, next);
   }
 
   /** Keeps this line up. Undefined lets it go, and cuts it short if it is still being spoken. */
@@ -53,7 +71,8 @@ export class Air {
     const was = this.open.value;
     if (!q) {
       this.open.value = undefined;
-      if (was && this.now.value?.key === was.key) this.#end();
+      // Nobody answers an answer in the same breath.
+      if (was && (!this.now.value || this.now.value.key === was.key)) this.#end();
       return;
     }
     const text = this.#words(q.line, q.params);
@@ -76,14 +95,22 @@ export class Air {
       this.#end();
       return;
     }
-    this.#waiting = this.#waiting.filter((w) => w.urgency !== 'chat' || this.#time - w.since < STALE);
-    // Small talk lets everything else go first, and everybody waits for an answer except to shout a warning.
+    const talk = this.#said.at(-1)?.talk;
+    const goesOn = (w: Waiting): boolean => w.talk === talk;
+    this.#waiting = this.#waiting.filter(
+      (w) => w.urgency !== 'chat' || goesOn(w) || this.#time - w.since < STALE,
+    );
+    // Small talk lets everything else go first, unless it has begun. Everybody waits for an answer, except to shout a
+    // warning.
     const open = this.open.value !== undefined;
-    const first = this.#waiting.findIndex((w) => (open ? w.urgency === 'now' : w.urgency !== 'chat'));
+    const first = this.#waiting.findIndex((w, i) =>
+      open ? w.urgency === 'now' : w.urgency !== 'chat' || (i === 0 && goesOn(w)),
+    );
     if (open && first < 0) return;
     const [next] = this.#waiting.splice(Math.max(0, first), 1);
     if (!next) return;
     this.now.value = next;
+    this.#said = [...this.#said.slice(1 - RECALLS), next];
     this.#left = reading(next.text);
   }
 
@@ -94,6 +121,7 @@ export class Air {
 
   clear(): void {
     this.#waiting = [];
+    this.#said = [];
     this.now.value = undefined;
     this.open.value = undefined;
     this.#left = 0;

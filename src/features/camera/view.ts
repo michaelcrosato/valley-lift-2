@@ -13,7 +13,7 @@ import {
 import { mine, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body } from '#features/physics/api.ts';
-import { aside } from '#ui/aside.ts';
+import { aside, closeUp } from '#ui/aside.ts';
 import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
@@ -31,6 +31,8 @@ const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: 
 };
 /** Metres around the machine that trees keep out of when they stand in front of it. */
 const ROOM = 5.5;
+/** The lens when it has walked up to somebody. */
+const PORTRAIT = 33;
 /** Seconds the film is exposed for each picture. Longer smears more. */
 const SHUTTER = 1 / 80;
 /** Seconds after the last touch before a dragged view swings back behind the tail. */
@@ -147,6 +149,7 @@ export default defineView({
           fresh = true;
           stage.subject.w = 0;
           beside.reset();
+          closeUp.value = false;
           tow.reset(p, b.v);
           return;
         }
@@ -176,6 +179,7 @@ export default defineView({
         orbitX = damp(orbitX, stickX * 2.5, 6.5, dt);
         orbitY = damp(orbitY, stickY * 0.85, 6.5, dt);
         beside.step(world, craft, dt, Math.abs(dragX) + Math.abs(dragY) > 0.03);
+        closeUp.value = view !== 'nose' && beside.close > 0.35;
         const lookX = orbitX + dragX + (view === 'nose' ? 0 : beside.swing);
         const lookY = orbitY + dragY;
 
@@ -261,26 +265,30 @@ export default defineView({
           const need = clear(ground, x, z, y);
           lift = fresh ? need : need > lift ? damp(lift, need, 14, dt) : damp(lift, need, 2.2, dt);
           lift = Math.max(lift, clear(ground, x, z, y + 0.9) > 0 ? need - 0.9 : 0);
-          camera.position.set(
-            x + jx * still * 0.05 + Math.cos(facing) * kx,
-            y + lift + jy * still * 0.05 + ky,
-            z + jx * still * 0.05 + Math.sin(facing) * kx,
-          );
-          camera.up.set(0, 1, 0);
+          const eye = {
+            x: x + jx * still * 0.05 + Math.cos(facing) * kx,
+            y: y + lift + jy * still * 0.05 + ky,
+            z: z + jx * still * 0.05 + Math.sin(facing) * kx,
+          };
           // Aim ahead of the nose. The machine sits just below the middle: there is room to see where it is going, and
           // the tail and the skids stay clear of what is written along the bottom.
           // From the side the whole of it is wanted, tail and all.
           const front = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
           const lead = lerp(front, -0.9, Math.min(1, flank));
           const over = lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy);
-          camera.lookAt(
-            o.x + Math.sin(yaw) * lead + beside.gaze.x,
-            o.y + over,
-            o.z - Math.cos(yaw) * lead + beside.gaze.z,
-          );
+          const aim = {
+            x: o.x + Math.sin(yaw) * lead + beside.gaze.x,
+            y: o.y + over,
+            z: o.z - Math.cos(yaw) * lead + beside.gaze.z,
+          };
+          beside.approach(eye, aim, p, (a, b) => ground.top(a, b));
+          camera.position.set(eye.x, eye.y, eye.z);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(aim.x, aim.y, aim.z);
           camera.rotateX(-nod);
           camera.rotateZ(-lean * Math.cos(lookX) + kx * 0.06 + tilt);
-          camera.fov = lerp(c.fov, c.fov + 9, speedy) * wide(camera.aspect);
+          const lens = lerp(lerp(c.fov, c.fov + 9, speedy), PORTRAIT, beside.close);
+          camera.fov = lens * wide(camera.aspect);
         }
         camera.updateProjectionMatrix();
         stage.focus.set(p.x, p.y, p.z);

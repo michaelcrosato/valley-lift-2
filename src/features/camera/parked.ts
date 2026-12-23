@@ -1,4 +1,14 @@
-import { clamp, damp, quatToHeading, smoothstep, type World } from '#kernel/index.ts';
+import {
+  clamp,
+  damp,
+  lerp,
+  quatToHeading,
+  smoothstep,
+  TAU,
+  wrapAngle,
+  type Vec3,
+  type World,
+} from '#kernel/index.ts';
 import { toSite } from '#world/site.ts';
 import type { playerCraft } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
@@ -8,6 +18,9 @@ import { SIGHTS, type Spot } from './api.ts';
 const ROUND = 0.9;
 /** Seconds the camera stays once there is nothing left to see. The next crate may be on its way. */
 const STAYS = 1.8;
+/** Metres up: the eyes of somebody who has walked up to other people, and what they look at. */
+const EYES = 1.62;
+const CHEST = 1.16;
 
 /**
  * Where the camera stands while the helicopter does. From behind the tail a pilot sees where they are going, but not who
@@ -18,6 +31,12 @@ export class Parked {
   swing = 0;
   /** What it looks at besides the machine, metres from it. */
   readonly gaze = { x: 0, z: 0 };
+  /** How far it has walked up to something small, 0 to 1. */
+  close = 0;
+  #walking = 0;
+  /** Which way round the machine it goes there: 1 is clockwise, seen from above. */
+  #way = 0;
+  #there: { readonly spot: { x: number; z: number }; readonly from: Spot } | undefined;
   #turning = 0;
   #side = 0;
   #want = 0;
@@ -25,6 +44,7 @@ export class Parked {
 
   reset(): void {
     this.swing = this.#turning = this.#side = this.#want = this.gaze.x = this.gaze.z = 0;
+    this.close = this.#walking = this.#way = 0;
     this.#seen = 99;
   }
 
@@ -37,7 +57,8 @@ export class Parked {
     if (stands) {
       for (const find of world.content(SIGHTS).values()) if ((spot = find(world, craft.entity))) break;
       if (spot) {
-        const at = toSite({ x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) }, spot.x, spot.z);
+        const { x, z } = spot.from ?? spot;
+        const at = toSite({ x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) }, x, z);
         // Whoever goes round the nose does not take the camera along until they are clearly on the other side.
         if (this.#side === 0 || Math.abs(at.x) > 0.8) this.#side = at.x < 0 ? -1 : 1;
         this.#want = -this.#side * (ROUND + 0.4 * smoothstep(1.5, 5, -at.z));
@@ -61,5 +82,46 @@ export class Parked {
       : 0;
     this.gaze.x = damp(this.gaze.x, spot ? (spot.x - body.p.x) * reach : 0, 1.6, dt);
     this.gaze.z = damp(this.gaze.z, spot ? (spot.z - body.p.z) * reach : 0, 1.6, dt);
+
+    const from = own ? undefined : spot?.from;
+    if (spot && from) {
+      // Whatever is there may walk off, and then one looks after it.
+      const at = this.close > 0.002 && this.#there ? this.#there.spot : { ...spot };
+      at.x = damp(at.x, spot.x, 3, dt);
+      at.z = damp(at.z, spot.z, 3, dt);
+      this.#there = { spot: at, from };
+    }
+    // Slowly there. Whoever wants to fly has it behind the tail again at once.
+    const pace = from ? 1.5 : stands ? 1.8 : 4.4;
+    this.#walking += (((from ? 1 : 0) - this.close) * pace * pace - this.#walking * 2 * pace) * most;
+    this.close = clamp(this.close + this.#walking * most, 0, 1);
+    if (this.close < 0.002) this.#way = 0;
+  }
+
+  /**
+   * Takes the eye and what it looks at along to where it stands when it has walked up to something. It goes round the
+   * machine in the `middle` and never through it.
+   */
+  approach(eye: Vec3, at: Vec3, middle: Readonly<Vec3>, top: (x: number, z: number) => number): void {
+    if (this.close < 0.002 || !this.#there) return;
+    const { spot, from } = this.#there;
+    const w = this.close;
+    const ex = eye.x - middle.x;
+    const ez = eye.z - middle.z;
+    const tx = from.x - middle.x;
+    const tz = from.z - middle.z;
+    const here = Math.atan2(ex, -ez);
+    let turn = wrapAngle(Math.atan2(tx, -tz) - here);
+    // On the far side it could go either way. It keeps to the one it has begun.
+    if (this.#way === 0) this.#way = turn < 0 ? -1 : 1;
+    else if (Math.abs(turn) > 2.2 && turn * this.#way < 0) turn += this.#way * TAU;
+    const a = here + turn * w;
+    const far = lerp(Math.hypot(ex, ez), Math.hypot(tx, tz), w);
+    eye.x = middle.x + Math.sin(a) * far;
+    eye.z = middle.z - Math.cos(a) * far;
+    eye.y = Math.max(lerp(eye.y, top(from.x, from.z) + EYES, w), top(eye.x, eye.z) + 1.2);
+    at.x = lerp(at.x, spot.x, w);
+    at.y = lerp(at.y, top(spot.x, spot.z) + CHEST, w);
+    at.z = lerp(at.z, spot.z, w);
   }
 }

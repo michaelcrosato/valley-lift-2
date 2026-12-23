@@ -1,6 +1,6 @@
 import { defineService, defineSim, type World } from '#kernel/index.ts';
 import { ask, hush, say } from '#features/radio/api.ts';
-import { REMARKS, Talk, type Later, type Moment, type Occasion, type Remark } from './api.ts';
+import { REMARKS, SILENCES, Talk, type Later, type Moment, type Occasion, type Remark } from './api.ts';
 
 /** Every remark by what gives the occasion for it, so most events cost nothing. */
 const Remarks =
@@ -27,7 +27,18 @@ const choose = (world: World, id: string, ways: number): number => {
   return n === last ? (n % ways) + 1 : n;
 };
 
-const utter = (world: World, l: Later): void => {
+/** The line that gave the occasion, if a line did. */
+const heard = (r: Remark, m: Moment<Occasion>): string | undefined =>
+  r.on === 'radio:say' || r.on === 'radio:answered' ? (m as { readonly line: string }).line : undefined;
+
+const quiet = (world: World, who: string, id: string, r: Remark): boolean => {
+  if (r.urgency === 'now') return false;
+  for (const s of world.content(SILENCES).values())
+    if (s.who === who && !id.startsWith(s.but) && s.when(world)) return true;
+  return false;
+};
+
+const utter = (world: World, l: Later, behind?: string): void => {
   const r = world.content(REMARKS).get(l.id);
   // Saved by a version that knew a remark this one does not.
   if (!r) return;
@@ -37,9 +48,8 @@ const utter = (world: World, l: Later): void => {
     ask(world, { id: l.id, who, line, params: l.params, answers, seconds: r.ask.seconds });
     return;
   }
-  // Only the first of an exchange cuts in. Whoever answers lets them finish.
   l.lines.forEach(([who, line], i) =>
-    say(world, who, line, l.params, i > 0 && r.urgency === 'now' ? 'next' : r.urgency),
+    say(world, who, line, l.params, r.urgency, i > 0 ? l.lines[i - 1]![1] : behind),
   );
 };
 
@@ -67,7 +77,7 @@ const speak = (world: World, id: string, r: Remark, m: Moment<Occasion>): void =
     params: r.params?.(world, m) ?? {},
   };
   if (r.after) s.later.push(line);
-  else utter(world, line);
+  else utter(world, line, heard(r, m));
 };
 
 /** Something happened, or time passed. Whoever has something to say about it says the thing that fits best. */
@@ -77,7 +87,7 @@ const consider = (world: World, on: Occasion, m: Moment<Occasion>): void => {
     const who = speaker(r);
     const so = best.get(who);
     if (so && weight(so[0]!.r) > weight(r)) continue;
-    if (!fits(world, id, r, m)) continue;
+    if (!fits(world, id, r, m) || quiet(world, who, id, r)) continue;
     if (so && weight(so[0]!.r) === weight(r)) so.push({ id, r });
     else best.set(who, [{ id, r }]);
   }

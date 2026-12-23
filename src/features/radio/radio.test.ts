@@ -4,14 +4,15 @@ import type { Urgency } from './api.ts';
 
 const radio = (): {
   air: Air;
-  say: (line: string, urgency?: Urgency) => void;
+  say: (line: string, urgency?: Urgency, behind?: string) => void;
   listen: (seconds: number) => string[];
 } => {
   const air = new Air((line) => line);
   let last = -1;
   return {
     air,
-    say: (line, urgency = 'next') => air.say({ who: 'dagny', line, params: {}, urgency }),
+    say: (line, urgency = 'next', behind) =>
+      air.say({ who: 'dagny', line, params: {}, urgency, ...(behind !== undefined && { behind }) }),
     /** What starts being said in the next so many seconds. */
     listen(seconds) {
       const heard: string[] = [];
@@ -56,6 +57,41 @@ describe('the radio', () => {
     expect(listen(20)).toEqual(['one', 'two', 'three']);
     say('nice weather', 'chat');
     expect(listen(4)).toEqual(['nice weather']);
+  });
+
+  it('keeps together what belongs together, whatever else is waiting', () => {
+    const { say, listen } = radio();
+    say('a story');
+    say('its end', 'next', 'a story');
+    say('something else');
+    listen(0.5);
+    // Somebody cuts in, and has more than one thing to say. Somebody else has an answer to it.
+    say('look out', 'now');
+    say('a wire', 'now', 'look out');
+    say('what wire?', 'next', 'a wire');
+    expect(listen(20)).toEqual(['look out', 'a wire', 'what wire?', 'its end', 'something else']);
+    // Small talk that has begun is not torn apart either.
+    say('nice weather', 'chat');
+    say('for ducks', 'chat', 'nice weather');
+    listen(0.5);
+    say('news');
+    expect(listen(8)).toEqual(['for ducks', 'news']);
+  });
+
+  it('hears what comes of an answer before anything the question had interrupted', () => {
+    const { air, say, listen } = radio();
+    say('a story');
+    say('its end', 'next', 'a story');
+    listen(0.5);
+    say('who are you?', 'now');
+    air.hold({ who: 'ylva', line: 'who are you?', params: {} });
+    listen(4);
+    air.hold(undefined);
+    say('never heard of you', 'next', 'who are you?');
+    say('nor has anybody', 'next', 'never heard of you');
+    // Not in the same breath as the answer.
+    expect(listen(0.3)).toEqual([]);
+    expect(listen(10)).toEqual(['never heard of you', 'nor has anybody', 'its end']);
   });
 
   it('keeps a question up until it is answered, and lets only a warning interrupt', () => {

@@ -119,13 +119,15 @@ export default defineSim({
       who: 'dagny',
       when: [workingOn(RADIO, 'fly'), beside('emil')],
       once: perJob,
+      after: 1.6,
     }),
+    // This cannot wait.
     remark('emil.fear', {
       on: 'flight:liftoff',
       who: 'emil',
       when: [workingOn(RADIO, 'fly'), beside('emil')],
       once: true,
-      after: 1,
+      after: 0.6,
     }),
 
     remark('emil.crash', {

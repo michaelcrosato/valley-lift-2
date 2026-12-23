@@ -6,6 +6,7 @@ import { dinAt } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { onNet } from '#features/net/api.ts';
+import { astir } from '#features/people/api.ts';
 import { PLACES, WINDOWS } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
@@ -16,7 +17,7 @@ import { Doors } from './view/doors.ts';
 
 /** A helicopter over the roofs at night: the share of windows that light up, and seconds until then and until all is quiet. */
 const WOKEN = 0.6;
-const WAKES = 7;
+const WAKES = 9;
 const CALMS = 100;
 /** How loud that has to be, see `dinAt`. */
 const LOUD = 0.25;
@@ -48,7 +49,7 @@ export default defineView({
       return { name, lit };
     });
     const doors = new Doors(stage, place, town);
-    /** How much a helicopter has woken them up, 0 to 1. */
+    /** The share of them that something has woken up. */
     let stir = 0;
 
     // The mast you brought. It stands once they are on the net.
@@ -99,9 +100,11 @@ export default defineView({
         // A town that has nobody to talk to keeps its shutters closed. The more it has to look forward to, the more
         // windows are lit.
         const lit = lightsOn(hourOf(world)) * (heard ? 1 : 0.5);
-        const loud = isDark(world) && dinAt(world, place.x, place.z) > LOUD;
-        stir = loud ? Math.min(1, stir + dt / WAKES) : Math.max(0, stir - dt / CALMS);
-        awake.value = Math.max(lit, isDark(world) ? WOKEN * stir : 0);
+        // Noise wakes most of them. For good news everybody gets up.
+        const news = astir(world, 'sorrel') ? 1 : 0;
+        const goal = Math.max(news, dinAt(world, place.x, place.z) > LOUD ? WOKEN : 0);
+        stir = goal > stir ? Math.min(goal, stir + dt / WAKES) : Math.max(goal, stir - dt / CALMS);
+        awake.value = Math.max(lit, isDark(world) ? stir : 0);
         for (const w of windows) w.lit.value = world.content(WINDOWS).get(w.name)?.(world) ?? awake.value;
         doors.frame(world, dt);
       },

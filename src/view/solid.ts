@@ -19,6 +19,7 @@ import {
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Assets } from './assets.ts';
 import type { Lamp } from './lamps.ts';
+import { ORDER } from './order.ts';
 import type { Uniforms } from './pass.ts';
 import type { Reach, Stage } from './stage.ts';
 
@@ -443,7 +444,7 @@ export class Solids {
           : new Object3D();
       to.name = from.name;
       to.position.copy(from.position);
-      if (see) to.renderOrder = 5;
+      if (see) to.renderOrder = ORDER.panes;
       parts.set(from.name, to);
       const note = from.userData.lamp as LampNote | undefined;
       if (note) {

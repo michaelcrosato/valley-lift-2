@@ -84,10 +84,11 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
     loft(m, [(0, long, 0.0, 0.168 * b, 0.124 * b), (0, 1.06, 0.0, 0.164 * b, 0.120 * b), (0, 1.16, 0.0, 0.172 * b, 0.122 * b), (0, 1.27, 0.002, 0.188 * b, 0.130 * b, 0.92), (0, 1.36, 0.006, 0.204 * b, 0.124 * b, 0.88), (0, 1.415, 0.010, 0.196 * b, 0.106 * b, 0.92), (0, 1.448, 0.012, 0.150 * b, 0.086), (0, 1.470, 0.012, 0.100, 0.076), (0, 1.488, 0.010, 0.072, 0.066)], 18, 0.028, seed, colour=top, **cloth)
     # Collar, front seam, pockets.
     loft(m, [(0, 1.455, 0.010, 0.086, 0.078), (0, 1.50, 0.012, 0.076, 0.070), (0, 1.515, 0.012, 0.070, 0.064)], 14, 0, caps=False, colour=np.asarray(hexc(top)) * 0.86, **cloth)
-    m.box((0.018, 0.40, 0.012), (0, 1.22, -0.127 * b), rot(x=1.5), 0.002, colour=np.asarray(hexc(top)) * 0.72, **cloth)
+    m.box((0.018, 0.40, 0.012), (0, 1.22, -0.127 * b), rot(x=1.5), 0.002, colour=np.asarray(hexc(top)) * 0.72, least=0.6, **cloth)
     for s in (-1, 1):
-        m.box((0.085, 0.095, 0.018), (s * 0.088, 1.30, -0.121 * b), rot(x=4, y=-s * 14), 0.006, colour=np.asarray(hexc(top)) * 0.9, **cloth)
-        m.box((0.09, 0.03, 0.02), (s * 0.088, 1.345, -0.122 * b), rot(x=4, y=-s * 14), 0.004, colour=np.asarray(hexc(top)) * 0.8, **cloth)
+        # Half of each is inside the chest, and nothing should come out of there black.
+        m.box((0.085, 0.095, 0.018), (s * 0.088, 1.30, -0.121 * b), rot(x=4, y=-s * 14), 0.006, colour=np.asarray(hexc(top)) * 0.9, least=0.7, **cloth)
+        m.box((0.09, 0.03, 0.02), (s * 0.088, 1.345, -0.122 * b), rot(x=4, y=-s * 14), 0.004, colour=np.asarray(hexc(top)) * 0.8, least=0.7, **cloth)
 
     at("head")
     loft(m, [(0, 1.44, 0.012, 0.058, 0.060), (0, 1.52, 0.006, 0.053, 0.056), (0, 1.58, 0.004, 0.055, 0.060)], 12, caps=False, **flesh)
@@ -121,6 +122,22 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
 
     if style != "bald":
         cap(0.012, 1.585, 1.708, hair)
+    if style == "shaggy":
+        # Two years without a barber: over the ears, into the neck and into the eyes.
+        hat = "beanie" in extra
+        cap(0.016, 1.560, 1.704, hair)
+        locks = np.random.default_rng(seed)
+        for i in range(44):
+            # Flat strands that lie on the head, their tips a little apart. Ahead is where sin(a) is -1.
+            a = 2 * math.pi * (i + locks.uniform(-0.4, 0.4)) / 44
+            ahead = max(0.0, -math.sin(a))
+            tip = 1.556 + 0.128 * ahead**1.5 + locks.uniform(-0.012, 0.012)
+            w = locks.uniform(0.006, 0.011)
+            r = 0.0755 + (0.012 if hat else 0.0195)
+            if hat and tip > 1.60:
+                continue
+            with m.put(r * math.cos(a), tip, 0.004 + (r + 0.022) * math.sin(a), 90 + math.degrees(a)):
+                m.slab([(-w, 0.070), (w, 0.070), (w * 0.9, 0.020), (locks.uniform(-0.005, 0.005), -0.012), (-w * 0.9, 0.020)], 0.005, (0, 0, 0), rot(x=-4, z=locks.uniform(-12, 12)), 0, colour=np.asarray(hexc(hair)) * locks.uniform(0.86, 1.02), least=0.6, smooth=80, **cloth)
     if style == "bun":
         m.ball((0.046, 0.044, 0.040), (0, 1.665, 0.128), None, 6, 10, colour=hair, **cloth)
     if style == "plaits":
@@ -203,7 +220,7 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         x = s * 0.095
         loft(m, [(x + s * 0.004, 0.462, -0.002, 0.034, 0.034), (x + s * 0.004, 0.486, -0.002, 0.060 * b, 0.062 * b), (x + s * 0.004, 0.52, -0.002, 0.063 * b, 0.065 * b), (x + s * 0.003, 0.64, 0.0, 0.071 * b, 0.076 * b), (x + s * 0.001, 0.80, 0.002, 0.083 * b, 0.092 * b), (x - s * 0.006, 0.90, 0.006, 0.082 * b, 0.098 * b), (x - s * 0.016, 0.945, 0.006, 0.050, 0.070)], 13, 0.03, seed + s * 3, colour=legs, **canvas_)
         if "pockets" in extra:
-            m.box((0.03, 0.15, 0.12), (x + s * 0.080 * b, 0.68, 0.0), None, 0.008, colour=np.asarray(hexc(legs)) * 0.92, **canvas)
+            m.box((0.03, 0.15, 0.12), (x + s * 0.080 * b, 0.68, 0.0), None, 0.008, colour=np.asarray(hexc(legs)) * 0.92, least=0.6, **canvas)
         at(f"shin-{side}")
         x = s * 0.100
         m.ball(0.0615 * b, (x, 0.50, -0.002), None, 7, 10, colour=legs, **canvas_)
@@ -237,7 +254,8 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         for y0, y1, half, rows in ((0.50, 1.02, 0.155, 6), (1.02, 1.36, 0.105, 5)):
             sheet = []
             for y in np.linspace(y0, y1, rows):
-                d, w = np.interp(y, ys, deep) * b + 0.012, np.interp(y, ys, wide) * b + 0.012
+                # Over the pockets of what she wears under it.
+                d, w = np.interp(y, ys, deep) * b + np.interp(y, [1.02, 1.12], [0.014, 0.030]), np.interp(y, ys, wide) * b + 0.03
                 sheet.append([(x, y, 0.004 - d * math.sqrt(1 - (x / w) ** 2)) for x in np.linspace(-half, half, 7)])
             m.grid(sheet, both=True, colour="#d9d2bf", **cloth)
         loft(m, [(0, 1.005, 0, 0.180 * b, 0.140 * b), (0, 1.040, 0, 0.180 * b, 0.140 * b)], 18, 0, caps=False, colour="#cdc5b0", **cloth)
@@ -257,6 +275,32 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         m.node(f"{name}.chest")
     if "coat" in extra:
         loft(m, [(0, 0.80, 0.006, 0.190 * b, 0.146 * b), (0, 0.92, 0.004, 0.184 * b, 0.140 * b), (0, 1.02, 0.0, 0.174 * b, 0.128 * b)], 18, 0.04, seed + 9, caps=False, colour=top, **cloth)
+    if "issue" in extra:
+        # The coat the Basin Authority gives its soldiers, on one who wants nobody to notice: the buttons are cut off, and
+        # the badge is, but the cloth under it has not faded.
+        thread, dark = {"colour": "#cfc6ae", **cloth}, np.asarray(hexc(top)) * 0.62
+        loft(m, [(0, 1.452, 0.014, 0.098, 0.090), (0, 1.505, 0.018, 0.094, 0.088), (0, 1.552, 0.026, 0.100, 0.094)], 18, 0.02, seed + 11, caps=False, colour=np.asarray(hexc(top)) * 0.84, **cloth)
+        loft(m, [(0, 1.550, 0.026, 0.097, 0.091), (0, 1.505, 0.018, 0.090, 0.084), (0, 1.462, 0.014, 0.093, 0.085)], 18, 0.02, seed + 11, caps=False, colour=dark, **cloth)
+        for y in (1.10, 1.18, 1.26, 1.34):
+            for s in (-1, 1):
+                m.box((0.007, 0.012, 0.010), (s * 0.052, y, -0.131 * b), rot(x=2, z=s * 24), 0, **thread)
+                m.box((0.012, 0.006, 0.010), (s * 0.052, y - 0.004, -0.131 * b), rot(x=2, z=-s * 15), 0, **thread)
+        # One shoulder strap is left.
+        m.box((0.052, 0.010, 0.120), (0.128, 1.452, 0.010), rot(z=-19), 0.004, colour=np.asarray(hexc(top)) * 0.80, **cloth)
+        m.node(f"{name}.arm-l")
+        m.slab([(-0.030, 0.038), (0.030, 0.038), (0.030, -0.006), (0, -0.044), (-0.030, -0.006)], 0.006, (-0.272 * b, 1.285, 0.010), rot(y=90), 0, colour=dark, **cloth)
+        m.node(f"{name}.hips")
+        loft(m, [(0, 0.84, 0.004, 0.13 * b, 0.110 * b), (0, 0.90, 0.004, 0.168 * b, 0.112 * b), (0, 0.95, 0.004, 0.170 * b, 0.114 * b), (0, 1.035, 0, 0.167 * b, 0.123 * b)], 20, 0.025, seed + 12, caps=False, colour=top, least=0.6, **cloth)
+        loft(m, [(0, 1.004, 0, 0.176 * b, 0.133 * b), (0, 1.012, 0, 0.180 * b, 0.137 * b), (0, 1.046, 0, 0.178 * b, 0.135 * b), (0, 1.054, 0, 0.170 * b, 0.127 * b)], 20, 0, caps=False, colour="#3a2f26", surf=PAINT, rough=0.5)
+        m.box((0.046, 0.052, 0.012), (0, 1.029, -0.140 * b), None, 0.004, colour="#6f7170", surf=METAL, metal=0.6, rough=0.5, least=0.6)
+        for s, side in ((-1, "l"), (1, "r")):
+            # The skirts of the coat go with the legs, so that he can walk and sit in it. They lap over in the middle.
+            m.node(f"{name}.leg-{side}")
+            x = s * 0.088
+            flat = 0.42
+            loft(m, [(x + s * 0.010, 0.520, 0.006, 0.120 * b, 0.166 * b, flat), (x + s * 0.006, 0.68, 0.006, 0.118 * b, 0.158 * b, flat), (x, 0.84, 0.006, 0.113 * b, 0.146 * b, flat), (x - s * 0.004, 0.945, 0.004, 0.104 * b, 0.135 * b, flat), (x - s * 0.008, 0.990, 0.002, 0.094 * b, 0.127 * b, flat), (x - s * 0.010, 1.022, 0.002, 0.084 * b, 0.108 * b, flat)], 24, 0.018, seed + 13 + s, colour=top, least=0.6, **cloth)
+            loft(m, [(x + s * 0.010, 0.516, 0.006, 0.112 * b, 0.156 * b, flat), (x + s * 0.010, 0.526, 0.006, 0.112 * b, 0.156 * b, flat)], 20, 0, colour=dark * 0.5, **cloth)
+        m.node(f"{name}.chest")
     if "jacket" in extra:
         loft(m, [(0, 0.965, 0.0, 0.176 * b, 0.132 * b), (0, 1.0, 0.0, 0.180 * b, 0.135 * b), (0, 1.05, 0.0, 0.173 * b, 0.128 * b)], 18, 0.03, seed + 5, caps=False, colour=np.asarray(hexc(top)) * 0.85, **cloth)
 
@@ -280,6 +324,10 @@ def build():
     person(m, "tilda", "#e6bfa2", "#a4532c", "#c9953a", "#4b5a6b", "#a3372a", "plaits", "long", 0.86, 6, ("jacket",), head=1.16)
     person(m, "hedda", "#d6a88a", "#8d8880", "#6f4a52", "#54484a", "#352b25", "bun", "rolled", 1.14, 7, ("scarf", "apron"), wear="#8c4a3a")
     skirt(m, "hedda", "#4d5563", 1.14, 7)
+    # Casper Teske, her son, nineteen: as he comes, in the coat of the wrong side, and as he is at home, in his father's
+    # jacket and a hat off the same needles as his sister's.
+    person(m, "casper", "#e0b598", "#93754a", "#5e6772", "#45484d", "#2d2723", "shaggy", "long", 0.95, 9, ("issue",))
+    person(m, "casper-home", "#e0b598", "#93754a", "#6f5038", "#565041", "#352b25", "shaggy", "long", 0.98, 9, ("jacket", "pockets", "beanie"), wear="#8a3d2c")
     person(m, "oleg", "#dcae8f", "#6e655a", "#48586a", "#50503f", "#352b25", "short", "rolled", 1.08, 5, ("gloves", "beard", "jacket"))
     person(m, "yara", "#8f5d40", "#221a17", "#7a5a3a", "#454b4a", "#352b25", "bun", "long", 0.95, 8, ("gloves", "muffler", "pockets"), wear="#3f6f73")
     return m

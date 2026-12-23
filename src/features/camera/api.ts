@@ -3,6 +3,8 @@ import { defineRegistry, type Entity, type World } from '#kernel/index.ts';
 export interface Spot {
   readonly x: number;
   readonly z: number;
+  /** Small, and worth walking up to: the camera goes and stands here, and looks at it from close by. */
+  readonly from?: Readonly<{ x: number; z: number }>;
 }
 
 /**

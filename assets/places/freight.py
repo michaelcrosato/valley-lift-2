@@ -156,10 +156,81 @@ def hammer(m):
     m.lathe([(0.013, 0.035), (0.011, 0.055), (0.002, 0.068)], (0, 0, -0.262), None, 8, colour="#4a4d4c", surf=METAL, metal=0.75, rough=0.4)
 
 
+def spoon(m):
+    """Hedda's, held like the hammer: the handle along -z, the round of the bowl towards -y."""
+    wood = {"colour": "#b98f59", "surf": PLANKS, "rough": 0.62, "along": 2}
+    m.lathe([(0, -0.055), (0.0095, -0.05), (0.0085, 0.05), (0.0070, 0.19), (0.0100, 0.225)], (0, 0, 0), rot(x=-90), 8, **wood)
+    m.ball((0.029, 0.011, 0.040), (0, -0.002, -0.258), None, 6, 12, **wood)
+    m.ball((0.021, 0.004, 0.030), (0, 0.0075, -0.258), None, 5, 10, **{**wood, "colour": "#7d5a33"})
+
+
+def basket(m):
+    """Corporal's. A wicker basket for somebody's arms, one half of its lid open, and a cat who wants to see."""
+    rng = np.random.default_rng(31)
+    cane = hexc("#9d7c50")
+    n, rows = 40, 11
+
+    def ring(y, grow, i):
+        """Woven: every cane goes in front of one stake and behind the next."""
+        out = []
+        for j in range(n + 1):
+            a = 2 * math.pi * j / n
+            c, s = math.cos(a), math.sin(a)
+            # The stakes stand closer round the ends, where so much weave would look like a saw.
+            weave = 0.0032 * (0.25 + 0.75 * abs(s)) * math.cos(math.pi * (j % n) + math.pi * i)
+            # Between an oval and a box.
+            r = (abs(c) ** 3.2 + abs(s) ** 3.2) ** (-1 / 3.2)
+            out.append(((0.192 * grow + weave) * c * r, y, (0.116 * grow + weave) * s * r))
+        return out
+
+    side = [ring(0.012 + 0.20 * i / (rows - 1), 0.88 + 0.12 * (i / (rows - 1)) ** 0.7, i) for i in range(rows)]
+    pale = lambda v: (0.72 + 0.42 * noise3(v * 60, 5))[:, None] * np.ones(3)
+    m.grid(side, colour=cane, surf=SACK, rough=0.85, both=True, tint=pale)
+    m.box((0.33, 0.012, 0.18), (0, 0.010, 0), None, 0.004, colour=cane * 0.7, surf=SACK, rough=0.9)
+    for y, grow, thick in ((0.014, 0.89, 0.010), (0.214, 1.005, 0.0125)):
+        rim = ring(y, grow, 0)
+        m.tube(rim, thick, 7, caps=False, colour=cane * 0.9, surf=SACK, rough=0.8)
+    # The lid is in two halves with a stick between them. The front one stands open.
+    m.box((0.40, 0.014, 0.016), (0, 0.226, 0.022), None, 0.004, colour=cane * 0.75, surf=PLANKS, rough=0.7)
+    lid = [[(x, 0.232 + 0.016 * math.sin(math.pi * u), 0.028 + 0.088 * u * (1 - 0.25 * (abs(x) / 0.19) ** 4)) for x in np.linspace(-0.185, 0.185, 15)] for u in np.linspace(0, 1, 6)]
+    m.grid(lid, colour=cane, surf=SACK, rough=0.85, both=True, tint=pale)
+    # A folded blanket inside, grey like the coat.
+    m.box((0.27, 0.05, 0.085), (0, 0.172, -0.043), None, 0.02, colour="#56677c", surf=CLOTH, rough=0.95)
+    # The cat: grey, striped, a white chin, and an ear with a piece out of it.
+    fur = {"surf": CLOTH, "rough": 0.9}
+    stripe = lambda v: (0.70 + 0.55 * (0.5 + 0.5 * np.sin(v[:, 0] * 260 + 5 * noise3(v * 30, 2))))[:, None] * np.ones(3)
+    with m.put(0.045, 0.232, -0.056, -13):
+        m.ball((0.052, 0.060, 0.050), (0, -0.034, 0.012), None, 8, 14, colour="#7d7a74", tint=stripe, **fur)
+        m.ball((0.047, 0.041, 0.043), (0, 0.030, -0.008), None, 9, 16, colour="#85827b", tint=stripe, **fur)
+        for s in (-1, 1):
+            m.ball((0.018, 0.013, 0.014), (s * 0.012, 0.014, -0.046), None, 6, 10, colour="#e9e4d8", **fur)
+            ear = [(-0.017, 0), (0.017, 0), (0.004, 0.036), (-0.004, 0.036)] if s < 0 else [(-0.017, 0), (0.017, 0), (0.009, 0.020), (0.002, 0.021), (-0.003, 0.034)]
+            m.slab(ear, 0.007, (s * 0.027, 0.054, -0.006), rot(z=-s * 17, y=s * 12), 0.001, colour="#75726c", **fur)
+            m.slab([(-0.010, 0.004), (0.010, 0.004), (0, 0.024)], 0.002, (s * 0.027, 0.054, -0.0105), rot(z=-s * 17, y=s * 12), 0, colour="#c99a90", **fur)
+            # They catch whatever light there is.
+            m.ball((0.0088, 0.0092, 0.005), (s * 0.019, 0.034, -0.0455), None, 6, 10, colour="#5d6b1c", surf=PAINT, rough=0.1, flag="glow")
+            m.ball((0.0024, 0.0080, 0.003), (s * 0.019, 0.034, -0.0492), None, 5, 6, colour="#0c0c0a", surf=PAINT, rough=0.1)
+            for i in range(3):
+                m.tube([(s * 0.020, 0.013 - i * 0.004, -0.052), (s * 0.060, 0.017 - i * 0.009, -0.046)], 0.0007, 3, colour="#efeadd", surf=PAINT)
+        m.ball((0.0052, 0.0040, 0.004), (0, 0.0215, -0.058), None, 5, 8, colour="#c98276", surf=PAINT, rough=0.35)
+        m.ball((0.016, 0.010, 0.010), (0, 0.001, -0.038), None, 5, 8, colour="#e9e4d8", **fur)
+        # A paw over the edge.
+        m.ball((0.013, 0.010, 0.020), (-0.052, -0.004, -0.058), rot(x=18), 6, 9, colour="#e9e4d8", **fur)
+    # The handle, laid back over the closed half, and the string that kept the lid shut.
+    a = np.linspace(0, math.pi, 13)
+    m.tube([(0.196 * math.cos(q), 0.222 + 0.050 * math.sin(q), 0.022 + 0.088 * math.sin(q)) for q in a], 0.0085, 7, colour=cane * 0.85, surf=SACK, rough=0.8)
+    m.tube([(-0.10, 0.215, -0.122), (-0.115, 0.175, -0.130), (-0.095, 0.150, -0.127), (-0.105, 0.120, -0.128)], 0.0022, 5, colour="#d8cba6", surf=SACK, rough=0.9)
+
+
 def build():
     m = Model()
     m.apart = True
     cart(m)
+    # For the arms and the hands of people in a story of their own.
+    m.node("basket")
+    basket(m)
+    m.node("spoon")
+    spoon(m)
     # To carry: it hangs down from the hand.
     m.node("lantern")
     lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)

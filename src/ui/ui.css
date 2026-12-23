@@ -124,6 +124,18 @@
   align-items: center;
 }
 
+/* The camera has walked up to somebody, and nobody is flying. */
+.slot:is(.instruments, .top),
+.thumb {
+  transition: opacity 0.6s;
+}
+[data-close-up] .slot:is(.instruments, .top) {
+  opacity: 0;
+}
+[data-close-up] .thumb:not(.held) {
+  opacity: 0.4;
+}
+
 /* ---- buttons drawn in the text */
 
 kbd {

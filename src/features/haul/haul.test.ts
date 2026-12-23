@@ -2,15 +2,21 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, type SimFeature, type Simulation } from '#kernel/index.ts';
 import { depot } from '#features/cargo/api.ts';
-import { Jobs, type SlipLine } from '#features/jobs/api.ts';
+import { hoverAt } from '#app/debug/hover.ts';
+import { crash, playerCraft } from '#features/flight/api.ts';
+import { GIVEN, Jobs, objective, type SlipLine } from '#features/jobs/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { HOME } from '#features/outfit/api.ts';
+import { findPerson, indoors, PEOPLE } from '#features/people/api.ts';
+import { PLACES } from '#features/places/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
+import { play } from '../../../tests/support/journey.ts';
 import { HAULS } from './api.ts';
 
-const now = { is: false };
+/** What can be done at the moment, and whether whoever gets it is content. */
+const now = { is: false, guest: false, content: false };
 const nowhere = { client: 'sorrel', to: HOME, crates: [], bonus: 0, once: true } as const;
-/** Two errands that are done as soon as they are begun, because they go from the camp to the camp. */
+/** Two errands that are done as soon as they are begun, because they go from the camp to the camp, and one real one. */
 const errands = defineSim({
   id: 'errands',
   requires: ['haul', 'sorrel'],
@@ -21,6 +27,16 @@ const errands = defineSim({
       when: () => now.is,
     }),
     HAULS.entry('errand.paid', { ...nowhere, pay: 200, urgent: true, when: () => now.is }),
+    PEOPLE.entry('guest', {
+      ...{ name: 'emil.name', figure: 'emil', mass: 70, lives: { place: HOME, home: 'tent' } },
+    }),
+    HAULS.entry('errand.guest', {
+      ...{ client: 'sorrel', to: 'sorrel', pay: 100, bonus: 0, urgent: true, once: true },
+      crates: [{ kind: 'flour', mass: 120, fragile: 0 }],
+      riders: [{ who: 'guest', lives: { place: 'sorrel', home: 'well' } }],
+      when: () => now.guest,
+      ends: () => now.content,
+    }),
   ],
 });
 let features: SimFeature[];
@@ -30,7 +46,7 @@ beforeAll(async () => {
 
 /** At the camp at this hour, with the first job behind you and the next one offered. */
 const offered = async (hour: number): Promise<Simulation> => {
-  now.is = false;
+  Object.assign(now, { is: false, guest: false, content: false });
   const sim = await startSim(features);
   const { world } = sim;
   const s = world.state(Jobs);
@@ -71,6 +87,80 @@ describe('a haul', () => {
     sim.advance(10);
     expect(s.offer).toMatchObject({ id, about: 'sorrel.flour' });
     expect(depot(world, HOME).map((c) => c.id)).toEqual(crates);
+  });
+
+  it('is taken back when the time for it has passed, and nobody waits by the helicopter for it', async () => {
+    const sim = await offered(12);
+    const { world } = sim;
+    const s = world.state(Jobs);
+    now.guest = true;
+    sim.advance(1);
+    expect(s.offer?.about).toBe('errand.guest');
+    const back: string[] = [];
+    sim.listen((e) => {
+      if (e.type === 'jobs:withdrawn') back.push(e.data.job.about);
+    });
+    now.guest = false;
+    sim.advance(1);
+    expect(back).toEqual(['errand.guest']);
+    expect(s.offer?.about).toBe('sorrel.flour');
+    expect(depot(world, HOME)).toHaveLength(3);
+    // Once you have said yes, it is yours.
+    now.guest = true;
+    sim.advance(1);
+    sim.send('jobs:accept', {});
+    sim.advance(1);
+    now.guest = false;
+    sim.advance(2);
+    expect(s.active?.about).toBe('errand.guest');
+  });
+
+  describe('with somebody along and something heavy', () => {
+    const flown = async (until: (sim: Simulation) => boolean): Promise<Simulation> => {
+      const sim = await offered(12);
+      const { world } = sim;
+      now.guest = true;
+      sim.advance(1);
+      play(sim, () => world.state(Jobs).active?.stage === 'fly');
+      const { x, z } = world.define(PLACES, 'sorrel');
+      hoverAt(sim, x, z, 20, 1.9);
+      play(sim, () => until(sim));
+      return sim;
+    };
+
+    it('is not over before they are content, and nothing can spoil it by then', async () => {
+      const sim = await flown(({ world }) => world.state(Jobs).active?.stage === GIVEN);
+      const { world } = sim;
+      sim.advance(5);
+      expect(world.state(Jobs).slip).toBe(null);
+      expect(objective(world)?.text).toBe('haul.goal.given');
+      const { entity, craft } = playerCraft(world)!;
+      crash(world, entity, craft, 'ground');
+      sim.advance(1);
+      expect(world.state(Jobs).slip?.lines).toEqual([{ text: 'haul.slip.fee', amount: 100 }]);
+
+      const other = await flown(({ world: w }) => w.state(Jobs).active?.stage === GIVEN);
+      now.content = true;
+      other.advance(1);
+      expect(other.world.state(Jobs).slip?.total).toBe(100);
+    }, 60_000);
+
+    it('begins again from the camp when it went wrong halfway', async () => {
+      const sim = await flown(({ world }) => findPerson(world, 'guest')!.aboard === null);
+      const { world } = sim;
+      const s = world.state(Jobs);
+      expect(s.active?.stage).toBe('unload');
+      const guest = findPerson(world, 'guest')!;
+      const { entity, craft } = playerCraft(world)!;
+      crash(world, entity, craft, 'ground');
+      sim.advance(1);
+      expect(s.active).toBe(null);
+      sim.send('player:recover', {});
+      sim.advance(30);
+      expect(s.offer?.about).toBe('errand.guest');
+      expect(guest.lives).toMatchObject({ place: HOME, home: 'tent' });
+      expect(indoors(world, guest)).toBe(true);
+    }, 60_000);
   });
 
   it('is worth a fifth more in the dark', async () => {

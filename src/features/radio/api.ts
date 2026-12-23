@@ -20,14 +20,19 @@ export type Params = Readonly<Record<string, string | number>>;
  */
 export type Urgency = 'now' | 'next' | 'chat';
 
-/** Puts a line on the air. The screen paces it, because only the screen knows how long it is in the player's language. */
+/**
+ * Puts a line on the air. The screen paces it, because only the screen knows how long it is in the player's language.
+ * `behind` is a line this one goes with: an answer to it, or how somebody goes on. It comes right after that one, whatever
+ * else is waiting, and is as urgent as that was.
+ */
 export const say = (
   world: World,
   who: string,
   line: string,
   params: Params = {},
   urgency: Urgency = 'next',
-): void => world.emit('radio:say', { who, line, params, urgency });
+  behind?: string,
+): void => world.emit('radio:say', { who, line, params, urgency, ...(behind !== undefined && { behind }) });
 
 /** Something somebody asks you, and what you can say back. Saying nothing is an answer too. */
 export interface Question {
@@ -64,7 +69,7 @@ export const answer = (world: World, given: string | null): void => {
   const { question } = s;
   if (!question) return;
   s.question = null;
-  world.emit('radio:answered', { id: question.id, who: question.who, answer: given });
+  world.emit('radio:answered', { id: question.id, who: question.who, line: question.line, answer: given });
 };
 
 /** Whatever was waiting to be said is not worth saying any more. An open question is dropped without an answer. */
@@ -75,8 +80,9 @@ export const hush = (world: World): void => {
 
 declare module '#kernel/events.ts' {
   interface GameEvents {
-    'radio:say': { who: string; line: string; params: Params; urgency: Urgency };
-    'radio:answered': { id: string; who: string; answer: string | null };
+    'radio:say': { who: string; line: string; params: Params; urgency: Urgency; behind?: string };
+    /** `line` is how the question was put. */
+    'radio:answered': { id: string; who: string; line: string; answer: string | null };
     'radio:hush': Record<string, never>;
   }
   interface GameCommands {

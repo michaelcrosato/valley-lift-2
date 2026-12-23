@@ -14,6 +14,7 @@ import {
 import { WORLD_SIZE } from '#world/layout.ts';
 import { TREE_STRIDE, TREE_TILE, treesInTile } from '#world/scatter.ts';
 import { defineView } from '#view/feature.ts';
+import { ORDER } from '#view/order.ts';
 import {
   FAR_FRAGMENT,
   FAR_VERTEX,
@@ -67,7 +68,7 @@ class Batch {
     g.setAttribute('aLook', this.#look);
     this.mesh = new Mesh(g, material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 60;
+    this.mesh.renderOrder = ORDER.trees;
   }
 
   /** The tree at `o` of a tile, `d` metres away. */
@@ -243,7 +244,7 @@ export default defineView({
           coverage: quality.samples > 0,
         }),
       );
-      mesh.renderOrder = 70;
+      mesh.renderOrder = ORDER.woods;
       scene.add(mesh);
       const shade = stage.cast(new Mesh(g, shadeMaterial), mesh, { mid: true, far: true });
       blocks.push({ mesh, shade, count, thin });

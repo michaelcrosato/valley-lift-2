@@ -14,6 +14,7 @@ import { TREES } from '#world/terrain.ts';
 import { Ground } from '#features/ground/api.ts';
 import { flowAt, Weather, windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
+import { ORDER } from '#view/order.ts';
 import type { Quality } from '#view/quality.ts';
 
 /**
@@ -161,8 +162,7 @@ export default defineView({
     material.blendDst = OneMinusSrcAlphaFactor;
     const mesh = new Mesh(g, material);
     mesh.frustumCulled = false;
-    // In front of everything see-through, because they are close to the eye.
-    mesh.renderOrder = 11;
+    mesh.renderOrder = ORDER.leaves;
     stage.scene.add(mesh);
 
     /** How far the air has carried each kind. */

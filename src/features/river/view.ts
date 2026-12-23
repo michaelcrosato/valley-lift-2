@@ -21,6 +21,7 @@ import { Craft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { defineView } from '#view/feature.ts';
+import { ORDER } from '#view/order.ts';
 import { Pass } from '#view/pass.ts';
 
 /** Columns across the river. */
@@ -246,7 +247,7 @@ export default defineView({
     material.blendDst = OneMinusSrcAlphaFactor;
     material.side = 2;
     const mesh = new Mesh(g, material);
-    mesh.renderOrder = 10;
+    mesh.renderOrder = ORDER.water;
     stage.scene.add(mesh);
     return {
       frame: ({ dt, world }) => {

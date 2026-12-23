@@ -34,7 +34,10 @@ export interface Remark<K extends Occasion = Occasion> {
    */
   readonly when?: readonly When<K>[];
   readonly params?: (world: World, moment: Moment<K>) => Params;
-  /** How soon. In an exchange only the first line cuts in on somebody else. */
+  /**
+   * How soon. In an exchange only the first line cuts in on somebody else, and the others follow it. What is said about
+   * something on the radio, or after an answer, comes right behind that, unless it has an `after`.
+   */
   readonly urgency?: Urgency;
   /** Seconds to wait before saying it. */
   readonly after?: number;
@@ -51,6 +54,17 @@ export const REMARKS = defineRegistry<Remark>('talk.remarks');
 
 export const remark = <K extends Occasion>(id: string, r: Remark<K>): ContentEntry =>
   REMARKS.entry(id, r as unknown as Remark);
+
+/**
+ * Somebody who keeps quiet on the radio for as long as this holds. Only what cuts in is still said, and the remarks whose
+ * ids begin with `but`.
+ */
+export interface Silence {
+  readonly who: string;
+  readonly when: (world: World) => boolean;
+  readonly but: string;
+}
+export const SILENCES = defineRegistry<Silence>('talk.silences');
 
 /** Every line a remark can put on the screen. For tests and translators. */
 export const linesOf = (id: string, r: Remark): string[] => [

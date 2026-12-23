@@ -14,7 +14,7 @@ import { AIRFRAMES, carry, Craft, Pilot, type Cabin } from '#features/flight/api
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place, type Spot } from '#features/places/api.ts';
 import { climbed, doorways, goesThrough, hides, type Doorway } from './doors.ts';
-import { route, type Point, type Wall } from './route.ts';
+import { gapTo, route, type Point, type Wall } from './route.ts';
 
 /** Where somebody lives. The spots are the ones the place has in its layout.json. */
 export interface Lodging {
@@ -85,16 +85,27 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds'> 
   push: boolean;
   /** In their right hand. At work with it, `high` is how far above their feet, and `next` when the next blow falls. */
   hammer: 'carried' | { readonly high: number; readonly next: number } | null;
+  /** What that is, if it is no hammer: a model of assets/places/freight.py. */
+  tool: string | null;
   /** They wave until then. */
   waves: number;
+  /** They have both arms round whoever stands before them until then. */
+  hugs: number;
+  /** Where they have put their lantern down, if somebody told them where. */
+  lamp: Point | null;
+  /** Something keeps them out of bed until then, however late it is. */
+  up: number;
+  /** Who they look at. Without anybody it is the helicopter. */
+  looks: string | null;
   /** What they were asked to do with a craft. */
   order: { readonly to: 'board'; readonly craft: Entity } | { readonly to: 'leave' } | null;
   /** The craft they are in. `inside` is 0 at the door and 1 in the seat, `side` the door they use: -1 left, 1 right. */
   aboard: { readonly craft: Entity; readonly seat: number; side: -1 | 1; inside: number } | null;
 }
 export const Person = defineComponent<PersonData>('people.person', {
-  version: 2,
-  migrate: (old) => ({ ...(old as PersonData), hammer: null }),
+  version: 3,
+  migrate: (old) =>
+    ({ hammer: null, tool: null, hugs: 0, lamp: null, up: 0, looks: null, ...(old as object) }) as PersonData,
 });
 
 /** A stroll, and somebody who wants to get there. */
@@ -123,9 +134,16 @@ export const letGo = (world: World, who: string, by: string): void => {
   if (p?.busy !== by) return;
   p.busy = null;
   p.push = false;
-  p.hammer = null;
   p.order = null;
+  Object.assign(p, nothingInHand());
 };
+const nothingInHand = (): Pick<PersonData, 'hammer' | 'tool' | 'hugs' | 'lamp' | 'looks'> => ({
+  hammer: null,
+  tool: null,
+  hugs: 0,
+  lamp: null,
+  looks: null,
+});
 
 export const halt = (p: PersonData, face: number | null = null): void => {
   p.way = [];
@@ -196,6 +214,18 @@ export const asleep = (world: World, who: string): boolean => {
   return h > lerp(...BED, k) || h < lerp(...UP, k);
 };
 
+/** Gets somebody out of bed, or keeps them out of it, for so many seconds. */
+export const rouse = (world: World, who: string, seconds: number): void => {
+  const p = findPerson(world, who);
+  if (p) p.up = Math.max(p.up, world.time + seconds);
+};
+/** Everybody who lives somewhere, wherever they are now. */
+export const locals = (world: World, place: string): PersonData[] =>
+  [...world.query(Person)].flatMap(([, p]) => ('place' in p.lives && p.lives.place === place ? [p] : []));
+/** Something keeps people there out of bed. */
+export const astir = (world: World, place: string): boolean =>
+  locals(world, place).some((p) => p.up > world.time);
+
 /** The doors of the place where somebody lives, as long as they are about there. */
 const doors = (world: World, { lives }: Pick<PersonData, 'lives'>, at: Point): readonly Doorway[] => {
   const place = 'y' in lives ? undefined : world.content(PLACES).get(lives.place);
@@ -240,7 +270,7 @@ export const sendHome = (world: World, p: PersonData): void => {
   if (!at) return;
   const { x, y, z, heading } = at;
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });
-  Object.assign(p, { busy: null, push: false, hammer: null, order: null, aboard: null });
+  Object.assign(p, { busy: null, push: false, order: null, aboard: null, ...nothingInHand() });
 };
 
 /** Tells a craft how much the people in it weigh, and where they sit. */
@@ -299,6 +329,16 @@ const walls = (world: World, p: Point): Wall[] => {
       out.push({ ...fromSite(at, 0, k.z), heading: at.heading, wide: k.wide, long: k.long });
   }
   return out;
+};
+
+/** Nothing stands within so many metres of a spot, and nobody does or is about to, except perhaps these. */
+export const freeAt = (world: World, at: Point, room: number, but: readonly string[] = []): boolean => {
+  if (walls(world, at).some((w) => gapTo(w, at) < room)) return false;
+  for (const [, p] of world.query(Person)) {
+    if (p.aboard || but.includes(p.who)) continue;
+    for (const q of [p, p.way.at(-1) ?? p]) if (Math.hypot(q.x - at.x, q.z - at.z) < room) return false;
+  }
+  return true;
 };
 
 declare module '#kernel/events.ts' {

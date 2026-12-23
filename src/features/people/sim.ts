@@ -10,6 +10,7 @@ import {
   halt,
   homeOf,
   HURRY,
+  indoors,
   leave,
   nearSide,
   PEOPLE,
@@ -61,10 +62,15 @@ const arrive = (world: World, who: string, someone: Someone): void => {
     way: [],
     face: heading,
     waves: 0,
+    hugs: 0,
+    lamp: null,
+    up: 0,
+    looks: null,
     pace: WALK,
     busy: null,
     push: false,
     hammer: null,
+    tool: null,
     order: null,
     aboard: null,
   });
@@ -95,13 +101,14 @@ const think = (world: World): void => {
       continue;
     }
     const place = world.content(PLACES).get(p.lives.place);
-    const late = asleep(world, p.who);
+    const late = asleep(world, p.who) && p.up <= world.time;
     const heard = late ? lerp(...WAKES, habit(p.who)) : HEARD;
     const comes = near !== undefined && place !== undefined && between(near, place) < heard;
     // Where they come to, unless they would rather not be seen.
     const goal = homeOf(world, p, comes && p.lives.meet !== undefined ? 'meet' : late ? 'bed' : 'home');
     const low = near && !near.craft.read.landed && near.craft.read.height < 16 ? near : undefined;
-    if (low && away < BLOWN) {
+    // Under a roof it is only noise.
+    if (low && away < BLOWN && !indoors(world, p)) {
       const off = away > 0.5 ? toward(low, p) : 0;
       const end = p.way.at(-1);
       if (!end || between(end, low) < BLOWN + 2)
@@ -152,6 +159,20 @@ const goAboard = (world: World, p: PersonData, e: Entity): void => {
   weigh(world, e);
 };
 
+/** Whoever has come to meet a craft and stands nearest to it. People get out on their side. */
+const waiting = (world: World, at: Point): Point | undefined => {
+  let best: PersonData | undefined;
+  for (const [, p] of world.query(Person))
+    if (
+      !p.aboard &&
+      between(p, at) < 40 &&
+      !indoors(world, p) &&
+      (!best || between(p, at) < between(best, at))
+    )
+      best = p;
+  return best;
+};
+
 /** On their way through the door, or along for the ride. */
 const ride = (world: World, p: PersonData, a: NonNullable<PersonData['aboard']>, dt: number): void => {
   const craft = world.get(a.craft, Craft);
@@ -175,7 +196,7 @@ const ride = (world: World, p: PersonData, a: NonNullable<PersonData['aboard']>,
   if (a.inside >= 1) {
     if (!settled(craft)) return;
     const open = craft.doors.cargo;
-    const out = homeOf(world, p) ?? body.p;
+    const out = waiting(world, body.p) ?? homeOf(world, p) ?? body.p;
     a.side = open === -1 || open === 1 ? open : nearSide(body, out);
   }
   a.inside = clamp(a.inside - dt / CLIMB, 0, 1);

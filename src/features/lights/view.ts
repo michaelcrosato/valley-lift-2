@@ -36,6 +36,7 @@ const v = vec3();
 
 /** The landing light of one helicopter. It is stabilised, and looks further ahead the faster you go. */
 class LandingLight {
+  readonly #stage: Stage;
   readonly #lamp: Lamp & { readonly beam: { readonly aim: Vector3 } };
   readonly #beam: Beam;
   readonly #away: () => void;
@@ -47,6 +48,7 @@ class LandingLight {
   #long = 10;
 
   constructor(stage: Stage) {
+    this.#stage = stage;
     this.#lamp = {
       ...{ at: new Vector3(), colour: new Vector3(), level: 0, reach: FAR, glow: 0.9 },
       beam: { aim: new Vector3(0, -0.4, -0.9), ...EDGE },
@@ -119,7 +121,8 @@ class LandingLight {
     ground.normal(v, this.#floor.x, this.#floor.z);
     this.#up.set(v.x, v.y, v.z);
     this.#floor.y = ground.top(this.#floor.x, this.#floor.z);
-    this.#beam.show(at, beam.aim, colour, this.#level * power, this.#long, this.#floor, this.#up);
+    const { position: eye } = this.#stage.camera;
+    this.#beam.show(eye, at, beam.aim, colour, this.#level * power, this.#long, this.#floor, this.#up);
   }
 
   dispose(): void {

@@ -13,6 +13,7 @@ import type { Heavens } from '#world/heavens.ts';
 import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, SKY } from './glsl/common.ts';
 import { Clouds } from './clouds.ts';
 import { Daylight } from './daylight.ts';
+import { ORDER } from './order.ts';
 import { Pass, picture as target, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
 
@@ -348,7 +349,7 @@ export class Sky {
       }),
     );
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 900;
+    this.mesh.renderOrder = ORDER.sky;
   }
 
   /** Takes over where sun and moon stand. Costs next to nothing, so call it before every picture. */

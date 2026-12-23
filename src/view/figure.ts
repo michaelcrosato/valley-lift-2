@@ -84,6 +84,8 @@ export interface Doing {
   /** A light in the left hand: carried beside the leg, or held up to see by and be seen. It goes into `light`. */
   lantern: number;
   aloft: number;
+  /** Both arms round somebody close by, who stands with their right side to them. */
+  hug: number;
 }
 const nothing = (): Doing => ({
   push: 0,
@@ -97,6 +99,7 @@ const nothing = (): Doing => ({
   mend: 0,
   lantern: 0,
   aloft: 0,
+  hug: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
@@ -256,7 +259,8 @@ export class Figure {
     const twist = Math.sin(phase) * 0.1 * walk;
     const stand = 0.95 - (LEG - reach) - 0.006 * Math.abs(shift);
     j.hips.position.set(shift * 0.035, lerp(stand, SEAT / this.#size, now.sit), 0);
-    j.hips.rotation.set(0, twist * 0.5, shift * 0.035);
+    // Whoever holds somebody rocks them a little.
+    j.hips.rotation.set(0, twist * 0.5, shift * 0.035 + 0.03 * now.hug * Math.sin(t * 1.6));
     j['leg-l'].rotation.z = -shift * 0.07 - 0.1 * now.sit;
     j['leg-r'].rotation.z = -shift * 0.07 + 0.1 * now.sit;
 
@@ -268,11 +272,17 @@ export class Figure {
       0.24 * now.push +
       0.012 * breath * still -
       0.13 * now.sit +
+      0.1 * now.hug +
       // Down to something low, and into every blow.
       now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * this.job.blow);
     this.#aim(dt);
     j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -shift * 0.05);
-    j.head.rotation.set(lean * 0.72 + this.#nod - 0.3 * now.brace, this.#turn * 0.7, 0.03 * shift, 'YXZ');
+    j.head.rotation.set(
+      lean * 0.72 + this.#nod - 0.3 * now.brace,
+      this.#turn * 0.7,
+      0.03 * shift - 0.36 * now.hug,
+      'YXZ',
+    );
 
     // Arms swing against the legs unless they have something to do.
     for (const [side, s, a] of [
@@ -306,6 +316,8 @@ export class Figure {
     this.#hand('r', now.brace, 0.03, 1.56 - 0.36 * now.brace, -0.52 * now.brace - 0.02, 0.5, true);
     this.#hand('l', now.brace * 0.8, -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
     this.#hand('r', now.wave, 0.42 + sway, 1.88, -0.06, 0.7, true);
+    this.#hand('l', now.hug, -0.15, 1.24, -0.5, 0.85);
+    this.#hand('r', now.hug, 0.13, 1.37, -0.52, 0.95);
     const { blow } = this.job;
     this.#hand('l', now.mend, -0.2, high - 0.08, -0.48, 0.6, high > 1.5);
     this.#hand(

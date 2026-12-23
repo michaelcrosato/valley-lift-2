@@ -4,6 +4,7 @@ import { addCrate, depot, Hold, release, removeCrates, underway } from '#feature
 import { standing } from '#features/factions/api.ts';
 import {
   clientName,
+  GIVEN,
   JOB_TYPES,
   Jobs,
   type Fact,
@@ -118,13 +119,17 @@ const haul: JobType = {
   },
 
   presses: (world, but) => open(world).some(([id, h]) => h.urgent === true && id !== but?.about),
+  stands: (world, job) => world.content(HAULS).get(job.about)?.when?.(world) ?? true,
 
   prepare(world, job) {
     const d = data(job);
     const { crates = [] } = world.define(HAULS, job.about);
     d.crates = crates.map((c) => addCrate(world, d.from, { ...c, to: job.to, ready: false }));
-    // Whoever set out with you last time has walked back, and mended what was broken.
+    // Whoever set out with you last time has walked back, and mended what was broken. Also somebody who had got out
+    // already when it went wrong.
     for (const p of riders(world, job)) {
+      const first = world.define(PEOPLE, p.who).lives;
+      if ('place' in first && first.place === d.from) p.lives = first;
       if (!p.aboard) sendHome(world, p);
       if (p.holds) p.holds.condition = 1;
     }
@@ -139,6 +144,9 @@ const haul: JobType = {
   },
 
   step(world, job) {
+    const { riders: along = [], ends } = world.define(HAULS, job.about);
+    const wanted = ends?.(world) === false;
+    if (job.stage === GIVEN) return wanted ? undefined : 'done';
     const at = playerAt(world);
     if (!at) return undefined;
     const d = data(job);
@@ -168,7 +176,7 @@ const haul: JobType = {
       job.stage = 'fly';
       return undefined;
     }
-    for (const r of world.define(HAULS, job.about).riders ?? []) {
+    for (const r of along) {
       const p = findPerson(world, r.who);
       if (!p || d.there.includes(r.who)) continue;
       if (p.aboard) {
@@ -180,12 +188,14 @@ const haul: JobType = {
       p.lives = r.lives;
       letGo(world, r.who, by(job));
     }
-    return d.crates.length === 0 && riders(world, job).every((p) => d.there.includes(p.who))
-      ? 'done'
-      : undefined;
+    if (d.crates.length > 0 || !riders(world, job).every((p) => d.there.includes(p.who))) return undefined;
+    if (!wanted) return 'done';
+    job.stage = GIVEN;
+    return undefined;
   },
 
   objective(world, job) {
+    if (job.stage === GIVEN) return { text: 'haul.goal.given' };
     const d = data(job);
     const at = playerAt(world);
     const place = world.define(PLACES, job.to).name;

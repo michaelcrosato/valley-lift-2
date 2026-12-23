@@ -8,8 +8,9 @@ import {
   Vector4,
   type RawShaderMaterial,
 } from 'three';
-import { TAU } from '#kernel/index.ts';
+import { smoothstep, TAU } from '#kernel/index.ts';
 import { BEAM_SOFT } from '#view/glsl/common.ts';
+import { ORDER } from '#view/order.ts';
 import type { Stage } from '#view/stage.ts';
 
 /** Half the width of the beam, radians: where it begins to fade, and where it ends. */
@@ -36,6 +37,7 @@ uniform vec3 uFrom;
 uniform vec3 uAim;
 uniform vec3 uBeam;    // its light a metre away
 uniform vec4 uFloor;   // the ground where it lands
+uniform float uLong;   // how far the drawn beam goes
 void main() {
   float t0 = distance(vP, uEye);
   vec3 d = (vP - uEye) / t0, q = uEye - uFrom;
@@ -60,8 +62,10 @@ void main() {
   // The air throws light mostly onward: a beam that comes toward you is far brighter than one that goes away. Whoever
   // flies behind it wants to see what it shows, and not the beam.
   float along = dot(d, uAim), toward = 0.04 + 0.5 * smoothstep(0.95, 0.1, along) + 2.4 * pow(sat(-along), 3.0);
+  // Over a deep valley it does not reach the ground. It must not end there as if it had been cut off.
+  float fades = 1.0 - smoothstep(0.5, 0.97, dot(vP - uFrom, uAim) / uLong);
   vec4 air = airBetween(gl_FragCoord.xy / uScreen, t0);
-  o = vec4(uBeam * (sum * edge * edge * thick * toward * (0.55 + 0.45 * wisps) * air.a), 0.0);
+  o = vec4(uBeam * (sum * edge * edge * thick * toward * fades * (0.55 + 0.45 * wisps) * air.a), 0.0);
 }
 `;
 
@@ -83,6 +87,8 @@ const cone = (sides: number): BufferGeometry => {
 
 const AHEAD = new Vector3(0, 0, -1);
 const turn = new Quaternion();
+const side = new Vector3();
+const turned = new Vector3();
 
 /** A beam of light in the air. In clear air there is hardly anything to see, in mist it stands like a pillar. */
 export class Beam {
@@ -91,6 +97,7 @@ export class Beam {
   readonly #aim = new Vector3(0, 0, -1);
   readonly #light = new Vector3();
   readonly #floor = new Vector4(0, 1, 0, 0);
+  readonly #long = { value: 1 };
 
   constructor(stage: Stage) {
     const m: RawShaderMaterial = stage.material({
@@ -103,17 +110,19 @@ export class Beam {
         uAim: { value: this.#aim },
         uBeam: { value: this.#light },
         uFloor: { value: this.#floor },
+        uLong: this.#long,
       },
     });
     m.blending = AdditiveBlending;
     this.mesh = new Mesh(cone(28), m);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 9;
+    this.mesh.renderOrder = ORDER.lights;
     this.mesh.visible = false;
   }
 
-  /** `long` is how far it is to the ground at `floor`, which lies as `up` says. */
+  /** `long` is how far it is to the ground at `floor`, which lies as `up` says. Seen from `eye`. */
   show(
+    eye: Vector3,
     from: Vector3,
     aim: Vector3,
     colour: Vector3,
@@ -127,9 +136,15 @@ export class Beam {
     this.#from.copy(from);
     this.#aim.copy(aim);
     this.#light.copy(colour).multiplyScalar(level);
-    this.#floor.set(up.x, up.y, up.z, -up.dot(floor));
+    // The ground is a flat plane here. On a steep slope that plane goes up behind the slope, and past whoever looks: the
+    // nearer it comes to them, the more it is turned to face the lamp instead.
+    side.subVectors(eye, floor);
+    const flat = smoothstep(0.32, 0.06, up.dot(side) / Math.max(side.length(), 1));
+    side.copy(up).lerp(turned.copy(aim).negate(), flat).normalize();
+    this.#floor.set(side.x, side.y, side.z, -side.dot(floor));
     // The far side of the pool is a good deal further away than its middle.
     const length = Math.min(long * 2.2 + 8, 260);
+    this.#long.value = length;
     this.mesh.position.copy(from);
     this.mesh.quaternion.copy(turn.setFromUnitVectors(AHEAD, aim));
     this.mesh.scale.set(length * Math.tan(GONE), length * Math.tan(GONE), length);

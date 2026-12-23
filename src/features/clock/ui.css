@@ -7,3 +7,8 @@
 [data-device='touch'] .slot.money:has(.money-change, .money-note) > .clock {
   display: none;
 }
+/* An upright one has no room beside the money, but a little more below it. */
+[data-device='touch'][data-room='narrow'] .slot.money > .clock {
+  position: static;
+  margin-top: -0.8rem;
+}

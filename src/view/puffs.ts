@@ -10,6 +10,7 @@ import {
   type Vector3,
 } from 'three';
 import { clamp, lerp, smoothstep } from '#kernel/index.ts';
+import { ORDER } from './order.ts';
 import type { Stage } from './stage.ts';
 
 /** A soft ball of dust, smoke or spray, from the moment it appears until it has thinned away. */
@@ -240,7 +241,7 @@ export class Puffs {
     material.blendDst = OneMinusSrcAlphaFactor;
     this.#mesh = new Mesh(g, material);
     this.#mesh.frustumCulled = false;
-    this.#mesh.renderOrder = 12;
+    this.#mesh.renderOrder = ORDER.puffs;
     this.#mesh.visible = false;
     stage.scene.add(this.#mesh);
     stage.before.add((dt) => this.#step(dt));

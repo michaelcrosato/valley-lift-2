@@ -381,6 +381,7 @@ const readings = (world: World, dt: number): void => {
           speed,
           drift: foot.drift,
           grade: speed < SOFT && foot.drift < 2.5 ? 'soft' : speed < HARD && foot.drift < 5 ? 'firm' : 'hard',
+          aloft: r.airborneFor,
         });
         if (speed > BREAKS || foot.drift > 14 || Math.abs(r.roll) > 0.75 || Math.abs(r.pitch) > 0.8)
           crash(world, e, c, 'ground');

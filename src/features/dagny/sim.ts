@@ -3,6 +3,7 @@ import '#features/cargo/api.ts';
 import '#features/countryside/api.ts';
 import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
+import { unlit } from '#features/lights/api.ts';
 import '#features/mend/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
@@ -26,6 +27,10 @@ const grade =
   (_: World, e: Touchdown): boolean =>
     e.grade === g;
 const flying = craft(() => true);
+const hidden = (world: World): boolean => {
+  const you = playerCraft(world);
+  return you !== undefined && unlit(world, you.entity);
+};
 type Ruined = GameEvents['countryside:ruined'];
 const hay = (_: World, e: Ruined): boolean => e.what !== 'scarecrow';
 const ruined =
@@ -41,7 +46,7 @@ const wiresAhead = (world: World): boolean => {
   return wires !== undefined && wires.away < 25 + c.read.speed * 3.5;
 };
 /** It came down out of the air, and did not just hop. */
-const flew = craft((c) => c.read.airborneFor >= 8);
+const flew = (_: World, e: Touchdown): boolean => e.aloft >= 8;
 const atGoal = (world: World): boolean => {
   const to = world.state(Jobs).active?.to;
   return to !== undefined && playerAt(world)?.place === to;
@@ -103,7 +108,9 @@ export default defineSim({
     remark('dagny.warn.high', {
       on: 'watch',
       who: 'dagny',
-      when: [craft((c) => c.read.height > 130)],
+      ways: 3,
+      // Whoever flies without a light in the dark may be as high as they like.
+      when: [craft((c) => c.read.height > 130), (world) => !hidden(world)],
       urgency: 'chat',
       every: 240,
     }),
@@ -143,7 +150,7 @@ export default defineSim({
       urgency: 'chat',
     }),
 
-    remark('dagny.take', { on: 'jobs:accepted', who: 'dagny', ways: 3 }),
+    remark('dagny.take', { on: 'jobs:accepted', who: 'dagny', ways: 5 }),
     remark('dagny.nag', {
       on: 'watch',
       who: 'dagny',
@@ -160,14 +167,14 @@ export default defineSim({
     remark('dagny.loaded', {
       on: 'jobs:stage',
       who: 'dagny',
-      ways: 2,
+      ways: 4,
       when: [(_, e) => e.before === 'load' && e.stage === 'fly'],
       params: kg,
     }),
     remark('dagny.up', {
       on: 'flight:liftoff',
       who: 'dagny',
-      ways: 2,
+      ways: 4,
       when: [working('fly')],
       once: perJob,
     }),
@@ -180,13 +187,14 @@ export default defineSim({
     remark('dagny.slow.again', {
       on: 'watch',
       who: 'dagny',
-      when: [working('fly'), near(440), craft((c) => c.read.speed > 32), workedBefore],
+      ways: 2,
+      when: [working('fly'), near(320), craft((c) => c.read.speed > 30), workedBefore],
       once: perJob,
     }),
     remark('dagny.paid', {
       on: 'jobs:paid',
       who: 'dagny',
-      ways: 3,
+      ways: 5,
       after: 1,
       params: total,
     }),
@@ -210,31 +218,40 @@ export default defineSim({
       urgency: 'chat',
     }),
 
+    remark('dagny.down.first', {
+      on: 'flight:touchdown',
+      who: 'dagny',
+      when: [mine, flew, atGoal, grade('soft')],
+      once: true,
+      after: 0.8,
+    }),
     remark('dagny.down.soft', {
       on: 'flight:touchdown',
       who: 'dagny',
-      ways: 2,
+      ways: 4,
       when: [mine, flew, atGoal, grade('soft')],
+      every: 240,
       after: 0.8,
     }),
     remark('dagny.down.firm', {
       on: 'flight:touchdown',
       who: 'dagny',
-      ways: 2,
+      ways: 3,
       when: [mine, flew, atGoal, grade('firm')],
+      every: 240,
       after: 0.8,
     }),
     remark('dagny.down.hard', {
       on: 'flight:touchdown',
       who: 'dagny',
-      ways: 2,
+      ways: 3,
       when: [mine, flew, atGoal, grade('hard')],
       urgency: 'now',
     }),
     remark('dagny.home', {
       on: 'flight:touchdown',
       who: 'dagny',
-      ways: 3,
+      ways: 6,
       when: [mine, flew, atHome, idle, workedBefore],
       once: (world) => world.state(Jobs).done.length,
       after: 1.2,

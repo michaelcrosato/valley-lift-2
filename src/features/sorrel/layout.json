@@ -6,6 +6,8 @@
     "shop-side": { "x": -12.9, "z": 14.8, "turn": 118 },
     "stall": { "x": -18.6, "z": 5.6, "turn": 100 },
     "stall-front": { "x": -14.2, "z": 1.2, "turn": 92 },
+    "stall-side": { "x": -17.4, "z": 7.6, "turn": 110 },
+    "stall-end": { "x": -13.2, "z": 3, "turn": 90 },
     "well": { "x": 7.6, "z": 33, "turn": 160 },
     "well-side": { "x": 11.2, "z": 32.6, "turn": 215 },
     "pad-left": { "x": -12.2, "z": 8.8, "turn": 66 },
@@ -21,6 +23,7 @@
     "emil": "shop-in",
     "tilda": "shop-in",
     "hedda": "hedda-in",
+    "casper": "hedda-in",
     "oleg": "oleg-in",
     "yara": "yara-in"
   },

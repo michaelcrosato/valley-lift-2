@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defineSim, Simulation, type ContentEntry } from '#kernel/index.ts';
 import radio from '#features/radio/sim.ts';
 import { Radio } from '#features/radio/api.ts';
-import { answered, remark, said, unsaid } from './api.ts';
+import { answered, remark, said, SILENCES, unsaid } from './api.ts';
 import talk from './sim.ts';
 
 declare module '#kernel/events.ts' {
@@ -80,14 +80,41 @@ describe('remarks', () => {
     expect(heard).toEqual(['ada: long.1', 'bo: long.2', 'ada: long.3']);
   });
 
-  it('lets only the first of an exchange cut in on somebody else', async () => {
-    const { rain, sim } = await start(remark('alarm', { on, who: ['ada', 'bo'], urgency: 'now' }));
+  it('says what belongs to a line right behind it: the rest of an exchange, a reply, what comes of an answer', async () => {
+    const { rain, sim } = await start(
+      remark('alarm', { on, who: ['ada', 'bo'], urgency: 'now' }),
+      remark('reply', { on: 'radio:say', who: 'cy', when: [(_, e) => e.line === 'alarm.2'] }),
+      remark('later', { on: 'radio:say', who: 'di', when: [(_, e) => e.line === 'alarm.2'], after: 1 }),
+      remark('ask', { on, who: 'eve', when: [(_, e) => e.hard], ask: { answers: ['yes'], seconds: 3 } }),
+      remark('so', { on: 'radio:answered', who: 'eve', when: [answered('ask')] }),
+    );
     const how: string[] = [];
     sim.listen((e) => {
-      if (e.type === 'radio:say') how.push(e.data.urgency);
+      if (e.type === 'radio:say') how.push(`${e.data.line} < ${e.data.behind ?? ''}`);
     });
-    rain();
-    expect(how).toEqual(['now', 'next']);
+    rain(true);
+    sim.advance(4);
+    expect(how).toEqual([
+      'alarm.1 < ',
+      'alarm.2 < alarm.1',
+      'ask < ',
+      'reply < alarm.2',
+      'later < ',
+      'so < ask',
+    ]);
+  });
+
+  it('lets somebody keep quiet for a while, except to shout a warning', async () => {
+    let hiding = true;
+    const { rain } = await start(
+      remark('chatter', { on, who: 'ada' }),
+      remark('secret.word', { on, who: 'bo' }),
+      remark('careful', { on, who: 'cy', urgency: 'now' }),
+      ...['ada', 'bo', 'cy'].map((who) => SILENCES.entry(who, { who, when: () => hiding, but: 'secret.' })),
+    );
+    expect(rain()).toEqual(['bo: secret.word', 'cy: careful']);
+    hiding = false;
+    expect(rain()).toEqual(['ada: chatter', 'bo: secret.word', 'cy: careful']);
   });
 
   it('forgets what was waiting when something drowns it out', async () => {

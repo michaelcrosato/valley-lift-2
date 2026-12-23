@@ -19,8 +19,26 @@ commits.
   faster you go and steeper down the slower, and shows as a beam in the mist. L, down on the cross, or a button.
 - **The night has its own sounds**: owls, crickets while it is mild. In the morning the birds sing most.
 - Another old mistake is out: glows such as the beacon and the position lamps had never been visible.
-- Tools: `shots --hour 6,12,18` and `film --hour 17.6`.
-- Still to do: what the hour means for jobs and people.
+- **People keep hours.** At night they are in bed behind lit windows, one after the other goes dark, and doors open and
+  close (`people/doors.ts`). A helicopter wakes them: windows light up and they come out with lanterns.
+- **The guard on the bridge sees only lights at night.** Whoever switches them off and keeps away gets past her.
+- **Urgent jobs** put the open one aside until they are done, and handing something over in the dark pays a fifth more.
+- **A job for the night.** Casper Teske has walked out of the government's army with a cat in a basket and wants to go home to
+  Sorrel, past his sister's bridge. Fly without lights, or be asked and answer. His mother has kept a light in the window
+  for two years. What you say on the way changes what is said later.
+- **The parked camera walks up to people** if there is something small to see, and the dials step back meanwhile. Any
+  feature can ask for it (`from` in a `SIGHTS` entry).
+- **What belongs together on the radio stays together.** An answer comes right after its question, whatever else waits, and
+  a feature can ask somebody to be silent for a while (`SILENCES`). `tests/support/heard.ts` listens as a player would:
+  what is really said, in which order, how late, and what is cut off.
+- Listening showed that Dagny had never said a word about a landing: the event came when the time in the air was already back
+  to zero. She does now.
+- The river was painted over everything that lets light through, such as the rotor disc, the glass and the beam of light in
+  front of it. What is drawn after what is in one table now (`src/view/order.ts`).
+- Tools: `shots --hour 6,12,18` and `film --hour 17.6`. `src/app/debug/story.ts` puts a game to where the night job begins.
+- Checked so far: the night job by autopilot in all four ways, in the browser with pictures at 960×540, on a phone both ways
+  and in the test language.
+- Still to do: resting at the camp until evening or morning, Dagny on the light, what all of it costs to draw.
 
 ## 23 December 2026, night
 

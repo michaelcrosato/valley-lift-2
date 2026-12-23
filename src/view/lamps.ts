@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { smoothstep } from '#kernel/index.ts';
 import type { WorldMaterialOptions } from './materials.ts';
+import { ORDER } from './order.ts';
 import type { Uniforms } from './pass.ts';
 
 /** Something that shines. Its numbers are read for every picture, so change them whenever you like. */
@@ -146,7 +147,7 @@ export class Lamps {
     m.blending = AdditiveBlending;
     this.mesh = new Mesh(this.#geometry, m);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 9;
+    this.mesh.renderOrder = ORDER.lights;
   }
 
   #bright({ level, flicker, at }: Lamp, power: number, time: number): number {

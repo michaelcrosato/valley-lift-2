@@ -6,6 +6,9 @@ import { signal } from '@preact/signals';
  */
 export const aside = signal(0);
 
+/** The camera has walked up to somebody. Dials and sticks step back for as long as that lasts. */
+export const closeUp = signal(false);
+
 /** Where the middle of the free part is when `el` covers one side. */
 export const besides = (el: HTMLElement): number => {
   const { left, right } = el.getBoundingClientRect();

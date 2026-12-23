@@ -20,6 +20,7 @@ import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import type { Lamp } from '#view/lamps.ts';
+import { ORDER } from '#view/order.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import { HERON } from './numbers.ts';
@@ -202,8 +203,8 @@ export default defineView({
       const rotorSpan = new Vector4(0.8, HERON.rotor.radius, 0.42, 0);
       const rotorBlur = new Mesh(disc, blur(rotorSpan, rotorBlade, cone));
       const tailBlur = new Mesh(small, blur(new Vector4(0.14, 1.3, 0.2, 1), tailBlade, { value: 0 }));
-      rotorBlur.renderOrder = 7;
-      tailBlur.renderOrder = 6;
+      rotorBlur.renderOrder = ORDER.rotor;
+      tailBlur.renderOrder = ORDER.tailRotor;
       // They go out with it, and when the pilot would rather not be seen.
       const when = (): boolean => broken.lit > 0 && !unlit(ctx.sim.world, e);
       for (const [x, y, z, ...light] of MARKS)

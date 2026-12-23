@@ -10,6 +10,7 @@ import { HOME, Outfit } from '#features/outfit/api.ts';
 import { findPerson, homeOf, seated } from '#features/people/api.ts';
 import { defineSim, type SimFeature, type World } from '#kernel/index.ts';
 import { allFeatures, startSim } from './support/headless.ts';
+import { Ear } from './support/heard.ts';
 import { follow, play, type Happened } from './support/journey.ts';
 
 let features: SimFeature[];
@@ -32,12 +33,16 @@ describe('the first job', () => {
     const sim = await startSim(features);
     const { world } = sim;
     const log = follow(sim);
+    const ear = await Ear.on(sim);
     const before = {
       cash: world.state(Outfit).money,
       trust: standing(world, 'sorrel'),
       front: standing(world, 'front'),
     };
-    play(sim, () => world.state(Jobs).done.length > 0);
+    play(sim, () => {
+      ear.frame(0.05);
+      return world.state(Jobs).done.length > 0;
+    });
 
     const story = log
       .filter((e) =>
@@ -90,6 +95,12 @@ describe('the first job', () => {
     expect(standing(world, 'front')).toBeGreaterThan(before.front);
     expect(world.need(playerCraft(world)!.entity, Hold).crates).toEqual([]);
     expect(findPerson(world, 'emil')!.lives).toMatchObject({ place: 'sorrel' });
+    // Whoever flew well hears about it, and whatever is said comes while it still matters.
+    expect(said(log)).toContain('dagny.down.first');
+    for (const { id, at } of ear.heard) {
+      const { time, data } = log.findLast((e) => e.type === 'radio:say' && e.data.line === id)!;
+      if (data.behind === undefined) expect(at - time, id).toBeLessThan(12);
+    }
     // Long enough to be a journey, short enough for a first job.
     expect(world.time).toBeGreaterThan(120);
     expect(world.time).toBeLessThan(260);
@@ -141,7 +152,7 @@ describe('the first job', () => {
     play(sim, () => world.state(Jobs).active?.stage === 'fly');
     expect(seated(findPerson(world, 'emil')!, entity)).toBe(true);
     // Up a little, and down again as if from a roof.
-    world.emit('flight:touchdown', { craft: entity, speed: 4.6, drift: 0, grade: 'hard' });
+    world.emit('flight:touchdown', { craft: entity, speed: 4.6, drift: 0, grade: 'hard', aloft: 30 });
     sim.advance(0.1);
     expect(findPerson(world, 'emil')!.holds!.condition).toBeLessThan(0.75);
     play(sim, () => world.state(Jobs).done.length > 0);
@@ -159,7 +170,7 @@ describe('the first job', () => {
     const { world } = sim;
     const log = follow(sim);
     const before = standing(world, 'front');
-    world.emit('radio:answered', { id: 'emil.hail', who: 'ylva', answer });
+    world.emit('radio:answered', { id: 'emil.hail', who: 'ylva', line: 'emil.hail', answer });
     sim.advance(0.2);
     expect(Math.sign(standing(world, 'front') - before)).toBe(sign);
     expect(said(log)).toEqual([1, 2].map((n) => `emil.answer.${answer ?? 'silence'}.${n}`));

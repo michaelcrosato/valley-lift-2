@@ -4,7 +4,7 @@ import { playerCraft } from '#features/flight/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt } from '#features/places/api.ts';
-import { JOB_TYPES, Jobs, type Job, type JobsData } from './api.ts';
+import { GIVEN, JOB_TYPES, Jobs, type Job, type JobsData } from './api.ts';
 
 /** Seconds on the ground at home before anybody comes to you with something new. */
 const BREATHER = 6;
@@ -30,10 +30,11 @@ const pay = (world: World, job: Job): void => {
   world.emit('jobs:paid', { slip: s.slip });
 };
 
-const over = (world: World, why: 'crash' | 'dropped' | 'done'): void => {
+const over = (world: World, how: 'crash' | 'dropped' | 'done'): void => {
   const s = world.state(Jobs);
   const job = s.active;
   if (!job) return;
+  const why = job.stage === GIVEN ? 'done' : how;
   s.active = null;
   s.quietUntil = world.time + (why === 'done' ? 6 : 9);
   world.define(JOB_TYPES, job.type).end?.(world, job);
@@ -62,6 +63,13 @@ const run = (world: World): void => {
     return;
   }
   const open = s.offer ?? s.coming;
+  if (open && world.define(JOB_TYPES, open.type).stands?.(world, open) === false) {
+    s.offer = null;
+    s.coming = null;
+    world.define(JOB_TYPES, open.type).end?.(world, open);
+    world.emit('jobs:withdrawn', { job: open });
+    return;
+  }
   if (open && !s.aside && presses(world, open)) {
     s.aside = open;
     s.offer = null;

@@ -9,6 +9,7 @@ import {
   OneMinusSrcAlphaFactor,
 } from 'three';
 import type { Vec3 } from '#kernel/index.ts';
+import { ORDER } from '#view/order.ts';
 import type { Stage } from '#view/stage.ts';
 
 /** Pieces a wire is drawn in, end to end. */
@@ -115,7 +116,7 @@ export class WireMesh {
     material.blendDst = OneMinusSrcAlphaFactor;
     this.#mesh = new Mesh(g, material);
     this.#mesh.frustumCulled = false;
-    this.#mesh.renderOrder = 4;
+    this.#mesh.renderOrder = ORDER.wires;
     stage.scene.add(this.#mesh);
   }
 

@@ -381,7 +381,14 @@ declare module '#kernel/events.ts' {
     'flight:engine': { craft: Entity; state: EngineState };
     'flight:liftoff': { craft: Entity };
     /** The skids met the ground. `speed` is straight down, `drift` along it, m/s. */
-    'flight:touchdown': { craft: Entity; speed: number; drift: number; grade: 'soft' | 'firm' | 'hard' };
+    'flight:touchdown': {
+      craft: Entity;
+      speed: number;
+      drift: number;
+      grade: 'soft' | 'firm' | 'hard';
+      /** Seconds it had been in the air. A hop is no landing. */
+      aloft: number;
+    };
     /** It has settled and stays put. */
     'flight:landed': { craft: Entity };
     'flight:damage': { craft: Entity; amount: number; from: CrashCause };

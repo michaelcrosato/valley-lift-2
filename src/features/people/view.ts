@@ -23,7 +23,7 @@ import { SPEAKERS } from '#features/radio/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor, type Figure } from '#view/figure.ts';
 import { solidsFor } from '#view/solid.ts';
-import { indoors, litUp, Person, upSteps, type PersonData } from './api.ts';
+import { findPerson, indoors, litUp, Person, upSteps, type PersonData } from './api.ts';
 
 /** Beyond this nobody can tell a person from a post. */
 const SEEN = 420;
@@ -31,6 +31,8 @@ const SEEN = 420;
 const HALF = 0.125;
 /** Where a lantern stands while they need both hands: beside them, and its handle this far up. */
 const BESIDE = [-0.62, 0.36, -0.2] as const;
+/** Where nobody would stumble over it. */
+type Down = readonly [x: number, y: number, z: number];
 /** So close, they hold it up for whoever comes. */
 const ALOFT = 110;
 /** Seconds a hand stays at the headset for one line on the radio. */
@@ -42,7 +44,8 @@ interface Shown {
   /** What they were last seen holding, and the picture of it. */
   holds: string | undefined;
   load: Group | undefined;
-  hammer: Group | undefined;
+  /** What is in their right hand, and which it is. */
+  tool: { readonly kind: string; readonly model: Group } | undefined;
   lantern: Group | undefined;
   /** Seconds left of talking, and of waving, which starts a moment late. */
   talking: number;
@@ -76,7 +79,7 @@ export default defineView({
         figure: people.person(who.figure, who.size),
         holds: undefined,
         load: undefined,
-        hammer: undefined,
+        tool: undefined,
         lantern: undefined,
         talking: 0,
         waving: 0,
@@ -104,13 +107,15 @@ export default defineView({
     };
 
     /** A hammer comes down in the last moment before the blow, and goes up again slower. */
-    const work = (s: Shown, hammer: PersonData['hammer'], time: number, dt: number): void => {
-      const { doing, job, tool } = s.figure;
-      if (hammer && !s.hammer) {
-        s.hammer = solids.build(freight, { reach: { near: true }, only: ['hammer'] }).root;
-        tool.add(s.hammer);
+    const work = (s: Shown, { hammer, tool }: PersonData, time: number, dt: number): void => {
+      const { doing, job, tool: grip } = s.figure;
+      const kind = tool ?? 'hammer';
+      if (hammer && s.tool?.kind !== kind) {
+        if (s.tool) stage.drop(s.tool.model);
+        s.tool = { kind, model: solids.build(freight, { reach: { near: true }, only: [kind] }).root };
+        grip.add(s.tool.model);
       }
-      if (s.hammer) s.hammer.visible = hammer !== null;
+      if (s.tool) s.tool.model.visible = hammer !== null;
       const works = typeof hammer === 'object' ? hammer : null;
       doing.mend = works ? 1 : 0;
       if (!works) return;
@@ -119,7 +124,7 @@ export default defineView({
     };
 
     /** Gives them a lantern, puts it down beside them, or takes it away. */
-    const carry = (s: Shown, where: 'hand' | 'ground' | undefined): void => {
+    const carry = (s: Shown, where: 'hand' | Down | undefined): void => {
       if (where && !s.lantern)
         s.lantern = solids.build(freight, { reach: { near: true }, only: ['lantern'] }).root;
       if (!s.lantern) return;
@@ -128,9 +133,9 @@ export default defineView({
       if (where === 'hand' && s.lantern.parent !== light) {
         light.add(s.lantern);
         s.lantern.position.set(0, 0, 0);
-      } else if (where === 'ground' && s.lantern.parent !== root) {
-        root.add(s.lantern);
-        s.lantern.position.set(...BESIDE);
+      } else if (where && where !== 'hand') {
+        if (s.lantern.parent !== root) root.add(s.lantern);
+        s.lantern.position.set(...where);
       }
     };
 
@@ -165,7 +170,7 @@ export default defineView({
           if (!seen) continue;
           hand(s, who.holds?.kind);
           doing.hold = who.holds ? 1 : 0;
-          work(s, who.hammer, world.time, dt);
+          work(s, who, world.time, dt);
 
           const near = nearest(world, who);
           if (near) between(near.body, alpha, p, q);
@@ -185,6 +190,7 @@ export default defineView({
           const blown = near ? clamp01(near.craft.read.blow * 1.1) * (1 - smoothstep(8, 19, away)) : 0;
           const walks = who.way.length > 0;
           const idle = !who.push && !walks && !who.holds && !who.hammer;
+          doing.hug = who.hugs > world.time ? 1 : 0;
           const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
           doing.sit = 0;
           doing.push = who.push ? 1 : 0;
@@ -192,16 +198,24 @@ export default defineView({
           doing.wave = waves ? 1 : 0;
           // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart.
           const lit = dark && !who.push && !who.holds && !litUp(world, who);
-          carry(s, !lit ? undefined : doing.mend > 0 ? 'ground' : 'hand');
-          doing.lantern = lit && doing.mend === 0 ? 1 : 0;
+          const both = doing.mend > 0 || doing.hug > 0 || who.lamp !== null;
+          carry(s, !lit ? undefined : both ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
+          doing.lantern = lit && !both ? 1 : 0;
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;
           doing.aloft = doing.lantern * (comes ? 1 : 0) * (1 - blown);
-          doing.listen = talking && !who.push && !who.holds && !lit && doing.mend === 0 && !waves ? 1 : 0;
+          doing.listen = talking && !who.push && !who.holds && !lit && !both && !waves ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3 && !lit;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
           figure.look = null;
-          if (doing.mend > 0)
+          const other = who.looks === null ? undefined : findPerson(world, who.looks);
+          if (other)
+            figure.look = {
+              x: other.x,
+              y: (other.y ?? ground.height(other.x, other.z)) + 1.62 * (other.size ?? 1),
+              z: other.z,
+            };
+          else if (doing.mend > 0)
             figure.look = {
               x: x + Math.sin(who.heading) * 0.52,
               y: y + figure.job.high,
@@ -218,6 +232,19 @@ export default defineView({
     };
   },
 });
+
+/** Where their lantern stands on the ground, seen from where they are now. It stays there while they move. */
+const down = (
+  { lamp, heading }: PersonData,
+  { x, y, z }: Readonly<Vec3>,
+  ground: { height(x: number, z: number): number },
+): Down => {
+  const dx = (lamp?.x ?? x) - x;
+  const dz = (lamp?.z ?? z) - z;
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  return [dx * cos + dz * sin, ground.height(x + dx, z + dz) - y + BESIDE[1], dz * cos - dx * sin];
+};
 
 /** In a craft: climbing through the door, or sitting and looking about. Uses where the craft is, in `p` and `q`. */
 const sit = (

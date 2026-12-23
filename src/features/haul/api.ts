@@ -45,8 +45,13 @@ export interface Haul {
   readonly once?: true;
   /** It cannot wait: as soon as it can be done, it goes before everything else. */
   readonly urgent?: true;
-  /** Offered only while this holds. */
+  /** Offered only while this holds, and taken back when it does not any more. */
   readonly when?: (world: World) => boolean;
+  /**
+   * When everything has been handed over, it is not over before this holds too: somebody has to come out and see what you
+   * brought.
+   */
+  readonly ends?: (world: World) => boolean;
 }
 export const HAULS = defineRegistry<Haul>('hauls');
 

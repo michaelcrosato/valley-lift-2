@@ -14,6 +14,10 @@ const text = defineText({
   'haul.goal.land': ['Land on the pad in {place}'],
   'haul.goal.unload': ['Unloading, {done, number} of {total, number}'],
   'haul.goal.out': ['{who} is getting out', 'who is a name.'],
+  'haul.goal.given': [
+    'Delivered. Give them a moment.',
+    'Everything is handed over, and people are looking at it.',
+  ],
 
   'haul.slip.fee': ['Delivery', 'A line on the pay slip.'],
   'haul.slip.night': ['After dark', 'A line on the pay slip: they pay more when it comes at night.'],

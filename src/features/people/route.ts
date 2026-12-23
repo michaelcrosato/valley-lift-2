@@ -28,6 +28,14 @@ const ROOM = 0.5;
 const across = (b: Box, p: Point): number => (p.x - b.x) * b.cos + (p.z - b.z) * b.sin;
 const down = (b: Box, p: Point): number => (p.z - b.z) * b.cos - (p.x - b.x) * b.sin;
 
+/** Metres from a spot to the nearest side of a wall. Nothing or less means inside. */
+export const gapTo = (w: Wall, p: Point): number => {
+  const b = { x: w.x, z: w.z, cos: Math.cos(w.heading), sin: Math.sin(w.heading), w: 0, l: 0 };
+  const x = Math.abs(across(b, p)) - w.wide / 2;
+  const z = Math.abs(down(b, p)) - w.long / 2;
+  return x > 0 && z > 0 ? Math.hypot(x, z) : Math.max(x, z);
+};
+
 /** Whether a straight line goes through the inside of a box. */
 const cuts = (b: Box, from: Point, to: Point): boolean => {
   const x = across(b, from);

@@ -12,6 +12,7 @@ import {
 import { FLOWER_STRIDE, flowersIn } from '#world/drifts.ts';
 import type { Site } from '#world/site.ts';
 import { defineView } from '#view/feature.ts';
+import { ORDER } from '#view/order.ts';
 import { Bed } from './view/bed.ts';
 import { FLOWER_VERTEX, GRASS_VERTEX, PLANT_FRAGMENT } from './view/plants.glsl.ts';
 
@@ -126,7 +127,7 @@ class List {
     this.#g = g;
     this.mesh = new Mesh(g, material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 40;
+    this.mesh.renderOrder = ORDER.grass;
   }
 
   add(from: ArrayLike<number>): void {
