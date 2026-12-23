@@ -21,24 +21,25 @@ anything structural.
 
 ## Running and checking
 
-| Command                         | What it does                                                                         |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| `npm run dev`                   | The game at http://localhost:5173. Add `?debug` for `window.lift` and the autopilot  |
-| `npm run check`                 | Types, lint, format, unit tests, build, side by side. `-- --quick` skips the build   |
-| `npx vitest run src/features/x` | One feature's tests                                                                  |
-| `node tests/support/play.ts`    | The autopilot plays the first job without a screen and prints what happens           |
-| `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                        |
-| `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`   |
-| `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                       |
-| `npm run browser:film`          | A strip of pictures of how something moves: a turn, a landing, a crash (`--break`)   |
-| `npm run browser:models`        | Pictures of built models by themselves: `-- countryside barn wall`                   |
-| `npm run browser:screens`       | Every menu and card in four window shapes and the test language; no button buried    |
-| `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
-| `npm run browser:sound`         | Records the game's sound to a file and measures it. `--fly`, `--break` as for `film` |
-| `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`   |
-| `npm run browser:speed`         | That speed blurs the ground close by and nothing else. Also for before and after     |
-| `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one |
-| `npm run page`                  | The finished build in `out/page/`, for the page the owner plays (see the end)        |
+| Command                         | What it does                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`                   | The game at http://localhost:5173. Add `?debug` for `window.lift` and the autopilot   |
+| `npm run check`                 | Types, lint, format, unit tests, build, side by side. `-- --quick` skips the build    |
+| `npx vitest run src/features/x` | One feature's tests                                                                   |
+| `node tests/support/play.ts`    | The autopilot plays the first job without a screen and prints what happens            |
+| `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                         |
+| `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`    |
+| `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                        |
+| `npm run browser:film`          | A strip of pictures of how something moves: a turn, a landing, a crash (`--break`)    |
+| `npm run browser:models`        | Pictures of built models by themselves: `-- countryside barn wall`                    |
+| `npm run browser:screens`       | Every menu and card in four window shapes and the test language; no button buried     |
+| `npm run browser:perf`          | Frame times, with the name of the graphics driver. `--parts`: which material costs it |
+| `npm run browser:chips`         | What every material would cost on a laptop's graphics chip. Estimated, without one    |
+| `npm run browser:sound`         | Records the game's sound to a file and measures it. `--fly`, `--break` as for `film`  |
+| `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`    |
+| `npm run browser:speed`         | That speed blurs the ground close by and nothing else. Also for before and after      |
+| `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one  |
+| `npm run page`                  | The finished build in `out/page/`, for the page the owner plays (see the end)         |
 
 Each file in `tools/browser` starts with its options. `shots` is the one to know: `--site larkspur --at=x,y,z,tx,ty,tz`
 puts the camera in a place's own axes, and `player --job 20,45` lets the autopilot play and shows what the player sees at
@@ -47,7 +48,7 @@ those seconds. `--clear` leaves out the clouds and is twice as fast, but colder 
 (write `=` before a value that begins with a minus).
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
-quote a frame time. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
+quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
 
 ## How the code is laid out
 

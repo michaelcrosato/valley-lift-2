@@ -135,8 +135,8 @@ void main() {
   float above = vP.y - riverLevel(vP.xz);
   float wet = smoothstep(0.9, 0.05, above + 0.5 * (texture(uNoise, vP.xz / 7.0).g - 0.5)) * smoothstep(0.02, 0.2, mask.b + step(above, 0.0));
   // Wheels press the stones flat, and water stands where they went.
-  tilt *= 1.0 - 0.55 * g.packed;
-  colour *= mix(1.0, 1.12, g.packed * (1.0 - g.wet));
+  tilt *= 1.0 - 0.55 * g.pressed;
+  colour *= mix(1.0, 1.12, g.pressed * (1.0 - g.wet));
   wet = max(wet, g.wet * 0.85);
   colour *= mix(1.0, 0.5, wet);
   rough = mix(rough, 0.32, wet);

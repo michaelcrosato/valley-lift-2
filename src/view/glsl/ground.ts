@@ -39,7 +39,7 @@ struct Ground {
   vec4 mask, tint;
   float wet;       // puddles and spills
   float kept;      // grass trodden or cut short, 0 to 1. Above 1.1 something lies on it
-  float packed;    // pressed flat by wheels
+  float pressed;    // pressed flat by wheels
   vec4 paint;      // the colour of what grows here, and how much of the ground it hides
   float shade;     // stripes left by scythes and machines
   float rough;     // how much of it is rough pasture, with tussocks and hummocks
@@ -65,7 +65,7 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
   road = here * smoothstep(ROAD_HALF + edge, ROAD_HALF - edge, r + wander * 1.1);
   // Wheels keep two lines clean and push the loose stones to the middle and the sides.
   float lines = smoothstep(0.62 + foot, 0.2, abs(r - 1.12) + wander * 0.4);
-  g.packed = max(g.packed, road * lines);
+  g.pressed = max(g.pressed, road * lines);
   // A ditch on either side stays wet, and the grass there is kept off the road.
   g.wet = max(g.wet, here * smoothstep(1.0, 0.2, abs(r - DITCH) + wander * 0.8) * 0.4 * step(foot, 1.0));
   g.kept = max(g.kept, here * smoothstep(ROAD_HALF + 2.6, ROAD_HALF + 0.6, r + wander * 1.6) * 0.8);
@@ -74,7 +74,7 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
     float t = abs(k == 0 ? off.g : off.b);
     float rut = smoothstep(RUT * 1.9 + foot * 0.5, RUT * 0.6, abs(t - WHEELS) + wander * 0.26) * min(1.0, 1.0 / (0.6 + foot));
     ruts = max(ruts, here * max(rut, 0.35 * smoothstep(1.7, 1.0, t + wander)));
-    g.packed = max(g.packed, here * rut);
+    g.pressed = max(g.pressed, here * rut);
     g.wet = max(g.wet, here * rut * smoothstep(0.62, 0.8, texture(uNoise, xz / 31.0 + 0.2).g) * step(foot, 1.0));
     g.kept = max(g.kept, here * smoothstep(2.6, 1.3, t + wander) * mix(0.5, 1.0, rut));
   }
@@ -129,7 +129,7 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
     float worn = farmed * left * max(rut, 0.3 * smoothstep(1.7, 1.0, t + wander * 0.6));
     g.w[DIRT] += worn;
     left -= worn;
-    g.packed = max(g.packed, farmed * rut);
+    g.pressed = max(g.pressed, farmed * rut);
     g.wet = max(g.wet, farmed * rut * smoothstep(0.62, 0.8, n1) * step(foot, 1.0));
     g.kept = max(g.kept, farmed * smoothstep(2.6, 1.3, t + wander * 0.6) * mix(0.5, 1.0, rut));
   }
@@ -210,7 +210,7 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
   vec2 uv = landUv(p.xz);
   g.mask = texture(uMasks, uv);
   g.tint = texture(uTint, uv);
-  g.wet = g.kept = g.packed = 0.0;
+  g.wet = g.kept = g.pressed = 0.0;
   g.paint = vec4(0.0);
   g.shade = g.rough = g.tall = 1.0;
   g.lean = vec2(0.0);
@@ -242,7 +242,7 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
   #define LAY(i, a) { float c = sat(a) * left; g.w[i] += c; left -= c; }
   LAY(SNOW, smoothstep(690.0, 830.0, p.y + (n1 - 0.5) * 150.0 + (n2 - 0.5) * 60.0 - steep * 130.0 + slope.y * 60.0) * smoothstep(1.35, 0.85, steep));
   LAY(ROCK, smoothstep(0.7, 0.98, steep + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.16));
-  LAY(DIRT, road * g.packed * 0.55);
+  LAY(DIRT, road * g.pressed * 0.55);
   LAY(GRAVEL, max(road, laid));
   LAY(DIRT, max(max(ruts, bare), smoothstep(0.3, 0.62, g.mask.g + (n2 - 0.5) * 0.5)));
   LAY(SCREE, smoothstep(0.35, 0.7, g.mask.a + (n2 - 0.5) * 0.5));

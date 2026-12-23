@@ -21,6 +21,14 @@ export interface OpenOptions {
   readonly deviceScaleFactor?: number;
 }
 
+/** Places that are hard to draw in different ways. Eye and target, as the camera behind a helicopter would have them. */
+export const VIEWS: Record<string, readonly number[]> = {
+  camp: [-872, 65.5, 1096, -880, 63.5, 1080],
+  cruise: [-640, 118, 640, -560, 108, 470],
+  river: [-330, 84, 150, -255, 80, 105],
+  sorrel: [1070, 116, -830, 1110, 104, -900],
+};
+
 interface Server {
   readonly url: string;
   close(): Promise<void>;

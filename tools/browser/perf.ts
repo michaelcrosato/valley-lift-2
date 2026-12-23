@@ -5,19 +5,12 @@
  *
  *   npm run browser:perf
  *   options: --quality low,high  --size 1920x1080  --frames 6  --only camp,river  --built (dist/)  --json file
+ *            --parts    what each material costs, dearest first
  */
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Game } from '#app/game.ts';
-import { open } from './lib.ts';
-
-/** Eye and target, as a chase camera would have them. */
-const PLACES: Record<string, readonly number[]> = {
-  camp: [-872, 65.5, 1096, -880, 63.5, 1080],
-  cruise: [-640, 118, 640, -560, 108, 470],
-  river: [-330, 84, 150, -255, 80, 105],
-  sorrel: [1070, 116, -830, 1110, 104, -900],
-};
+import { open, VIEWS } from './lib.ts';
 
 const { values: o } = parseArgs({
   options: {
@@ -27,6 +20,7 @@ const { values: o } = parseArgs({
     only: { type: 'string', default: '' },
     built: { type: 'boolean', default: false },
     json: { type: 'string', default: '' },
+    parts: { type: 'boolean', default: false },
   },
 });
 const [width = 1280, height = 720] = o.size.split('x').map(Number);
@@ -40,10 +34,10 @@ for (const quality of o.quality.split(',')) {
     timeout: 100_000,
   });
   driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
-  for (const [name, view] of Object.entries(PLACES)) {
+  for (const [name, view] of Object.entries(VIEWS)) {
     if (only.length > 0 && !only.includes(name)) continue;
     const r = await g.page.evaluate(
-      async ({ view, frames }) => {
+      async ({ view, frames, parts_ }) => {
         const { lift } = window as unknown as { lift: Game };
         const { stage } = lift;
         const { renderer } = stage;
@@ -112,11 +106,43 @@ for (const quality of o.quality.split(',')) {
         flush();
         parts.scene = performance.now() - t - Object.values(parts).reduce((a, b) => a + b, 0);
         for (const u of undo) u();
+
+        // Once more, waiting after every single thing in the scene.
+        const materials: Record<string, { ms: number; draws: number; triangles: number }> = {};
+        if (parts_) {
+          const draw = renderer.renderBufferDirect.bind(renderer);
+          renderer.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+            settle();
+            const before = renderer.info.render.triangles;
+            const t = performance.now();
+            draw(camera, scene, geometry, material, object, group);
+            settle();
+            const m = (materials[material.name || material.type] ??= { ms: 0, draws: 0, triangles: 0 });
+            m.ms += performance.now() - t;
+            m.draws++;
+            m.triangles += renderer.info.render.triangles - before;
+          };
+          for (let i = 0; i < 2; i++) lift.frame(16);
+          renderer.renderBufferDirect = draw;
+        }
         const middle = (l: number[]): number => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)]!;
-        return { frame: middle(whole), script: middle(script), calls, triangles, parts };
+        return { frame: middle(whole), script: middle(script), calls, triangles, parts, materials };
       },
-      { view, frames: Number(o.frames) },
+      { view, frames: Number(o.frames), parts_: o.parts },
     );
+    if (o.parts) {
+      console.log(`${quality}, ${name}`);
+      console.table(
+        Object.entries(r.materials)
+          .sort((a, b) => b[1].ms - a[1].ms)
+          .map(([material, m]) => ({
+            material,
+            ms: Math.round(m.ms / 2),
+            draws: m.draws / 2,
+            'k triangles': Number((m.triangles / 2000).toFixed(1)),
+          })),
+      );
+    }
     rows.push({
       quality,
       place: name,
