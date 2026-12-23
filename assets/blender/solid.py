@@ -90,10 +90,11 @@ class Model:
         yield self
         self.frame = was
 
-    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, tint=None, along=None):
+    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, least=0.0, tint=None, along=None):
         """Adds faces (triangles, quads or longer). uv is per vertex in metres; without it, faces are laid flat, with
         boards and ribs running `along` 0, 1 or 2 for x, y or z. `tint` is a function from places to a factor on the
-        colour, for dirt and fading."""
+        colour, for dirt and fading. `least` keeps the baked shade from getting darker than this: for what comes out into
+        the open when a joint bends."""
         if self.at not in self.nodes:
             self.node(self.at)
         c = np.asarray(colour if not isinstance(colour, str) else hexc(colour), dtype=np.float64)
@@ -121,6 +122,7 @@ class Model:
                 "smooth": smooth,
                 "scale": scale,
                 "shade": shade,
+                "least": least,
                 "local": flat,
                 "along": along,
             }
@@ -380,7 +382,7 @@ class Model:
                             total += 0.75 * min(1.0, hit[3] / reach) ** 1.4
                     # Light bounces, so no corner is ever quite black.
                     open_[k] = seen[key] = 0.07 + 0.93 * total / rays
-                ch["ao"] = open_ * ch["shade"]
+                ch["ao"] = np.maximum(open_, ch["least"]) * ch["shade"]
 
     @staticmethod
     def _face_out(family):
@@ -503,6 +505,7 @@ class Model:
             "metal": ch["metal"],
             "flag": ch["flag"],
             "shade": ch["shade"],
+            "least": ch["least"],
             "ao": np.full(len(v), ch["shade"]),
             "index": index,
         }

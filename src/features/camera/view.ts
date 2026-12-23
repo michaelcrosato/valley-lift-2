@@ -28,11 +28,15 @@ const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: 
 };
 /** Seconds after the last touch before a dragged view swings back behind the tail. */
 const REST = 2.2;
+/** How fast a knock swings to and fro, radians a second, and how fast it dies. */
+const SWING = 34;
+const DIES = 6.2;
 
 export default defineView({
   id: 'camera',
   order: 90,
-  create({ stage, input }) {
+  create(ctx) {
+    const { stage, input } = ctx;
     const { camera } = stage;
     const p = vec3();
     const q = quat();
@@ -54,6 +58,12 @@ export default defineView({
     let rest = REST;
     let still = 0;
     let shown = 0;
+    /** The last knock: metres sideways and up, and how long ago. */
+    const knock = { x: 0, y: 0, ago: 9 };
+    const hit = (x: number, y: number): void => {
+      const left = Math.exp(-DIES * knock.ago);
+      if (Math.hypot(x, y) > Math.hypot(knock.x, knock.y) * left) Object.assign(knock, { x, y, ago: 0 });
+    };
 
     /** Keeps the eye above the ground, and rises before it gets there. */
     const clear = (
@@ -78,6 +88,14 @@ export default defineView({
         fresh = true;
         view = 'chase';
         orbitX = orbitY = dragX = dragY = 0;
+        knock.ago = 9;
+      },
+      event(e) {
+        if (e.type !== 'flight:touchdown' && e.type !== 'flight:damage') return;
+        if (playerCraft(ctx.sim.world)?.entity !== e.data.craft) return;
+        // The ground comes from below. Anything else comes from wherever it was.
+        if (e.type === 'flight:touchdown') hit(0, -Math.min(0.3, Math.max(0, e.data.speed - 0.35) * 0.075));
+        else hit((Math.random() < 0.5 ? -1 : 1) * (0.1 + 0.4 * e.data.amount), 0.08 - 0.3 * Math.random());
       },
       frame({ dt, time, alpha, world }) {
         const craft = playerCraft(world);
@@ -165,14 +183,21 @@ export default defineView({
         still = damp(still, wrecked ? 0 : settings.shake.value ? read.shake : 0, 7, dt);
         const jx = Math.sin(time * 71.3) * 0.6 + Math.sin(time * 113.7 + 1) * 0.4;
         const jy = Math.sin(time * 83.1 + 2) * 0.6 + Math.sin(time * 127.9 + 4) * 0.4;
+        knock.ago += dt;
+        const swing = settings.shake.value
+          ? Math.exp(-DIES * knock.ago) * Math.sin(Math.min(knock.ago, 9) * SWING)
+          : 0;
+        const kx = knock.x * swing;
+        const ky = knock.y * swing;
 
         if (view === 'nose') {
           // Bolted under the nose: nothing between you and the ground.
           rotate3(v, q, { x: 0, y: -0.35, z: -4.35 });
           camera.position.set(p.x + v.x + jx * still * 0.012, p.y + v.y + jy * still * 0.012, p.z + v.z);
           camera.quaternion.set(q.x, q.y, q.z, q.w);
-          camera.rotateY(-lookX);
-          camera.rotateX(-lookY - lerp(0.12, 0.42, near));
+          camera.rotateY(-lookX - kx * 0.05);
+          camera.rotateX(-lookY - lerp(0.12, 0.42, near) + ky * 0.08);
+          camera.rotateZ(kx * 0.08);
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
         } else {
           const c = CHASE[view];
@@ -188,14 +213,18 @@ export default defineView({
           const need = clear(ground, x, z, y);
           lift = fresh ? need : need > lift ? damp(lift, need, 14, dt) : damp(lift, need, 2.2, dt);
           lift = Math.max(lift, clear(ground, x, z, y + 0.9) > 0 ? need - 0.9 : 0);
-          camera.position.set(x + jx * still * 0.05, y + lift + jy * still * 0.05, z + jx * still * 0.05);
+          camera.position.set(
+            x + jx * still * 0.05 + Math.cos(round) * kx,
+            y + lift + jy * still * 0.05 + ky,
+            z + jx * still * 0.05 + Math.sin(round) * kx,
+          );
           camera.up.set(0, 1, 0);
           // Aim ahead of the nose. The machine sits just below the middle: there is room to see where it is going, and
           // the tail and the skids stay clear of what is written along the bottom.
           const lead = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
           const over = lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy);
           camera.lookAt(p.x + Math.sin(yaw) * lead, p.y + over, p.z - Math.cos(yaw) * lead);
-          camera.rotateZ(-lean * Math.cos(lookX));
+          camera.rotateZ(-lean * Math.cos(lookX) + kx * 0.06);
           camera.fov = lerp(c.fov, c.fov + 9, speedy) * wide(camera.aspect);
         }
         camera.updateProjectionMatrix();

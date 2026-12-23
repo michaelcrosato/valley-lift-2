@@ -148,10 +148,20 @@ def mast(m):
             m.tube([(-0.09 + i * 0.045, 0.16, 0.02), (-0.09 + i * 0.045, 0.245, -0.01 + 0.01 * (i % 2))], 0.009, 6, colour="#6b5a48", surf=WORN, rough=0.6, metal=0.3)
 
 
+def hammer(m):
+    """Dagny's, for somebody's right hand: the handle along -z, the striking face towards -y."""
+    m.lathe([(0.013, -0.05), (0.017, -0.03), (0.0145, 0.06), (0.012, 0.16), (0.013, 0.27)], (0, 0, 0), rot(x=-90), 8, colour="#a7814f", surf=PLANKS, rough=0.6)
+    m.box((0.026, 0.066, 0.028), (0, 0.004, -0.262), None, 0.005, colour="#4a4d4c", surf=METAL, metal=0.75, rough=0.4)
+    m.tube([(0, -0.028, -0.262), (0, -0.058, -0.262)], 0.0165, 9, colour="#8d9290", surf=METAL, metal=0.85, rough=0.25)
+    m.lathe([(0.013, 0.035), (0.011, 0.055), (0.002, 0.068)], (0, 0, -0.262), None, 8, colour="#4a4d4c", surf=METAL, metal=0.75, rough=0.4)
+
+
 def build():
     m = Model()
     m.apart = True
     cart(m)
+    m.node("hammer")
+    hammer(m)
     m.node("radio")
     radio(m)
     m.node("batteries")

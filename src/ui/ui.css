@@ -113,8 +113,8 @@
   /* Between a paper and the dials, when one is up. */
   translate: calc(-50% + var(--aside, 0vw) * 0.5) 0;
   transition: translate 0.3s;
-  /* What the dials on both sides leave free. */
-  width: min(54rem, 100vw - 2 * (var(--edge-x) + 28rem));
+  /* What the dials on both sides leave free, and a finger's width between. */
+  width: min(54rem, 100vw - 2 * (var(--edge-x) + 29.4rem));
   display: flex;
   flex-direction: column;
   gap: 1rem;

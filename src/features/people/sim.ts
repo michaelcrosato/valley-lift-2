@@ -59,6 +59,7 @@ const arrive = (world: World, who: string, someone: Someone): void => {
     pace: WALK,
     busy: null,
     push: false,
+    hammer: null,
     order: null,
     aboard: null,
   });

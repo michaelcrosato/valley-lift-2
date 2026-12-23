@@ -5,6 +5,10 @@ const text = defineText({
   'flight.height': ['Height', 'Above the ground.'],
   'flight.power': ['Power', 'How much of what the gearbox can carry is being used. 100% is the limit.'],
   'flight.fuel': ['Fuel'],
+  'flight.condition': [
+    'Condition',
+    'How much of the helicopter is still in order. 100% is whole, at 0% it falls down. Only shown when it is damaged.',
+  ],
   'flight.kt': ['kt', 'Knots.'],
   'flight.kmh': ['km/h'],
   'flight.ft': ['ft', 'Feet.'],

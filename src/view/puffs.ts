@@ -10,7 +10,7 @@ import {
   type Vector3,
   type Vector4,
 } from 'three';
-import { clamp, smoothstep } from '#kernel/index.ts';
+import { clamp, lerp, smoothstep } from '#kernel/index.ts';
 import type { Stage } from './stage.ts';
 
 /** A soft ball of dust, smoke or spray, from the moment it appears until it has thinned away. */
@@ -43,7 +43,10 @@ export interface Puff {
   readonly speck?: number;
   /** Extra pull upwards (or down, below 0), m/s2, fading as it thins. */
   readonly rise?: number;
-  /** 0 bursts open and then slows down, as dust under a rotor does. 1 widens evenly, as a plume in the wind does. */
+  /**
+   * 0 bursts open and then slows down, as dust under a rotor does. 1 widens evenly, as a plume in the wind does, and is
+   * there as soon as it leaves the pipe.
+   */
   readonly even?: number;
 }
 
@@ -272,9 +275,13 @@ export class Puffs {
   /** How solid it is, now. It comes in quickly and thins out slowly. */
   #solid(o: number): number {
     const n = this.#n;
-    const t = n[o + 12]! / n[o + 13]!;
+    const life = n[o + 13]!;
+    const t = n[o + 12]! / life;
+    const comes = lerp(0.12, Math.min(0.12, 0.1 / life), n[o + 24]!);
     const shown =
-      n[o + 22]! > 0.5 ? smoothstep(1, 0.75, t) : smoothstep(0, 0.12, t) * clamp((1 - t) * 1.25, 0, 1) ** 1.4;
+      n[o + 22]! > 0.5
+        ? smoothstep(1, 0.75, t)
+        : smoothstep(0, comes, t) * clamp((1 - t) * 1.25, 0, 1) ** 1.4;
     return n[o + 17]! * shown;
   }
 

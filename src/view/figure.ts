@@ -79,6 +79,8 @@ export interface Doing {
   sit: number;
   /** Both arms round something: before the chest, or on their knees. What it is goes into `arms`. */
   hold: number;
+  /** One hand flat on what is being mended, the other with a hammer. Where, and the blows, are in `job`. */
+  mend: number;
 }
 const nothing = (): Doing => ({
   push: 0,
@@ -89,6 +91,7 @@ const nothing = (): Doing => ({
   folded: 0,
   sit: 0,
   hold: 0,
+  mend: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
@@ -102,13 +105,28 @@ const q1 = new Quaternion();
 const q2 = new Quaternion();
 const m1 = new Matrix4();
 const ONE = new Vector3(1, 1, 1);
+/** How a hammer is held, from where its handle points and where it would strike. */
+const held = (handle: Vector3, strikes: Vector3): Quaternion => {
+  const z = handle.normalize().negate();
+  const y = strikes.addScaledVector(z, -strikes.dot(z)).normalize().negate();
+  return new Quaternion().setFromRotationMatrix(
+    new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z),
+  );
+};
+/** Laid back over the shoulder, and at the moment it hits: its handle up and a little inwards, its face ahead. */
+const RAISED = held(new Vector3(0.3, 0.72, 0.62), new Vector3(0, 0.6, -0.8));
+const HITS = held(new Vector3(-0.34, 0.94, 0), new Vector3(0, 0, -1));
 
 /** One person. Tell them where to be and what to do; they work out their own steps. */
 export class Figure {
   readonly root = new Object3D();
   /** Follows the arms of somebody who holds something. Put it in here, standing on 0 and half its depth back. */
   readonly arms = new Object3D();
+  /** In the right hand. Its handle lies along -z, and it strikes towards -y. */
+  readonly tool = new Object3D();
   readonly doing: Doing = nothing();
+  /** For `doing.mend`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. */
+  readonly job = { high: 1.3, blow: 0 };
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
   readonly #size: number;
@@ -133,7 +151,7 @@ export class Figure {
     this.root.scale.setScalar(size);
     // A child does not carry a smaller radio.
     this.arms.scale.setScalar(1 / size);
-    this.root.add(this.arms);
+    this.root.add(this.arms, this.tool);
     this.#joints = Object.fromEntries(
       JOINTS.map((j) => {
         const o = new Object3D();
@@ -234,8 +252,16 @@ export class Figure {
     j['leg-l'].rotation.z = -shift * 0.07 - 0.1 * now.sit;
     j['leg-r'].rotation.z = -shift * 0.07 + 0.1 * now.sit;
 
+    const high = this.job.high / this.#size;
     const lean =
-      0.03 * walk + 0.1 * run + 0.62 * now.brace + 0.24 * now.push + 0.012 * breath * still - 0.13 * now.sit;
+      0.03 * walk +
+      0.1 * run +
+      0.62 * now.brace +
+      0.24 * now.push +
+      0.012 * breath * still -
+      0.13 * now.sit +
+      // Down to something low, and into every blow.
+      now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * this.job.blow);
     this.#aim(dt);
     j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -shift * 0.05);
     j.head.rotation.set(lean * 0.72 + this.#nod - 0.3 * now.brace, this.#turn * 0.7, 0.03 * shift, 'YXZ');
@@ -270,9 +296,26 @@ export class Figure {
     this.#hand('r', now.brace, 0.03, 1.56 - 0.36 * now.brace, -0.52 * now.brace - 0.02, 0.5, true);
     this.#hand('l', now.brace * 0.8, -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
     this.#hand('r', now.wave, 0.42 + sway, 1.88, -0.06, 0.7, true);
+    const { blow } = this.job;
+    this.#hand('l', now.mend, -0.2, high - 0.08, -0.48, 0.6, high > 1.5);
+    this.#hand(
+      'r',
+      now.mend,
+      lerp(0.27, 0.12, blow),
+      high - lerp(0.02, 0.25, blow),
+      lerp(-0.2, -0.46, blow),
+      0.7,
+    );
 
     this.#body.updateMatrixWorld(true);
     JOINTS.forEach((k, i) => this.#bones[i]!.copy(j[k].matrixWorld));
+    // Carried, a tool points where the fist points. At work the wrist lays it back and brings it down.
+    const fore = j['fore-r'].matrixWorld;
+    this.tool.position.set(0, -LOWER, 0).applyMatrix4(fore);
+    q2.copy(RAISED).slerp(HITS, blow);
+    this.tool.quaternion
+      .setFromRotationMatrix(m1.extractRotation(fore))
+      .slerp(q2, smoothstep(0, 1, now.mend));
   }
 
   /** A box in both arms: against the belly when standing, on the thighs when sitting. */

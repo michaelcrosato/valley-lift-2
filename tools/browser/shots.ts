@@ -8,8 +8,9 @@
  *   npm run browser:shots -- "--at=x,y,z,tx,ty,tz" somewhere else; several with ; between them
  *   options: --site larkspur    --at is in this place's own axes, with y above its pad
  *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
- *            --hover x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
+ *            --hover=x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
  *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long
+ *            --condition 0.4    this much of the helicopter is in order, the rest is broken
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
  *            --wait 2           seconds of play before the picture. Several, as in 0.5,0.7,1.2, make a picture at each
@@ -63,6 +64,7 @@ const { values: o, positionals } = parseArgs({
     site: { type: 'string' },
     craft: { type: 'boolean', default: false },
     hover: { type: 'string' },
+    condition: { type: 'string' },
     set: { type: 'string', default: '' },
     clear: { type: 'boolean', default: false },
     sky: { type: 'boolean', default: false },
@@ -170,7 +172,15 @@ const TAKES = 0.067;
 for (const [time, wait, from] of times.flatMap((t) =>
   waits.map((w, i) => [t, w, i > 0 ? waits[i - 1]! + TAKES : 0] as const),
 )) {
-  if (from === 0) await playTo(time);
+  if (from === 0) {
+    await playTo(time);
+    if (o.condition)
+      await g.page.evaluate(async (condition) => {
+        const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+        const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
+        playerCraft((window as unknown as Tool).lift.sim.world)!.craft.condition = condition;
+      }, Number(o.condition));
+  }
   for (const [name, view] of wanted) {
     const r = await g.page.evaluate(
       async ({ view, fov, wait, clouds, craft }) => {

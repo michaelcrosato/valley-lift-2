@@ -41,6 +41,9 @@ export default defineUi({
     const minutes = signal(0);
     const strain = signal('');
     const thirst = signal('');
+    /** Per cent of the helicopter that is still in order. Shown once something is not. */
+    const whole = signal(100);
+    const hurt = signal('');
     const sinking = signal(false);
     /** On the ground with the engine off there is only the fuel to read. */
     const parked = signal(false);
@@ -49,11 +52,13 @@ export default defineUi({
       vsi: createRef<HTMLElement>(),
       power: createRef<HTMLElement>(),
       fuel: createRef<HTMLElement>(),
+      whole: createRef<HTMLElement>(),
     };
     const tape = createRef<HTMLDivElement>();
     const mark = createRef<HTMLDivElement>();
     let climb = 0;
     let torque = 0;
+    let condition = 1;
     let warned = 0;
     const lasting = Object.fromEntries(WARNINGS.map((w) => [w, 0])) as Record<Warning, number>;
 
@@ -90,6 +95,18 @@ export default defineUi({
             <i ref={bars.fuel} />
           </div>
           <em>{t('flight.minutes', { minutes: minutes.value })}</em>
+          {whole.value < 99 && (
+            <>
+              <span>{t('flight.condition')}</span>
+              <div class={`gauge ${hurt.value}`} style={{ '--limit': '25%' }}>
+                <i ref={bars.whole} />
+              </div>
+              <em>
+                {whole}
+                {t('flight.percent')}
+              </em>
+            </>
+          )}
         </div>
       </div>
     );
@@ -147,6 +164,10 @@ export default defineUi({
         minutes.value = Math.round(fuel / cruise / 60);
         strain.value = torque > 1.005 ? 'bad' : torque > 0.92 ? 'warm' : '';
         thirst.value = fuel < a.fuelMax * 0.16 ? 'bad' : '';
+        condition = damp(condition, p.craft.condition, 7, dt);
+        whole.value = Math.round(condition * 100);
+        hurt.value = condition < 0.27 ? 'bad' : condition < 0.6 ? 'warm' : '';
+        if (bars.whole.current) bars.whole.current.style.transform = `scaleX(${condition})`;
         // Too fast to land on, and close enough to matter.
         sinking.value = read.climb < -2.4 && read.height < 25;
         if (bars.vsi.current) bars.vsi.current.style.transform = `scaleY(${clamp(-climb / 8, -1, 1)})`;

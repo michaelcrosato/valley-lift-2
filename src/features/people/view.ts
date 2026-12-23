@@ -2,6 +2,7 @@ import type { Group } from 'three';
 import {
   clamp,
   clamp01,
+  damp,
   hashString,
   lerp,
   noise1,
@@ -36,6 +37,7 @@ interface Shown {
   /** What they were last seen holding, and the picture of it. */
   holds: string | undefined;
   load: Group | undefined;
+  hammer: Group | undefined;
   /** Seconds left of talking, and of waving, which starts a moment late. */
   talking: number;
   waving: number;
@@ -68,6 +70,7 @@ export default defineView({
         figure: people.person(who.figure, who.size),
         holds: undefined,
         load: undefined,
+        hammer: undefined,
         talking: 0,
         waving: 0,
         late: (hashString(who.who) % 100) / 60,
@@ -91,6 +94,21 @@ export default defineView({
       s.load = solids.build(freight, { reach: { near: true, mid: true }, only: [kind] }).root;
       s.load.position.z = -HALF;
       s.figure.arms.add(s.load);
+    };
+
+    /** A hammer comes down in the last moment before the blow, and goes up again slower. */
+    const work = (s: Shown, hammer: PersonData['hammer'], time: number, dt: number): void => {
+      const { doing, job, tool } = s.figure;
+      if (hammer && !s.hammer) {
+        s.hammer = solids.build(freight, { reach: { near: true }, only: ['hammer'] }).root;
+        tool.add(s.hammer);
+      }
+      if (s.hammer) s.hammer.visible = hammer !== null;
+      const works = typeof hammer === 'object' ? hammer : null;
+      doing.mend = works ? 1 : 0;
+      if (!works) return;
+      job.high = works.high;
+      job.blow = Math.max(damp(job.blow, 0, 9, dt), 1 - smoothstep(0, 0.12, Math.max(0, works.next - time)));
     };
 
     return {
@@ -123,6 +141,7 @@ export default defineView({
           if (!seen) continue;
           hand(s, who.holds?.kind);
           doing.hold = who.holds ? 1 : 0;
+          work(s, who.hammer, world.time, dt);
 
           const near = nearest(world, who);
           if (near) between(near.body, alpha, p, q);
@@ -139,17 +158,24 @@ export default defineView({
           const away = near ? Math.hypot(p.x - x, p.z - z) : Infinity;
           const blown = near ? clamp01(near.craft.read.blow * 1.1) * (1 - smoothstep(8, 19, away)) : 0;
           const walks = who.way.length > 0;
-          const idle = !who.push && !walks && !who.holds;
+          const idle = !who.push && !walks && !who.holds && !who.hammer;
           const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
           doing.sit = 0;
           doing.push = who.push ? 1 : 0;
           doing.brace = blown * (who.push || who.holds ? 0.4 : 0.7);
           doing.wave = waves ? 1 : 0;
-          doing.listen = talking && !who.push && !who.holds && !waves ? 1 : 0;
+          doing.listen = talking && !who.push && !who.holds && doing.mend === 0 && !waves ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
-          figure.look = near && away < 400 && !who.push && !walks ? { x: p.x, y: p.y + 0.6, z: p.z } : null;
+          figure.look = null;
+          if (doing.mend > 0)
+            figure.look = {
+              x: x + Math.sin(who.heading) * 0.52,
+              y: (who.y ?? ground.height(x, z)) + figure.job.high,
+              z: z - Math.cos(who.heading) * 0.52,
+            };
+          else if (near && away < 400 && !who.push && !walks) figure.look = { x: p.x, y: p.y + 0.6, z: p.z };
           figure.frame(dt, time);
         }
         for (const [e, s] of shown) if (!world.has(e, Person)) drop(e, s);

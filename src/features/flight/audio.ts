@@ -111,6 +111,37 @@ const rattle = (): Samples => {
   return level(x, 0.13);
 };
 
+/** A panel that has lost its screws. It claps once every turn of the rotor, never twice alike, and bounces. */
+const TURNS = 9;
+const TURN = 0.2;
+const panel = (): Samples => {
+  const x = samples(TURNS * TURN);
+  const next = hiss(97);
+  const some = (): number => Math.abs(next());
+  const clap = (pitch: number): Samples =>
+    add(
+      burst(0.12, 95, { from: 260, to: 3200, dies: 0.009, rise: 0.001 }),
+      ring(0.12, [
+        { hertz: 214 * pitch, gain: 0.5, dies: 0.03 },
+        { hertz: 547 * pitch, gain: 0.42, dies: 0.024 },
+        { hertz: 1130 * pitch, gain: 0.26, dies: 0.014 },
+        { hertz: 2480 * pitch, gain: 0.12, dies: 0.007 },
+      ]),
+      0.8,
+    );
+  for (let k = 0; k < TURNS; k++) {
+    const hard = 0.45 + 0.55 * some();
+    let at = (k + 0.05 * next()) * TURN;
+    let gap = 0.05 + 0.02 * some();
+    for (let hop = hard; hop > 0.16; hop *= 0.5) {
+      add(x, clap(0.94 + 0.12 * some()), hop, Math.round(at * RATE), true);
+      at += gap;
+      gap *= 0.62;
+    }
+  }
+  return level(x, 0.12);
+};
+
 /** Air, skids, and what a pilot does not want to hear. The machine's own voice is with the machine. */
 export default defineAudio({
   id: 'flight',
@@ -123,6 +154,7 @@ export default defineAudio({
       return level([one(81), one(91)] as const, 0.2);
     },
     rattle,
+    panel,
     scrape: () => {
       const x = filter(whiteNoise(2.2, 41), 'band', 1500, 0.45);
       const catches = filter(whiteNoise(2.2, 42), 'low', 26);
@@ -165,6 +197,7 @@ export default defineAudio({
     const { world: bus } = mix.bus;
     const wind = mix.loop(sound('wind'), bus);
     const shaking = mix.loop(sound('rattle'), bus);
+    const loose = mix.loop(sound('panel'), bus);
     const scrape = mix.loop(sound('scrape'), bus);
     const horn = mix.loop(sound('horn'), bus);
     let shake = 0;
@@ -172,13 +205,15 @@ export default defineAudio({
       frame({ dt, world }) {
         const p = playerCraft(world);
         if (!p || dt === 0) return;
-        const { read, rotor, wrecked, engine } = p.craft;
+        const { read, rotor, wrecked, engine, condition } = p.craft;
         const v = world.need(p.entity, Body).v;
         const inside = smoothstep(6, 3, stage.camera.position.distanceTo(world.need(p.entity, Body).p));
         const rush = clamp01(read.airspeed / 62);
         wind.set(wrecked ? 0 : (0.75 + 0.35 * inside) * rush ** 1.9, 0.75 + 0.5 * rush, 0.12);
         shake = damp(shake, wrecked ? 0 : read.shake, 6, dt);
         shaking.set(0.9 * smoothstep(0.08, 0.9, shake), 0.9 + 0.15 * rush);
+        const spin = wrecked ? 0 : smoothstep(0.12, 0.7, read.rotor);
+        loose.set(0.75 * spin * smoothstep(0.95, 0.25, condition), Math.max(0.2, read.rotor));
         const slide = read.landed ? Math.hypot(v.x, v.z) : 0;
         scrape.set(0.7 * smoothstep(0.25, 3, slide), 0.8 + 0.3 * smoothstep(0, 5, slide));
         const slow =

@@ -79,6 +79,8 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds'> 
   busy: string | null;
   /** Hands on a bar in front of them. */
   push: boolean;
+  /** In their right hand. At work with it, `high` is how far above their feet, and `next` when the next blow falls. */
+  hammer: 'carried' | { readonly high: number; readonly next: number } | null;
   /** They wave until then. */
   waves: number;
   /** What they were asked to do with a craft. */
@@ -86,7 +88,10 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds'> 
   /** The craft they are in. `inside` is 0 at the door and 1 in the seat, `side` the door they use: -1 left, 1 right. */
   aboard: { readonly craft: Entity; readonly seat: number; side: -1 | 1; inside: number } | null;
 }
-export const Person = defineComponent<PersonData>('people.person');
+export const Person = defineComponent<PersonData>('people.person', {
+  version: 2,
+  migrate: (old) => ({ ...(old as PersonData), hammer: null }),
+});
 
 /** A stroll, and somebody who wants to get there. */
 export const WALK = 1.4;
@@ -114,6 +119,7 @@ export const letGo = (world: World, who: string, by: string): void => {
   if (p?.busy !== by) return;
   p.busy = null;
   p.push = false;
+  p.hammer = null;
   p.order = null;
 };
 
@@ -179,7 +185,7 @@ export const sendHome = (world: World, p: PersonData): void => {
   if (!at) return;
   const { x, y, z, heading } = at;
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });
-  Object.assign(p, { busy: null, push: false, order: null, aboard: null });
+  Object.assign(p, { busy: null, push: false, hammer: null, order: null, aboard: null });
 };
 
 /** Tells a craft how much the people in it weigh, and where they sit. */

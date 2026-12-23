@@ -82,6 +82,55 @@ const text = defineText({
     'The number of telegraph wires the pilot has cut so far, 5 or more.',
   ],
 
+  'dagny.rattle': [
+    'Something’s rattling that wasn’t. Bring her home, shut her down, and I’ll look at it with a hammer.',
+    'The helicopter is damaged. Dagny mends it at the camp while the engine is off.',
+  ],
+  'dagny.rattle.bad.1': [
+    'That’s smoke, and it’s yours. Come home. Gently. No, more gently than that.',
+    'The helicopter is badly damaged and trails smoke.',
+  ],
+  'dagny.rattle.bad.2': [
+    'I can hear parts of her arguing. Bring her in before one of them wins.',
+    'The helicopter is badly damaged. She/her is the helicopter.',
+  ],
+  'dagny.mend.1': [
+    'Leave her off. I’m coming over with the hammer.',
+    'The engine is off, and Dagny comes to mend it.',
+  ],
+  'dagny.mend.2': [
+    'What did you hit this time? No, don’t tell me. I’ll see it when I get there.',
+    'Dagny comes over to mend the helicopter.',
+  ],
+  'dagny.mend.bad.1': [
+    'That’s not a dent. That’s a confession. Sit still, this takes longer.',
+    'The helicopter is badly damaged. Dagny comes to mend it.',
+  ],
+  'dagny.mend.bad.2': [
+    'You flew that? Here? On purpose? Leave her off. I’m fetching the big hammer.',
+    'The helicopter is badly damaged. Dagny comes to mend it.',
+  ],
+  'dagny.mended.1': [
+    'There. Everything that fell off is back on, and some of it fits. {cost, number} for parts.',
+    'The helicopter is mended. The number is money.',
+  ],
+  'dagny.mended.2': [
+    'Done. {cost, number} for rivets and tin. The swearing was free.',
+    'The helicopter is mended. The number is money.',
+  ],
+  'dagny.mended.3': [
+    'She’ll fly. {cost, number}, and you owe me a hammer handle.',
+    'The helicopter is mended. The number is money.',
+  ],
+  'dagny.mend.cut.1': [
+    'My head was in there! Fine. She’s half mended, and I’m half deaf.',
+    'The pilot started the engine while Dagny was still mending it.',
+  ],
+  'dagny.mend.cut.2': [
+    'Warn me before you do that! Whatever’s still loose stays loose, then.',
+    'The pilot started the engine while Dagny was still mending it.',
+  ],
+
   'dagny.crash': [
     'Larkspur to pilot. Larkspur to pilot. Say something rude so I know you’re alive.',
     'She is worried and will not admit it.',

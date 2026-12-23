@@ -1,5 +1,6 @@
 /** How the Heron flies. Each of these is something a player would notice if it changed. Numbers have room for tuning. */
 import { describe, expect, it } from 'vitest';
+import { hurt, playerCraft } from '#features/flight/api.ts';
 import { SOFT } from '#features/flight/sim.ts';
 import { startLab, type Lab, type Stick } from './support/lab.ts';
 
@@ -218,6 +219,39 @@ describe('trouble', () => {
       expect(lab.craft.wrecked).toBe(false);
     },
   );
+
+  it('jolts when something hits it, and calms down again', async () => {
+    const lab = await startLab({ height: 20 });
+    expect(lab.craft.read.shake).toBeLessThan(0.1);
+    hurt(lab.sim.world, playerCraft(lab.sim.world)!.entity, 0.1, 'tree');
+    lab.fly(0.2);
+    expect(lab.craft.read.shake).toBeGreaterThan(0.3);
+    lab.fly(2.5);
+    expect(lab.craft.read.shake).toBeLessThan(0.15);
+  });
+
+  it('shakes and sways when it is bent, more the worse it is, and still hangs where it was left', async () => {
+    let calmer = { shake: 0, sway: 0 };
+    for (const condition of [1, 0.5, 0.15]) {
+      const lab = await startLab({ height: 15 });
+      lab.craft.condition = condition;
+      lab.fly(4);
+      const { x, z } = lab.body.p;
+      let [left, right, away] = [9, -9, 0];
+      lab.fly(25, {}, () => {
+        left = Math.min(left, lab.craft.read.roll);
+        right = Math.max(right, lab.craft.read.roll);
+        away = Math.max(away, Math.hypot(lab.body.p.x - x, lab.body.p.z - z));
+      });
+      const now = { shake: lab.craft.read.shake, sway: (right - left) * 57.3 };
+      expect(now.shake).toBeGreaterThan(calmer.shake + 0.02);
+      expect(now.sway).toBeGreaterThan(calmer.sway);
+      expect(now.sway).toBeLessThan(12);
+      expect(away).toBeLessThan(1.5);
+      calmer = now;
+    }
+    expect(calmer.sway).toBeGreaterThan(3);
+  });
 
   it('uses fuel at a believable rate', async () => {
     const lab = await startLab({ height: 60, fuel: 400 });

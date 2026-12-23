@@ -1,4 +1,5 @@
 /** A game can be put down anywhere and picked up again. */
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Hold, underway } from '#features/cargo/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
@@ -56,6 +57,20 @@ describe('a saved game', () => {
     const sim = await startSim(features);
     play(sim, () => sim.world.state(Jobs).active?.stage === 'fly');
     expect(JSON.stringify(sim.save()).length).toBeLessThan(40_000);
+  });
+});
+
+describe('a game saved by an older version', () => {
+  // One or two from every version that somebody has played, named after the day. Never change them: if one stops loading,
+  // so does somebody's game. Whoever changed the shape of a state owes it a `migrate`.
+  const folder = new URL('saves/', import.meta.url);
+  it.each(readdirSync(folder))('loads and can be finished: %s', async (name) => {
+    const save = JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as SaveData;
+    const sim = await startSim(features, { save });
+    expect(sim.world.time).toBe(save.time);
+    expect(sim.world.state(Jobs).active).not.toBeNull();
+    play(sim, () => sim.world.state(Jobs).done.length > 0);
+    expect(sim.world.state(Jobs).done[0]!.total).toBeGreaterThan(300);
   });
 });
 

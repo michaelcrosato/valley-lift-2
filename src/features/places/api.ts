@@ -19,6 +19,8 @@ export interface Place {
   readonly site: Site;
   /** Fuel can be bought here. */
   readonly fuel?: boolean;
+  /** Who mends helicopters here. */
+  readonly mends?: string;
   /** Where the hand cart stands, with crates in rows on its right, how high they lie, and the people who push it. */
   readonly freight?: Spot & { readonly raise: number; readonly hands: readonly string[] };
   /** Spots with a name, where people of the place stand: by the stove, at the edge of the pad. */

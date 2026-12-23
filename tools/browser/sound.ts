@@ -3,9 +3,11 @@
  * memory instead of a loudspeaker, so it needs no sound card and runs faster than real time.
  *
  *   npm run browser:sound -- --from 0 --seconds 60
- *   options: --out out/sound  --built (dist/)  --radio 0 (radio volume, 0 to 1)
- *            --hover x,z,height   instead of the job: hang in the air there, so many metres up. A fourth number is the
+ *   options: --out out/sound  --radio 0 (radio volume, 0 to 1)  --built (dist/, without the options from here on)
+ *            --hover=x,z,height   instead of the job: hang in the air there, so many metres up. A fourth number is the
  *                                 heading in degrees
+ *            --condition 0.4      this much of the helicopter is in order. With --still nobody starts it, so at the camp it
+ *                                 gets mended
  *            --every 1            seconds in each line of the table
  *
  * Writes flight.wav to listen to, and flight.png to look at: time runs right, pitch runs up from 20 Hz to 20 kHz.
@@ -17,6 +19,8 @@ import sharp from 'sharp';
 import type { Autopilot } from '#app/debug/autopilot.ts';
 import type * as Hover from '#app/debug/hover.ts';
 import type { Game } from '#app/game.ts';
+import type * as FlightApi from '#features/flight/api.ts';
+import type * as Settings from '#ui/settings.ts';
 import type { Sound } from '#audio/host.ts';
 import { folder, open } from './lib.ts';
 
@@ -35,6 +39,8 @@ const { values: o } = parseArgs({
     built: { type: 'boolean', default: false },
     radio: { type: 'string', default: '' },
     hover: { type: 'string' },
+    condition: { type: 'string', default: '1' },
+    still: { type: 'boolean', default: false },
     every: { type: 'string', default: '4' },
   },
 });
@@ -56,18 +62,24 @@ print('ready');
 
 const RATE = 48000;
 const notes = await page.evaluate(
-  async ({ seconds, before, rate, radio, hover }) => {
+  async ({ seconds, before, rate, radio, hover, condition, still }) => {
     const w = window as unknown as Tool;
     const { lift } = w;
-    if (radio !== '')
-      localStorage.setItem('valley-lift.settings', JSON.stringify({ radioVolume: Number(radio) }));
+    const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+    if (radio !== '') {
+      const { settings } = (await load('/src/ui/settings.ts')) as typeof Settings;
+      settings.radioVolume.value = Number(radio);
+    }
     lift.stage.drawing = false;
-    const pilot = hover ? undefined : await w.autopilot();
+    const pilot = hover || still ? undefined : await w.autopilot();
     if (hover) {
-      const path = '/src/app/debug/hover.ts';
-      const { hoverAt } = (await import(/* @vite-ignore */ path)) as typeof Hover;
+      const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
       const [x = 0, z = 0, height = 3, heading = 0] = hover;
       hoverAt(lift.sim, x, z, height, (heading * Math.PI) / 180);
+    }
+    if (condition < 1) {
+      const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
+      playerCraft(lift.sim.world)!.craft.condition = condition;
     }
     const step = 0.032;
     let n = 0;
@@ -81,7 +93,7 @@ const notes = await page.evaluate(
     const start = lift.sim.world.time;
     lift.sim.listen((e) => {
       if (
-        /^(flight:(engine|liftoff|touchdown|landed|crash)|cargo:(loaded|unloaded)|narrows|countryside:ruined|jobs:(offered|paid)|radio)/.test(
+        /^(flight:(engine|liftoff|touchdown|landed|crash)|cargo:(loaded|unloaded)|narrows|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
           e.type,
         )
       )
@@ -113,6 +125,8 @@ const notes = await page.evaluate(
     rate: RATE,
     radio: o.radio,
     hover: o.hover?.split(',').map(Number),
+    condition: Number(o.condition),
+    still: o.still,
   },
 );
 print('recorded');

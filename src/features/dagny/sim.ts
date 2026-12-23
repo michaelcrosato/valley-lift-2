@@ -3,12 +3,13 @@ import '#features/cargo/api.ts';
 import '#features/countryside/api.ts';
 import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
+import '#features/mend/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
 import { playerAt, PLACES } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
-import { remark } from '#features/talk/api.ts';
+import { remark, unsaid } from '#features/talk/api.ts';
 import { wiresNear } from '#features/telegraph/api.ts';
 
 /** Something about the helicopter you fly, while it still flies. */
@@ -56,6 +57,10 @@ const near =
     return Math.hypot(goal.x - at.x, goal.z - at.z) < metres;
   };
 const atHome = (world: World): boolean => playerAt(world)?.place === HOME;
+/** In the air with less than this of it in order. */
+const broken = (most: number): ((world: World) => boolean) =>
+  craft((c) => c.condition < most && !c.read.landed && c.read.airborneFor > 3);
+type Mended = GameEvents['mend:end'];
 const kg = (world: World): { kg: number } => ({ kg: playerCraft(world)?.craft.load ?? 0 });
 
 const total = (_: World, e: GameEvents['jobs:paid']): { total: number } => ({ total: e.slip.total });
@@ -257,6 +262,50 @@ export default defineSim({
       every: 60,
       after: 2,
       params: (_, e) => ({ count: e.count }),
+    }),
+    remark('dagny.rattle', {
+      on: 'watch',
+      who: 'dagny',
+      when: [broken(0.8), unsaid('dagny.mend'), unsaid('dagny.mend.bad')],
+      once: true,
+      after: 2.5,
+    }),
+    remark('dagny.rattle.bad', {
+      on: 'watch',
+      who: 'dagny',
+      ways: 2,
+      when: [broken(0.3), (world) => !atHome(world)],
+      every: 180,
+      after: 2.5,
+    }),
+    remark('dagny.mend', {
+      on: 'mend:begin',
+      who: 'dagny',
+      ways: 2,
+      when: [mine],
+      every: 20,
+    }),
+    remark('dagny.mend.bad', {
+      on: 'mend:begin',
+      who: 'dagny',
+      ways: 2,
+      when: [mine, (_, e) => e.condition < 0.4],
+      every: 20,
+    }),
+    remark('dagny.mended', {
+      on: 'mend:end',
+      who: 'dagny',
+      ways: 3,
+      when: [mine, (_, e: Mended) => e.whole && e.cost > 0],
+      after: 0.7,
+      params: (_, e) => ({ cost: e.cost }),
+    }),
+    remark('dagny.mend.cut', {
+      on: 'mend:end',
+      who: 'dagny',
+      ways: 2,
+      when: [mine, (_, e: Mended) => !e.whole, craft((c) => c.engine === 'starting')],
+      urgency: 'now',
     }),
     remark('dagny.crash', {
       on: 'flight:crash',

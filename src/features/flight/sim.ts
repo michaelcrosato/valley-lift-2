@@ -4,6 +4,7 @@ import {
   damp,
   defineSim,
   len3,
+  noise1,
   quatToHeading,
   rotate3,
   set3,
@@ -42,6 +43,8 @@ interface Scratch {
   height: number;
   /** Seconds since any skid last touched. */
   off: number;
+  /** What is left of the last knock, 0 to 1. */
+  jolt: number;
 }
 const scratches = new WeakMap<World, Map<Entity, Scratch>>();
 const scratch = (world: World, e: Entity): Scratch => {
@@ -55,6 +58,7 @@ const scratch = (world: World, e: Entity): Scratch => {
       foot: { load: 0, touching: 0, into: 0, drift: 0 },
       height: 0,
       off: 0,
+      jolt: 0,
     };
     map.set(e, s);
   }
@@ -188,6 +192,14 @@ const forces = (world: World, dt: number): void => {
       s.push.torque.x += k * 0.12 * Math.sin(t * 7.1 + 1);
       s.push.torque.z += k * 0.1 * Math.sin(t * 9.7);
     }
+    // A bent one pulls, now this way and now that, and never for long.
+    const bent = smoothstep(0.75, 0, c.condition) * c.rotor.thrust;
+    if (bent > 0) {
+      const t = world.time;
+      s.push.torque.x += bent * 0.11 * noise1(t * 0.55, 31);
+      s.push.torque.y += bent * 0.1 * noise1(t * 0.45, 32);
+      s.push.torque.z += bent * 0.075 * noise1(t * 0.7, 33);
+    }
     push(b, rotate3(a3, b.q, s.push.force), a1);
     // The engine turns the rotor one way, so the body wants to go the other.
     s.push.torque.y -= c.drive;
@@ -266,8 +278,11 @@ const readings = (world: World, dt: number): void => {
     const fast = smoothstep(0.27, 0.34, p.advance) * smoothstep(0.7, 0.9, spin) * 0.6;
     const hard = smoothstep(1, 1.12, r.torque) * 0.35;
     const slowSpin = smoothstep(0.12, 0.3, spin) * smoothstep(0.75, 0.4, spin) * 0.35;
-    const shake = Math.min(1, 0.055 * spin + passing + fast + hard + slowSpin + p.vortex * 0.8);
-    r.shake = damp(r.shake, shake, 6, dt);
+    // What is broken goes round with the rotor and will not lie still.
+    const loose = (1 - c.condition) ** 1.2 * 0.5 * spin;
+    s.jolt = damp(s.jolt, 0, 3.2, dt);
+    const shake = 0.055 * spin + passing + fast + hard + slowSpin + p.vortex * 0.8 + loose + s.jolt;
+    r.shake = damp(r.shake, Math.min(1, shake), s.jolt > 0.1 ? 30 : 6, dt);
 
     // Air it blows at the ground.
     r.blow = clamp((p.hover / 9.5) * spin * lift, 0, 1.3) * (1 - smoothstep(7, 18, r.speed));
@@ -383,6 +398,10 @@ export default defineSim({
     },
   },
   on: {
+    'flight:damage'({ craft, amount }, world) {
+      const s = scratch(world, craft);
+      s.jolt = Math.min(1, s.jolt + 0.3 + amount * 2);
+    },
     'physics:hit'({ entity, against, speed }, world) {
       const c = world.get(entity, Craft);
       if (!c || c.wrecked) return;

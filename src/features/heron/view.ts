@@ -15,6 +15,7 @@ import {
 import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, Pilot, type CraftData, doorOpen } from '#features/flight/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
+import { windAt } from '#features/weather/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
@@ -166,8 +167,9 @@ interface Shown {
   readonly cone: { value: number };
   readonly flash: { value: { x: number; y: number } };
   readonly doors: { left: number; right: number };
-  /** Puffs of exhaust still to come. */
+  /** Puffs still to come, of exhaust and of burning oil. */
   smoke: number;
+  oil: number;
 }
 
 const at = vec3();
@@ -176,6 +178,8 @@ const lean = new Quaternion();
 const spin = new Quaternion();
 const axis = new Vector3();
 const a = new Vector3();
+const back = new Vector3();
+const air = vec3();
 
 export default defineView({
   id: 'heron',
@@ -250,6 +254,7 @@ export default defineView({
         flash,
         doors: { left: 0, right: 0 },
         smoke: 0,
+        oil: 0,
       };
     };
 
@@ -264,7 +269,7 @@ export default defineView({
       s.smoke += f.dt * (lighting * 26 + working * 14) * (puffs.max / 900);
       for (; s.smoke > 1; s.smoke--) {
         a.set(0, 1.42, 2.95).applyQuaternion(s.model.root.quaternion).add(s.model.root.position);
-        const back = new Vector3(0, 0.75, 1).applyQuaternion(s.model.root.quaternion);
+        back.set(0, 0.75, 1).applyQuaternion(s.model.root.quaternion);
         const push = 2.5 + 4 * working + puffs.chance();
         const grey = lighting > 0.1 ? 0.24 + puffs.chance() * 0.14 : 0.09;
         puffs.add({
@@ -277,6 +282,43 @@ export default defineView({
           },
           ...{ r: grey, g: grey, b: grey * 1.03, thick: lighting > 0.1 ? 0.06 + 0.13 * lighting : 0.05 },
           rise: 0.8,
+        });
+      }
+    };
+
+    /** Oil that gets where it should not. The worse it is broken, the blacker the line it draws. */
+    const oil = (s: Shown, c: CraftData, b: BodyData, f: Frame): void => {
+      const much = c.wrecked || c.rotor.speed < 4 ? 0 : smoothstep(0.52, 0.12, c.condition);
+      // Fast, the puffs are further apart: bigger ones close the line.
+      const speed = Math.hypot(b.v.x, b.v.y, b.v.z);
+      s.oil += f.dt * much * (18 + speed * 0.5) * Math.sqrt(puffs.max / 900);
+      if (s.oil < 1) return;
+      windAt(air, f.world, b.p);
+      const { quaternion, position } = s.model.root;
+      for (; s.oil > 1; s.oil--) {
+        // Spread over the way it came since the last picture.
+        const ago = puffs.chance() * f.dt;
+        a.set(0.1 * (puffs.chance() - 0.5), 1.36, 2.7)
+          .applyQuaternion(quaternion)
+          .add(position);
+        back.set(0, 0.5, 1).applyQuaternion(quaternion);
+        const push = 2 + 3 * puffs.chance();
+        const soot = 0.035 + 0.045 * puffs.chance();
+        puffs.add({
+          ...{ x: a.x - b.v.x * ago, y: a.y - b.v.y * ago, z: a.z - b.v.z * ago },
+          ...{
+            vx: b.v.x * 0.9 + back.x * push,
+            vy: b.v.y * 0.9 + back.y * push,
+            vz: b.v.z * 0.9 + back.z * push,
+          },
+          ...{ wx: air.x, wy: air.y + 0.5, wz: air.z, drag: 2.6 },
+          ...{
+            size: 0.42 + speed * 0.012,
+            grow: 2.6 + puffs.chance() * 2.4,
+            life: 2.2 + 2.6 * puffs.chance(),
+          },
+          ...{ r: soot, g: soot, b: soot * 1.06, thick: (0.14 + 0.5 * much) * (0.7 + 0.6 * puffs.chance()) },
+          ...{ rise: 0.7, even: 1 },
         });
       }
     };
@@ -354,6 +396,7 @@ export default defineView({
           if (!s) shown.set(e, (s = make()));
           pose(s, c, b, f);
           exhaust(s, c, b, f);
+          oil(s, c, b, f);
           if (f.world.state(Pilot).craft !== e) continue;
           // Tell the ground, the grass and the water where the rotor is.
           const { root } = s.model;

@@ -8,6 +8,12 @@ import {
   type World,
 } from '#kernel/index.ts';
 
+/** A spot on its skin that opens up, and where somebody stands on the ground to get at it. In the craft's own axes. */
+export interface Panel {
+  readonly at: Vec3;
+  readonly from: { readonly x: number; readonly z: number };
+}
+
 /** Room inside, for whoever puts things and people into it. In the craft's own axes. */
 export interface Cabin {
   readonly floor: number;
@@ -95,6 +101,8 @@ export interface Airframe {
   readonly cabin?: Cabin;
   /** Boxes nobody walks through while it stands: the body, and a good stretch behind it for the tail rotor. */
   readonly keepOff: readonly { readonly z: number; readonly wide: number; readonly long: number }[];
+  /** Where it is opened up to be mended, in the order somebody goes round it. */
+  readonly panels?: readonly Panel[];
 }
 
 export const AIRFRAMES = defineRegistry<Airframe>('flight.airframes');
@@ -189,7 +197,7 @@ export interface Readings {
   rotor: number;
   /** Weight now over the most allowed. */
   weight: number;
-  /** 0 smooth, 1 rattling teeth. */
+  /** 0 smooth, 1 rattling teeth. What is broken shakes along with the rotor. */
   shake: number;
   /** 0 to 1, how deep it is in its own downwash. */
   vortex: number;

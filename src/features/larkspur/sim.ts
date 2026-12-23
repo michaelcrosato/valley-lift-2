@@ -10,6 +10,7 @@ export default defineSim({
       name: 'places.larkspur',
       ...onSite(site),
       fuel: true,
+      mends: 'dagny',
       freight,
       solids,
       spots,

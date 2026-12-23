@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
 import type { Game } from '#app/game.ts';
 import type * as Flight from '#features/flight/api.ts';
+import type { CraftData } from '#features/flight/api.ts';
 import { folder, open } from './lib.ts';
 
 interface Page {
@@ -59,6 +60,7 @@ const buried = (): string[] =>
     })
     .map((b) => b.textContent.trim() || b.className);
 
+let pictures = 0;
 const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   const [width = 1280, height = 720] = size.split('x').map(Number);
   const g = await open({
@@ -94,10 +96,20 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
 
   const tag = `${device}-${size}${lang ? `-${lang}` : ''}`;
   const faults: string[] = [];
+  /** Changes something about the helicopter. */
+  const craft = (change: Partial<CraftData>): Promise<void> =>
+    page.evaluate(async (change) => {
+      // The page already has this module. The tool cannot reach into it any other way.
+      const path = '/src/features/flight/api.ts';
+      const { playerCraft } = (await import(path)) as Pick<typeof Flight, 'playerCraft'>;
+      const { sim } = (window as unknown as Page).lift;
+      Object.assign(playerCraft(sim.world)!.craft, change);
+    }, change);
   const shot = async (name: string): Promise<void> => {
     await page.evaluate(() => (window as unknown as Page).lift.frame(16));
     await page.waitForTimeout(450);
     await writeFile(`${out}/${tag}-${name}.jpg`, await page.screenshot({ type: 'jpeg', quality: 88 }));
+    pictures++;
     faults.push(...(await page.evaluate(buried)).map((b) => `${tag}: on "${name}" nobody can reach "${b}"`));
   };
   /** Picks the nth line of the menu that is open, counting from the end when negative. */
@@ -155,6 +167,11 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await until('flight:liftoff', 90, true);
   await play(8, true);
   await shot('flying');
+  // Everything at once: a third gauge, a warning, and somebody with an opinion.
+  await craft({ condition: 0.24, fuel: 70 });
+  await play(5, true);
+  await shot('hurt');
+  await craft({ condition: 1, fuel: 400 });
   await tap('job');
   await play(0.4, true);
   await shot('paper');
@@ -166,13 +183,7 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await shot('paid');
   await tap('confirm');
   await play(0.1);
-  await page.evaluate(async () => {
-    // The page already has this module. The tool cannot reach into it any other way.
-    const path = '/src/features/flight/api.ts';
-    const { playerCraft } = (await import(path)) as Pick<typeof Flight, 'playerCraft'>;
-    const { sim } = (window as unknown as Page).lift;
-    Object.assign(playerCraft(sim.world)!.craft, { wrecked: true, since: 9 });
-  });
+  await craft({ wrecked: true, since: 9 });
   await shot('crashed');
   await page.keyboard.press('Escape');
   await shot('pause');
@@ -183,5 +194,5 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
 
 const errors = (await Promise.all(cases.map(run))).flat();
 for (const e of errors.slice(0, 8)) console.log(e);
-console.log(`${cases.length * 11} pictures in ${out}`);
+console.log(`${pictures} pictures in ${out}`);
 process.exitCode = errors.length > 0 ? 1 : 0;
