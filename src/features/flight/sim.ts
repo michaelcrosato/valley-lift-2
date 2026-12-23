@@ -54,7 +54,7 @@ const scratch = (world: World, e: Entity): Scratch => {
   if (!s) {
     s = {
       push: newPush(),
-      air: { u: vec3(), noseDown: 0, rollRight: 0, density: 1.2, height: 50 },
+      air: { u: vec3(), wind: vec3(), noseDown: 0, rollRight: 0, density: 1.2, height: 50 },
       foot: { load: 0, touching: 0, into: 0, drift: 0 },
       height: 0,
       off: 0,
@@ -183,6 +183,7 @@ const forces = (world: World, dt: number): void => {
     speedAt(a2, b, a1);
     set3(a2, a2.x - wind.x, a2.y - wind.y, a2.z - wind.z);
     unrotate3(air.u, b.q, a2);
+    unrotate3(air.wind, b.q, wind);
     stepRotor(a.rotor, c.rotor, c.lever, air, dt, s.push);
     if (s.push.vortex > 0) {
       // Rough and uneven in its own downwash.

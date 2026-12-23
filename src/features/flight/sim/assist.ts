@@ -12,7 +12,7 @@ import {
 } from '#kernel/index.ts';
 import type { BodyData } from '#features/physics/api.ts';
 import { newHold, totalMass, type Airframe, type CraftData } from '../api.ts';
-import { pitchFor, thrustFor, type Push } from './rotor.ts';
+import { downwash, pitchFor, thrustFor, type Push } from './rotor.ts';
 
 /** What the assist knows about the air and ground around it. */
 export interface Senses {
@@ -27,6 +27,13 @@ export interface Senses {
 }
 
 const G = 9.81;
+/**
+ * Seconds until the help knows that the air has changed. A person feels it in the seat first and moves the lever after.
+ * That moment is all a player gets to feel of the ground cushion, of the surge as it leaves the hover, and of gusts.
+ */
+const FEELS = 1.1;
+/** The same for the engine's pull on the nose. */
+const TURNS = 0.2;
 const up = vec3();
 const spin = vec3();
 const own = vec3();
@@ -65,6 +72,11 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   const rollRate = -spin.z;
   const yawRate = -spin.y;
 
+  // What the air does now, and what the help believes.
+  const wash = (rotor.inflow * s.push.cushion) / Math.max(s.push.hover, 3);
+  const learn = (from: number, to: number, seconds: number): number =>
+    from + (to - from) * (1 - Math.exp(-dt / seconds));
+
   if (c.assist === 'raw') {
     const quick = 1 - Math.exp(-dt / 0.06);
     lever.forward += (stick.pitch * a.rotor.tiltMax * 0.8 - noseDownRate * 0.12 - lever.forward) * quick;
@@ -72,7 +84,7 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     lever.collective = clamp(lever.collective + stick.climb * 0.09 * dt, a.rotor.pitchMin, a.rotor.pitchMax);
     const hold = (c.drive / a.tail.at.z / a.tail.thrustMax) * 0.9;
     lever.pedal = clamp(hold - stick.yaw * 0.55 + yawRate * 0.35, -0.6, 1);
-    Object.assign(h, newHold());
+    Object.assign(h, newHold(), { wash, gust: s.push.gust, drive: c.drive });
     return;
   }
 
@@ -115,9 +127,9 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     // lesson learned while braking would pull against the player's hand later.
     const calm = freeP * freeR * (1 - smoothstep(1.5, 3.5, speed));
     const forget = 1 - Math.exp(-0.7 * (1 - calm) * dt);
-    const learn = 0.024 * calm * (1 - smoothstep(0.01, 0.06, Math.hypot(stick.pitch, stick.roll))) * dt;
-    h.forwardSum = clamp(h.forwardSum + (backF * 0.3 - forward) * learn, -0.06, 0.06);
-    h.rightSum = clamp(h.rightSum + (backR * 0.3 - right) * learn, -0.06, 0.06);
+    const some = 0.024 * calm * (1 - smoothstep(0.01, 0.06, Math.hypot(stick.pitch, stick.roll))) * dt;
+    h.forwardSum = clamp(h.forwardSum + (backF * 0.3 - forward) * some, -0.06, 0.06);
+    h.rightSum = clamp(h.rightSum + (backR * 0.3 - right) * some, -0.06, 0.06);
     h.forwardSum -= h.forwardSum * forget;
     h.rightSum -= h.rightSum * forget;
   } else {
@@ -196,7 +208,8 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   const errY = turn - yawRate;
   h.yawSum = clamp(h.yawSum + errY * dt * 0.9 * loose, -0.5, 0.5) * (standing ? 1 - 2 * dt : 1);
   // Pedal is how hard the tail rotor pushes the nose left, so turning right means easing off.
-  const balance = c.drive / a.tail.at.z / a.tail.thrustMax;
+  h.drive = learn(h.drive, c.drive, TURNS);
+  const balance = h.drive / a.tail.at.z / a.tail.thrustMax;
   const authority = (a.tail.thrustMax * a.tail.at.z) / b.inertia.y;
   const pedal = balance - (errY * 3.4 + h.yawSum * 2.2) / authority;
   lever.pedal += (clamp(pedal, -0.65, 1) - lever.pedal) * (1 - Math.exp(-dt / 0.05));
@@ -207,10 +220,10 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   const dead = c.engine !== 'running' && c.engine !== 'starting' && !standing;
   let climb = stick.climb > 0 ? stick.climb * handling.climb : stick.climb * handling.descend;
   if (full) {
-    // Slow down before the ground, and do not sink into its own downwash.
+    // Slow down before the ground, and do not sink into its own downwash. That is slower the lighter it is.
     if (climb < 0) {
-      climb = Math.max(climb, -(0.85 + 0.42 * Math.max(0, s.height)));
-      climb = Math.max(climb, -4.2 - 5 * smoothstep(7, 15, speed));
+      climb = Math.max(climb, -(1.05 + 0.5 * Math.max(0, s.height)));
+      climb = Math.max(climb, -0.43 * downwash(a.rotor, s.density, weight) - 5 * smoothstep(7, 15, speed));
     }
     if (dead) {
       // Nothing to hold it up. Spend what the blades have left on a gentle arrival.
@@ -221,7 +234,10 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       if (h.height !== null) climb = clamp((h.height - b.p.y) * 0.9, -2.5, 2.5);
     } else h.height = null;
   } else h.height = null;
+  const was = h.climb;
   h.climb = approach(h.climb, climb, (climb > h.climb ? 6 : 7) * dt);
+  // What the hand asks for it gives at once. What the air does it only leans against.
+  const asked = ((h.climb - was) / dt) * 0.8;
 
   rotate3(own, b.q, { x: 0, y: 1, z: 0 });
   const tilt = Math.max(0.5, own.y);
@@ -238,7 +254,7 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     h.climb = Math.max(0, b.v.y);
   } else {
     h.light = clamp(rotor.thrust / weight, 0.12, 1.1);
-    const err = clamp((h.climb - b.v.y) * 1.9, -5.5, 5.5);
+    const err = clamp(asked + (h.climb - b.v.y) * 1.15, -5.5, 5.5);
     thrust = (mass * (G + err)) / tilt;
   }
   if (dead && s.height > 12) {
@@ -255,7 +271,16 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   if (!full || standing || stick.pitch < 0.05) h.back = approach(h.back, 0, dt);
   else h.back = clamp(h.back - clamp(spare * (spare < 0 ? 1.7 : 1), -0.35, 0.25) * dt, 0, 1);
   thrust = clamp(thrust, weight * 0.08, Math.max(best, weight * 0.3));
-  const pitch = clamp(pitchFor(a.rotor, rotor, air, s.density, thrust), a.rotor.pitchMin, a.rotor.pitchMax);
+  // Except where a moment late is too late: its own downwash coming back up at it, and no engine.
+  const seconds = dead ? 0.05 : wash > Math.max(1.05, h.wash) ? 0.15 : FEELS;
+  h.wash = learn(h.wash, clamp(wash, 0, 2), seconds);
+  h.gust = learn(h.gust, air.gust, dead ? 0.05 : FEELS);
+  const flow = h.wash * downwash(a.rotor, s.density, thrust) + air.through - air.gust + h.gust;
+  const pitch = clamp(
+    pitchFor(a.rotor, rotor, air, s.density, thrust, flow),
+    a.rotor.pitchMin,
+    a.rotor.pitchMax,
+  );
   const ready = smoothstep(0.55, 0.92, rotor.speed / a.rotor.speed);
   const target = a.rotor.pitchMin + (pitch - a.rotor.pitchMin) * ready;
   lever.collective += clamp((target - lever.collective) * (1 - Math.exp(-dt / 0.07)), -0.5 * dt, 0.5 * dt);

@@ -178,6 +178,14 @@ export interface Hold {
   light: number;
   /** How much of the forward stick is held back because the engine cannot give more, 0 to 1. */
   back: number;
+  /**
+   * What it believes about the air, always a moment late: how much of its own downwash the rotor flies in, 1 in the open
+   * and less over the ground or at speed, and how hard the wind blows down through it, m/s.
+   */
+  wash: number;
+  gust: number;
+  /** Torque it believes the tail has to hold, N m. */
+  drive: number;
 }
 
 export interface Readings {
@@ -211,7 +219,14 @@ export interface Readings {
   wash: number;
 }
 
-export const Craft = defineComponent<CraftData>('flight.craft');
+export const Craft = defineComponent<CraftData>('flight.craft', {
+  version: 2,
+  // The first version's assistant knew everything about the air at once and had nothing to remember about it.
+  migrate: (old) => {
+    const c = old as CraftData;
+    return { ...c, hold: { ...newHold(), ...c.hold } };
+  },
+});
 
 /** Which craft the player flies. */
 export const Pilot = defineState<{ craft: Entity | null; assist: Assist }>('flight.pilot', () => ({
@@ -302,6 +317,9 @@ export const newHold = (): Hold => ({
   heading: null,
   light: 0,
   back: 0,
+  wash: 1,
+  gust: 0,
+  drive: 0,
 });
 
 /** How high a craft's origin sits above the ground when it is parked. */

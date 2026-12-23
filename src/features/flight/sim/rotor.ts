@@ -6,8 +6,9 @@ type Rotor = CraftData['rotor'];
 
 /** What the disc feels, in the craft's own axes. */
 export interface Air {
-  /** Speed of the hub through the air. */
+  /** Speed of the hub through the air, and what the wind has to do with it. */
   readonly u: Vec3;
+  readonly wind: Vec3;
   /** Spin of the body: nose down and right wing down, rad/s. */
   noseDown: number;
   rollRight: number;
@@ -22,8 +23,10 @@ export interface Push {
   readonly torque: Vec3;
   /** Speed along the disc over the speed of the blade tips. */
   advance: number;
-  /** Air going up or down through the disc because the craft climbs or sinks, m/s. */
+  /** Air going down through the disc because the craft climbs or flies with the disc tilted, m/s. */
   through: number;
+  /** The share of that which is the wind's doing. */
+  gust: number;
   /** 0 to 1, deep in its own downwash. */
   vortex: number;
   /** How much the ground props it up: 1 far away, less near it. */
@@ -37,6 +40,7 @@ export const newPush = (): Push => ({
   torque: vec3(),
   advance: 0,
   through: 0,
+  gust: 0,
   vortex: 0,
   cushion: 1,
   hover: 0,
@@ -47,12 +51,22 @@ const WASTE = 1.15;
 
 export const discArea = (s: Spec): number => Math.PI * s.radius * s.radius;
 
-/** Blade pitch that gives a thrust in the air as it is now. The assist flies the lever with this. */
-export const pitchFor = (s: Spec, r: Rotor, p: Push, density: number, thrust: number): number => {
+/** Speed of the air a rotor has to push down to hold itself up in the open, standing still, m/s. */
+export const downwash = (s: Spec, density: number, thrust: number): number =>
+  Math.sqrt(Math.max(0, thrust) / (2 * density * discArea(s)));
+
+/** Blade pitch that gives a thrust if this much air goes through the disc, m/s. The assist flies the lever with it. */
+export const pitchFor = (
+  s: Spec,
+  r: Rotor,
+  p: Push,
+  density: number,
+  thrust: number,
+  flow: number,
+): number => {
   const tip = Math.max(r.speed, s.speed * 0.5) * s.radius;
   const q = density * discArea(s) * tip * tip * s.solidity * s.liftSlope * 0.5;
-  const flow = (r.inflow * p.cushion + p.through) / tip;
-  return (thrust / q + flow / 2) / (1 / 3 + (p.advance * p.advance) / 2);
+  return (thrust / q + flow / tip / 2) / (1 / 3 + (p.advance * p.advance) / 2);
 };
 
 /** Most thrust that a given shaft power can hold in the air as it is now. */
@@ -86,6 +100,7 @@ export const stepRotor = (
   const ny = Math.sqrt(Math.max(0.01, 1 - nx * nx - nz * nz));
   const { u } = air;
   const through = u.x * nx + u.y * ny + u.z * nz;
+  out.gust = -(air.wind.x * nx + air.wind.y * ny + air.wind.z * nz);
   const ax = u.x - nx * through;
   const ay = u.y - ny * through;
   const az = u.z - nz * through;

@@ -53,6 +53,56 @@ describe('the hover', () => {
   });
 });
 
+describe('what gets through to the seat, even with full help', () => {
+  /** Metres it rose above where it was, seconds of flying full forward from a hover. */
+  const surge = async (): Promise<number[]> => {
+    const lab = await startLab({ height: 12, load: 660 });
+    lab.fly(4);
+    const { y } = lab.body.p;
+    const seen: number[] = [];
+    lab.fly(14, { pitch: 1 }, () => seen.push(lab.body.p.y - y));
+    return seen;
+  };
+
+  it('lifts as the rotor finds clean air, and comes back to its height by itself', async () => {
+    const seen = await surge();
+    expect(Math.max(...seen)).toBeGreaterThan(0.4);
+    expect(Math.max(...seen)).toBeLessThan(1.5);
+    expect(Math.abs(seen.at(-1)!)).toBeLessThan(0.4);
+  });
+
+  it('floats on the air it pushes against the ground before it settles', async () => {
+    const lab = await startLab({ height: 20, load: 660 });
+    const sink = new Map<string, number>();
+    until(lab, { climb: -1 }, () => {
+      const { height, climb } = lab.craft.read;
+      if (height > 0.02) sink.set(height > 2 ? 'high' : 'low', -climb);
+      return lab.craft.read.landed;
+    });
+    // The last it did above two metres, and the last it did before the skids touched.
+    expect(sink.get('high')).toBeGreaterThan(1.3);
+    expect(sink.get('low')).toBeLessThan(0.7);
+  });
+
+  it('swings its nose a little when the power goes on, and brings it back', async () => {
+    const lab = await startLab({ height: 30, load: 660 });
+    lab.fly(6);
+    const from = lab.craft.read.heading;
+    let most = 0;
+    lab.fly(5, { climb: 1 }, () => (most = Math.max(most, Math.abs(lab.craft.read.heading - from))));
+    expect(most * 57.3).toBeGreaterThan(0.6);
+    expect(most * 57.3).toBeLessThan(4);
+    expect(Math.abs(lab.craft.read.heading - from) * 57.3).toBeLessThan(1);
+  });
+
+  it('answers the lever at once', async () => {
+    const lab = await startLab({ height: 30, load: 660 });
+    lab.fly(6);
+    lab.fly(0.2, { climb: 1 });
+    expect(lab.craft.read.climb).toBeGreaterThan(0.25);
+  });
+});
+
 describe('going somewhere', () => {
   it('climbs well with the first load and hardly at all when full', async () => {
     const some = await startLab({ height: 40, load: 660 });

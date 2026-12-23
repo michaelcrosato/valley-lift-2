@@ -18,6 +18,7 @@ import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
 import { Parked } from './parked.ts';
+import { Tow } from './tow.ts';
 
 /** Where you can watch from. The button goes round them. */
 const VIEWS = ['chase', 'close', 'nose'] as const;
@@ -62,6 +63,7 @@ export default defineView({
     /** The last knock: metres sideways and up, and how long ago. */
     const knock = { x: 0, y: 0, ago: 9 };
     const beside = new Parked();
+    const tow = new Tow();
     const hit = (x: number, y: number): void => {
       const left = Math.exp(-DIES * knock.ago);
       if (Math.hypot(x, y) > Math.hypot(knock.x, knock.y) * left) Object.assign(knock, { x, y, ago: 0 });
@@ -106,7 +108,7 @@ export default defineView({
         stage.aside = fresh ? aside.value : damp(stage.aside, aside.value, 5, dt);
         const ground = world.use(Ground);
         const b = world.need(craft.entity, Body);
-        const { read, wrecked } = craft.craft;
+        const { read, stick, wrecked } = craft.craft;
         between(b, alpha, p, q);
         const heading = quatToHeading(q);
         const speed = Math.hypot(b.v.x, b.v.z);
@@ -127,6 +129,7 @@ export default defineView({
           camera.updateProjectionMatrix();
           fresh = true;
           beside.reset();
+          tow.reset(p, b.v);
           return;
         }
 
@@ -169,7 +172,9 @@ export default defineView({
           yaw = want;
           turning = slope = lean = speedy = near = lift = 0;
           parked = read.landed ? 1 : 0;
+          tow.reset(p, b.v);
         }
+        tow.step(p, b.v, dt);
         // A spring with no bounce. It starts gently, so small corrections in the hover do not swing the view.
         const stiff = wrecked ? 1.2 : 5.4;
         turning += (wrapAngle(want - yaw) * stiff * stiff - turning * 2 * stiff) * Math.min(dt, 0.05);
@@ -179,10 +184,15 @@ export default defineView({
         slope = damp(slope, clamp(Math.atan2(b.v.y, Math.max(speed, 9)), -0.6, 0.6), 1.7, dt);
         speedy = damp(speedy, smoothstep(6, 58, speed), 1.5, dt);
         const roll = Math.asin(clamp(rotate3(v, q, { x: 1, y: 0, z: 0 }).y, -1, 1));
-        lean = damp(lean, roll * 0.13, 4, dt);
+        lean = damp(lean, roll * lerp(0.13, 0.24, speedy), 4, dt);
         parked = damp(parked, read.landed && read.landedFor > 1 ? 1 : 0, 1.1, dt);
-        // Low and slow, it rises and looks down, so the pad and the skids are in view.
-        const landing = (1 - smoothstep(7, 30, read.height)) * (1 - smoothstep(6, 17, speed)) * (1 - parked);
+        // Low and slow, it rises and looks down, so the pad and the skids are in view. Whoever pushes forward is not
+        // landing and wants to see what is ahead.
+        const landing =
+          (1 - smoothstep(5, 24, read.height)) *
+          (1 - smoothstep(6, 17, speed)) *
+          (1 - smoothstep(0.25, 0.75, stick.pitch)) *
+          (1 - parked);
         near = damp(near, landing, 1.3, dt);
 
         still = damp(still, wrecked ? 0 : settings.shake.value ? read.shake : 0, 7, dt);
@@ -206,16 +216,19 @@ export default defineView({
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
         } else {
           const c = CHASE[view];
+          // Where the camera thinks it is.
+          const { lag } = tow;
+          const o = { x: p.x - lag.x, y: p.y - lag.y, z: p.z - lag.z };
           const flank = Math.abs(beside.swing);
           const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy) * lerp(1, 0.86, flank);
-          const up = c.up * lerp(1, 2.05, near) * lerp(1, 0.72, parked) * lerp(1, 0.6, flank);
+          const up = c.up * lerp(1, 1.45, near) * lerp(1, 0.72, parked) * lerp(1, 0.6, flank);
           const tip = Math.atan2(up, back) - slope * 0.4 + lookY;
           const round = yaw + lookX;
           const reach = Math.hypot(back, up);
           const flat = Math.cos(tip) * reach;
-          const x = p.x - Math.sin(round) * flat;
-          const z = p.z + Math.cos(round) * flat;
-          const y = p.y + c.aim * 0.6 + Math.sin(tip) * reach;
+          const x = o.x - Math.sin(round) * flat;
+          const z = o.z + Math.cos(round) * flat;
+          const y = o.y + c.aim * 0.6 + Math.sin(tip) * reach;
           const need = clear(ground, x, z, y);
           lift = fresh ? need : need > lift ? damp(lift, need, 14, dt) : damp(lift, need, 2.2, dt);
           lift = Math.max(lift, clear(ground, x, z, y + 0.9) > 0 ? need - 0.9 : 0);
@@ -232,9 +245,9 @@ export default defineView({
           const lead = lerp(front, -0.9, Math.min(1, flank));
           const over = lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy);
           camera.lookAt(
-            p.x + Math.sin(yaw) * lead + beside.gaze.x,
-            p.y + over,
-            p.z - Math.cos(yaw) * lead + beside.gaze.z,
+            o.x + Math.sin(yaw) * lead + beside.gaze.x,
+            o.y + over,
+            o.z - Math.cos(yaw) * lead + beside.gaze.z,
           );
           camera.rotateZ(-lean * Math.cos(lookX) + kx * 0.06);
           camera.fov = lerp(c.fov, c.fov + 9, speedy) * wide(camera.aspect);
