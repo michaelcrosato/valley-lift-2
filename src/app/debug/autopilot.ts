@@ -6,6 +6,7 @@ import { HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import '#features/player/api.ts';
 import { PLACES } from '#features/places/api.ts';
+import { Radio } from '#features/radio/api.ts';
 import type { Input } from '#input/input.ts';
 
 /** What a player can do, however they do it. */
@@ -14,7 +15,7 @@ export interface Hands {
   readonly sim: Simulation;
   stick(s: { pitch: number; roll: number; yaw: number; climb: number }): void;
   startEngine(): void;
-  /** Take the job, put the slip away, or call for the truck: whatever is being asked. */
+  /** Take the job, put the slip away, call for the truck, or give the first answer: whatever is being asked. */
   yes(): void;
 }
 
@@ -25,6 +26,8 @@ export const byCommand = (sim: Simulation): Hands => ({
   startEngine: () => sim.send('flight:engine', { on: true }),
   yes() {
     const { offer, slip } = sim.world.state(Jobs);
+    const [first] = sim.world.state(Radio).question?.answers ?? [];
+    if (first) sim.send('radio:answer', { answer: first.id });
     if (offer) sim.send('jobs:accept', {});
     if (slip) sim.send('jobs:read', {});
     if (playerCraft(sim.world)?.craft.wrecked) sim.send('player:recover', {});
@@ -38,7 +41,7 @@ export const byInput = (game: { readonly sim: Simulation; readonly input: Input 
   },
   stick: (s) => Object.assign(game.input.touch, s),
   startEngine: () => game.input.tap('engine', false),
-  yes: () => game.input.tap('confirm', false),
+  yes: () => game.input.tap(game.sim.world.state(Radio).question ? 'first' : 'confirm', false),
 });
 
 /**
@@ -127,7 +130,8 @@ export class Autopilot {
     const { world } = this.#hands.sim;
     const { active, offer, slip } = world.state(Jobs);
     const p = playerCraft(world);
-    if (offer || slip || (p?.craft.wrecked && p.craft.since > 6)) {
+    const asked = world.state(Radio).question !== null;
+    if (asked || offer || slip || (p?.craft.wrecked && p.craft.since > 6)) {
       this.#asked ??= world.time;
       if (world.time - this.#asked >= this.patience) this.#hands.yes();
     } else this.#asked = undefined;

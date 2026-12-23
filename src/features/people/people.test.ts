@@ -4,6 +4,8 @@ import type { SaveData, SimFeature, Simulation, World } from '#kernel/index.ts';
 import { fromSite, toSite } from '#world/site.ts';
 import { cartAt } from '#features/cargo/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { Jobs } from '#features/jobs/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { PLACES } from '#features/places/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
@@ -77,6 +79,8 @@ describe('people', () => {
   });
 
   it('go back to what they were doing when they are let go', () => {
+    // No work today.
+    world.state(Jobs).quietUntil = Infinity;
     engage(world, 'dagny', 'test');
     expect(engage(world, 'dagny', 'somebody else')).toBeUndefined();
     walkTo(world, dagny, fromSite(camp(), 0, -14));
@@ -143,8 +147,7 @@ describe('people', () => {
   });
 
   it('push the cart: nothing moves until somebody is there', () => {
-    sim.advance(16);
-    sim.send('jobs:accept', {});
+    until(() => world.state(Jobs).offer !== null, 20);
     const cart = cartAt(world, 'larkspur');
     let alone = 0;
     until(
@@ -161,6 +164,34 @@ describe('people', () => {
     // It took her a few seconds to walk over.
     expect(alone / 120).toBeGreaterThan(3);
     expect(alone / 120).toBeLessThan(14);
+  });
+
+  it('wait for a lift when home is too far to walk', () => {
+    sim.advance(1);
+    const emil = findPerson(world, 'emil')!;
+    emil.lives = { place: 'sorrel', home: 'shop' };
+    const { x, z } = emil;
+    sim.advance(10);
+    expect(Math.hypot(emil.x - x, emil.z - z)).toBeLessThan(0.1);
+  });
+
+  it('keep watch from a bridge: they stay on it, and turn to whoever comes', () => {
+    const ylva = findPerson(world, 'ylva')!;
+    const { x, y, z } = ylva;
+    expect(y).toBeGreaterThan(world.use(Ground).height(x, z) + 20);
+    const { entity } = playerCraft(world)!;
+    const body = world.need(entity, Body);
+    // Up in the air beside the bridge, first on one side of her and then on the other.
+    for (const [dx, dz] of [
+      [-200, 60],
+      [120, 160],
+    ] as const) {
+      Object.assign(body.p, { x: x + dx, y: y! + 15, z: z + dz });
+      sim.advance(1.6);
+      const toward = Math.atan2(body.p.x - ylva.x, ylva.z - body.p.z);
+      expect(Math.cos(toward - ylva.heading)).toBeGreaterThan(0.9);
+    }
+    expect([ylva.x, ylva.y, ylva.z]).toEqual([x, y, z]);
   });
 
   it('are where they were in a saved game, in the middle of a step', async () => {

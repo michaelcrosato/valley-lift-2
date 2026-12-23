@@ -1,14 +1,14 @@
 import { defineText, type TextOf } from '#text/messages.ts';
 
 const text = defineText({
+  'cargo.radio': ['Radio set', 'What people carry in their arms, and what stands in crates.'],
+  'cargo.batteries': ['Batteries'],
+  'cargo.mast': ['A mast, in pieces', 'Pipes and wire for an aerial.'],
   'cargo.medicine': ['Medicine'],
-  'cargo.plasma': ['Blood plasma'],
   'cargo.flour': ['Flour'],
   'cargo.blankets': ['Blankets'],
   'cargo.pump': ['Well pump'],
   'cargo.tools': ['Tools'],
-  'cargo.aboard': ['Aboard', 'Heading over the list of what the helicopter carries.'],
-  'cargo.kg': ['{kg, number} kg'],
 });
 export default text;
 

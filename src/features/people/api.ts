@@ -7,7 +7,7 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
-import { AIRFRAMES, carry, Craft, type Cabin } from '#features/flight/api.ts';
+import { AIRFRAMES, carry, Craft, Pilot, type Cabin } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place } from '#features/places/api.ts';
 import { route, type Point, type Wall } from './route.ts';
@@ -20,24 +20,50 @@ export interface Lodging {
   readonly meet?: string;
 }
 
+/** A spot on something that was built: a bridge, a tower, a roof. Whoever has one stays there. */
+export interface Post extends Point {
+  /** Height of what they stand on, above the sea. */
+  readonly y: number;
+  readonly heading: number;
+}
+
+/** Something in somebody's arms. */
+export interface Held {
+  /** Which model of assets/places/freight.py, and the message `cargo.<kind>`. */
+  readonly kind: string;
+  readonly mass: number;
+  /** How easily it breaks. 0 is sand, 1 is glass. */
+  readonly fragile: number;
+  /** 1 is whole, 0 is ruined. */
+  condition: number;
+}
+
 /** Somebody with a body. Whoever also speaks on the radio has the same id among the SPEAKERS. */
 export interface Someone {
+  /** Message id. */
+  readonly name: string;
   /** Which model of assets/places/people.py, and how tall. 1 is 1.76 m. */
   readonly figure: string;
   readonly size?: number;
   readonly mass: number;
   /** How they stand about. */
   readonly manner?: 'hips' | 'folded';
-  /** Where they are when the game begins. */
-  readonly lives: Lodging;
+  /** Where they are when the game begins, and what they are holding. */
+  readonly lives: Lodging | Post;
+  readonly holds?: Omit<Held, 'condition'>;
 }
 export const PEOPLE = defineRegistry<Someone>('people');
 
-export interface PersonData extends Omit<Someone, 'lives'> {
+export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds'> {
   readonly who: string;
-  lives: Lodging;
+  /** Another model puts them in other clothes. */
+  figure: string;
+  lives: Lodging | Post;
+  holds: Held | null;
   x: number;
   z: number;
+  /** Height of what they stand on, above the sea. Null is the ground. */
+  y: number | null;
   /** Compass radians. */
   heading: number;
   /** Where they were a tick ago, so the picture can blend between the two. */
@@ -53,6 +79,8 @@ export interface PersonData extends Omit<Someone, 'lives'> {
   busy: string | null;
   /** Hands on a bar in front of them. */
   push: boolean;
+  /** They wave until then. */
+  waves: number;
   /** What they were asked to do with a craft. */
   order: { readonly to: 'board'; readonly craft: Entity } | { readonly to: 'leave' } | null;
   /** The craft they are in. `inside` is 0 at the door and 1 in the seat, `side` the door they use: -1 left, 1 right. */
@@ -80,7 +108,7 @@ export const engage = (world: World, who: string, by: string): PersonData | unde
   return p;
 };
 
-/** They go back to their own business. Somebody in a craft stays in it. */
+/** They go back to their own business. Somebody in a craft gets out when it lands. */
 export const letGo = (world: World, who: string, by: string): void => {
   const p = findPerson(world, who);
   if (p?.busy !== by) return;
@@ -118,6 +146,42 @@ export const leave = (p: PersonData): void => {
 export const seated = (p: PersonData, craft: Entity): boolean =>
   p.aboard?.craft === craft && p.aboard.inside >= 1;
 
+/** Condition: they sit in the helicopter the player flies. */
+export const beside =
+  (who: string) =>
+  (world: World): boolean => {
+    const craft = world.state(Pilot).craft;
+    const p = findPerson(world, who);
+    return craft !== null && p !== undefined && seated(p, craft);
+  };
+
+/** Where they are when they are at home, or where they come to meet a helicopter. */
+export const homeOf = (
+  world: World,
+  { lives }: Pick<PersonData, 'lives'>,
+  spot: 'home' | 'meet' = 'home',
+): { x: number; y: number | null; z: number; heading: number } | undefined => {
+  if ('y' in lives) return lives;
+  const place = world.content(PLACES).get(lives.place);
+  const at = place?.spots?.[lives[spot] ?? lives.home];
+  return place && at ? { ...standAt(place, at), y: null } : undefined;
+};
+
+/** They wave for so many seconds, if they have a hand free. */
+export const wave = (world: World, who: string, seconds: number): void => {
+  const p = findPerson(world, who);
+  if (p) p.waves = world.time + seconds;
+};
+
+/** Puts somebody back home at once, as if they had walked there while nobody was looking. */
+export const sendHome = (world: World, p: PersonData): void => {
+  const at = homeOf(world, p);
+  if (!at) return;
+  const { x, y, z, heading } = at;
+  Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });
+  Object.assign(p, { busy: null, push: false, order: null, aboard: null });
+};
+
 /** Tells a craft how much the people in it weigh, and where they sit. */
 export const weigh = (world: World, craft: Entity): void => {
   const c = world.get(craft, Craft);
@@ -127,8 +191,9 @@ export const weigh = (world: World, craft: Entity): void => {
   let turn = 0;
   for (const [, p] of world.query(Person)) {
     if (p.aboard?.craft !== craft) continue;
-    kg += p.mass;
-    turn += p.mass * cabin.seats[p.aboard.seat]!.z;
+    const mass = p.mass + (p.holds?.mass ?? 0);
+    kg += mass;
+    turn += mass * cabin.seats[p.aboard.seat]!.z;
   }
   carry(c, 'people', kg, kg > 0 ? turn / kg : 0);
 };

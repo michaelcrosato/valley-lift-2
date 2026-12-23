@@ -88,9 +88,11 @@
   margin: 1rem 0;
 }
 .paper dt {
+  grid-column: 1;
   opacity: 0.72;
 }
 .paper dd {
+  grid-column: 2;
   font-weight: 700;
 }
 .paper .sum {

@@ -1,6 +1,6 @@
 import { approach, clamp, defineSim, smoothstep, type Entity, type World } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
-import { engage, findPerson, halt, HURRY, letGo, walkTo } from '#features/people/api.ts';
+import { engage, findPerson, halt, HURRY, letGo, Person, walkTo } from '#features/people/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES, standAt, type Place } from '#features/places/api.ts';
 import {
@@ -52,7 +52,7 @@ const nextTask = (world: World, id: string, v: Visit, cart: CartData): CartData[
   const out = v.hold.crates.findLast((c) => c.to === id);
   if (out) return { craft: v.e, crate: out.id, way: 'out' };
   const room = v.hold.crates.length < v.cabin.slots.length;
-  const waiting = room ? depot(world, id).find((c) => c.to !== id) : undefined;
+  const waiting = room ? depot(world, id).find((c) => c.ready && c.to !== id) : undefined;
   return waiting ? { craft: v.e, crate: waiting.id, way: 'in' } : null;
 };
 
@@ -177,10 +177,11 @@ const hands = (world: World, dt: number): void => {
 };
 
 const jolt = (world: World, e: Entity, force: number): void => {
-  const hold = world.get(e, Hold);
-  if (!hold || hold.crates.length === 0 || force <= 0) return;
+  if (force <= 0) return;
+  const things: { readonly fragile: number; condition: number }[] = [...(world.get(e, Hold)?.crates ?? [])];
+  for (const [, p] of world.query(Person)) if (p.aboard?.craft === e && p.holds) things.push(p.holds);
   let worst = 0;
-  for (const c of hold.crates) {
+  for (const c of things) {
     const by = force * c.fragile;
     c.condition = clamp(c.condition - by, 0, 1);
     worst = Math.max(worst, by);

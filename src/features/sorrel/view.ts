@@ -1,12 +1,18 @@
-import { vec3 } from '#kernel/index.ts';
+import { Vector3 } from 'three';
+import { vec3, type World } from '#kernel/index.ts';
 import { siteQuat, siteSpot } from '#world/site.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
+import { onNet } from '#features/net/api.ts';
 import { PLACES } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
+import { clockTurns } from './clock.ts';
+
+/** Which way each face of the clock tower looks. */
+const FACES = [new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(-1, 0, 0)];
 
 export default defineView({
   id: 'sorrel',
@@ -22,7 +28,18 @@ export default defineView({
     root.quaternion.copy(siteQuat(place));
     stage.scene.add(root);
 
-    // Kitchen fires, and the signal pot that shows a pilot where to land and which way the wind blows.
+    // The mast you brought. It stands once they are on the net.
+    const aerial = part('aerial');
+    const hands = FACES.map((out, i) => ({ out, hour: part(`hour-${i}`), minute: part(`minute-${i}`) }));
+    const wind = (world: World): void => {
+      const { hour, minute } = clockTurns(world);
+      for (const h of hands) {
+        h.hour.quaternion.setFromAxisAngle(h.out, -hour);
+        h.minute.quaternion.setFromAxisAngle(h.out, -minute);
+      }
+    };
+
+    // Kitchen fires, and wet hay on embers, which shows a pilot where to land and which way the wind blows.
     root.updateMatrixWorld();
     const puffs = puffsFor(stage);
     const air = vec3();
@@ -39,10 +56,10 @@ export default defineView({
         1500,
       ),
     );
-    const pot = plume(
-      'smoke-pot',
+    const sign = plume(
+      'smoke-sign',
       15,
-      { warm: 1.7, size: 7.5, life: 10, thick: 0.2, colour: [0.9, 0.24, 0.05] },
+      { warm: 1.7, size: 7.5, life: 10, thick: 0.24, colour: [0.82, 0.8, 0.74] },
       2600,
     );
 
@@ -50,9 +67,12 @@ export default defineView({
       frame({ dt, world }) {
         const eye = stage.camera.position;
         for (const c of chimneys) c.plume.frame(dt, eye.distanceTo(c.at));
-        // Somebody lights the pot when a delivery is on its way.
-        const due = world.state(Jobs).active?.to === 'sorrel';
-        pot.plume.frame(dt, due ? eye.distanceTo(pot.at) : Infinity);
+        // They have kept it going day and night, in case anybody comes. With a radio, they know when.
+        const heard = onNet('sorrel')(world);
+        const due = !heard || world.state(Jobs).active?.to === 'sorrel';
+        sign.plume.frame(dt, due ? eye.distanceTo(sign.at) : Infinity);
+        aerial.visible = heard;
+        wind(world);
       },
     };
   },

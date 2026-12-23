@@ -1,3 +1,4 @@
+import type { Group } from 'three';
 import {
   clamp,
   clamp01,
@@ -19,15 +20,22 @@ import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor, type Figure } from '#view/figure.ts';
+import { solidsFor } from '#view/solid.ts';
 import { Person, type PersonData } from './api.ts';
 
 /** Beyond this nobody can tell a person from a post. */
 const SEEN = 420;
+/** Half the depth of something that can be held in the arms, metres. */
+const HALF = 0.125;
 /** Seconds a hand stays at the headset for one line on the radio. */
 const TALK = 5;
 
 interface Shown {
+  readonly name: string;
   readonly figure: Figure;
+  /** What they were last seen holding, and the picture of it. */
+  holds: string | undefined;
+  load: Group | undefined;
   /** Seconds left of talking, and of waving, which starts a moment late. */
   talking: number;
   waving: number;
@@ -44,22 +52,45 @@ export default defineView({
   order: 61,
   async create(ctx) {
     const { stage, assets } = ctx;
-    const people = await peopleFor(stage, assets);
+    const [people, solids, freight] = await Promise.all([
+      peopleFor(stage, assets),
+      solidsFor(stage, assets),
+      assets.model('places/freight.glb'),
+    ]);
     const shown = new Map<Entity, Shown>();
 
     const show = (e: Entity, who: PersonData): Shown => {
-      let s = shown.get(e);
-      if (!s) {
-        const late = (hashString(who.who) % 100) / 60;
-        s = { figure: people.person(who.figure, who.size), talking: 0, waving: 0, late };
-        shown.set(e, s);
-      }
+      const old = shown.get(e);
+      if (old?.name === who.figure) return old;
+      if (old) drop(e, old);
+      const s: Shown = {
+        name: who.figure,
+        figure: people.person(who.figure, who.size),
+        holds: undefined,
+        load: undefined,
+        talking: 0,
+        waving: 0,
+        late: (hashString(who.who) % 100) / 60,
+      };
+      shown.set(e, s);
       return s;
     };
 
     const drop = (e: Entity, s: Shown): void => {
-      s.figure.root.removeFromParent();
+      stage.drop(s.figure.root);
       shown.delete(e);
+    };
+
+    /** Puts what somebody holds into their arms, or takes it out again. */
+    const hand = (s: Shown, kind: string | undefined): void => {
+      if (s.holds === kind) return;
+      s.holds = kind;
+      if (s.load) stage.drop(s.load);
+      s.load = undefined;
+      if (kind === undefined) return;
+      s.load = solids.build(freight, { reach: { near: true, mid: true }, only: [kind] }).root;
+      s.load.position.z = -HALF;
+      s.figure.arms.add(s.load);
     };
 
     return {
@@ -90,6 +121,8 @@ export default defineView({
           const seen = Math.hypot(eye.x - who.x, eye.z - who.z) < SEEN;
           if (figure.root.visible !== seen) figure.root.visible = seen;
           if (!seen) continue;
+          hand(s, who.holds?.kind);
+          doing.hold = who.holds ? 1 : 0;
 
           const near = nearest(world, who);
           if (near) between(near.body, alpha, p, q);
@@ -102,17 +135,17 @@ export default defineView({
 
           const x = lerp(who.x0, who.x, alpha);
           const z = lerp(who.z0, who.z, alpha);
-          figure.to(x, ground.height(x, z), z, who.heading, dt);
+          figure.to(x, who.y ?? ground.height(x, z), z, who.heading, dt);
           const away = near ? Math.hypot(p.x - x, p.z - z) : Infinity;
           const blown = near ? clamp01(near.craft.read.blow * 1.1) * (1 - smoothstep(8, 19, away)) : 0;
           const walks = who.way.length > 0;
-          const idle = !who.push && !walks;
-          const waves = idle && s.waving > 0 && s.waving < 3.2 && away < 90;
+          const idle = !who.push && !walks && !who.holds;
+          const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
           doing.sit = 0;
           doing.push = who.push ? 1 : 0;
-          doing.brace = blown * (who.push ? 0.4 : 0.7);
+          doing.brace = blown * (who.push || who.holds ? 0.4 : 0.7);
           doing.wave = waves ? 1 : 0;
-          doing.listen = talking && !who.push && !waves ? 1 : 0;
+          doing.listen = talking && !who.push && !who.holds && !waves ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;

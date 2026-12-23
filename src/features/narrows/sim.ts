@@ -1,12 +1,95 @@
-import { defineSim } from '#kernel/index.ts';
+import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
+import { standing } from '#features/factions/api.ts';
+import { workedBefore } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
+import { onNet } from '#features/net/api.ts';
+import { findPerson, PEOPLE, wave } from '#features/people/api.ts';
 import { Physics } from '#features/physics/api.ts';
-import { BRIDGE, inBridge, PIECES } from './bridge.ts';
+import { playerAt } from '#features/places/api.ts';
+import { SPEAKERS } from '#features/radio/api.ts';
+import { remark, said } from '#features/talk/api.ts';
+import { BRIDGE, inBridge, PIECES, POST } from './bridge.ts';
 
+const at =
+  (id: string) =>
+  (_: World, e: GameEvents['landmark:in']): boolean =>
+    e.id === id;
+/** Seconds from when her mother says it to when the hat is on. */
+const HAT = 75;
+
+/** She does as she is told, once you are not looking. */
+const dress = (world: World): void => {
+  const ylva = findPerson(world, 'ylva');
+  if (ylva?.figure !== 'ylva' || !said('narrows.mother', HAT)(world)) return;
+  const you = playerAt(world);
+  if (!you || Math.hypot(you.x - ylva.x, you.z - ylva.z) > 150) ylva.figure = 'ylva-hat';
+};
+
+/** The gorge, the bridge across it, and the rebels who hold what is left of that. */
 export default defineSim({
   id: 'narrows',
-  requires: ['physics'],
-  content: [LANDMARKS.entry('six-arch', { x: BRIDGE.x, z: BRIDGE.z, radius: 230, below: BRIDGE.deck + 90 })],
+  requires: ['physics', 'landmarks', 'talk', 'jobs', 'net', 'people', 'factions'],
+  systems: [{ id: 'narrows.dress', phase: 'story', every: 2, run: dress }],
+  on: {
+    // She waves to people she likes.
+    'landmark:in'({ id }, world) {
+      if (id === 'six-arch' && standing(world, 'front') > 0) wave(world, 'ylva', 9);
+    },
+  },
+  content: [
+    PEOPLE.entry('ylva', {
+      name: 'narrows.ylva.name',
+      figure: 'ylva',
+      size: 0.96,
+      mass: 58,
+      manner: 'folded',
+      lives: POST,
+    }),
+    LANDMARKS.entry('six-arch', {
+      name: 'narrows.bridge',
+      x: BRIDGE.x,
+      z: BRIDGE.z,
+      radius: 230,
+      below: BRIDGE.deck + 90,
+    }),
+    // Far enough before the bridge that you can still answer a question.
+    LANDMARKS.entry('gorge', { x: -560, z: 440, radius: 260 }),
+    SPEAKERS.entry('ylva', {
+      name: 'narrows.ylva.name',
+      role: 'narrows.ylva.role',
+      faction: 'front',
+      pitch: 1.14,
+      pace: 1.12,
+    }),
+    remark('narrows.sign', {
+      on: 'landmark:in',
+      who: 'dagny',
+      when: [at('gorge'), workedBefore],
+      once: true,
+      urgency: 'chat',
+    }),
+    // Her mother lives in Sorrel. Now that it has a radio, the whole valley can listen in.
+    remark('narrows.mother', {
+      on: 'landmark:in',
+      who: ['ylva', 'tilda'],
+      when: [at('six-arch'), onNet('sorrel')],
+      once: true,
+    }),
+    remark('narrows.hat', {
+      on: 'landmark:in',
+      who: 'ylva',
+      when: [at('gorge'), said('narrows.mother', HAT + 30)],
+      once: true,
+    }),
+    remark('narrows.hello', {
+      on: 'landmark:in',
+      who: 'ylva',
+      ways: 3,
+      when: [at('gorge'), said('narrows.sign'), onNet('sorrel')],
+      every: 100,
+      urgency: 'chat',
+    }),
+  ],
   setup(world) {
     const physics = world.use(Physics);
     physics.addSolid(

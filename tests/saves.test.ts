@@ -3,8 +3,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Hold, underway } from '#features/cargo/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
+import { Here } from '#features/landmarks/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
+import { findPerson } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
+import { Radio } from '#features/radio/api.ts';
 import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
 import { allFeatures, startSim } from './support/headless.ts';
 import { play } from './support/journey.ts';
@@ -25,16 +28,16 @@ describe('a saved game', () => {
         sim.world.state(Jobs),
         sim.world.state(Outfit),
         sim.world.need(p.entity, Hold),
+        sim.world.state(Radio),
+        findPerson(sim.world, 'emil'),
       ]),
     ) as unknown;
   };
 
   it.each([
     ['while a crate is being carried across', (w: Simulation['world']) => underway(w, HOME) > 0.4],
-    [
-      'in the air under the bridge',
-      (w: Simulation['world']) => w.state(Jobs).active?.stage === 'fly' && w.time > 82,
-    ],
+    ['with a question on the radio', (w: Simulation['world']) => w.state(Radio).question !== null],
+    ['in the air over the bridge', (w: Simulation['world']) => w.state(Here).includes('six-arch')],
     ['while it is being unloaded', (w: Simulation['world']) => w.state(Jobs).active?.stage === 'unload'],
   ])('carries on from where it was: %s', async (_, when) => {
     const sim = await startSim(features);

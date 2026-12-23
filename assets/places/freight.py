@@ -42,10 +42,122 @@ def cart(m):
             wheel(m, (s * 0.46, 0.20, z), s, 0.20, 0.075, "#8a3a26")
 
 
+def radio(m):
+    """What Dagny builds when she has a week: a set in a wooden box, small enough for somebody's knees. Front to -z."""
+    w, h, l = 0.46, 0.33, 0.25
+    wood = {"colour": "#8a5f38", "surf": PLANKS, "rough": 0.55, "along": 0}
+    m.box((w, 0.022, l), (0, 0.011, 0), None, 0.004, **wood)
+    m.box((w, 0.022, l), (0, h - 0.011, 0), None, 0.006, **wood)
+    for s in (-1, 1):
+        m.box((0.022, h - 0.03, l), (s * (w / 2 - 0.011), h / 2, 0), None, 0.004, **{**wood, "along": 1})
+        # Corners off an old suitcase.
+        for y in (0.018, h - 0.018):
+            for z in (-1, 1):
+                m.box((0.046, 0.04, 0.046), (s * (w / 2 - 0.02), y, z * (l / 2 - 0.02)), None, 0.008, colour="#a98a4a", surf=METAL, metal=0.7, rough=0.45)
+    m.box((w - 0.04, h - 0.04, 0.02), (0, h / 2, l / 2 - 0.02), None, 0.002, colour="#3a3630", surf=PAINT, rough=0.7)
+    face = -l / 2 + 0.012
+    m.box((w - 0.04, h - 0.04, 0.012), (0, h / 2, face), None, 0.002, colour="#4c5a4b", surf=WORN, rough=0.5, metal=0.1)
+    # A lit tuning window, a cloth loudspeaker and four knobs that do not match.
+    m.box((0.20, 0.066, 0.008), (-0.095, 0.245, face - 0.008), None, 0.003, colour="#c9b98a", surf=METAL, metal=0.5, rough=0.4)
+    m.box((0.182, 0.048, 0.006), (-0.095, 0.245, face - 0.013), None, 0, colour="#ffcf83", surf=PAINT, flag="glow")
+    for i in range(9):
+        m.box((0.0025, 0.016 if i % 4 else 0.028, 0.003), (-0.175 + i * 0.02, 0.252, face - 0.017), None, 0, colour="#2a1c10", surf=PAINT)
+    m.box((0.003, 0.044, 0.003), (-0.062, 0.245, face - 0.018), None, 0, colour="#c2301c", surf=PAINT)
+    m.lathe([(0.078, 0), (0.078, 0.010), (0.066, 0.012), (0.064, 0.004), (0, 0.004)], (0.118, 0.215, face - 0.004), rot(x=-90), 20, colour="#a89468", surf=CLOTH, rough=0.95)
+    for i in range(5):
+        m.box((0.005, 0.128 - abs(i - 2) * 0.022, 0.004), (0.118 + (i - 2) * 0.024, 0.215, face - 0.016), None, 0, colour="#33352f", surf=METAL, metal=0.4)
+    for x, y, r, c in ((-0.165, 0.125, 0.030, "#1f1e1b"), (-0.075, 0.120, 0.021, "#6b2a1c"), (0.010, 0.120, 0.021, "#1f1e1b"), (0.165, 0.095, 0.026, "#c9bfa5")):
+        m.lathe([(r * 1.15, 0), (r, 0.004), (r * 0.92, 0.022), (r * 0.6, 0.026), (0, 0.026)], (x, y, face - 0.004), rot(x=-90), 14, colour=c, surf=PAINT, rough=0.35)
+        m.box((0.004, r * 0.8, 0.003), (x + 0.004, y + r * 0.45, face - 0.032), rot(z=-20), 0, colour="#e8e2cf", surf=PAINT)
+    for i in range(3):
+        m.tube([(-0.02 + i * 0.045, 0.065, face - 0.002), (-0.02 + i * 0.045, 0.070, face - 0.026)], 0.0045, 6, colour=STEEL, surf=METAL, metal=0.8, rough=0.35)
+    m.box((0.12, 0.026, 0.003), (-0.12, 0.055, face - 0.008), None, 0, colour="#e6dcc0", surf=PAINT, rough=0.8)
+    # The hand microphone hangs on its hook, on a curled cord.
+    m.box((0.045, 0.072, 0.032), (w / 2 + 0.022, 0.225, -0.03), rot(z=5), 0.010, colour="#22211e", surf=PAINT, rough=0.5)
+    m.lathe([(0.017, 0), (0.016, 0.004), (0, 0.004)], (w / 2 + 0.040, 0.238, -0.03), rot(z=-85), 10, colour="#8b8d8a", surf=METAL, metal=0.6, rough=0.5)
+    turns = np.linspace(0, 1, 60)
+    m.tube([(w / 2 + 0.020 + 0.012 * math.cos(t * 62) + 0.018 * math.sin(t * math.pi), 0.19 - 0.145 * math.sin(t * math.pi * 0.5) - 0.0 * t, -0.03 + 0.06 * t + 0.012 * math.sin(t * 62)) for t in turns], 0.0035, 5, colour="#191815", surf=RUBBER, rough=0.8)
+    # The strap over the top, and a folded aerial.
+    m.tube([(-0.15, h - 0.004, 0), (-0.11, h + 0.034, 0), (0, h + 0.046, 0), (0.11, h + 0.034, 0), (0.15, h - 0.004, 0)], 0.012, 7, squash=0.5, colour="#4a3322", surf=PAINT, rough=0.6)
+    m.tube([(-0.20, h + 0.010, 0.09), (0.21, h + 0.010, 0.09)], 0.006, 6, colour=STEEL, surf=METAL, metal=0.8, rough=0.3)
+
+
+def batteries(m):
+    """Sixteen lorry batteries, strapped to a pallet."""
+    rng = np.random.default_rng(21)
+    pallet(m, 0.96, 0.84, seed=22)
+    w, h, l = 0.215, 0.225, 0.375
+    for layer in range(2):
+        y = 0.135 + layer * 0.255
+        for i in range(4):
+            for j in range(2):
+                x, z = (i - 1.5) * 0.228 + rng.uniform(-0.004, 0.004), (j - 0.5) * 0.392
+                c = shades(rng, ("#2c2d2b", "#2c2d2b", "#3a4a55", "#54302a")[int(rng.integers(4))], 0.1)
+                with m.put(x, y, z, rng.uniform(-1.5, 1.5)):
+                    m.box((w, h, l), (0, h / 2, 0), None, 0.008, colour=c, surf=PAINT, rough=0.6, tint=grime(0.1, 0.5, 0.2, 0.2, i * 4 + j))
+                    m.box((w + 0.006, 0.028, l + 0.006), (0, h - 0.03, 0), None, 0.004, colour=np.asarray(c) * 0.8, surf=PAINT, rough=0.55)
+                    for s in (-1, 1):
+                        m.lathe([(0.012, 0), (0.010, 0.024), (0, 0.025)], (0.06, h, s * 0.135), None, 8, colour="#a7a59b", surf=METAL, metal=0.6, rough=0.45)
+                        m.lathe([(0.021, 0), (0.021, 0.006), (0.012, 0.007)], (0.06, h, s * 0.135), None, 10, colour="#b5301f" if s < 0 else "#23241f", surf=PAINT, rough=0.5)
+                    for k in range(6):
+                        m.lathe([(0.013, 0), (0.012, 0.008), (0, 0.009)], (-0.045, h, -0.14 + k * 0.056), None, 8, colour="#c9c2a8", surf=PAINT, rough=0.5)
+        if layer == 0:
+            m.box((0.94, 0.014, 0.82), (0, y + h + 0.012, 0), None, 0, along=0, colour="#a08a64", surf=PLANKS, rough=0.9)
+    straps(m, 0.93, 0.625, 0.80, "#8a7a4c", (-0.31, 0.31))
+    # A paper label in Dagny's hand.
+    m.box((0.17, 0.11, 0.002), (0.10, 0.30, -0.402), rot(z=-4), 0, colour="#e9e0c6", surf=PAINT, rough=0.85)
+    for i, long in enumerate((0.12, 0.13, 0.07)):
+        m.box((long, 0.007, 0.002), (0.10 + (long - 0.13) / 2, 0.330 - i * 0.027, -0.404), rot(z=-4), 0, colour="#2b2a3a", surf=PAINT)
+
+
+def mast(m):
+    """An aerial mast in pieces: six lengths of pipe, coils of wire and a box of pegs, on two cradles."""
+    rng = np.random.default_rng(31)
+    r, long = 0.043, 1.22
+    for z in (-0.38, 0.38):
+        m.box((0.62, 0.075, 0.09), (0, 0.0375, z), None, 0.006, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+        for s in (-1, 1):
+            m.box((0.05, 0.17, 0.08), (s * 0.245, 0.15, z), rot(z=-s * 6), 0.006, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+    rows = [(4, 0.075 + r), (3, 0.075 + r + r * 1.74), (2, 0.075 + r + r * 3.48)]
+    k = 0
+    for n, y in rows:
+        for i in range(n):
+            x = (i - (n - 1) / 2) * r * 2.04
+            z = rng.uniform(-0.03, 0.03)
+            c = shades(rng, ("#9a9d9a", "#7d8a86", "#a08c7a")[k % 3], 0.08)
+            m.tube([(x, y, z - long / 2), (x, y, z + long / 2)], r, 12, caps=False, colour=c, surf=WORN, rough=0.45, metal=0.5)
+            for s in (-1, 1):
+                m.lathe([(r * 1.16, -0.045), (r * 1.16, 0.045), (r * 0.8, 0.045), (r * 0.8, -0.02), (0, -0.02)], (x, y, z + s * (long / 2 - 0.04)), rot(x=90 * s), 12, colour="#6c706d", surf=METAL, metal=0.6, rough=0.5)
+            k += 1
+    top = rows[-1][1] + r
+    for z in (-0.40, 0.40):
+        m.tube([(-0.20, 0.10, z), (-0.19, 0.16, z), (-0.10, top + 0.004, z), (0, top + 0.014, z), (0.10, top + 0.004, z), (0.19, 0.16, z), (0.20, 0.10, z)], 0.010, 6, squash=0.4, colour="#a98f5e", surf=SACK, rough=0.95)
+    # Guy wire in two coils, laid on top, and the thin rods of the aerial tied along the side.
+    for z, big in ((-0.12, 0.17), (0.17, 0.155)):
+        for i in range(7):
+            a = np.linspace(0, 2 * math.pi, 25)
+            q = big - (i % 3) * 0.013
+            m.tube([(q * math.cos(b) * 1.05, top + 0.016 + (i // 3) * 0.014 + 0.004 * math.sin(b * 3 + i), z + q * math.sin(b)) for b in a], 0.0075, 5, caps=False, colour=shades(rng, "#8f8b80", 0.15), surf=METAL, metal=0.6, rough=0.5)
+        for b in (0.6, 2.7, 4.8):
+            m.box((0.05, 0.05, 0.02), (big * 0.93 * math.cos(b), top + 0.028, z + big * 0.93 * math.sin(b)), rot(y=-math.degrees(b)), 0.004, colour="#b9a57a", surf=SACK)
+    for i in range(4):
+        m.tube([(0.225 + 0.010 * (i % 2), 0.20 + i * 0.013, -0.56), (0.225 + 0.010 * (i % 2), 0.20 + i * 0.013, 0.55)], 0.0055, 5, colour="#c9cbc6", surf=METAL, metal=0.8, rough=0.35)
+    with m.put(0.02, top + 0.0, 0.47, 6):
+        crate(m, (0.30, 0.19, 0.20), "#a08a64", 9, rope=False)
+        for i in range(5):
+            m.tube([(-0.09 + i * 0.045, 0.16, 0.02), (-0.09 + i * 0.045, 0.245, -0.01 + 0.01 * (i % 2))], 0.009, 6, colour="#6b5a48", surf=WORN, rough=0.6, metal=0.3)
+
+
 def build():
     m = Model()
     m.apart = True
     cart(m)
+    m.node("radio")
+    radio(m)
+    m.node("batteries")
+    batteries(m)
+    m.node("mast")
+    mast(m)
     m.node("medicine")
     crate(m, (0.86, 0.62, 0.72), "#d8cfb8", 11, mark=hand)
     straps(m, 0.86, 0.62, 0.72)

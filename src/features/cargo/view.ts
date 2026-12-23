@@ -9,7 +9,8 @@ import { solidsFor, type Built } from '#view/solid.ts';
 import { cartAt, Depot, freeSlot, freeSpot, Hold, type CartData, type Crate } from './api.ts';
 import { along, type Stop } from './cart.ts';
 
-const KINDS = ['medicine', 'plasma', 'flour', 'blankets', 'pump', 'tools'] as const;
+/** The one thing in the freight model that is not freight. */
+const CART = 'cart';
 /** Most of one kind drawn at once. */
 const MANY = 16;
 /** Height of the cart's deck. */
@@ -52,26 +53,25 @@ export default defineView({
   async create({ stage, assets, sim }) {
     const [solids, file] = await Promise.all([solidsFor(stage, assets), assets.model('places/freight.glb')]);
     const piles = new Map<string, InstancedMesh>();
-    for (const kind of KINDS) {
+    for (const { name: kind } of file.scene.children) {
+      if (kind === CART) continue;
       const mesh = solids.many(file, kind, MANY, { near: true, mid: true });
       mesh.count = 0;
       stage.scene.add(mesh);
       piles.set(kind, mesh);
     }
     const put = (kind: string, b: Berth): void => {
-      const mesh = piles.get(kind) ?? piles.get('tools')!;
+      const mesh = piles.get(kind);
+      if (!mesh) throw new Error(`There is no "${kind}" in freight.glb`);
       if (mesh.count >= MANY) return;
       mesh.setMatrixAt(mesh.count++, m.compose(b.at, b.turn, one));
       mesh.instanceMatrix.needsUpdate = true;
     };
 
-    // The cart comes out of the same file, so take only its own parts.
-    const cartFile = { ...file, scene: file.scene.clone() };
-    for (const kind of KINDS) cartFile.scene.getObjectByName(kind)?.removeFromParent();
     const yards = new Map<string, Yard>();
     for (const [id, place] of sim.world.content(PLACES)) {
       if (!place.freight) continue;
-      const model = solids.build(cartFile, { reach: { near: true, mid: true } });
+      const model = solids.build(file, { reach: { near: true, mid: true }, only: [CART] });
       stage.scene.add(model.root);
       const pile = standAt(place, place.freight);
       yards.set(id, { place, raise: place.freight.raise, pile, model, rolled: 0, was: pile });
@@ -149,6 +149,7 @@ export default defineView({
             inCabin(f, craft, body, crate.at.slot, rest);
             put(crate.kind, rest);
           }
+        for (const mesh of piles.values()) mesh.visible = mesh.count > 0;
       },
     };
   },

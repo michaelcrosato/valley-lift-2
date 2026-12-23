@@ -24,7 +24,6 @@ const text = defineText({
   'ui.back': ['Back'],
   'ui.yes': ['Yes, start over'],
   'ui.select': ['Select', 'What the confirm button does in menus.'],
-  'ui.change': ['Change', 'What left and right do in the options.'],
   'ui.saved.no': ['This browser is not keeping saved games.'],
   'ui.silent': [
     'For sound, press a key or click once.',
@@ -83,7 +82,6 @@ const text = defineText({
   'ui.key.drag': ['Drag the middle of the screen'],
   'ui.stick.left': ['Left stick'],
   'ui.stick.right': ['Right stick'],
-  'ui.turn': ['Turn your phone sideways', 'The game needs a wide screen.'],
 });
 export default text;
 

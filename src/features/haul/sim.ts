@@ -1,0 +1,249 @@
+import { defineSim, type World } from '#kernel/index.ts';
+import { addCrate, depot, Hold, release, removeCrates, underway } from '#features/cargo/api.ts';
+import { standing } from '#features/factions/api.ts';
+import { clientName, JOB_TYPES, Jobs, type Fact, type Job, type JobType } from '#features/jobs/api.ts';
+import { isAt, LANDMARKS } from '#features/landmarks/api.ts';
+import { HOME } from '#features/outfit/api.ts';
+import {
+  board,
+  engage,
+  findPerson,
+  leave,
+  letGo,
+  PEOPLE,
+  seated,
+  sendHome,
+  type PersonData,
+} from '#features/people/api.ts';
+import { playerAt, PLACES } from '#features/places/api.ts';
+import { HAULS, type Haul } from './api.ts';
+
+interface HaulData {
+  readonly from: string;
+  /** How many crates there were. */
+  readonly count: number;
+  /** Landmarks behind you. */
+  passed: number;
+  /** Crates still to be handed over. */
+  crates: number[];
+  /** Condition of everything that has been. */
+  handed: number[];
+  /** Riders who have got out where they wanted to be. */
+  there: string[];
+}
+const data = (job: Job): HaulData => job.data as unknown as HaulData;
+const by = (job: Job): string => `haul:${job.id}`;
+
+/** Something that has not been done, or not lately. */
+const choose = (world: World): readonly [id: string, haul: Haul] | undefined => {
+  const { again, done } = world.state(Jobs);
+  const all = [...world.content(HAULS)];
+  const same = all.find(([id]) => id === again?.about);
+  if (same) return same;
+  const times = (id: string): number => done.filter((d) => d.about === id).length;
+  const last = (id: string): number => done.findLastIndex((d) => d.about === id);
+  return all
+    .filter(([id, h]) => !(h.once && times(id) > 0) && (h.when?.(world) ?? true))
+    .sort(([a], [b]) => times(a) - times(b) || last(a) - last(b))[0];
+};
+
+const facts = (world: World, h: Haul): Fact[] =>
+  [
+    {
+      label: 'haul.fact.load',
+      lines: (h.crates ?? []).map((c) => ({
+        text: 'haul.fact.crate',
+        params: { what: `cargo.${c.kind}`, kg: c.mass },
+      })),
+    },
+    {
+      label: 'haul.fact.aboard',
+      lines: (h.riders ?? []).map((r) => ({ text: r.note ?? world.define(PEOPLE, r.who).name })),
+    },
+    { label: 'haul.fact.to', lines: [{ text: world.define(PLACES, h.to).name }] },
+    { label: 'haul.fact.risk', lines: h.risk === undefined ? [] : [{ text: h.risk }] },
+  ].filter((f) => f.lines.length > 0);
+
+const riders = (world: World, job: Job): PersonData[] =>
+  (world.define(HAULS, job.about).riders ?? []).flatMap((r) => findPerson(world, r.who) ?? []);
+
+const spot = (world: World, place: string): { x: number; z: number; place: string } => {
+  const { x, z } = world.define(PLACES, place);
+  return { x, z, place };
+};
+
+const haul: JobType = {
+  make(world) {
+    const [about, h] = choose(world) ?? [];
+    if (about === undefined || !h) return undefined;
+    const from = h.from ?? HOME;
+    const crates = h.crates ?? [];
+    const kg = crates.reduce((n, c) => n + c.mass, 0);
+    // People who trust you pay a little more.
+    const pay = Math.round((h.pay * (1 + 0.25 * Math.max(0, standing(world, h.client)))) / 5) * 5;
+    const place = world.define(PLACES, h.to).name;
+    return {
+      about,
+      client: h.client,
+      asks: h.asks ?? clientName(world, h.client),
+      title: `${about}.title`,
+      brief: `${about}.brief`,
+      params: { count: crates.length, kg, place, pay },
+      to: h.to,
+      pay,
+      bonus: h.bonus,
+      facts: facts(world, h),
+      stage: 'load',
+      data: { from, count: crates.length, passed: 0, crates: [], handed: [], there: [] },
+    };
+  },
+
+  prepare(world, job) {
+    const d = data(job);
+    const { crates = [] } = world.define(HAULS, job.about);
+    d.crates = crates.map((c) => addCrate(world, d.from, { ...c, to: job.to, ready: false }));
+    // Whoever set out with you last time has walked back, and mended what was broken.
+    for (const p of riders(world, job)) {
+      if (!p.aboard) sendHome(world, p);
+      if (p.holds) p.holds.condition = 1;
+    }
+  },
+
+  offered(world, job) {
+    if (world.define(HAULS, job.about).early) release(world, data(job).crates);
+  },
+
+  begin(world, job) {
+    release(world, data(job).crates);
+  },
+
+  step(world, job) {
+    const at = playerAt(world);
+    if (!at) return undefined;
+    const d = data(job);
+    // Whatever lies there has been handed over, also what somebody flew in before they had said yes.
+    for (const c of depot(world, job.to))
+      if (d.crates.includes(c.id)) {
+        d.crates = d.crates.filter((id) => id !== c.id);
+        d.handed.push(c.condition);
+      }
+    if (job.stage === 'load') {
+      const hold = world.get(at.entity, Hold)?.crates ?? [];
+      const coming = riders(world, job);
+      for (const p of coming)
+        if (at.place === d.from && !p.aboard && p.order === null && engage(world, p.who, by(job)))
+          board(p, at.entity);
+      if (d.crates.every((c) => hold.some((q) => q.id === c)) && coming.every((p) => seated(p, at.entity)))
+        job.stage = 'fly';
+      return undefined;
+    }
+    const there = at.place === job.to && at.craft.read.landed;
+    if (job.stage === 'fly') {
+      pass(world, job, at);
+      if (there) job.stage = 'unload';
+      return undefined;
+    }
+    if (!there) {
+      job.stage = 'fly';
+      return undefined;
+    }
+    for (const r of world.define(HAULS, job.about).riders ?? []) {
+      const p = findPerson(world, r.who);
+      if (!p || d.there.includes(r.who)) continue;
+      if (p.aboard) {
+        if (p.order === null) leave(p);
+        continue;
+      }
+      d.there.push(r.who);
+      if (p.holds) d.handed.push(p.holds.condition);
+      p.lives = r.lives;
+      letGo(world, r.who, by(job));
+    }
+    return d.crates.length === 0 && riders(world, job).every((p) => d.there.includes(p.who))
+      ? 'done'
+      : undefined;
+  },
+
+  objective(world, job) {
+    const d = data(job);
+    const at = playerAt(world);
+    const place = world.define(PLACES, job.to).name;
+    const moving = at?.place === undefined ? 0 : underway(world, at.place);
+    if (job.stage === 'load') {
+      if (at?.place !== d.from)
+        return {
+          text: 'haul.goal.back',
+          params: { place: world.define(PLACES, d.from).name },
+          target: spot(world, d.from),
+        };
+      const hold = world.get(at.entity, Hold)?.crates ?? [];
+      const done = d.count - d.crates.filter((id) => !hold.some((c) => c.id === id)).length;
+      if (done < d.count)
+        return {
+          text: 'haul.goal.load',
+          params: { done, total: d.count },
+          progress: (done + moving) / d.count,
+        };
+      const last = riders(world, job).find((p) => !seated(p, at.entity));
+      return { text: 'haul.goal.board', params: { who: last?.name ?? '' } };
+    }
+    if (job.stage === 'fly') {
+      const ahead = (world.define(HAULS, job.about).via ?? []).slice(d.passed).flatMap((id) => {
+        const l = world.content(LANDMARKS).get(id);
+        return l ? [l] : [];
+      });
+      const [next] = ahead;
+      const by = ahead.find((l) => l.name !== undefined)?.name;
+      return {
+        text: by === undefined ? 'haul.goal.land' : 'haul.goal.via',
+        params: { place, by: by ?? '' },
+        target: next ? { x: next.x, z: next.z } : spot(world, job.to),
+      };
+    }
+    return d.crates.length > 0
+      ? {
+          text: 'haul.goal.unload',
+          params: { done: d.count - d.crates.length, total: d.count },
+          progress: (d.count - d.crates.length + moving) / d.count,
+        }
+      : { text: 'haul.goal.out', params: { who: riders(world, job).find((p) => p.aboard)?.name ?? '' } };
+  },
+
+  slip(world, job) {
+    const h = world.define(HAULS, job.about);
+    const { handed } = data(job);
+    // One broken thing is not made good by the rest.
+    const state = handed.reduce((n, c) => Math.min(n, c), 1);
+    const lines = [{ text: h.fee ?? 'haul.slip.fee', amount: job.pay }];
+    if (state >= 0.97) lines.push({ text: 'haul.slip.care', amount: job.bonus });
+    else if (state < 0.8)
+      lines.push({ text: 'haul.slip.broken', amount: -Math.round(job.pay * (0.85 - state) * 0.5) });
+    return [...lines, ...(h.extras ?? [])];
+  },
+
+  end(world, job) {
+    removeCrates(world, data(job).crates);
+    for (const p of riders(world, job)) letGo(world, p.who, by(job));
+    // What was delivered is carried indoors before long.
+    const there = depot(world, job.to);
+    if (there.length > 6) there.splice(0, there.length - 6);
+  },
+};
+
+/** A landmark is behind you when you reach it, or when you are past it some other way. */
+const pass = (world: World, job: Job, at: { readonly x: number; readonly z: number }): void => {
+  const d = data(job);
+  const id = world.define(HAULS, job.about).via?.[d.passed];
+  const next = id === undefined ? undefined : world.content(LANDMARKS).get(id);
+  if (id === undefined) return;
+  const goal = world.define(PLACES, job.to);
+  const left = (p: { readonly x: number; readonly z: number }): number =>
+    Math.hypot(goal.x - p.x, goal.z - p.z);
+  if (!next || isAt(world, id) || left(at) < left(next) - 60) d.passed++;
+};
+
+export default defineSim({
+  id: 'haul',
+  requires: ['jobs', 'cargo', 'people', 'landmarks'],
+  content: [JOB_TYPES.entry('haul', haul)],
+});

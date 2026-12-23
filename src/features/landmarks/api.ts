@@ -2,6 +2,8 @@ import { defineRegistry, defineState, type Entity, type World } from '#kernel/in
 
 /** Somewhere a pilot would notice on the way: a bridge, a bend in the river, a town coming up. */
 export interface Landmark {
+  /** Message id, if it has a name people use. */
+  readonly name?: string;
   readonly x: number;
   readonly z: number;
   /** Metres around it that count as being there. */

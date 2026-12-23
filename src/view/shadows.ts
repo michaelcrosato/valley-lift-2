@@ -12,6 +12,8 @@ import {
   Vector3,
   Vector4,
   WebGLRenderTarget,
+  type Mesh,
+  type Object3D,
   type WebGLRenderer,
 } from 'three';
 import type { Uniforms } from './pass.ts';
@@ -33,6 +35,8 @@ const EVERY = [1, 2, 4] as const;
  */
 export class Shadows {
   readonly casters = new Scene();
+  /** What each caster stands in for. */
+  readonly #of = new Map<Mesh, Object3D>();
   readonly #target: WebGLRenderTarget;
   readonly #cameras = REACH.map(() => new OrthographicCamera(-1, 1, 1, -1, 1, 2000));
   readonly #size: number;
@@ -64,12 +68,30 @@ export class Shadows {
     uniforms.uShadowInfo = { value: new Vector4(...REACH.map((r) => (r * 2) / size), size) };
   }
 
+  /** Adds a shape that casts the shadow of something in the picture, and only while that can be seen. */
+  add(caster: Mesh, of: Object3D): void {
+    this.#of.set(caster, of);
+    this.casters.add(caster);
+  }
+
+  /** Takes away the shadows of something and all its parts. */
+  remove(gone: Object3D): void {
+    gone.traverse((o) => {
+      for (const [caster, of] of this.#of)
+        if (of === o) {
+          this.#of.delete(caster);
+          caster.removeFromParent();
+        }
+    });
+  }
+
   /** Points the maps at `focus`, a little ahead of the camera for the wide ones. */
   draw(renderer: WebGLRenderer, focus: Vector3, eye: Vector3, forward: Vector3, sun: Vector3): void {
     const s = this.#size;
     const matrices = this.#uniforms.uShadowMatrix!.value as Matrix4[];
     this.#right.set(sun.z, 0, -sun.x).normalize();
     this.#up.crossVectors(sun, this.#right);
+    for (const [caster, of] of this.#of) caster.visible = shown(of);
     this.casters.updateMatrixWorld();
     this.#turn++;
     REACH.forEach((reach, k) => {
@@ -119,3 +141,13 @@ export class Shadows {
     this.#target.dispose();
   }
 }
+
+/** In a scene, and not hidden by itself or by what it is part of. */
+const shown = (o: Object3D): boolean => {
+  let top = o;
+  for (;;) {
+    if (!top.visible) return false;
+    if (!top.parent) return top instanceof Scene;
+    top = top.parent;
+  }
+};

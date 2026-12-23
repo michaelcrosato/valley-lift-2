@@ -1,13 +1,16 @@
 import { clamp, dampAngle, defineSim, type Entity, type World } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
-import { placeAt, PLACES, standAt } from '#features/places/api.ts';
+import { placeAt, PLACES } from '#features/places/api.ts';
 import {
   halt,
+  homeOf,
   HURRY,
+  leave,
   nearSide,
   PEOPLE,
   Person,
+  sendHome,
   stepOf,
   WALK,
   walkTo,
@@ -21,6 +24,10 @@ import type { Point } from './route.ts';
 const HEARD = 550;
 /** Nearer than this under a rotor in the air, everybody runs. */
 const BLOWN = 9.5;
+/** Whoever keeps watch sees one come from as far as this. */
+const WATCHED = 700;
+/** Nobody walks further than this. They wait for a lift. */
+const FAR = 350;
 /** Seconds to climb in or out. */
 const CLIMB = 2.4;
 
@@ -30,26 +37,25 @@ const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, fro
 /** It stands and nobody is about to pull it into the air. */
 const settled = (c: CraftData): boolean => c.read.landed && c.read.landedFor > 1 && !c.wrecked;
 
-/** Where somebody stands when they are at home. */
-const homeOf = (world: World, p: Pick<PersonData, 'lives'>, spot = p.lives.home) => {
-  const place = world.content(PLACES).get(p.lives.place);
-  const at = place?.spots?.[spot];
-  return place && at ? standAt(place, at) : undefined;
-};
-
 const arrive = (world: World, who: string, someone: Someone): void => {
-  const { lives, ...rest } = someone;
+  const { lives, holds, ...rest } = someone;
   const at = homeOf(world, { lives });
-  if (!at) throw new Error(`"${who}" lives at "${lives.home}", which is no spot of "${lives.place}"`);
+  if (!at) throw new Error(`There is no such spot for "${who}": ${JSON.stringify(lives)}`);
+  const { x, y, z, heading } = at;
   world.add(world.spawn(), Person, {
     ...rest,
     who,
     lives,
-    ...at,
-    x0: at.x,
-    z0: at.z,
+    holds: holds ? { ...holds, condition: 1 } : null,
+    x,
+    y,
+    z,
+    heading,
+    x0: x,
+    z0: z,
     way: [],
-    face: at.heading,
+    face: heading,
+    waves: 0,
     pace: WALK,
     busy: null,
     push: false,
@@ -68,16 +74,23 @@ const settle = (world: World): void => {
 const think = (world: World): void => {
   const crafts = [...world.query(Craft, Body)].map(([, craft, { p }]) => ({ craft, x: p.x, z: p.z }));
   for (const [, p] of world.query(Person)) {
-    if (p.busy !== null || p.aboard) continue;
+    if (p.busy !== null) continue;
+    if (p.aboard) {
+      if (p.order === null) leave(p);
+      continue;
+    }
     const near = crafts.reduce<(typeof crafts)[number] | undefined>(
       (best, c) => (!best || between(c, p) < between(best, p) ? c : best),
       undefined,
     );
     const away = near ? between(near, p) : Infinity;
+    if ('y' in p.lives) {
+      p.face = near && away < WATCHED ? toward(p, near) : p.lives.heading;
+      continue;
+    }
     const place = world.content(PLACES).get(p.lives.place);
     const comes = near !== undefined && place !== undefined && between(near, place) < HEARD;
-    const goal = (comes && p.lives.meet && homeOf(world, p, p.lives.meet)) || homeOf(world, p);
-    if (!goal) continue;
+    const goal = homeOf(world, p, comes ? 'meet' : 'home');
     const low = near && !near.craft.read.landed && near.craft.read.height < 16 ? near : undefined;
     if (low && away < BLOWN) {
       const off = away > 0.5 ? toward(low, p) : 0;
@@ -89,6 +102,10 @@ const think = (world: World): void => {
           { x: low.x + Math.sin(off) * (BLOWN + 4), z: low.z - Math.cos(off) * (BLOWN + 4) },
           3.4,
         );
+      continue;
+    }
+    if (!goal || between(p, goal) > FAR) {
+      if (near && away < 95) p.face = toward(p, near);
       continue;
     }
     const face = near && away < 95 ? toward(p, near) : goal.heading;
@@ -137,6 +154,7 @@ const ride = (world: World, p: PersonData, a: NonNullable<PersonData['aboard']>,
   }
   p.x = body.p.x;
   p.z = body.p.z;
+  p.y = null;
   if (p.order?.to !== 'leave') {
     if (a.inside >= 1) return;
     a.inside = clamp(a.inside + dt / CLIMB, 0, 1);
@@ -221,11 +239,7 @@ export default defineSim({
   on: {
     'player:ready'({ craft }, world) {
       // Whoever was aboard when it went down has walked home by the time it is hammered straight.
-      for (const [, p] of world.query(Person)) {
-        if (p.aboard?.craft !== craft) continue;
-        const at = homeOf(world, p);
-        Object.assign(p, { aboard: null, order: null, busy: null, way: [], ...at, x0: at?.x, z0: at?.z });
-      }
+      for (const [, p] of world.query(Person)) if (p.aboard?.craft === craft) sendHome(world, p);
     },
   },
 });

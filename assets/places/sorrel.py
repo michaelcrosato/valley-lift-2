@@ -1,4 +1,4 @@
-"""The south end of Sorrel: a mountain village that has been fought over twice, and the clinic that stayed open."""
+"""The south end of Sorrel: a mountain village that has been fought over twice, and Emil Wick's shop."""
 
 import math
 
@@ -182,8 +182,32 @@ def ruin(m, w, h, l, seed):
     rubble(m, w * 0.6, l * 0.3, 1.5, seed + 2, 26)
 
 
-def clinic(m, w, h, l):
-    """The old school. Its long side, towards -x, faces the landing field."""
+def clock(m, at, r, size, time=(7, 50), face="#ece7d8", ink="#24221d", rim="#8c4a38", old=0.0):
+    """A clock face painted flat on something. Lies in the x-y plane of r, facing its +z, twelve towards +y."""
+    out = r @ vec(0, 0, 1)
+
+    def flat(points, z, c, **k):
+        p = np.column_stack([np.asarray(points) * size, np.full(len(points), z)])
+        worn = {"tint": lambda v: 1 - old * smooth(0.45, 0.75, noise3(v * 1.6, 8))} if old else {}
+        m.add(p @ r.T + vec(*at), [tuple(range(len(p)))], colour=c, surf=PAINT, rough=0.75, n=np.tile(out, (len(p), 1)), **worn, **k)
+
+    ring = lambda q: [(q * math.cos(a), q * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 41)[:-1]]
+    flat(ring(0.5), 0.002, rim)
+    flat(ring(0.455), 0.006, face)
+    for i in range(12):
+        a = -i * math.pi / 6
+        s, c = math.sin(a), math.cos(a)
+        long, wide = (0.10, 0.020) if i % 3 == 0 else (0.055, 0.011)
+        flat([(-s * q + c * e, c * q + s * e) for q, e in ((0.43 - long, -wide), (0.43 - long, wide), (0.43, wide), (0.43, -wide))], 0.009, ink)
+    hour, minute = time
+    for turn, long, wide in (((hour % 12 + minute / 60) * 30, 0.23, 0.020), (minute * 6, 0.36, 0.013)):
+        a = -math.radians(turn)
+        s, c = math.sin(a), math.cos(a)
+        flat([(-s * q + c * e, c * q + s * e) for q, e in ((-0.06, -wide), (-0.06, wide), (long, wide * 0.6), (long, -wide * 0.6))], 0.012, ink)
+
+
+def shop(m, w, h, l):
+    """The old school. Its long side, towards -x, faces the landing field. Emil mends clocks in it, and says so."""
     rng = np.random.default_rng(77)
     rise = w * 0.40
     top = h - rise
@@ -197,37 +221,40 @@ def clinic(m, w, h, l):
                 x = (holes[2][0] + holes[3][2]) / 2
                 entry = (x - 0.95, 0.1, x + 0.95, 2.45)
                 holes[2:4] = [entry]
-            wall(m, wide, top, holes, rise if end == "gable" else 0, colour="#e9e6dc", surf=PLASTER, rough=0.95, tint=stains(m, top, (), 5))
-            m.box((wide + 0.1, 0.5, 0.03), (0, 0.72, -0.012), None, 0, colour="#cf7a32", surf=PAINT, rough=0.8) if end == "" else None
+            wall(m, wide, top, holes, rise if end == "gable" else 0, colour="#e3d5b4", surf=PLASTER, rough=0.95, tint=stains(m, top, (), 5))
             for q in holes:
                 if q == entry:
                     with m.put(0, q[1], 0):
-                        door(m, q[0], q[2], q[3] - q[1], "#3f6b73", rng)
+                        door(m, q[0], q[2], q[3] - q[1], "#7d3f2c", rng)
                     continue
-                window(m, *q, "#e4e0d4", None, "boarded" if rng.random() < 0.08 else "whole", rng)
+                window(m, *q, "#6f6a4f", "#5a7486" if end == "gable" else None, "boarded" if rng.random() < 0.08 else "whole", rng)
+            for _ in range(3):
+                x, y = rng.uniform(-wide / 2 + 0.6, wide / 2 - 0.6), rng.uniform(0.5, top - 0.4)
+                if not any(q[0] - 0.5 < x < q[2] + 0.5 and q[1] - 0.5 < y < q[3] + 0.5 for q in holes):
+                    scar(m, x, y, rng.uniform(0.2, 0.45), rng)
             if entry:
-                # Porch, lamp, bench and the sign.
+                # Porch, lamp, a bench to wait on, and a clock on a bracket that can be read from down the street.
                 x = (entry[0] + entry[2]) / 2
                 for s in (-1, 1):
                     m.box((0.12, 2.5, 0.12), (x + s * 1.35, 1.25, -1.5), None, 0.01, colour="#7b6a52", surf=PLANKS, rough=0.9)
-                m.box((3.2, 0.06, 2.0), (x, 2.72, -0.9), rot(x=9), 0, along=2, colour="#d6d6d0", surf=IRON, rough=0.6, metal=0.4)
+                m.box((3.2, 0.06, 2.0), (x, 2.72, -0.9), rot(x=9), 0, along=2, colour="#b59a86", surf=IRON, rough=0.6, metal=0.3)
                 m.lathe([(0.08, 0), (0.09, 0.06), (0.04, 0.12), (0, 0.13)], (x, 2.45, -0.5), None, 10, colour="#ffd9a0", surf=PAINT, flag="glow")
                 m.box((1.7, 0.06, 0.4), (x + 3.0, 0.48, -0.4), None, 0.008, colour="#8a7759", surf=PLANKS, rough=0.9)
                 for s in (-1, 1):
                     m.box((0.08, 0.46, 0.36), (x + 3.0 + s * 0.7, 0.23, -0.4), None, 0, colour="#8a7759", surf=PLANKS, rough=0.9)
-                hand(m, (x - 3.05, top - 0.72, -0.03), rot(y=180), 1.15)
-            if end == "gable":
-                hand(m, (0, top + 0.95, -0.03), rot(y=180), 1.7)
-    spot = roof(m, w, l, top, rise, 0.6, 0.45, 0.05, SLATE, "#b3b6b8", 3)
-    # The same sign, painted across the slope that faces the river, for anyone arriving from above.
-    reach = w / 2 + 0.6
+                q = (x - 2.3, 2.95, -0.78)
+                m.tube([(q[0], q[1] + 0.52, 0), (q[0], q[1] + 0.60, -0.42), (q[0], q[1] + 0.52, -0.80)], 0.022, 7, colour="#2f302d", surf=METAL, metal=0.6, rough=0.5)
+                m.lathe([(0.36, -0.10), (0.43, -0.09), (0.46, 0), (0.43, 0.09), (0.36, 0.10)], q, rot(z=90), 26, colour="#2f4a3c", surf=PAINT, rough=0.45)
+                for s in (-1, 1):
+                    clock(m, (q[0] + s * 0.10, q[1], q[2]), rot(y=90 * s), 0.78, (4, 25), rim="#2f4a3c")
+                clock(m, (x + 3.0, top - 0.95, -0.02), rot(y=180), 0.62, (9, 10))
+                clock(m, (x + 4.1, top - 1.15, -0.02), rot(y=180), 0.44, (1, 35), rim="#3f5a6b")
+    spot = roof(m, w, l, top, rise, 0.6, 0.45, 0.05, SLATE, "#a98d7c", 3)
+    # A clock face painted across the slope that faces the river. It is how his customers found him.
     slope = math.degrees(math.atan(rise / (w / 2)))
     x, y = spot(0.5, 0)
-    hand(m, (-x - 0.05, y + 0.115, 0.4), rot(z=slope) @ rot(x=-90) @ rot(z=-90), 4.4, back="#efeade")
+    clock(m, (-x - 0.05, y + 0.125, 0.4), rot(z=slope) @ rot(x=-90) @ rot(z=-90), 4.6, (10, 10), old=0.35)
     c = chimney(m, 1.2, l * 0.3, top + rise * 0.4, h + 0.8, seed=3)
-    m.tube([(0.4, h - 0.2, -l * 0.34), (0.4, h + 3.4, -l * 0.34)], 0.025, 6, colour="#cfd0cc", surf=METAL, metal=0.7)
-    for i in range(4):
-        m.tube([(0.4 - 0.55 + i * 0.05, h + 2.2 + i * 0.3, -l * 0.34), (0.4 + 0.55 - i * 0.05, h + 2.2 + i * 0.3, -l * 0.34)], 0.01, 4, colour="#cfd0cc", surf=METAL, metal=0.7)
     return c
 
 
@@ -248,6 +275,11 @@ def arch(m, w, h, z, colour, dark="#15140f", n=9, frame="#c4b79c"):
     x, y = p[-1][0], h - r
     m.box((0.22, h - r, 0.12), (-r - 0.09, (h - r) / 2, z - 0.03), None, 0.01, colour=frame, surf=CONCRETE, rough=0.95)
     m.box((w + 0.5, 0.14, 0.2), (0, -0.07, z - 0.06), None, 0.01, colour=frame, surf=CONCRETE, rough=0.95)
+
+
+def tower_top():
+    """Height of the ledge under the tower's roof."""
+    return next(t["size"][1] for t in LAYOUT["things"] if t["what"] == "tower") - 4.6
 
 
 def tower(m, w, h, l):
@@ -275,9 +307,13 @@ def tower(m, w, h, l):
                 for i in range(12):
                     b = i * math.pi / 6
                     m.box((0.05 if i % 3 else 0.08, 0.17 if i % 3 else 0.24, 0.012), (0.84 * math.sin(b), 0.84 * math.cos(b), -0.08), rot(z=-math.degrees(b)), 0, colour="#24221d", surf=PAINT, rough=0.6)
-                for b, long, wide in ((math.radians(-(7 + 50 / 60) * 30 * -1), 0.5, 0.07), (math.radians(300), 0.78, 0.05)):
-                    # Clock hands turn clockwise for someone looking at the face, who sees x the other way round.
-                    m.box((wide, long, 0.012), (-0.5 * long * math.sin(b), 0.5 * long * math.cos(b), -0.095), rot(z=math.degrees(b)), 0, colour="#24221d", surf=PAINT, rough=0.6)
+                m.lathe([(0.05, 0.07), (0.05, 0.12), (0, 0.125)], (0, 0, 0), rot(x=-90), 10, colour="#24221d", surf=PAINT, rough=0.5)
+                hub = here(m, (0, 0, 0))
+                for name, long, wide, z in (("hour", 0.5, 0.07, -0.095), ("minute", 0.78, 0.05, -0.108)):
+                    # Drawn pointing at twelve. src/features/sorrel/view.ts turns them.
+                    m.node(f"{name}-{turn % 360 // 90}", hub, "town")
+                    m.box((wide, long + 0.12, 0.012), (0, long / 2 - 0.06, z), None, 0, colour="#24221d", surf=PAINT, rough=0.6)
+                    m.node("town")
             for s in (-1, 1):
                 for i in range(int(body / 0.55)):
                     m.box((0.62 if i % 2 else 0.4, 0.5, 0.08), (s * (w / 2 - (0.29 if i % 2 else 0.18)), 0.3 + i * 0.55, -0.02), None, 0, colour="#b9ab90", surf=CONCRETE, rough=0.95, tint=tint)
@@ -348,25 +384,55 @@ def barn(m, w, h, l, seed):
         m.lathe([(0, -0.6), (0.62, -0.58), (0.66, 0), (0.62, 0.58), (0, 0.6)], (w * 0.5 + 0.95, 0.64, -3.5 + i * 1.45), rot(z=90, y=5 * i), 16, colour=shades(rng, "#c9ab62", 0.08), surf=SACK, rough=0.98)
 
 
-def aid_truck(m, w, h, l):
-    truck(m, "#dedbd0", cover="#e8e4d8", mark=hand, seed=21)
-    hand(m, (0, 1.24, -2.99), rot(y=180), 0.34)
+def farm_truck(m, w, h, l):
+    """It has no engine any more, but it has hens."""
+
+    def load(m):
+        rng = np.random.default_rng(4)
+        for i in range(3):
+            m.lathe([(0, -0.55), (0.50, -0.53), (0.54, 0), (0.50, 0.53), (0, 0.55)], (0.02 * i, 1.72, 0.05 + i * 1.12), rot(z=90, y=4 * i - 3), 16, colour=shades(rng, "#c9ab62", 0.08), surf=SACK, rough=0.98)
+
+    truck(m, "#5d7466", seed=21, load=load)
 
 
-def aid_tent(m, w, h, l):
-    tent(m, w, h, l, 1.6, "#e3dfd2", door=1.6, seed=15, trim="#d5cfbd")
-    slope = math.degrees(math.atan((h - 1.6) / (w / 2)))
-    hand(m, (w * 0.25 + 0.05, (h + 1.6) / 2 + 0.03, 0), rot(z=-slope) @ rot(x=-90) @ rot(z=90), 1.5)
-    hand(m, (-w * 0.25 - 0.05, (h + 1.6) / 2 + 0.03, 0), rot(z=slope) @ rot(x=-90) @ rot(z=-90), 1.5)
-    rng = np.random.default_rng(3)
-    for x, z, s in ((-w / 2 - 1.5, -1.2, (0.8, 0.55, 0.7)), (-w / 2 - 1.45, -0.3, (0.7, 0.5, 0.8)), (-w / 2 - 1.5, -0.8, (0.6, 0.4, 0.6))):
-        with m.put(x, 0.55 if s[0] == 0.6 else 0, z, rng.uniform(-9, 9)):
-            crate(m, s, "#cfc6ae", int(rng.integers(99)), mark=hand)
-    for i in range(3):
-        m.lathe([(0, 0), (0.17, 0), (0.18, 0.02), (0.18, 0.42), (0.1, 0.5), (0.06, 0.52), (0, 0.53)], (w / 2 + 1.5, 0, -1.4 + i * 0.42), None, 12, colour="#4f7f95", surf=PAINT, rough=0.4)
-    m.box((0.6, 0.02, l - 0.8), (0.8, 0.03, 0), None, 0, colour="#8b7b60", surf=PLANKS)
+def stall(m, w, h, l):
+    """A market table under a striped awning. There is not much on it."""
+    rng = np.random.default_rng(15)
+    wood = {"colour": "#7d6c54", "surf": PLANKS, "rough": 0.92}
+    front, back, half = -l / 2, l / 2, w / 2
     for s in (-1, 1):
-        m.box((0.75, 0.36, 1.9), (s * 1.5, 0.22, 0.2), None, 0.03, colour="#d8d3c4", surf=CLOTH, rough=0.95)
+        m.box((0.09, h, 0.09), (s * half, h / 2, back), None, 0.01, **wood)
+        m.box((0.09, h - 0.55, 0.09), (s * half, (h - 0.55) / 2, front), None, 0.01, **wood)
+        m.box((0.07, 0.07, l + 0.5), (s * half, h - 0.30, 0), rot(x=-math.degrees(math.atan2(0.55, l))), 0.008, **wood)
+    n, strips = 9, 10
+    for k in range(strips):
+        x0, x1 = -half - 0.2 + k * (w + 0.4) / strips, -half - 0.2 + (k + 1) * (w + 0.4) / strips
+        sheet = [[(x, h - 0.02 - 0.62 * t - 0.10 * math.sin(math.pi * t) * (1 - 0.6 * abs(x / half) ** 2), back + 0.2 - (l + 0.75) * t) for x in (x0, (x0 + x1) / 2, x1)] for t in np.linspace(0, 1, n)]
+        colour = ("#d9d0b8", "#9c4a38")[k % 2]
+        blanket(m, sheet, colour, tint=grime(0, 1, 0, 0.2, 3))
+        # The front edge hangs down in scallops.
+        y, z = sheet[-1][0][1], sheet[-1][0][2]
+        blanket(m, [[(x0, y, z), ((x0 + x1) / 2, y, z), (x1, y, z)], [(x0, y - 0.10, z - 0.01), ((x0 + x1) / 2, y - 0.21, z - 0.02), (x1, y - 0.10, z - 0.01)]], colour)
+    for i in range(5):
+        m.box((w - 0.1, 0.035, 0.19), (0, 0.86 + 0.02 * i, front + 0.45 + i * 0.20), rot(x=-6), 0.004, **{**wood, "colour": shades(rng, "#94805f", 0.12)})
+    for s in (-1, 1):
+        for z in (front + 0.42, front + 1.28):
+            m.box((0.07, 0.86, 0.07), (s * (half - 0.35), 0.43, z), None, 0, **wood)
+    # Cabbages, pumpkins, a few apples, a scale and an empty basket.
+    for i, (x, colour, big) in enumerate(((-half + 0.5, "#7f9a5a", 0.10), (-half + 1.25, "#c8742c", 0.125), (0.35, "#a63a2a", 0.045))):
+        with m.put(x, 0.92, front + 0.82):
+            m.box((0.60, 0.13, 0.50), (0, 0.065, 0), None, 0.006, colour=shades(rng, "#a08a64", 0.1), surf=PLANKS, rough=0.9)
+            across = 5 if big < 0.06 else 2
+            for j in range(across * (4 if across > 2 else 2)):
+                q = (((j % across) - (across - 1) / 2) * big * 2.05, 0.13 + big * 0.62, (j // across - (1.5 if across > 2 else 0.5)) * big * 2.05)
+                if rng.random() < 0.82:
+                    m.ball((big, big * 0.86, big), q + rng.uniform(-0.01, 0.01, 3), None, 6, 9, colour=shades(rng, colour, 0.16), surf=PAINT, rough=0.55)
+    with m.put(half - 0.55, 0.94, front + 0.75, 12):
+        m.box((0.22, 0.10, 0.18), (0, 0.05, 0), None, 0.015, colour="#5f8b8f", surf=WORN, rough=0.5)
+        m.lathe([(0.02, 0), (0.02, 0.10), (0.15, 0.12), (0.16, 0.145)], (0, 0.10, 0), None, 14, colour="#b7b4a8", surf=METAL, metal=0.6, rough=0.4)
+    m.lathe([(0.17, 0), (0.23, 0.20), (0.245, 0.21), (0.215, 0.20), (0.16, 0.02), (0, 0.02)], (half + 0.55, 0, front + 0.3), None, 14, colour="#a88a55", surf=SACK, rough=0.95)
+    with m.put(-half - 0.6, 0, front + 0.6, -14):
+        crate(m, (0.62, 0.42, 0.5), "#a08a64", 5, rope=False)
 
 
 def well(m, w, h, l):
@@ -402,18 +468,78 @@ def cart(m, w, h, l):
         bag(m, (-0.3 + (i % 2) * 0.55, 0.9 + (i // 2) * 0.16, -0.3 + (i // 2) * 0.35), rng.uniform(0, 30), 0, shades(rng, "#c1b695", 0.08), (0.62, 0.22, 0.42), i)
 
 
-def panels(m, w, h, l):
-    """Orange cloth at the corners of the landing field, held down with stones."""
+def sheets(m, w, h, l):
+    """The town's good bed sheets, laid out as an H, with a stone on each corner."""
     rng = np.random.default_rng(6)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            for along in (0, 1):
-                a, b = (1.3, 0.28) if along == 0 else (0.28, 1.3)
-                cx, cz = sx * (w / 2 - (1.3 if along == 0 else 0.28)), sz * (l / 2 - (0.28 if along == 0 else 1.3))
-                p = [[(cx + x * a, 0.045 + 0.02 * math.sin(x * 5 + z * 3 + sx) * math.cos(z * 4), cz + z * b) for x in np.linspace(-1, 1, 7)] for z in np.linspace(-1, 1, 7)]
-                m.grid(p, both=True, colour="#e8641a", surf=CLOTH, rough=0.9, smooth=80)
-                for s in (-1, 1):
-                    m.box((0.16, 0.1, 0.13), (cx + s * a * 0.9, 0.07, cz + s * b * 0.9), rot(y=rng.uniform(0, 90)), 0.03, colour=shades(rng, "#9d9282", 0.12), surf=PLASTER, rough=0.95)
+    cloths = ["#ece8df", "#e4dfd3", "#dfe4e8", "#efe6da", "#e9e5e0", "#e6d9d2"]
+    laid = []
+    for s in (-1, 1):
+        laid += [(s * (w / 2 - 0.85), z, 0) for z in (-l / 2 + 1.15, 0.0, l / 2 - 1.15)]
+    laid += [(0, 0, 90)]
+    for i, (x, z, turn) in enumerate(laid):
+        wide, long = (1.62, 2.36) if turn == 0 else (1.55, w - 3.1)
+        a, b = 9, 13
+        lift = 0.030 + 0.012 * (i % 3)
+        p, tints = [], []
+        for u in np.linspace(-1, 1, b):
+            row = []
+            for t in np.linspace(-1, 1, a):
+                # Folds run from the stones, and the hem lies a little crooked.
+                fold = 0.022 * math.sin(u * 7 + i * 2.1 + 1.3 * t) * math.cos(t * 4.4 + i) + 0.016 * math.sin(t * 11 + u * 3 + i * 5)
+                hem = 0.045 * math.sin(u * 3.3 + i * 1.7)
+                row.append((t * wide / 2 + hem * abs(t), lift + abs(fold), u * long / 2 + 0.04 * math.sin(t * 2.9 + i)))
+            p.append(row)
+        colour = cloths[i % len(cloths)]
+        stripe = i in (1, 4)
+        with m.put(x + rng.uniform(-0.05, 0.05), 0, z + rng.uniform(-0.05, 0.05), turn + rng.uniform(-2.5, 2.5)):
+            if stripe:
+                # Woven stripes: a strip of cloth for each, or the colours would run.
+                for k in range(a - 1):
+                    blanket(m, [[r[k], r[k + 1]] for r in p], ("#e6e2d8", "#8fa3b5")[k % 2])
+            else:
+                blanket(m, p, colour)
+            for sx in (-1, 1):
+                for sz in (-1, 1):
+                    m.box((0.21, 0.13, 0.17), (sx * wide * 0.44, 0.075, sz * long * 0.45), rot(y=rng.uniform(0, 90), z=rng.uniform(-6, 6)), 0.04, colour=shades(rng, "#9d9282", 0.12), surf=PLASTER, rough=0.95)
+
+
+def hay_fire(m, w, h, l):
+    """Wet hay on embers. It makes far more smoke than heat, which is the idea."""
+    rng = np.random.default_rng(9)
+    m.lathe([(0.95, 0), (0.80, 0.16), (0.52, 0.36), (0.20, 0.47), (0, 0.49)], (0, 0, 0), None, 15, colour="#8f7c4c", surf=SACK, rough=0.98, tint=lambda v: 0.55 + 0.75 * noise3(v * 6, 2))
+    for i in range(70):
+        a, d = rng.uniform(0, 2 * math.pi), rng.uniform(0.1, 1.05)
+        y = 0.50 * max(0, 1 - (d / 1.0) ** 1.6)
+        q = rng.uniform(0, 2 * math.pi)
+        m.tube([(d * math.cos(a), y + 0.02, d * math.sin(a)), (d * math.cos(a) + 0.24 * math.cos(q), max(0.02, y + rng.uniform(-0.05, 0.12)), d * math.sin(a) + 0.24 * math.sin(q))], 0.007, 3, caps=False, colour=shades(rng, "#b39a5a", 0.25), surf=SACK, rough=0.98)
+    m.lathe([(0.22, 0.44), (0.10, 0.505), (0, 0.51)], (0.05, 0, 0.02), None, 10, colour="#2a2520", surf=SACK, rough=1)
+    # A hay fork, stuck in the ground beside it.
+    m.tube([(1.45, 0.02, 0.3), (1.32, 1.55, 0.22)], 0.018, 7, colour="#8a6a42", surf=PLANKS, rough=0.8)
+    for s in (-1, 0, 1):
+        m.tube([(1.32, 1.53, 0.22), (1.315 + 0.01, 1.62, 0.22 + s * 0.075), (1.30, 1.86, 0.21 + s * 0.085)], 0.007, 5, colour=IRONGREY, surf=METAL, metal=0.6, rough=0.5)
+
+
+def aerial(m, tall, foot):
+    """What becomes of the pipes you brought: a mast lashed to the tower, wires to hold it, and a cable to the shop."""
+    k = {"colour": "#b9bcb8", "surf": WORN, "rough": 0.45, "metal": 0.5}
+    x, z = 2.55, -2.55
+    top = tall + 5.2
+    m.tube([(x, tall - 3.6, z), (x, top, z)], [0.043, 0.036], 9, **k)
+    for y in (tall - 3.2, tall - 0.6):
+        m.box((0.32, 0.07, 0.32), (x - 0.06, y, z + 0.06), rot(y=45), 0.01, colour="#7b6a52", surf=PLANKS, rough=0.9)
+        for i in range(3):
+            a = np.linspace(0, 2 * math.pi, 9)
+            m.tube([(x + 0.075 * math.cos(q), y + 0.05 + i * 0.022, z + 0.075 * math.sin(q)) for q in a], 0.010, 4, caps=False, colour="#a98f5e", surf=SACK)
+    # Four rods below and one on top.
+    m.tube([(x, top, z), (x, top + 1.35, z)], 0.012, 6, colour="#d5d7d3", surf=METAL, metal=0.8, rough=0.3)
+    for i in range(4):
+        a = i * math.pi / 2 + 0.4
+        m.tube([(x, top - 0.02, z), (x + 1.05 * math.cos(a), top - 0.75, z + 1.05 * math.sin(a))], 0.009, 5, colour="#d5d7d3", surf=METAL, metal=0.8, rough=0.3)
+    for a, b in ((-2.7, -2.7), (2.7, 2.7), (-2.7, 2.7)):
+        m.tube([(x, top - 1.3, z), (a, tall + 0.2, b)], 0.008, 4, caps=False, colour="#8f8b80", surf=METAL, metal=0.6)
+    # The cable sags across the square to the shop's roof.
+    sag = lambda t: vec(x, tall - 1.6, z) * (1 - t) + vec(*foot) * t - vec(0, 2.3 * math.sin(math.pi * t), 0)
+    m.tube([(x, top - 0.1, z + 0.05), (x + 0.05, tall + 1.0, z + 0.06), tuple(sag(0)), *[tuple(sag(t)) for t in np.linspace(0.08, 1, 14)]], 0.014, 5, caps=False, colour=BLACK, surf=RUBBER, rough=0.8)
 
 
 def poles(m, w, h, l):
@@ -449,12 +575,12 @@ def paving(m):
     m.add(v, f, uv=v[:, [0, 2]] * 1.5, n=n, colour="#d2c8b4", surf=STONE, rough=0.9, tint=lambda q: 0.78 + 0.34 * noise3(q * 0.5, 3))
 
 
-THINGS = {"clinic": clinic, "aid-truck": aid_truck, "aid-tent": aid_tent, "tower": tower, "hall": hall, "well": well, "cart": cart, "panels": panels, "poles": poles}
+THINGS = {"shop": shop, "farm-truck": farm_truck, "stall": stall, "tower": tower, "hall": hall, "well": well, "cart": cart, "sheets": sheets, "poles": poles, "hay-fire": hay_fire}
 
 
 def build():
     m = Model().node("town")
-    smoke = []
+    smoke, spots = [], {}
     for t in LAYOUT["things"]:
         what, size, seed = t["what"], t["size"], t.get("seed", 1)
         with m.put(t["x"], 0, t["z"], t["turn"]):
@@ -467,15 +593,19 @@ def build():
                 barn(m, *size, seed)
             elif what == "wall":
                 stones(m, *size, int(abs(t["x"]) * 10))
-            elif what == "smoke-pot":
-                m.lathe([(0.06, 0), (0.065, 0.01), (0.065, 0.2), (0.055, 0.22), (0, 0.22)], (0, 0, 0), None, 10, colour="#6e7a5e", surf=PAINT, rough=0.5)
-                pot = here(m, (0, 0.24, 0))
             else:
                 out = THINGS[what](m, *size)
+                spots[what] = m.frame
             if out is not None:
                 smoke.append(here(m, out))
     paving(m)
     for i, p in enumerate(smoke[::2]):
         m.node(f"smoke-{i}", p)
-    m.node("smoke-pot", pot)
+    turned, moved = spots["hay-fire"]
+    m.node("smoke-sign", turned @ vec(0, 0.55, 0) + moved)
+    m.node("aerial")
+    turned, moved = spots["tower"]
+    roof_of = spots["shop"][0] @ vec(-1.2, 6.3, -4.8) + spots["shop"][1]
+    with m.put(*moved, r=turned):
+        aerial(m, tower_top(), turned.T @ (roof_of - moved))
     return m

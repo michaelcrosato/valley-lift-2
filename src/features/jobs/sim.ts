@@ -4,12 +4,15 @@ import { playerCraft } from '#features/flight/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt } from '#features/places/api.ts';
-import { JOB_TYPES, Jobs, type Job } from './api.ts';
+import { JOB_TYPES, Jobs, type Job, type JobsData } from './api.ts';
+
+/** Seconds on the ground at home before anybody comes to you with something new. */
+const BREATHER = 6;
 
 /** At home on the pad, with nothing else on. */
 const free = (world: World): boolean => {
   const p = playerCraft(world);
-  if (!p || p.craft.wrecked || !p.craft.read.landed) return false;
+  if (!p || p.craft.wrecked || !p.craft.read.landed || p.craft.read.landedFor < BREATHER) return false;
   const at = world.need(p.entity, Body).p;
   return placeAt(world, at.x, at.z) === HOME;
 };
@@ -22,7 +25,8 @@ const pay = (world: World, job: Job): void => {
   book(world, total, 'outfit.ledger.job', { job: job.title });
   remember(world, job.client, 'jobs.deed.delivered', 0.05 + (total >= job.pay ? 0.03 : 0), job.params);
   s.slip = { job, lines, total, standing: standing(world, job.client) - before };
-  s.done.push({ id: job.id, type: job.type, client: job.client, to: job.to, total, time: world.time });
+  const { id, type, about, client, to } = job;
+  s.done.push({ id, type, about, client, to, total, time: world.time });
   world.emit('jobs:paid', { slip: s.slip });
 };
 
@@ -57,16 +61,26 @@ const run = (world: World): void => {
     else if (end === 'failed') over(world, 'crash');
     return;
   }
-  if (s.offer || s.slip || world.time < s.quietUntil || !free(world)) return;
+  if (!s.offer && !s.coming && playerCraft(world)?.craft.wrecked === false) s.coming = makeNext(world, s);
+  if (!s.coming || s.slip || world.time < s.quietUntil || !free(world)) return;
+  s.offer = s.coming;
+  s.coming = null;
+  world.define(JOB_TYPES, s.offer.type).offered?.(world, s.offer);
+  world.emit('jobs:offered', { job: s.offer });
+};
+
+/** The next job there is, with everything it needs in its place. */
+const makeNext = (world: World, s: JobsData): Job | null => {
   for (const [type, t] of world.content(JOB_TYPES)) {
     if (s.again && s.again.type !== type) continue;
     const made = t.make(world);
     if (!made) continue;
-    s.offer = { ...made, id: s.next++, type, since: world.time };
+    const job = { ...made, id: s.next++, type, since: world.time };
     s.again = null;
-    world.emit('jobs:offered', { job: s.offer });
-    return;
+    t.prepare?.(world, job);
+    return job;
   }
+  return null;
 };
 
 export default defineSim({
@@ -83,7 +97,7 @@ export default defineSim({
       s.offer = null;
       s.active = job;
       job.since = world.time;
-      world.define(JOB_TYPES, job.type).begin(world, job);
+      world.define(JOB_TYPES, job.type).begin?.(world, job);
       world.emit('jobs:accepted', { job });
     },
     'jobs:drop'(_, world) {
@@ -95,7 +109,16 @@ export default defineSim({
   },
   on: {
     'flight:crash'({ craft }, world) {
-      if (playerCraft(world)?.entity === craft) over(world, 'crash');
+      if (playerCraft(world)?.entity !== craft) return;
+      const s = world.state(Jobs);
+      over(world, 'crash');
+      // What had been got ready for the next one may have been aboard.
+      const next = s.offer ?? s.coming;
+      if (!next) return;
+      s.offer = null;
+      s.coming = null;
+      s.again = next;
+      world.define(JOB_TYPES, next.type).end?.(world, next);
     },
   },
 });

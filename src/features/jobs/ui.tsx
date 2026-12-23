@@ -1,8 +1,7 @@
 import { signal } from '@preact/signals';
-import { createRef, type JSX } from 'preact';
+import { createRef, Fragment, type JSX } from 'preact';
 import { Vector3 } from 'three';
 import { clamp } from '#kernel/index.ts';
-import { FACTIONS } from '#features/factions/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
@@ -14,7 +13,7 @@ import { Item } from '#ui/menu.tsx';
 import { closeDialog } from '#ui/screens.ts';
 import { distance } from '#ui/units.ts';
 import { waypoint } from '#ui/waypoint.ts';
-import { Jobs, objective, type Job, type Objective, type Slip } from './api.ts';
+import { clientName, Jobs, objective, type Job, type Objective, type Slip } from './api.ts';
 import { paper } from './ui/card.ts';
 import './ui.css';
 
@@ -49,19 +48,20 @@ export default defineUi({
         {t(name)}
       </button>
     );
-    const client = (job: Job): string => say(ctx.sim.world.define(FACTIONS, job.client).name);
 
     const JobPaper = ({ job, offered }: { job: Job; offered: boolean }): JSX.Element => (
       <div class="paper" key={`job ${job.id}`} ref={fit}>
         <h3>{say(job.title, job.params)}</h3>
-        <div class="for">{t('jobs.for', { client: client(job) })}</div>
+        <div class="for">{t('jobs.for', { client: job.asks })}</div>
         <p>{say(job.brief, job.params)}</p>
         <dl>
           {job.facts.map((f) => (
-            <>
+            <Fragment key={f.label}>
               <dt>{say(f.label)}</dt>
-              <dd>{say(f.value, f.params)}</dd>
-            </>
+              {f.lines.map((l, i) => (
+                <dd key={i}>{say(l.text, l.params)}</dd>
+              ))}
+            </Fragment>
           ))}
         </dl>
         <div class="sum">
@@ -84,7 +84,7 @@ export default defineUi({
     const SlipPaper = ({ of }: { of: Slip }): JSX.Element => (
       <div class="paper" key={`slip ${of.job.id}`} ref={fit}>
         <h3>{say(of.job.title, of.job.params)}</h3>
-        <div class="for">{t('jobs.for', { client: client(of.job) })}</div>
+        <div class="for">{t('jobs.for', { client: of.job.asks })}</div>
         <div class="stamp">{t('jobs.slip')}</div>
         <table>
           <tbody>
@@ -100,7 +100,9 @@ export default defineUi({
             </tr>
           </tbody>
         </table>
-        {of.standing > 0.0005 && <p>{t('jobs.slip.thanks', { client: client(of.job) })}</p>}
+        {of.standing > 0.0005 && (
+          <p>{t('jobs.slip.thanks', { client: clientName(ctx.sim.world, of.job.client) })}</p>
+        )}
         <div class="choices">
           <Choice of="confirm" name="jobs.slip.close" />
         </div>

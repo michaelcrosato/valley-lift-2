@@ -115,8 +115,14 @@ export class Stage {
     if (reach.near) twin.layers.enable(1);
     if (reach.mid) twin.layers.enable(2);
     if (reach.far) twin.layers.enable(3);
-    this.shadows.casters.add(twin);
+    this.shadows.add(twin, of);
     return twin;
+  }
+
+  /** Takes something out of the picture for good, shadow and all. */
+  drop(o: Object3D): void {
+    this.shadows.remove(o);
+    o.removeFromParent();
   }
 
   /** Fits the picture to the canvas. Cheap when nothing changed. Call it before anything reads the camera. */

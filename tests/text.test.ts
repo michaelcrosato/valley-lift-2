@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { TextTable } from '#text/messages.ts';
 import { addText, allText, hasText, say, setLanguage, TEST_LANGUAGE } from '#text/text.ts';
+import { HAULS } from '#features/haul/api.ts';
 import { reading } from '#features/radio/ui/air.ts';
 import { linesOf, REMARKS, type Remark } from '#features/talk/api.ts';
 import { allFeatures } from './support/headless.ts';
@@ -14,6 +15,8 @@ const src = join(import.meta.dirname, '../src');
 const files: { path: string; code: string }[] = [];
 /** Everything anybody might say on the radio. */
 let remarks: { id: string; r: Remark }[] = [];
+/** Everything Dagny might type on a job slip. */
+let hauls: string[] = [];
 
 beforeAll(async () => {
   for (const path of await readdir(src, { recursive: true }))
@@ -21,11 +24,16 @@ beforeAll(async () => {
   for (const { path } of files)
     if (/(^|\/)text\.ts$/.test(path) && !path.startsWith('text/'))
       addText(((await import(join(src, path))) as { default: TextTable }).default);
-  remarks = (await allFeatures())
-    .flatMap((f) => f.content ?? [])
-    .filter((c) => c.registry === REMARKS.id)
-    .map((c) => ({ id: c.id, r: c.value as Remark }));
+  const content = (await allFeatures()).flatMap((f) => f.content ?? []);
+  remarks = content.filter((c) => c.registry === REMARKS.id).map((c) => ({ id: c.id, r: c.value as Remark }));
+  hauls = content.filter((c) => c.registry === HAULS.id).map((c) => c.id);
 });
+
+/** Lines that belong to something with a name, by the name. */
+const spoken = (): string[] => [
+  ...remarks.flatMap(({ id, r }) => linesOf(id, r)),
+  ...hauls.flatMap((id) => [`${id}.title`, `${id}.brief`]),
+];
 
 /** Values that fit whatever a line asks for. */
 const samples = (line: string): Record<string, string | number> => {
@@ -56,29 +64,40 @@ describe('the text', () => {
   });
 
   it('includes every line the simulation can ask for', () => {
-    const missing: string[] = [];
-    let asked = 0;
+    const lines = spoken();
+    const missing = lines.filter((id) => !hasText(id));
+    // The names themselves are not read by anybody.
+    const names = new Set([...remarks.map((q) => q.id), ...hauls]);
+    let asked = lines.length;
     for (const { path, code } of files) {
       if (!/features\/[^/]+\/(sim|api)\.ts$/.test(path)) continue;
       const own = code
-        // Names of systems, states and lists have dots in them too, but nobody reads those.
+        // Nor are those of systems, states and lists, which have dots in them too.
         .replace(/\bid: '[^']+'/g, '')
         .replace(/\b(after|before): \[[^\]]*\]/g, '')
-        .replace(/\bdefine\w+(<[\s\S]*?>)?\(\s*'[^']+'/g, '')
-        // A remark's name is the start of its lines. Those are looked up below.
-        .replace(/\b(remark|said|unsaid|answered)\(\s*'[^']+'/g, '');
+        .replace(/\bdefine\w+(<[\s\S]*?>)?\(\s*'[^']+'/g, '');
       for (const [, id] of own.matchAll(/'([a-z]\w*(?:\.\w+)+)'/g)) {
+        if (names.has(id!)) continue;
         asked++;
         if (!hasText(id!)) missing.push(`${path}: ${id!}`);
       }
     }
-    for (const { id, r } of remarks)
-      for (const line of linesOf(id, r)) {
-        asked++;
-        if (!hasText(line)) missing.push(`remark ${id}: ${line}`);
-      }
     expect(missing).toEqual([]);
-    expect(asked).toBeGreaterThan(60);
+    expect(asked).toBeGreaterThan(100);
+  });
+
+  it('has no line that nobody ever says or shows', () => {
+    const used = new Set(spoken());
+    const shapes: RegExp[] = [];
+    for (const { path, code } of files) {
+      if (/(^|\/)text\.ts$/.test(path) && !path.startsWith('text/')) continue;
+      for (const [, id] of code.matchAll(/['"]([a-z][\w-]*(?:\.[\w-]+)+)['"]/g)) used.add(id!);
+      // Some are put together, such as `factions.${id}.name`.
+      for (const [, id] of code.matchAll(/`([a-z][\w-]*(?:\.(?:[\w-]|\$\{[^}`]*\})+)+)`/g))
+        shapes.push(new RegExp(`^${id!.replaceAll('.', '\\.').replace(/\$\{[^}]*\}/g, '[\\w-]+')}$`));
+    }
+    const idle = [...allText().keys()].filter((id) => !used.has(id) && !shapes.some((s) => s.test(id)));
+    expect(idle).toEqual([]);
   });
 
   it('is never written straight into a screen', () => {

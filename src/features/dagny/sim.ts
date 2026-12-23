@@ -1,10 +1,10 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
 import '#features/cargo/api.ts';
 import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
-import { idle, Jobs, workedBefore } from '#features/jobs/api.ts';
+import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
-import { playerAt } from '#features/places/api.ts';
+import { playerAt, PLACES } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { remark } from '#features/talk/api.ts';
@@ -28,8 +28,20 @@ const atGoal = (world: World): boolean => {
   const to = world.state(Jobs).active?.to;
   return to !== undefined && playerAt(world)?.place === to;
 };
+/** Nearer than this to where the job goes. */
+const near =
+  (metres: number) =>
+  (world: World): boolean => {
+    const to = world.state(Jobs).active?.to;
+    const at = playerAt(world);
+    if (to === undefined || !at) return false;
+    const goal = world.define(PLACES, to);
+    return Math.hypot(goal.x - at.x, goal.z - at.z) < metres;
+  };
 const atHome = (world: World): boolean => playerAt(world)?.place === HOME;
 const kg = (world: World): { kg: number } => ({ kg: playerCraft(world)?.craft.load ?? 0 });
+
+const total = (_: World, e: GameEvents['jobs:paid']): { total: number } => ({ total: e.slip.total });
 
 /** Dagny Hale, Larkspur Ops: she watches the needle, the fuel and your landings, whatever the job is. */
 export default defineSim({
@@ -38,6 +50,7 @@ export default defineSim({
   content: [
     SPEAKERS.entry('dagny', { name: 'dagny.name', role: 'dagny.role', pitch: 1, pace: 1 }),
     PEOPLE.entry('dagny', {
+      name: 'dagny.name',
       figure: 'dagny',
       mass: 70,
       manner: 'hips',
@@ -65,13 +78,67 @@ export default defineSim({
       every: 120,
     }),
 
+    remark('dagny.warn.high', {
+      on: 'watch',
+      who: 'dagny',
+      when: [craft((c) => c.read.height > 130)],
+      urgency: 'chat',
+      every: 240,
+    }),
+
     remark('dagny.take', { on: 'jobs:accepted', who: 'dagny', ways: 3 }),
+    remark('dagny.nag', {
+      on: 'watch',
+      who: 'dagny',
+      when: [waited('load', 40), craft((c) => c.engine === 'off')],
+      every: 40,
+    }),
+    remark('dagny.engine', {
+      on: 'flight:engine',
+      who: 'dagny',
+      when: [(_, e) => e.state === 'running'],
+      once: true,
+      urgency: 'chat',
+    }),
     remark('dagny.loaded', {
       on: 'jobs:stage',
       who: 'dagny',
       ways: 2,
       when: [(_, e) => e.before === 'load' && e.stage === 'fly'],
       params: kg,
+    }),
+    remark('dagny.up', {
+      on: 'flight:liftoff',
+      who: 'dagny',
+      ways: 2,
+      when: [working('fly')],
+      once: perJob,
+    }),
+    remark('dagny.slow', {
+      on: 'watch',
+      who: 'dagny',
+      when: [working('fly'), near(440), craft((c) => c.read.speed > 24)],
+      once: true,
+    }),
+    remark('dagny.slow.again', {
+      on: 'watch',
+      who: 'dagny',
+      when: [working('fly'), near(440), craft((c) => c.read.speed > 32), workedBefore],
+      once: perJob,
+    }),
+    remark('dagny.paid', {
+      on: 'jobs:paid',
+      who: 'dagny',
+      ways: 3,
+      after: 1,
+      params: total,
+    }),
+    remark('dagny.paid.poor', {
+      on: 'jobs:paid',
+      who: 'dagny',
+      when: [(_, e) => e.slip.total < e.slip.job.pay * 0.94, () => true],
+      after: 1,
+      params: total,
     }),
     remark('dagny.dropped', {
       on: 'jobs:failed',
@@ -91,12 +158,14 @@ export default defineSim({
       who: 'dagny',
       ways: 2,
       when: [mine, flew, atGoal, grade('soft')],
+      after: 0.8,
     }),
     remark('dagny.down.firm', {
       on: 'flight:touchdown',
       who: 'dagny',
       ways: 2,
       when: [mine, flew, atGoal, grade('firm')],
+      after: 0.8,
     }),
     remark('dagny.down.hard', {
       on: 'flight:touchdown',

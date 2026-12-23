@@ -1,41 +1,155 @@
-import { defineSim } from '#kernel/index.ts';
+import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
+import { HAULS } from '#features/haul/api.ts';
+import { Jobs, perJob, working } from '#features/jobs/api.ts';
+import { LANDMARKS } from '#features/landmarks/api.ts';
+import { onNet } from '#features/net/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
 import { onSite, PLACES } from '#features/places/api.ts';
+import { SPEAKERS } from '#features/radio/api.ts';
+import { remark } from '#features/talk/api.ts';
+import { mended } from './clock.ts';
 import { freight, solids, spots } from './layout.ts';
 import site from './site.json' with { type: 'json' };
 
+const calls = onNet('sorrel');
+const about =
+  (id: string) =>
+  (_: World, e: GameEvents['jobs:offered']): boolean =>
+    e.job.about === id;
+const paidFor =
+  (id: string) =>
+  (_: World, e: GameEvents['jobs:paid']): boolean =>
+    e.slip.job.about === id;
+const bound = (world: World): boolean => world.state(Jobs).active?.to === 'sorrel';
+const via = ['gorge', 'six-arch'];
+
+/** A town that was silent for four years. Once it has a radio, a girl called Tilda does the talking. */
 export default defineSim({
   id: 'sorrel',
-  requires: ['people'],
+  requires: ['people', 'haul', 'net', 'talk', 'landmarks'],
   content: [
-    PLACES.entry('sorrel', {
-      name: 'places.sorrel',
-      faction: 'hands',
-      ...onSite(site),
-      freight,
-      solids,
-      spots,
+    PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, spots }),
+    LANDMARKS.entry('sorrel', { name: 'places.sorrel', x: site.x, z: site.z, radius: 1150 }),
+
+    SPEAKERS.entry('tilda', {
+      name: 'sorrel.tilda.name',
+      role: 'sorrel.tilda.role',
+      pitch: 1.42,
+      pace: 1.2,
     }),
-    PEOPLE.entry('maren', {
-      figure: 'maren',
-      size: 0.96,
-      mass: 64,
+    PEOPLE.entry('tilda', {
+      name: 'sorrel.tilda.name',
+      figure: 'tilda',
+      size: 0.8,
+      mass: 34,
+      lives: { place: 'sorrel', home: 'shop-side', meet: 'pad-back' },
+    }),
+    PEOPLE.entry('hedda', {
+      name: 'sorrel.hedda.name',
+      figure: 'hedda',
+      size: 0.92,
+      mass: 68,
       manner: 'folded',
-      lives: { place: 'sorrel', home: 'clinic', meet: 'clinic-yard' },
+      lives: { place: 'sorrel', home: 'stall', meet: 'stall-front' },
     }),
     PEOPLE.entry('oleg', {
+      name: 'sorrel.oleg.name',
       figure: 'oleg',
       size: 1.03,
       mass: 88,
       manner: 'hips',
-      lives: { place: 'sorrel', home: 'well', meet: 'pad-left' },
+      lives: { place: 'sorrel', home: 'well', meet: 'pad-near' },
     }),
     PEOPLE.entry('yara', {
+      name: 'sorrel.yara.name',
       figure: 'yara',
       size: 0.97,
       mass: 61,
       manner: 'folded',
-      lives: { place: 'sorrel', home: 'well-side', meet: 'pad-back' },
+      lives: { place: 'sorrel', home: 'well-side', meet: 'pad-far' },
+    }),
+
+    HAULS.entry('sorrel.flour', {
+      client: 'hands',
+      to: 'sorrel',
+      crates: [
+        { kind: 'flour', mass: 330, fragile: 0.15 },
+        { kind: 'flour', mass: 330, fragile: 0.15 },
+        { kind: 'blankets', mass: 150, fragile: 0 },
+      ],
+      via,
+      pay: 360,
+      bonus: 60,
+      once: true,
+      when: calls,
+    }),
+    HAULS.entry('sorrel.pump', {
+      client: 'sorrel',
+      to: 'sorrel',
+      crates: [
+        { kind: 'pump', mass: 410, fragile: 0.55 },
+        { kind: 'tools', mass: 260, fragile: 0.3 },
+      ],
+      via,
+      pay: 400,
+      bonus: 100,
+      once: true,
+      when: calls,
+    }),
+    HAULS.entry('sorrel.stores', {
+      client: 'hands',
+      to: 'sorrel',
+      crates: [
+        { kind: 'flour', mass: 330, fragile: 0.15 },
+        { kind: 'medicine', mass: 240, fragile: 0.7 },
+        { kind: 'blankets', mass: 150, fragile: 0 },
+      ],
+      via,
+      pay: 380,
+      bonus: 90,
+      when: calls,
+    }),
+
+    remark('sorrel.flour.call', {
+      on: 'jobs:offered',
+      who: ['tilda', 'dagny'],
+      when: [about('sorrel.flour')],
+    }),
+    remark('sorrel.pump.call', {
+      on: 'jobs:offered',
+      who: ['tilda', 'dagny'],
+      when: [about('sorrel.pump')],
+    }),
+    remark('sorrel.clock', {
+      on: 'landmark:out',
+      who: 'tilda',
+      when: [(_, e) => e.id === 'sorrel', calls, mended],
+      once: true,
+    }),
+    remark('sorrel.stores.call', {
+      on: 'jobs:offered',
+      who: 'tilda',
+      ways: 3,
+      when: [about('sorrel.stores')],
+    }),
+    remark('sorrel.near', {
+      on: 'landmark:in',
+      who: 'tilda',
+      ways: 3,
+      when: [(_, e) => e.id === 'sorrel', working('fly'), bound, calls],
+      once: perJob,
+    }),
+    remark('sorrel.flour.thanks', {
+      on: 'jobs:paid',
+      who: 'tilda',
+      when: [paidFor('sorrel.flour'), calls],
+    }),
+    remark('sorrel.pump.thanks', { on: 'jobs:paid', who: 'tilda', when: [paidFor('sorrel.pump'), calls] }),
+    remark('sorrel.stores.thanks', {
+      on: 'jobs:paid',
+      who: 'tilda',
+      ways: 3,
+      when: [paidFor('sorrel.stores'), calls],
     }),
   ],
 });

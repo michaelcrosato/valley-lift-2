@@ -77,8 +77,19 @@ export interface Doing {
   folded: number;
   /** In a seat, with their hands on their knees. */
   sit: number;
+  /** Both arms round something: before the chest, or on their knees. What it is goes into `arms`. */
+  hold: number;
 }
-const nothing = (): Doing => ({ push: 0, brace: 0, wave: 0, listen: 0, hips: 0, folded: 0, sit: 0 });
+const nothing = (): Doing => ({
+  push: 0,
+  brace: 0,
+  wave: 0,
+  listen: 0,
+  hips: 0,
+  folded: 0,
+  sit: 0,
+  hold: 0,
+});
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
 
@@ -95,6 +106,8 @@ const ONE = new Vector3(1, 1, 1);
 /** One person. Tell them where to be and what to do; they work out their own steps. */
 export class Figure {
   readonly root = new Object3D();
+  /** Follows the arms of somebody who holds something. Put it in here, standing on 0 and half its depth back. */
+  readonly arms = new Object3D();
   readonly doing: Doing = nothing();
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
@@ -118,6 +131,9 @@ export class Figure {
     this.#seed = (hashString(name) % 1000) / 7;
     this.#bones = bones;
     this.root.scale.setScalar(size);
+    // A child does not carry a smaller radio.
+    this.arms.scale.setScalar(1 / size);
+    this.root.add(this.arms);
     this.#joints = Object.fromEntries(
       JOINTS.map((j) => {
         const o = new Object3D();
@@ -243,6 +259,7 @@ export class Figure {
     const knee = (SEAT + 0.13) / this.#size;
     this.#hand('l', now.sit, -0.13, knee, -0.3, 0.5);
     this.#hand('r', now.sit, 0.14, knee, -0.27, 0.5);
+    this.#hold(now.hold, now.sit, lean);
     this.#hand('l', now.push, -0.14, bar, -0.4, 0.35);
     this.#hand('r', now.push, 0.14, bar, -0.4, 0.35);
     this.#hand('l', now.hips, -0.17, 1.0, -0.03, 1);
@@ -256,6 +273,30 @@ export class Figure {
 
     this.#body.updateMatrixWorld(true);
     JOINTS.forEach((k, i) => this.#bones[i]!.copy(j[k].matrixWorld));
+  }
+
+  /** A box in both arms: against the belly when standing, on the thighs when sitting. */
+  #hold(much: number, sit: number, lean: number): void {
+    const { hips } = this.#joints;
+    const size = this.#size;
+    // Under the box when standing, at its sides when it rests on the knees.
+    const y = lerp(hips.position.y + 0.06, (SEAT + 0.085) / size, sit);
+    const z = -lerp(0.135 + 0.13 * lean, 0.21, sit);
+    this.arms.position.set(hips.position.x, y, z);
+    this.arms.rotation.set(-lean * 0.4 * (1 - sit), hips.rotation.y, 0);
+    if (much < 0.01) return;
+    for (const [side, s] of [
+      ['l', -1],
+      ['r', 1],
+    ] as const)
+      this.#hand(
+        side,
+        much,
+        hips.position.x + (s * lerp(0.19, 0.245, sit)) / size,
+        y + lerp(0.025, 0.17, sit) / size,
+        z - lerp(0.17, 0.1, sit) / size,
+        0.55,
+      );
   }
 
   /** Turns the head, and a little of the back, towards what they look at. */

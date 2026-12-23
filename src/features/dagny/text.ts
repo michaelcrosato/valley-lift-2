@@ -13,8 +13,20 @@ const text = defineText({
   'dagny.take.1': ['Good. Loading now.', 'You took a job.'],
   'dagny.take.2': ['That’s what I told them you’d say.', 'You took a job.'],
   'dagny.take.3': ['Right. Get her turning, I’ll get the crates moving.', 'You took a job.'],
-  'dagny.loaded.1': ['{kg, number} kilos. Doors shut. Go.'],
+  'dagny.nag': ['You can start her while we load, you know. She takes ages.', 'She is the helicopter.'],
+  'dagny.engine': ['There she goes. I can hear that loose panel from here.', 'She is the helicopter.'],
+  'dagny.loaded.1': ['{kg, number} kilos, and the door’s closed. She’s all yours.', 'She is the helicopter.'],
   'dagny.loaded.2': ['That’s all of it. {kg, number} kilos, so mind the trees.'],
+  'dagny.up.1': ['Off you go, then. You know the way.'],
+  'dagny.up.2': ['I’ll be on this frequency. I’m always on this frequency.'],
+  'dagny.slow': ['Start slowing now. You can’t brake a helicopter, you can only ask it.'],
+  'dagny.slow.again': ['Lose your speed early. You know this part.'],
+  'dagny.paid.1': ['{total, number} in. We eat tonight.', 'Money.'],
+  'dagny.paid.2': ['Paid in full. I counted twice, out of habit.'],
+  'dagny.paid.3': ['Money’s here. {total, number}. I’d forgotten what it looks like.'],
+  'dagny.paid.poor': [
+    'They’ve paid, less what you broke. {total, number}. Next time, fly as if it were eggs.',
+  ],
   'dagny.dropped': ['Fine. I’ll tell them we’re unreliable. It saves time.', 'You gave up on a job.'],
   'dagny.hurt': ['Something back there just broke. I hope it was you.', 'The load took a knock.'],
 
@@ -25,15 +37,19 @@ const text = defineText({
   'dagny.down.hard.1': ['I heard that from here.', 'About a landing.'],
   'dagny.down.hard.2': ['Those skids cost more than you do.', 'About a landing.'],
 
-  'dagny.home.1': ['She’s in one piece. I’m counting that as profit. {money, number} in the tin.'],
+  'dagny.home.1': [
+    'You brought her back with all her blades on. {money, number} in the tin.',
+    'She/her is the helicopter. The number is how much money they have.',
+  ],
   'dagny.home.2': ['Fuel’s where it always is. Coffee’s gone.'],
   'dagny.home.3': ['Welcome back. Nobody’s shooting at us, so shut her down and rest your hands.'],
 
   'dagny.warn.vortex': [
-    'You’re sinking in your own wash! Nose forward, get out of it!',
+    'That’s your own wind pushing you down! Nose forward, fly out of it!',
     'Shouted. Coming straight down too fast, the rotor stirs its own air and stops holding you up.',
   ],
   'dagny.warn.torque': ['Easy on the lever. That gearbox is older than the war.'],
+  'dagny.warn.high': ['You’re high. There are guns on both ridges, and they’re bored. Come down a bit.'],
   'dagny.warn.fuel': ['You’re low on fuel. Land before she decides to.', 'She is the helicopter.'],
 
   'dagny.crash': [

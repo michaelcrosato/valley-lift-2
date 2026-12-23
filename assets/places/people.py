@@ -1,4 +1,4 @@
-"""The people of the first job, each as eleven stiff pieces that turn at the joints (src/view/figure.ts moves them).
+"""The people of the valley, each as eleven stiff pieces that turn at the joints (src/view/figure.ts moves them).
 
 They face -z and stand on 0. Joints are named the same for everyone.
 """
@@ -24,7 +24,6 @@ JOINTS = {
     "leg-r": ((0.095, 0.915, 0), "hips"),
     "shin-r": ((0.10, 0.50, 0), "leg-r"),
 }
-SMILE = "#3a231b"
 
 
 def loft(m, rings, sides=14, folds=0.0, seed=0, caps=True, **k):
@@ -50,7 +49,22 @@ def loft(m, rings, sides=14, folds=0.0, seed=0, caps=True, **k):
             m.add([v[a] for a in q], [tuple(range(sides)) if i == 0 else tuple(range(sides))[::-1]], **{**k, "smooth": 1})
 
 
-def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleeves="long", build=1.0, seed=0, extra=()):
+def rifle(m, at, r):
+    """An old bolt rifle, lying along y in the frame of r, muzzle up."""
+    q = lambda *p: vec(*at) + r @ vec(*p)
+    wood = {"colour": "#6a4427", "surf": PLANKS, "rough": 0.6}
+    iron = {"colour": "#2f3130", "surf": METAL, "metal": 0.7, "rough": 0.45}
+    m.box((0.034, 0.20, 0.062), q(0, -0.42, 0.018), r @ rot(x=7), 0.010, **wood)
+    m.box((0.030, 0.16, 0.042), q(0, -0.26, 0.0), r @ rot(x=-3), 0.008, **wood)
+    m.box((0.034, 0.46, 0.040), q(0, 0.03, 0.0), r, 0.008, **wood)
+    m.tube([q(0, -0.16, -0.022), q(0, 0.60, -0.022)], 0.0095, 8, **iron)
+    m.box((0.026, 0.17, 0.034), q(0, -0.16, -0.020), r, 0.006, **iron)
+    m.tube([q(0.012, -0.19, -0.018), q(0.052, -0.20, -0.004)], 0.006, 6, **iron)
+    m.ball(0.011, q(0.056, -0.20, -0.002), None, 5, 8, **iron)
+    m.box((0.004, 0.016, 0.016), q(0, 0.585, -0.036), r, 0, **iron)
+
+
+def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleeves="long", build=1.0, seed=0, extra=(), head=1.0, wear="#41626b"):
     cloth = {"surf": CLOTH, "rough": 0.93}
     canvas = {"surf": CANVAS, "rough": 0.9}
     flesh = {"surf": PAINT, "rough": 0.62, "colour": skin}
@@ -109,6 +123,11 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         cap(0.012, 1.585, 1.708, hair)
     if style == "bun":
         m.ball((0.046, 0.044, 0.040), (0, 1.665, 0.128), None, 6, 10, colour=hair, **cloth)
+    if style == "plaits":
+        for side in (-1, 1):
+            for i in range(6):
+                m.ball((0.020 - i * 0.0010, 0.022, 0.019), (side * (0.078 + 0.004 * i) + 0.003 * (-1) ** i, 1.600 - i * 0.031, 0.030 + 0.006 * math.sin(i)), None, 4, 8, colour=np.asarray(hexc(hair)) * (0.92 + 0.08 * (i % 2)), **cloth)
+            m.ball((0.017, 0.010, 0.017), (side * 0.099, 1.430, 0.034), None, 4, 8, colour="#b5402c", **cloth)
     if style == "braid":
         for i in range(7):
             m.ball((0.024 - i * 0.0012, 0.026, 0.022), (0.004 * (-1) ** i, 1.60 - i * 0.036, 0.098 + 0.016 * math.sin(i * 0.8)), None, 4, 8, colour=np.asarray(hexc(hair)) * (0.92 + 0.08 * (i % 2)), **cloth)
@@ -120,10 +139,21 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         cap(0.020, 1.640, 1.700, "#5b6140")
         m.slab([(-0.072, 0), (0.072, 0), (0.058, 0.055), (0.02, 0.078), (-0.02, 0.078), (-0.058, 0.055)], 0.008, (0, 1.703, -0.092), rot(x=-98), 0.002, colour="#4b5034", **cloth)
     if "beanie" in extra:
-        cap(0.021, 1.632, 1.688, "#8a3d2c")
-        loft(m, [(0, 1.655, 0.002, 0.099, 0.120), (0, 1.690, 0.002, 0.099, 0.120)], 18, caps=False, colour="#77321f", **cloth)
+        cap(0.021, 1.632, 1.688, wear)
+        loft(m, [(0, 1.655, 0.002, 0.099, 0.120), (0, 1.690, 0.002, 0.099, 0.120)], 18, caps=False, colour=np.asarray(hexc(wear)) * 0.86, **cloth)
+        m.ball(0.030, (0, 1.795, 0.004), None, 6, 9, colour="#e4dccb", **cloth)
     if "scarf" in extra:
-        cap(0.018, 1.56, 1.712, "#41626b")
+        cap(0.018, 1.56, 1.712, wear)
+        m.ball((0.024, 0.018, 0.014), (0, 1.528, -0.074), None, 5, 8, colour=np.asarray(hexc(wear)) * 0.9, **cloth)
+        for side in (-1, 1):
+            m.slab([(-0.012, 0), (0.012, 0), (0.026, -0.070), (-0.014, -0.078)], 0.008, (side * 0.012, 1.522, -0.082), rot(z=side * 20, x=-14), 0, colour=wear, **cloth)
+    if "flatcap" in extra:
+        cap(0.024, 1.664, 1.700, wear)
+        m.lathe([(0, 0.012), (0.080, 0.009), (0.112, 0.000), (0.116, -0.012), (0.104, -0.020)], (0, 1.760, -0.004), rot(x=-9), 20, colour=wear, **cloth)
+        m.slab([(-0.074, 0), (0.074, 0), (0.062, 0.040), (0.024, 0.060), (-0.024, 0.060), (-0.062, 0.040)], 0.012, (0, 1.708, -0.094), rot(x=-104), 0.003, colour=np.asarray(hexc(wear)) * 0.85, **cloth)
+    if "moustache" in extra:
+        for side in (-1, 1):
+            m.tube([(side * 0.002, 1.602, -0.103), (side * 0.020, 1.600, -0.100), (side * 0.038, 1.591, -0.090), (side * 0.046, 1.594, -0.083)], [0.0085, 0.0085, 0.006, 0.0025], 7, colour=np.asarray(hexc(hair)) * 1.02, **cloth)
     if "headset" in extra:
         band = [(0.092 * math.cos(a), 1.655 + 0.128 * math.sin(a), 0.004) for a in np.linspace(0.02, math.pi - 0.02, 13)]
         m.tube(band, 0.009, 6, colour="#23241f", surf=PAINT, rough=0.5)
@@ -136,6 +166,12 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         for s in (-1, 1):
             m.tube([(s * 0.030 + 0.021 * math.cos(a), 1.655 + 0.017 * math.sin(a), -0.103) for a in np.linspace(0, 2 * math.pi, 11)], 0.0022, 4, caps=False, colour="#2a2622", surf=METAL, metal=0.5)
             m.tube([(s * 0.051, 1.657, -0.102), (s * 0.077, 1.650, 0.0)], 0.0022, 4, caps=False, colour="#2a2622", surf=METAL, metal=0.5)
+        m.tube([(-0.010, 1.660, -0.104), (0, 1.664, -0.106), (0.010, 1.660, -0.104)], 0.0022, 4, caps=False, colour="#2a2622", surf=METAL, metal=0.5)
+    if head != 1.0:
+        # A child's head is nearly as big as a grown-up's.
+        neck = vec(0, 1.47, 0.008)
+        for ch in m.nodes[f"{name}.head"]["chunks"]:
+            ch["v"] = (ch["v"] - neck) * head + neck
 
     for s, side in ((-1, "l"), (1, "r")):
         at(f"arm-{side}")
@@ -182,25 +218,63 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         m.slab([(-0.040, -0.075), (0.040, -0.075), (0.050, 0.03), (0.050, 0.13), (0.030, 0.19), (-0.030, 0.19), (-0.050, 0.13), (-0.050, 0.03)], 0.026, (x, 0.013, 0.0), rot(x=-90), 0, colour="#191613", surf=RUBBER, rough=0.9)
 
     m.node(f"{name}.chest")
-    if "vest" in extra:
-        loft(m, [(0, 1.02, 0.0, 0.180 * b, 0.136 * b), (0, 1.16, 0.0, 0.185 * b, 0.136 * b), (0, 1.27, 0.002, 0.199 * b, 0.143 * b, 0.92), (0, 1.35, 0.006, 0.196 * b, 0.136 * b, 0.90), (0, 1.43, 0.010, 0.150 * b, 0.112 * b, 0.95), (0, 1.462, 0.012, 0.108, 0.092)], 18, 0.012, seed, caps=False, colour="#ebe6d8", **cloth)
-        for y in (1.09,):
-            loft(m, [(0, y, 0.0, 0.187 * b, 0.140 * b), (0, y + 0.045, 0.0, 0.189 * b, 0.141 * b)], 18, 0, caps=False, colour=ORANGE, surf=CLOTH, rough=0.8)
-        hand(m, (0, 1.29, 0.153 * b), np.eye(3), 0.21, back=None)
-        hand(m, (0.085, 1.31, -0.146 * b), rot(y=170), 0.085, back=None)
+    if "muffler" in extra:
+        # A scarf wound twice round the neck, one end down the front.
+        for i, (y, grow) in enumerate(((1.468, 0.030), (1.500, 0.022))):
+            a = np.linspace(0, 2 * math.pi, 19)
+            m.tube([((0.080 + grow) * math.cos(q), y + 0.008 * math.sin(q * 2 + i), 0.010 + (0.072 + grow) * math.sin(q)) for q in a], 0.026, 7, caps=False, colour=np.asarray(hexc(wear)) * (1 - 0.08 * i), **cloth)
+        m.slab([(-0.036, 0), (0.036, 0), (0.042, -0.24), (-0.034, -0.25)], 0.018, (0.045, 1.475, -0.118 * b - 0.012), rot(x=3, z=-6), 0.004, colour=wear, **cloth)
+    if "apron" in extra:
+        # It lies on the body, so it takes the body's depth at each height.
+        ys = [0.40, 0.58, 0.80, 0.96, 1.03, 1.16, 1.27, 1.36]
+        deep = [0.205, 0.190, 0.162, 0.135, 0.124, 0.126, 0.134, 0.128]
+        wide = [0.235, 0.225, 0.205, 0.180, 0.166, 0.174, 0.190, 0.200]
+        for y0, y1, half, rows in ((0.50, 1.02, 0.155, 6), (1.02, 1.36, 0.105, 5)):
+            sheet = []
+            for y in np.linspace(y0, y1, rows):
+                d, w = np.interp(y, ys, deep) * b + 0.012, np.interp(y, ys, wide) * b + 0.012
+                sheet.append([(x, y, 0.004 - d * math.sqrt(1 - (x / w) ** 2)) for x in np.linspace(-half, half, 7)])
+            m.grid(sheet, both=True, colour="#d9d2bf", **cloth)
+        loft(m, [(0, 1.005, 0, 0.180 * b, 0.140 * b), (0, 1.040, 0, 0.180 * b, 0.140 * b)], 18, 0, caps=False, colour="#cdc5b0", **cloth)
+    if "satchel" in extra:
+        strap = [(-0.120, 1.440, 0.03), (-0.085, 1.415, -0.090 * b), (0.02, 1.27, -0.142 * b), (0.135 * b, 1.10, -0.110 * b), (0.190 * b, 1.00, -0.02)]
+        m.tube(strap, 0.016, 6, squash=0.35, colour="#4a3322", surf=PAINT, rough=0.6)
+        m.tube([(-0.120, 1.440, 0.03), (-0.075, 1.40, 0.115 * b), (0.05, 1.24, 0.140 * b), (0.150 * b, 1.08, 0.105 * b), (0.190 * b, 1.00, 0.03)], 0.016, 6, squash=0.35, colour="#4a3322", surf=PAINT, rough=0.6)
+        m.box((0.085, 0.20, 0.24), (0.225 * b, 0.905, 0.01), rot(z=4), 0.022, colour="#6b482c", surf=PAINT, rough=0.55)
+        m.box((0.020, 0.13, 0.22), (0.272 * b, 0.945, 0.01), rot(z=4), 0.008, colour="#5a3b23", surf=PAINT, rough=0.55)
+        m.box((0.008, 0.030, 0.028), (0.285 * b, 0.885, 0.01), rot(z=4), 0.002, colour="#a98a4a", surf=METAL, metal=0.7, rough=0.4)
+    if "rifle" in extra:
+        rifle(m, (0.02, 1.24, 0.178 * b), rot(z=28))
+        m.tube([(-0.250, 1.62, 0.150 * b), (-0.150, 1.455, 0.04), (-0.095, 1.40, -0.100 * b), (0.03, 1.22, -0.142 * b), (0.150 * b, 1.06, -0.080 * b), (0.185 * b, 0.96, 0.04), (0.180, 0.90, 0.160 * b)], 0.013, 6, squash=0.35, colour="#5b4a30", surf=CANVAS, rough=0.9)
+    if "band" in extra:
+        m.node(f"{name}.arm-l")
+        loft(m, [(-0.212, 1.225, 0.01, 0.064 * b, 0.066 * b), (-0.206, 1.300, 0.01, 0.066 * b, 0.069 * b)], 14, 0, caps=False, colour="#b5352a", **cloth)
+        m.node(f"{name}.chest")
     if "coat" in extra:
         loft(m, [(0, 0.80, 0.006, 0.190 * b, 0.146 * b), (0, 0.92, 0.004, 0.184 * b, 0.140 * b), (0, 1.02, 0.0, 0.174 * b, 0.128 * b)], 18, 0.04, seed + 9, caps=False, colour=top, **cloth)
     if "jacket" in extra:
         loft(m, [(0, 0.965, 0.0, 0.176 * b, 0.132 * b), (0, 1.0, 0.0, 0.180 * b, 0.135 * b), (0, 1.05, 0.0, 0.173 * b, 0.128 * b)], 18, 0.03, seed + 5, caps=False, colour=np.asarray(hexc(top)) * 0.85, **cloth)
 
 
+def skirt(m, name, colour, b, seed):
+    m.node(f"{name}.hips")
+    loft(m, [(0, 0.40, 0.01, 0.235 * b, 0.205 * b), (0, 0.58, 0.01, 0.225 * b, 0.190 * b), (0, 0.80, 0.008, 0.205 * b, 0.162 * b), (0, 0.96, 0.004, 0.180 * b, 0.135 * b), (0, 1.03, 0, 0.166 * b, 0.122 * b)], 22, 0.055, seed, caps=False, colour=colour, surf=CLOTH, rough=0.95)
+    loft(m, [(0, 1.02, 0, 0.165 * b, 0.121 * b), (0, 0.96, 0.004, 0.178 * b, 0.133 * b), (0, 0.58, 0.01, 0.222 * b, 0.187 * b), (0, 0.40, 0.01, 0.232 * b, 0.202 * b)], 22, 0.055, seed, caps=False, colour=np.asarray(hexc(colour)) * 0.5, surf=CLOTH, rough=0.95)
+
+
 def build():
     m = Model()
     m.apart = True
     person(m, "dagny", "#d3a182", "#b3a78f", "#7b4a2e", "#4b5257", "#43352a", "braid", "rolled", 1.0, 1, ("headset", "jacket", "pockets"))
-    person(m, "maren", "#e2b799", "#5a3b28", "#5f8b8f", "#5b5a52", "#4a3b2e", "bun", "rolled", 0.95, 2, ("coat", "glasses"))
-    person(m, "tobin", "#a8754f", "#1f1a17", "#5d6440", "#5b5645", "#3a3029", "short", "rolled", 1.06, 3, ("cap", "gloves", "pockets", "beard"))
-    person(m, "ansa", "#e0b08c", "#a4532c", "#6b3b30", "#46505a", "#3a3029", "braid", "long", 0.97, 4, ("beanie", "gloves", "pockets"))
-    person(m, "oleg", "#dcae8f", "#6e655a", "#48586a", "#50503f", "#352b25", "short", "long", 1.08, 5, ("vest", "gloves", "beard"))
-    person(m, "yara", "#8f5d40", "#221a17", "#7a6a4a", "#454b4a", "#352b25", "bun", "long", 0.95, 6, ("vest", "gloves", "scarf"))
+    # Emil Wick, sixty, in his walking coat, with his tools at his side.
+    person(m, "emil", "#dcb294", "#d8d4cb", "#6d5a45", "#4a4a4c", "#4a3526", "short", "long", 0.94, 2, ("coat", "glasses", "moustache", "flatcap", "satchel"), wear="#7c7467")
+    # Ylva Teske holds the bridge for the Front. Twice, because she puts a hat on.
+    for name, hat in (("ylva", ()), ("ylva-hat", ("beanie",))):
+        person(m, name, "#e3b99c", "#c9a56a", "#5f6446", "#4f4a40", "#33291f", "braid", "long", 0.96, 4, ("headset", "jacket", "gloves", "pockets", "rifle", "band", *hat), wear="#8a3d2c")
+    # Tilda is eleven and wears somebody else's jersey.
+    person(m, "tilda", "#e6bfa2", "#a4532c", "#c9953a", "#4b5a6b", "#a3372a", "plaits", "long", 0.86, 6, ("jacket",), head=1.16)
+    person(m, "hedda", "#d6a88a", "#8d8880", "#6f4a52", "#54484a", "#352b25", "bun", "rolled", 1.14, 7, ("scarf", "apron"), wear="#8c4a3a")
+    skirt(m, "hedda", "#4d5563", 1.14, 7)
+    person(m, "oleg", "#dcae8f", "#6e655a", "#48586a", "#50503f", "#352b25", "short", "rolled", 1.08, 5, ("gloves", "beard", "jacket"))
+    person(m, "yara", "#8f5d40", "#221a17", "#7a5a3a", "#454b4a", "#352b25", "bun", "long", 0.95, 8, ("gloves", "muffler", "pockets"), wear="#3f6f73")
     return m

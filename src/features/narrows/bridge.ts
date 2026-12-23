@@ -20,6 +20,13 @@ export interface Piece {
 /** A spot on the bridge, in the world. */
 export const inBridge = (x: number, z: number): { x: number; z: number } => fromSite(BRIDGE, x, z);
 
+/** Where Ylva keeps watch. */
+export const POST = {
+  ...inBridge(layout.post.x, layout.post.z),
+  y: layout.deck + 0.05,
+  heading: site.heading + (layout.post.turn * Math.PI) / 180,
+};
+
 const PARAPET = 1.1;
 const SLICES = 10;
 

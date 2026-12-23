@@ -261,8 +261,14 @@ export class Solids {
     });
   }
 
-  /** Makes a drawable copy of a model. Copies share their shapes and textures. */
-  build(model: GLTF, o: SolidOptions & { reach?: Reach; quiet?: readonly string[] } = {}): Built {
+  /**
+   * Makes a drawable copy of a model, or of `only` some of its top parts. Copies share their shapes and textures. Parts
+   * named in `quiet` cast no shadow.
+   */
+  build(
+    model: GLTF,
+    o: SolidOptions & { reach?: Reach; quiet?: readonly string[]; only?: readonly string[] } = {},
+  ): Built {
     const solid = this.material(o);
     const glass = this.glass(o);
     const shadow = this.shadow(o);
@@ -283,7 +289,7 @@ export class Solids {
       return to;
     };
     const root = new Group();
-    for (const c of model.scene.children) root.add(copy(c));
+    for (const c of model.scene.children) if (o.only?.includes(c.name) !== false) root.add(copy(c));
     return {
       root,
       part(name) {

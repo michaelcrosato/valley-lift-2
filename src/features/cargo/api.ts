@@ -15,6 +15,8 @@ export interface Crate {
   condition: number;
   /** Place it has to go to. */
   readonly to: string;
+  /** False while it has to stay where it is: nobody has said yes to the job yet. */
+  ready: boolean;
   /** Where it stands on the ground, or which space in the cabin it takes. */
   at: { readonly x: number; readonly z: number; readonly heading: number } | { readonly slot: number };
 }
@@ -146,6 +148,12 @@ export const addCrate = (world: World, place: string, c: Omit<Crate, 'id' | 'con
   const at = freeSpot(world, place);
   depot(world, place).push({ ...c, id, condition: 1, at });
   return id;
+};
+
+/** These may be loaded now. */
+export const release = (world: World, ids: readonly number[]): void => {
+  for (const list of Object.values(world.state(Depot).at))
+    for (const c of list) if (ids.includes(c.id)) c.ready = true;
 };
 
 declare module '#kernel/events.ts' {

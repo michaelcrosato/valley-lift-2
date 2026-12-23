@@ -81,11 +81,11 @@ export const Talk = defineState<{ told: Record<string, Told>; later: Later[] }>(
   later: [],
 }));
 
-/** Conditions: a remark has been said before, or has not. */
+/** Conditions: a remark has been said before, at least so many seconds ago, or has not. */
 export const said =
-  (id: string) =>
+  (id: string, ago = 0) =>
   (world: World): boolean =>
-    world.state(Talk).told[id] !== undefined;
+    world.time - (world.state(Talk).told[id]?.at ?? Infinity) >= ago;
 export const unsaid =
   (id: string) =>
   (world: World): boolean =>

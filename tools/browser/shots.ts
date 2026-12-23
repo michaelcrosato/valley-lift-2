@@ -5,12 +5,15 @@
  *   npm run browser:shots -- camp gorge            only these
  *   npm run browser:shots -- "--at=x,y,z,tx,ty,tz" somewhere else; several with ; between them
  *   options: --site larkspur    --at is in this place's own axes, with y above its pad
+ *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud  --wait seconds of play
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
+import type * as FlightApi from '#features/flight/api.ts';
+import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
 import { folder, open } from './lib.ts';
@@ -42,6 +45,7 @@ const { values: o, positionals } = parseArgs({
     wait: { type: 'string', default: '0' },
     job: { type: 'string', default: '0' },
     site: { type: 'string' },
+    craft: { type: 'boolean', default: false },
     built: { type: 'boolean', default: false },
   },
 });
@@ -104,17 +108,26 @@ for (const time of times) {
   await playTo(time);
   for (const [name, view] of wanted) {
     const r = await g.page.evaluate(
-      async ({ view, fov, wait, first }) => {
+      async ({ view, fov, wait, first, craft }) => {
         const { lift } = window as unknown as { lift: Game };
         const { stage } = lift;
         const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view;
+        const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+        const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
+        const { Body } = (await load('/src/features/physics/api.ts')) as typeof PhysicsApi;
         lift.pose = (camera) => {
           camera.position.set(x, y, z);
           camera.up.set(0, 1, 0);
-          camera.lookAt(tx, ty, tz);
+          stage.focus.set(tx, ty, tz);
+          const { world } = lift.sim;
+          const body = craft && world.get(playerCraft(world)!.entity, Body);
+          if (body) {
+            for (const v of [camera.position, stage.focus]) v.applyQuaternion(body.q).add(body.p);
+            camera.up.applyQuaternion(body.q);
+          }
+          camera.lookAt(stage.focus);
           camera.fov = lens;
           camera.updateProjectionMatrix();
-          stage.focus.set(tx, ty, tz);
         };
         for (let t = 0; t < wait; t += 0.05) lift.sim.advance(0.05);
         // Clouds are drawn a little at a time. Finish them before the first picture.
@@ -126,7 +139,7 @@ for (const time of times) {
         const { calls, triangles } = stage.renderer.info.render;
         return { calls, triangles, eye: stage.post.reading(stage.renderer) };
       },
-      { view, fov: Number(o.fov), wait: Number(o.wait), first },
+      { view, fov: Number(o.fov), wait: Number(o.wait), first, craft: o.craft },
     );
     const file = times.length > 1 ? `${name}-${time}` : name;
     await writeFile(`${out}/${file}.jpg`, await g.page.screenshot({ type: 'jpeg', quality: 90 }));

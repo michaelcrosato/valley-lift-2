@@ -7,7 +7,7 @@ import { things } from './layout.ts';
 
 const BELL = 392;
 
-/** Sorrel rings its church bell when a delivery is safe. */
+/** Sorrel rings the bell in its tower when a delivery is safe. */
 export default defineAudio({
   id: 'sorrel',
   sounds: {
@@ -31,8 +31,8 @@ export default defineAudio({
   create({ mix, sound, sim }) {
     const { world } = sim;
     const place = world.content(PLACES).get('sorrel')!;
-    const church = things.find((t) => t.what === 'church');
-    const at = siteSpot(place, world.use(Ground).height(place.x, place.z) + 17, church?.x, church?.z);
+    const { x, z } = things.find((t) => t.what === 'tower')!;
+    const at = siteSpot(place, world.use(Ground).height(place.x, place.z) + 15, x, z);
     return {
       event(e) {
         if (e.type !== 'jobs:paid' || e.data.slip.job.to !== 'sorrel') return;
