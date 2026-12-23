@@ -1,19 +1,32 @@
-import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
+import { defineSim, vec3, type GameEvents, type World } from '#kernel/index.ts';
 import { standing } from '#features/factions/api.ts';
+import { playerCraft } from '#features/flight/api.ts';
 import { workedBefore } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { findPerson, PEOPLE, wave } from '#features/people/api.ts';
-import { Physics } from '#features/physics/api.ts';
+import { Body, Physics } from '#features/physics/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { remark, said } from '#features/talk/api.ts';
+import { windAt } from '#features/weather/api.ts';
 import { BRIDGE, inBridge, PIECES, POST } from './bridge.ts';
 
 const at =
   (id: string) =>
-  (_: World, e: GameEvents['landmark:in']): boolean =>
+  (_: World, e: GameEvents['landmark:in' | 'landmark:out']): boolean =>
     e.id === id;
+const air = vec3();
+/** Going back toward the camp, into the wind. */
+const homeward = (world: World): boolean => {
+  const you = playerCraft(world);
+  if (!you) return false;
+  const { p, v } = world.need(you.entity, Body);
+  const speed = Math.hypot(v.x, v.z);
+  if (p.x > BRIDGE.x || v.x > 0 || speed < 8) return false;
+  windAt(air, world, p);
+  return (air.x * v.x + air.z * v.z) / speed < -4;
+};
 /** Seconds from when her mother says it to when the hat is on. */
 const HAT = 75;
 
@@ -28,7 +41,7 @@ const dress = (world: World): void => {
 /** The gorge, the bridge across it, and the rebels who hold what is left of that. */
 export default defineSim({
   id: 'narrows',
-  requires: ['physics', 'landmarks', 'talk', 'jobs', 'net', 'people', 'factions'],
+  requires: ['physics', 'flight', 'weather', 'landmarks', 'talk', 'jobs', 'net', 'people', 'factions'],
   systems: [{ id: 'narrows.dress', phase: 'story', every: 2, run: dress }],
   on: {
     // She waves to people she likes.
@@ -80,6 +93,14 @@ export default defineSim({
       who: 'ylva',
       when: [at('gorge'), said('narrows.mother', HAT + 30)],
       once: true,
+    }),
+    // On the way out it pushed, and nobody thanks a tailwind.
+    remark('narrows.wind', {
+      on: 'landmark:out',
+      who: 'dagny',
+      when: [at('six-arch'), homeward],
+      once: true,
+      urgency: 'chat',
     }),
     remark('narrows.hello', {
       on: 'landmark:in',

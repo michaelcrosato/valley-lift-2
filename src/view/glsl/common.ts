@@ -292,18 +292,23 @@ vec4 airBetween(vec2 uv, float dist) {
 }
 `;
 
+/** How close together gusts travel over the land, radians a metre. The stage counts them on. */
+export const GUSTS = 0.053;
+
 export const FRAME = /* glsl */ `
 uniform float uTime;
 uniform vec3 uEye;
 uniform vec3 uSun;
 uniform vec3 uSunLight;
-// The way the wind blows, and how many metres a second.
+// The way the wind blows around the eye, and how many metres a second. Gusts are waves: where the one at the eye is.
 uniform vec3 uWind;
+uniform float uGust;
 // The rotor nearest the ground: where it is, and how hard it blows (0 to about 1).
 uniform vec4 uWash;
+#define GUSTS ${GUSTS}
 /** Wind at the ground: a steady breeze with gusts travelling along it. Returns a push in metres for something 1 m tall. */
 vec2 breezeAt(vec2 xz, float phase) {
-  float g = sin(dot(xz, uWind.xy) * 0.053 - uTime * 0.9) * 0.5 + 0.5;
+  float g = sin(dot(xz - uEye.xz, uWind.xy) * GUSTS + uGust) * 0.5 + 0.5;
   float f = sin(uTime * 3.1 + phase * 6.28 + xz.x * 0.6) * 0.35 + sin(uTime * 5.3 + phase * 17.0) * 0.15;
   return uWind.xy * (0.012 + 0.031 * g * g) * uWind.z * (1.0 + f);
 }

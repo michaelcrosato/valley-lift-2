@@ -1,5 +1,5 @@
 import { clamp, defineSim, noise1 } from '#kernel/index.ts';
-import { Weather } from './api.ts';
+import { driftOf, Weather } from './api.ts';
 
 export default defineSim({
   id: 'weather',
@@ -12,6 +12,7 @@ export default defineSim({
       every: 1,
       run(world, dt) {
         const s = world.state(Weather);
+        s.drift = { ...driftOf(s, world.time), since: world.time };
         // The wind wanders a little either side of where it started.
         s.toward += noise1(world.time / 95, 21) * 0.004 * dt;
         s.wind = clamp(s.wind + noise1(world.time / 70, 22) * 0.03 * dt, 2, 8);

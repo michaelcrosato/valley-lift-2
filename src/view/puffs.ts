@@ -8,7 +8,6 @@ import {
   OneFactor,
   OneMinusSrcAlphaFactor,
   type Vector3,
-  type Vector4,
 } from 'three';
 import { clamp, lerp, smoothstep } from '#kernel/index.ts';
 import type { Stage } from './stage.ts';
@@ -242,7 +241,7 @@ export class Puffs {
     const n = this.#n;
     const age = (n[o + 12]! += dt);
     const k = 1 - Math.exp(-n[o + 9]! * dt);
-    this.#wash(n[o]!, n[o + 1]!, n[o + 2]!);
+    this.#stage.wash(wash, n[o]!, n[o + 1]!, n[o + 2]!);
     n[o + 3]! += (n[o + 6]! + wash.x - n[o + 3]!) * k;
     n[o + 4]! += (n[o + 7]! - n[o + 4]!) * k + n[o + 23]! * (1 - age / n[o + 13]!) * dt;
     n[o + 5]! += (n[o + 8]! + wash.z - n[o + 5]!) * k;
@@ -250,18 +249,6 @@ export class Puffs {
     n[o + 1]! += n[o + 4]! * dt;
     n[o + 2]! += n[o + 5]! * dt;
     n[o + 18]! += n[o + 19]! * dt;
-  }
-
-  /** Wind from the rotor at a place. The same sum as washAt() in glsl/common.ts. */
-  #wash(x: number, y: number, z: number): void {
-    const w = this.#stage.uniforms.uWash!.value as Vector4;
-    const dx = x - w.x;
-    const dz = z - w.y;
-    const r = Math.hypot(dx, dz) + 1e-3;
-    const h = Math.max(w.z - y, 0);
-    const k = 11 * w.w * smoothstep(0, 4.5, r) * Math.exp((-r * r) / 520) * Math.exp((-h * h) / 330);
-    wash.x = (dx / r) * k;
-    wash.z = (dz / r) * k;
   }
 
   /** Metres across, now. */

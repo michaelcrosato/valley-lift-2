@@ -8,6 +8,7 @@ import {
   Object3D,
   OneFactor,
   OneMinusSrcAlphaFactor,
+  Vector2,
   type BufferGeometry,
   type RawShaderMaterial,
   type Side,
@@ -46,6 +47,7 @@ const PLACE = /* glsl */ `
 in vec3 position;
 in vec3 normal;
 in vec4 _surf;
+uniform vec2 uFlag; // where the waves in it are, and how lively it is, 0 to 1
 #ifdef INSTANCED
 in mat4 instanceMatrix;
 #endif
@@ -67,6 +69,20 @@ mat4 place() {
   m = m * uBones[int(aBone + 0.5)];
   #endif
   return m;
+}
+// A flag is held at z = 0 and free at the other end. Waves run out along it, higher the further they get, and in a weak
+// wind it sags and folds up against its pole.
+vec3 fly(vec3 p, inout vec3 n) {
+  if (abs(_surf.w - 0.831) > 0.02) return p;
+  float out_ = -p.z, live = uFlag.y;
+  vec2 k = vec2(2.7, 5.9), a = vec2(0.135, 0.058) * mix(0.6, 1.0, live);
+  vec2 w = k * out_ - uFlag.x * vec2(1.0, 1.7) + p.y * vec2(0.5, -1.1);
+  float bend = dot(a, sin(w)), along = bend + out_ * dot(a * k, cos(w)), down = out_ * dot(a * vec2(0.5, -1.1), cos(w));
+  n = normalize(vec3(1.0, -down, along)) * sign(n.x);
+  p.x += out_ * bend;
+  p.z *= mix(0.42, 0.97, live);
+  p.y -= out_ * (1.0 - live) * 0.85 + out_ * out_ * 0.035;
+  return p;
 }
 // Canvas breathes in the breeze and beats under a rotor.
 vec3 flap(vec3 p, vec3 n) {
@@ -98,8 +114,9 @@ void main() {
   vFade = min(smoothstep(uRange.x, uRange.y, away), 1.0 - smoothstep(uRange.z, uRange.w, away));
   if (vFade <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
   #endif
-  vN = mat3(m) * normal;
-  vP = flap((m * vec4(position, 1.0)).xyz, normalize(vN));
+  vec3 own = normal, at = fly(position, own);
+  vN = mat3(m) * own;
+  vP = flap((m * vec4(at, 1.0)).xyz, normalize(vN));
   vUv = uv;
   vTint = vec4(pow(color.rgb, vec3(2.2)) * ownTint, color.a);
   vSurf = _surf;
@@ -112,7 +129,8 @@ const SHADOW_VERTEX = /* glsl */ `
 ${PLACE}
 void main() {
   mat4 m = place();
-  gl_Position = projectionMatrix * viewMatrix * vec4(flap((m * vec4(position, 1.0)).xyz, normalize(mat3(m) * normal)), 1.0);
+  vec3 own = normal, at = fly(position, own);
+  gl_Position = projectionMatrix * viewMatrix * vec4(flap((m * vec4(at, 1.0)).xyz, normalize(mat3(m) * own)), 1.0);
 }
 `;
 
@@ -176,7 +194,7 @@ void main() {
   vec3 dn = fwidth(n);
   rough = sqrt(sqrt(clamp(pow(clamp(rough, 0.05, 1.0), 4.0) + min(dot(dn, dn) * 0.25, 0.18), 0.0, 1.0)));
 
-  bool cloth = abs(vSurf.w - 0.667) < 0.02;
+  bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9;
   float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
   vec3 c = lit(Surface(albedo, rough, vSurf.z, n, vTint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
   if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + vTint.rgb * uGlow * 5.0;
@@ -238,6 +256,8 @@ export class Solids {
   readonly glow = { value: 1 };
   readonly #stage: Stage;
   readonly #uniforms: Uniforms;
+  /** For models without a flag. One that has a flag brings its own `uFlag`. */
+  readonly #calm = { value: new Vector2(0, 0) };
 
   constructor(stage: Stage, colour: Texture, shape: Texture) {
     this.#stage = stage;
@@ -246,6 +266,7 @@ export class Solids {
       uSurfShape: { value: shape },
       uSurfSize: { value: SURFACES.map((s) => s[1]) },
       uGlow: this.glow,
+      uFlag: this.#calm,
     };
   }
 
@@ -272,7 +293,7 @@ export class Solids {
       fragment: GLASS,
       side: DoubleSide,
       transparent: true,
-      ...(o.uniforms ? { uniforms: o.uniforms } : {}),
+      uniforms: { uFlag: this.#calm, ...o.uniforms },
       defines: defines(o),
     });
     m.blending = CustomBlending;
@@ -286,7 +307,7 @@ export class Solids {
       name: 'solid',
       vertex: SHADOW_VERTEX,
       defines: defines(o),
-      ...(o.uniforms ? { uniforms: o.uniforms } : {}),
+      uniforms: { uFlag: this.#calm, ...o.uniforms },
     });
   }
 

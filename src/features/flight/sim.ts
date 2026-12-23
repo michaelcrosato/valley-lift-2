@@ -13,6 +13,7 @@ import {
   unrotate3,
   vec3,
   type Entity,
+  type Vec3,
   type World,
 } from '#kernel/index.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -45,6 +46,10 @@ interface Scratch {
   off: number;
   /** What is left of the last knock, 0 to 1. */
   jolt: number;
+  /** How fast it went a tick ago, and how its speed has been changing for the last moment, up and to the right. */
+  was: Vec3 | null;
+  rise: number;
+  slide: number;
 }
 const scratches = new WeakMap<World, Map<Entity, Scratch>>();
 const scratch = (world: World, e: Entity): Scratch => {
@@ -59,6 +64,9 @@ const scratch = (world: World, e: Entity): Scratch => {
       height: 0,
       off: 0,
       jolt: 0,
+      was: null,
+      rise: 0,
+      slide: 0,
     };
     map.set(e, s);
   }
@@ -176,6 +184,15 @@ const forces = (world: World, dt: number): void => {
     unrotate3(a1, b.q, b.w);
     air.noseDown = -a1.x;
     air.rollRight = -a1.z;
+    // The disc is wide enough for a gust to lift one side of it and not the other. To the blades that is the same as if
+    // it was rolling.
+    const far = a.rotor.radius * 0.7;
+    const gust = (x: number, z: number): number => {
+      add3(a1, rotate3(a1, b.q, set3(a1, x, 0, z)), b.p);
+      return (windAt(a2, world, a1).y - wind.y) / far;
+    };
+    air.rollRight += gust(far, 0);
+    air.noseDown += gust(0, -far);
 
     // Main rotor.
     add3(a1, rotate3(a1, b.q, a.rotor.hub), b.p);
@@ -284,6 +301,18 @@ const readings = (world: World, dt: number): void => {
     s.jolt = damp(s.jolt, 0, 3.2, dt);
     const shake = 0.055 * spin + passing + fast + hard + slowSpin + p.vortex * 0.8 + loose + s.jolt;
     r.shake = damp(r.shake, Math.min(1, shake), s.jolt > 0.1 ? 30 : 6, dt);
+
+    // What the seat feels: how its speed changes, less how it has been changing for a while.
+    rotate3(a1, b.q, set3(a1, 1, 0, 0));
+    s.was ??= { ...b.v };
+    const rise = (b.v.y - s.was.y) / dt;
+    const slide = ((b.v.x - s.was.x) * a1.x + (b.v.z - s.was.z) * a1.z) / dt;
+    Object.assign(s.was, b.v);
+    s.rise = damp(s.rise, rise, 1.6, dt);
+    s.slide = damp(s.slide, slide, 1.6, dt);
+    const free = foot.touching === 0 && !c.wrecked;
+    r.bump = damp(r.bump, free ? clamp(rise - s.rise, -12, 12) : 0, 24, dt);
+    r.sway = damp(r.sway, free ? clamp(slide - s.slide, -12, 12) : 0, 24, dt);
 
     // Air it blows at the ground.
     r.blow = clamp((p.hover / 9.5) * spin * lift, 0, 1.3) * (1 - smoothstep(7, 18, r.speed));

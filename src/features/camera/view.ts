@@ -204,6 +204,10 @@ export default defineView({
           : 0;
         const kx = knock.x * swing;
         const ky = knock.y * swing;
+        // Rough air throws the eye about too, a moment behind the machine.
+        const rough = settings.shake.value ? 1 : 0;
+        const nod = read.bump * 0.0026 * rough;
+        const tilt = read.sway * 0.0034 * rough;
 
         if (view === 'nose') {
           // Bolted under the nose: nothing between you and the ground.
@@ -212,7 +216,8 @@ export default defineView({
           camera.quaternion.set(q.x, q.y, q.z, q.w);
           camera.rotateY(-lookX - kx * 0.05);
           camera.rotateX(-lookY - lerp(0.12, 0.42, near) + ky * 0.08);
-          camera.rotateZ(kx * 0.08);
+          camera.rotateX(-nod);
+          camera.rotateZ(kx * 0.08 + tilt);
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
         } else {
           const c = CHASE[view];
@@ -249,7 +254,8 @@ export default defineView({
             o.y + over,
             o.z - Math.cos(yaw) * lead + beside.gaze.z,
           );
-          camera.rotateZ(-lean * Math.cos(lookX) + kx * 0.06);
+          camera.rotateX(-nod);
+          camera.rotateZ(-lean * Math.cos(lookX) + kx * 0.06 + tilt);
           camera.fov = lerp(c.fov, c.fov + 9, speedy) * wide(camera.aspect);
         }
         camera.updateProjectionMatrix();

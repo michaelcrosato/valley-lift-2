@@ -207,6 +207,9 @@ export interface Readings {
   weight: number;
   /** 0 smooth, 1 rattling teeth. What is broken shakes along with the rotor. */
   shake: number;
+  /** How the air just kicked it, up and to its right, m/s2. Only what is sudden: a steady climb or turn is not in it. */
+  bump: number;
+  sway: number;
   /** 0 to 1, how deep it is in its own downwash. */
   vortex: number;
   /** Standing on its skids with the weight on them. */
@@ -221,10 +224,11 @@ export interface Readings {
 
 export const Craft = defineComponent<CraftData>('flight.craft', {
   version: 2,
-  // The first version's assistant knew everything about the air at once and had nothing to remember about it.
+  // The first version's assistant knew everything about the air at once and had nothing to remember about it. Nor did
+  // anybody feel a gust.
   migrate: (old) => {
     const c = old as CraftData;
-    return { ...c, hold: { ...newHold(), ...c.hold } };
+    return { ...c, hold: { ...newHold(), ...c.hold }, read: { ...c.read, bump: 0, sway: 0 } };
   },
 });
 
@@ -292,6 +296,8 @@ export const newCraft = (airframe: string, a: Airframe, fuel: number): CraftData
     rotor: 0,
     weight: 0,
     shake: 0,
+    bump: 0,
+    sway: 0,
     vortex: 0,
     landed: true,
     landedFor: 0,

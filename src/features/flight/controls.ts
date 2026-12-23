@@ -21,11 +21,13 @@ export default defineControls({
         if (input.take('engine') && !wrecked)
           sim.send('flight:engine', { on: engine === 'off' || engine === 'stopping' });
 
-        // The airframe shaking comes through the hands. Short pulses, so it stops soon after the shaking does.
+        // The airframe shaking comes through the hands, and so does every bump in the air. Short pulses, so it stops
+        // soon after the shaking does.
         rattle -= dt;
         const shake = wrecked || engine === 'off' ? 0 : Math.max(0, read.shake - 0.12);
-        if (rattle <= 0 && shake > 0.03) {
-          input.rumble(shake * 0.55, shake * 0.3, 90);
+        const bump = Math.max(0, Math.hypot(read.bump, read.sway * 0.6) - 0.35) * 0.2;
+        if (rattle <= 0 && shake + bump > 0.03) {
+          input.rumble(Math.min(1, shake * 0.55 + bump), Math.min(1, shake * 0.3 + bump * 0.35), 90);
           rattle = 0.08;
         }
       },

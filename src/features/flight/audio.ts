@@ -201,6 +201,7 @@ export default defineAudio({
     const scrape = mix.loop(sound('scrape'), bus);
     const horn = mix.loop(sound('horn'), bus);
     let shake = 0;
+    let quiet = 0;
     return {
       frame({ dt, world }) {
         const p = playerCraft(world);
@@ -210,7 +211,19 @@ export default defineAudio({
         const inside = smoothstep(6, 3, stage.camera.position.distanceTo(world.need(p.entity, Body).p));
         const rush = clamp01(read.airspeed / 62);
         wind.set(wrecked ? 0 : (0.75 + 0.35 * inside) * rush ** 1.9, 0.75 + 0.5 * rush, 0.12);
-        shake = damp(shake, wrecked ? 0 : read.shake, 6, dt);
+        const bump = Math.abs(read.bump);
+        shake = damp(shake, wrecked ? 0 : read.shake + 0.16 * bump, 6, dt);
+        // A good jolt makes the whole airframe groan.
+        quiet -= dt;
+        if (bump > 1.3 && quiet < 0) {
+          quiet = 0.7 + Math.random();
+          mix.shot(sound('creak'), {
+            at: world.need(p.entity, Body).p,
+            near: 15,
+            gain: 0.12 + 0.12 * Math.min(bump, 4),
+            speed: 1.1 + 0.3 * Math.random(),
+          });
+        }
         shaking.set(0.9 * smoothstep(0.08, 0.9, shake), 0.9 + 0.15 * rush);
         const spin = wrecked ? 0 : smoothstep(0.12, 0.7, read.rotor);
         loose.set(0.75 * spin * smoothstep(0.95, 0.25, condition), Math.max(0.2, read.rotor));

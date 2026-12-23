@@ -9,6 +9,10 @@ const text = defineText({
     'It’s called Six Arch. It’s got four. Nobody’s had the heart to change the sign.',
     'Dagny, about the broken bridge.',
   ],
+  'narrows.wind': [
+    'The wind only knows one way through that gorge. Going out it’s free. Coming home you pay it back.',
+    'Dagny. In the gorge the wind pushes you from behind on the way out and blows against you on the way home.',
+  ],
   'narrows.mother.1': ['Sorrel, this is Six Arch. Tell Hedda Teske her daughter’s eating properly.'],
   'narrows.mother.2': ['She says put a hat on. Over!', 'Tilda, eleven, passing on what Hedda shouted.'],
   'narrows.hat': ['I put the hat on. Tell Sorrel I put the hat on.', 'Her mother told her to.'],

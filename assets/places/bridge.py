@@ -169,36 +169,34 @@ def star(r, inner=0.40):
     return [((r if i % 2 == 0 else r * inner) * math.sin(i * math.pi / 5), (r if i % 2 == 0 else r * inner) * math.cos(i * math.pi / 5)) for i in range(10)]
 
 
-def flag(m, x, y, z, wide, tall, turn):
-    """The Front's flag, sewn from what there was. It hangs from the top of its pole and blows along -z of its frame."""
-    n, rows = 13, 8
-    with m.put(x, y, z, turn):
-        def cloth(a, b, c0, c1, colour, off=0.0):
-            p = []
-            for t in np.linspace(c0, c1, rows):
-                row = []
-                for u in np.linspace(a, b, n):
-                    swell = 0.17 * u * math.sin(u * 5.1 + t * 1.2) + 0.06 * u * math.sin(u * 11 - t * 2)
-                    row.append((swell + off, -t * tall - 0.24 * u * u * tall * (0.5 + 0.5 * t), -u * wide * 0.95))
-                p.append(row)
-            m.grid(p, both=off == 0, colour=colour, flag="cloth", surf=CLOTH, rough=0.95, smooth=80, tint=lambda v: 0.86 + 0.28 * noise3(v * 1.7, 8))
-        cloth(0.02, 1, 0, 0.62, "#a8352a")
-        cloth(0.02, 1, 0.62, 1, "#d9cfb8")
+def flag(m, at, wide, tall):
+    """The Front's flag, sewn from what there was. A part of its own that turns with the wind, held at the top of its
+    pole and flying towards -z. It is flat: the waves in it are the shader's."""
+    n, rows = 21, 8
+    was = m.at
+    m.node("flag", at)
+    with m.put(*at):
+        def cloth(c0, c1, colour):
+            p = [[(0, -t * tall, -u * wide) for u in np.linspace(0.02, 1, n)] for t in np.linspace(c0, c1, rows)]
+            m.grid(p, both=True, colour=colour, flag="wave", surf=CLOTH, rough=0.95, least=0.8, tint=lambda v: 0.86 + 0.28 * noise3(v * 1.7, 8))
+        cloth(0, 0.62, "#a8352a")
+        cloth(0.62, 1, "#d9cfb8")
         # The star is a patch on both sides, so it lies a finger's width off the cloth.
         for s in (-1, 1):
             ring = []
             for a, b in star(0.27):
                 u, t = 0.36 + a / wide, 0.33 - b / tall
-                swell = 0.17 * u * math.sin(u * 5.1 + t * 1.2) + 0.06 * u * math.sin(u * 11 - t * 2)
-                ring.append((swell + s * 0.02, -t * tall - 0.24 * u * u * tall * (0.5 + 0.5 * t), -u * wide * 0.95))
+                ring.append((s * 0.02, -t * tall, -u * wide))
             mid = np.mean(ring, 0)
             v = np.array([mid, *ring])
             f = [(0, i + 1, (i + 1) % 10 + 1) if s > 0 else (0, (i + 1) % 10 + 1, i + 1) for i in range(10)]
-            m.add(v, f, colour="#eadfc6", flag="cloth", surf=CLOTH, rough=0.95, n=np.tile((s, 0, 0), (11, 1)))
+            m.add(v, f, colour="#eadfc6", flag="wave", surf=CLOTH, rough=0.95, least=0.8, n=np.tile((s, 0, 0), (11, 1)))
+    m.at = was
 
 
 def picket(m):
-    """One rebel's whole world: sandbags, a stove with soup on it, a tarpaulin off the lorry, a radio and a flag."""
+    """One rebel's whole world: sandbags, a stove with soup on it, a tarpaulin off the lorry, a radio and a flagpole. Says
+    where the top of the pole is."""
     rng = np.random.default_rng(44)
     wood = {"colour": "#7a6a52", "surf": PLANKS, "rough": 0.9}
     x0, z0 = B["post"]["x"], B["post"]["z"]
@@ -218,7 +216,8 @@ def picket(m):
             m.tube([(0, -0.1, 0), (0, 7.3, 0)], [0.085, 0.055], 8, colour="#6f5f4a", surf=PLANKS, rough=0.95)
             for h in (0.35, 0.8):
                 m.box((0.30, 0.06, 0.26), (0, h, 0), rot(y=20), 0.01, colour="#a98f5e", surf=SACK)
-            flag(m, 0.05, 7.15, 0, 2.5, 1.55, -100)
+
+        top = rot(z=-3, x=2) @ np.array((0.03, 7.2, 0.0)) + np.array((x0 + 0.15, D + 0.03, z0 - 4.6))
 
         # A stove made of half a drum, and a pot on it.
         with m.put(0.35, 0, z0 - 0.4):
@@ -282,6 +281,7 @@ def picket(m):
         with m.put(-2.0, 0, -35.8, 12):
             can(m, (0, 0, 0), 20)
             can(m, (0.24, 0, 0.05), 32, "#6b4634")
+    return top
 
 
 def build():
@@ -318,6 +318,6 @@ def build():
                 m.box((0.1, 1.1, 0.1), (s * 1.9, 0.55, 0), None, 0, colour="#b9b2a0", surf=PLANKS)
             for i in range(9):
                 m.box((0.46, 0.22, 0.04), (-1.84 + i * 0.46, 0.95, -0.07), None, 0, colour=("#b93424", "#e6e0d0")[i % 2], surf=WORN, rough=0.6)
-    picket(m)
+    flag(m, picket(m), 2.5, 1.55)
     m.node("smoke-soup", (0.35, D + 0.85, B["post"]["z"] - 0.4))
     return m

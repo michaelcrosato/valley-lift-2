@@ -21,7 +21,8 @@ PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SA
 SKIN = 255
 
 # What the last byte of _surf means.
-FLAG = {"none": 0, "glow": 85, "cloth": 170, "glass": 255}
+# "wave" is a flag: its node's x and y are the pole's, it flies towards -z, and the shader makes the waves.
+FLAG = {"none": 0, "glow": 85, "cloth": 170, "wave": 212, "glass": 255}
 
 
 def vec(*a):

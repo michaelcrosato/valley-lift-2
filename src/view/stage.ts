@@ -14,7 +14,9 @@ import {
   type Object3D,
   type RawShaderMaterial,
 } from 'three';
+import { smoothstep } from '#kernel/index.ts';
 import type { Terrain } from '#world/terrain.ts';
+import { GUSTS } from './glsl/common.ts';
 import { Land } from './land.ts';
 import { shadowMaterial, worldMaterial, type WorldMaterialOptions } from './materials.ts';
 import type { Uniforms } from './pass.ts';
@@ -53,6 +55,8 @@ export class Stage {
   /** Called just before every picture, when everything else has moved. */
   readonly before = new Set<(dt: number) => void>();
   readonly #forward = new Vector3();
+  /** Where the camera was in the last picture. */
+  readonly #was = new Vector3();
   readonly #canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, terrain: Terrain, quality: Quality) {
@@ -80,6 +84,7 @@ export class Stage {
       uEye: { value: new Vector3() },
       uScreen: { value: new Vector2(1, 1) },
       uWind: { value: new Vector3(1, 0, 3) },
+      uGust: { value: 0 },
       uWash: { value: new Vector4(0, 0, 0, 0) },
       uHullA: { value: new Vector4(0, -1e5, 0, 1) },
       uHullB: { value: new Vector4(0, -1e5, 1, 0) },
@@ -91,12 +96,41 @@ export class Stage {
     this.scene.add(this.sky.mesh);
   }
 
-  /** Which way the wind blows and how hard, for all that leans, waves and drifts. m/s east and south. */
-  setWind(x: number, z: number): void {
-    const speed = Math.hypot(x, z);
-    (this.uniforms.uWind!.value as Vector3).set(x / speed, z / speed, speed);
+  /**
+   * Which way the wind blows and how hard, m/s east and south: up in the open, for the clouds, and around the camera, for
+   * all that leans and waves.
+   */
+  setWind(
+    open: { readonly x: number; readonly z: number },
+    here: { readonly x: number; readonly z: number },
+  ): void {
+    const speed = Math.max(0.1, Math.hypot(here.x, here.z));
+    (this.uniforms.uWind!.value as Vector3).set(here.x / speed, here.z / speed, speed);
     // It is steadier and stronger up where the clouds are.
-    this.sky.clouds.wind.set(x, z).multiplyScalar(1.8);
+    this.sky.clouds.wind.set(open.x, open.z).multiplyScalar(1.8);
+  }
+
+  /**
+   * Moves the gusts on. Each is counted from the eye, or a wind that turns a little would send the ones far from the
+   * middle of the map racing across the fields.
+   */
+  #blow(from: Vector3, to: Vector3, dt: number): void {
+    const w = this.uniforms.uWind!.value as Vector3;
+    const gust = this.uniforms.uGust as { value: number };
+    const moved = ((to.x - from.x) * w.x + (to.z - from.z) * w.y) * GUSTS;
+    gust.value = (gust.value + moved - (0.5 + 0.095 * w.z) * dt) % (2 * Math.PI);
+  }
+
+  /** Writes the wind from the rotor at a place, m/s east and south. The same sum as washAt() in glsl/common.ts. */
+  wash(out: { x: number; z: number }, x: number, y: number, z: number): void {
+    const w = this.uniforms.uWash!.value as Vector4;
+    const dx = x - w.x;
+    const dz = z - w.y;
+    const r = Math.hypot(dx, dz) + 1e-3;
+    const h = Math.max(w.z - y, 0);
+    const k = 11 * w.w * smoothstep(0, 4.5, r) * Math.exp((-r * r) / 520) * Math.exp((-h * h) / 330);
+    out.x = (dx / r) * k;
+    out.z = (dz / r) * k;
   }
 
   setSun(direction: Vector3): void {
@@ -183,7 +217,10 @@ export class Stage {
     uniforms.uTime!.value = time;
     for (const f of this.before) f(dt);
     camera.updateMatrixWorld();
-    (uniforms.uEye!.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
+    const eye = uniforms.uEye!.value as Vector3;
+    this.#was.copy(eye);
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    this.#blow(this.#was, eye, dt);
     this.sky.clouds.move(dt);
     if (!this.drawing) return;
     scene.updateMatrixWorld();
@@ -197,13 +234,7 @@ export class Stage {
     this.#forward.set(-e[8], -e[9], -e[10]);
 
     this.sky.work(renderer);
-    this.shadows.draw(
-      renderer,
-      this.focus,
-      uniforms.uEye!.value as Vector3,
-      this.#forward,
-      uniforms.uSun!.value as Vector3,
-    );
+    this.shadows.draw(renderer, this.focus, eye, this.#forward, uniforms.uSun!.value as Vector3);
     this.sky.haze(renderer);
 
     renderer.setRenderTarget(this.#target!);

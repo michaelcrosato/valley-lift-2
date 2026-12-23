@@ -30,6 +30,7 @@ anything structural.
 | `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                        |
 | `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`   |
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                       |
+| `npm run browser:film`          | A strip of pictures of how something moves: a turn, a landing, the camera behind it  |
 | `npm run browser:models`        | Pictures of built models by themselves: `-- countryside barn wall`                   |
 | `npm run browser:screens`       | Every menu and card in four window shapes and the test language; no button buried    |
 | `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
