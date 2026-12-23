@@ -12,6 +12,7 @@ import {
   type RawShaderMaterial,
   type Side,
   type Texture,
+  type Vector4,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Assets } from './assets.ts';
@@ -34,6 +35,11 @@ const SURFACES = [
   ['rubber', 0.5],
   ['cloth', 0.3],
   ['worn', 1],
+  ['timber', 1],
+  ['shingle', 1.5],
+  ['drystone', 1.5],
+  ['rock', 2.2],
+  ['hay', 0.8],
 ] as const;
 
 const PLACE = /* glsl */ `
@@ -47,10 +53,15 @@ in mat4 instanceMatrix;
 in float aBone;
 uniform mat4 uBones[BONES];
 #endif
+// Every copy can be a little lighter, darker or warmer. That sits in the corner of its matrix, which is empty otherwise.
+vec3 ownTint = vec3(1.0);
 mat4 place() {
   mat4 m = modelMatrix;
   #ifdef INSTANCED
-  m = m * instanceMatrix;
+  mat4 own = instanceMatrix;
+  ownTint += vec3(own[0].w, own[1].w, own[2].w);
+  own[0].w = own[1].w = own[2].w = 0.0;
+  m = m * own;
   #endif
   #ifdef BONES
   m = m * uBones[int(aBone + 0.5)];
@@ -76,12 +87,21 @@ out vec2 vUv;
 out vec4 vTint;
 flat out vec4 vSurf;
 out float vRough;
+#ifdef RANGE
+uniform vec4 uRange; // comes in between the first two distances and goes between the other two
+out float vFade;
+#endif
 void main() {
   mat4 m = place();
+  #ifdef RANGE
+  float away = distance(m[3].xyz, uEye);
+  vFade = min(smoothstep(uRange.x, uRange.y, away), 1.0 - smoothstep(uRange.z, uRange.w, away));
+  if (vFade <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
+  #endif
   vN = mat3(m) * normal;
   vP = flap((m * vec4(position, 1.0)).xyz, normalize(vN));
   vUv = uv;
-  vTint = vec4(pow(color.rgb, vec3(2.2)), color.a);
+  vTint = vec4(pow(color.rgb, vec3(2.2)) * ownTint, color.a);
   vSurf = _surf;
   vRough = _surf.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
@@ -111,6 +131,9 @@ in vec2 vUv;
 in vec4 vTint;
 flat in vec4 vSurf;
 in float vRough;
+#ifdef RANGE
+in float vFade;
+#endif
 
 // Bends the normal by a slope from a picture, working out which way the picture lies from how it changes on screen.
 vec3 bend(vec3 n, vec2 uv, vec2 s) {
@@ -122,6 +145,9 @@ vec3 bend(vec3 n, vec2 uv, vec2 s) {
 }
 
 void main() {
+  #ifdef RANGE
+  if (dither(gl_FragCoord.xy) > vFade) discard;
+  #endif
   float dist = distance(vP, uEye);
   vec3 v = (uEye - vP) / dist, n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
@@ -196,6 +222,8 @@ export interface SolidOptions {
   readonly bones?: number;
   readonly uniforms?: Uniforms;
   readonly side?: Side;
+  /** For copies at many distances: they fade in between the first two of these distances, and out between the others. */
+  readonly range?: Vector4;
 }
 
 /** A model ready to draw: move `root`, or any part by its name. */
@@ -230,9 +258,10 @@ export class Solids {
       uniforms: {
         ...this.#uniforms,
         ...(o.skin ? { uSkinColour: { value: o.skin.colour }, uSkinShape: { value: o.skin.shape } } : {}),
+        ...(o.range ? { uRange: { value: o.range } } : {}),
         ...o.uniforms,
       },
-      defines: defines(o),
+      defines: { ...defines(o), ...(o.range ? { RANGE: 1 } : {}) },
     });
   }
 
@@ -301,12 +330,19 @@ export class Solids {
     };
   }
 
-  /** Many copies of one part of a model, each with its own place. */
-  many(model: GLTF, part: string, count: number, reach?: Reach): InstancedMesh {
+  /**
+   * Many copies of one part of a model, each with its own place. The last number of the first three columns of a copy's
+   * matrix makes it redder, greener or bluer than the model: 0 leaves it as it is, 0.1 is a tenth more.
+   */
+  many(model: GLTF, part: string, count: number, reach?: Reach, range?: Vector4): InstancedMesh {
     const from = model.scene.getObjectByName(part);
     if (!(from instanceof Mesh)) throw new Error(`The model has no shape called "${part}".`);
     const geometry = from.geometry as BufferGeometry;
-    const mesh = new InstancedMesh(geometry, this.material({ instanced: true }), count);
+    const mesh = new InstancedMesh(
+      geometry,
+      this.material({ instanced: true, ...(range ? { range } : {}) }),
+      count,
+    );
     mesh.frustumCulled = false;
     const twin = new InstancedMesh(geometry, this.shadow({ instanced: true }), 0);
     twin.instanceMatrix = mesh.instanceMatrix;

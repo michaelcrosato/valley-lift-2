@@ -1,7 +1,18 @@
 import { hash2, smoothstep } from '#kernel/index.ts';
 import { ROAD, WORLD_SIZE } from './layout.ts';
 import { samplePath } from './path.ts';
-import { blockAt, blockEdge, fromPlots, laneAt, rowEdge, stripsIn, toPlots } from './plots.ts';
+import {
+  blockAt,
+  blockBorder,
+  blockEdge,
+  fromPlots,
+  laneAt,
+  rowBorder,
+  rowEdge,
+  stripBorder,
+  stripsIn,
+  toPlots,
+} from './plots.ts';
 import { TREES, type Terrain } from './terrain.ts';
 
 /**
@@ -43,7 +54,7 @@ const UNDERGROWTH = 5.12;
 const HEDGE = 1.9;
 const AVENUE = 11;
 /** Bushes keep this far from the middle of a road and of a track. */
-const VERGE = { road: 6, track: 3 };
+export const VERGE = { road: 6, track: 3 } as const;
 
 /** Fills up with trees and then hands over a copy that is just long enough. */
 class Grove {
@@ -210,15 +221,15 @@ const hedges = (t: Terrain, x0: number, z0: number, inside: Inside): void => {
       const left = blockEdge(b, r);
       const right = blockEdge(b + 1, r);
       const id = b * 64 + r * 8192;
-      if (hash2(b, r, 540) < 0.42) {
+      if (rowBorder(b, r) === 'hedge') {
         // Beside the farm track, if there is one.
         const v = top + (laneAt((left + right) / 2, r) ? 3.1 : 0);
         hedge(t, left, v, right, v, id, inside);
       }
-      if (hash2(b, r, 541) < 0.36) hedge(t, left, top, left, bottom, id + 1, inside);
+      if (blockBorder(b, r) === 'hedge') hedge(t, left, top, left, bottom, id + 1, inside);
       const { strips, turned } = stripsIn(b, r);
       for (let k = 1; k < strips; k++) {
-        if (hash2(b * 16 + k, r, 542) > 0.13) continue;
+        if (stripBorder(b, k, r) !== 'hedge') continue;
         const f = k / strips;
         if (turned)
           hedge(t, left + (right - left) * f, top, left + (right - left) * f, bottom, id + 1 + k, inside);

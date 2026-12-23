@@ -32,6 +32,7 @@
     "test:watch": "vitest",
     "browser:play": "node tools/browser/play.ts",
     "browser:shots": "node tools/browser/shots.ts",
+    "browser:models": "node tools/browser/models.ts",
     "browser:screens": "node tools/browser/screens.ts",
     "browser:sound": "node tools/browser/sound.ts",
     "browser:perf": "node tools/browser/perf.ts",

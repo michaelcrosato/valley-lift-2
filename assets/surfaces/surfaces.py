@@ -229,7 +229,203 @@ def worn(u, v):
     return c, -chip * 0.0006 + fbm(u, v, 40, 2, 126) * 0.0001, 0.5 + 0.35 * chip, 1.0
 
 
-ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn]
+class Relief:
+    """A tile built up from small pieces laid on top of each other, each with its own height and colour. What lies on top
+    is what you see, as in a photograph of a heap."""
+
+    def __init__(self, floor):
+        self.h = np.full((N, N), float(floor))
+        self.c = np.zeros((N, N, 3))
+        self.own = np.full((N, N), -1)
+        self.count = 0
+
+    def lay(self, x, y, reach, shape):
+        """Puts down one piece around x, y (0 to 1, y up). `reach` is how far it goes, as a share of the tile. `shape` takes
+        offsets and returns (inside, height, colour)."""
+        r = int(np.ceil(reach * N)) + 1
+        i, j = int(x * N), int((1 - y) * N)
+        q = np.arange(-r, r + 1)
+        dx, dy = np.meshgrid((q + i + 0.5) / N - x, (1 - y) - (q + j + 0.5) / N)
+        inside, h, c = shape(dx, dy)
+        rows, cols = np.ix_((q + j) % N, (q + i) % N)
+        up = inside & (h > self.h[rows, cols])
+        self.h[rows, cols] = np.where(up, h, self.h[rows, cols])
+        self.c[rows, cols] = np.where(up[..., None], c, self.c[rows, cols])
+        self.own[rows, cols] = np.where(up, self.count, self.own[rows, cols])
+        self.count += 1
+
+    def shade(self, wide, deep):
+        """Darker where something close by stands higher. 0 to 1."""
+        k = 2 * np.pi * np.fft.fftfreq(N) * wide
+        soft = np.exp(-(k[None] ** 2 + k[:, None] ** 2) / 2)
+        low = np.real(np.fft.ifft2(np.fft.fft2(self.h) * soft))
+        return np.clip(1 - (low - self.h) / deep, 0.12, 1.15)
+
+
+def timber(u, v):
+    """Bare timber that has stood in the weather: silver, split along the grain. For logs, poles and rails."""
+    rng = np.random.default_rng(131)
+    wander = 0.035 * noise(u * 3, v * 2, 3 * 2, 132)
+    x = u + wander
+    fibre = noise(x * 96, v * 2, 96, 133) * 0.55 + noise(x * 32, v * 2, 32, 134) * 0.5 + noise(x * 256, v * 4, 256, 135) * 0.3
+    band = noise(x * 9, v * 1, 9, 136)
+    crack = np.zeros_like(u)
+    for _ in range(46):
+        cx, cy, long, wide = rng.random(), rng.random(), rng.uniform(0.05, 0.30), rng.uniform(0.0012, 0.0045)
+        off, along = (x - cx + 0.5) % 1 - 0.5, (v - cy + 0.5) % 1 - 0.5
+        t = np.clip(1 - np.abs(along) / long, 0, 1) ** 0.6
+        crack = np.maximum(crack, smooth(1.0, 0.45, np.abs(off + 0.004 * np.sin(along * 40 + cx * 9)) / np.maximum(wide * t, 1e-5)) * (t > 0))
+    knot = np.zeros_like(u)
+    for _ in range(4):
+        cx, cy, r = rng.random(), rng.random(), rng.uniform(0.012, 0.024)
+        d = np.hypot((x - cx + 0.5) % 1 - 0.5, ((v - cy + 0.5) % 1 - 0.5) * 0.6) / r
+        knot = np.maximum(knot, smooth(1.3, 0.7, d) * (0.75 + 0.25 * np.sin(d * 14)))
+    base = 0.78 + 0.13 * fibre + 0.10 * band
+    c = np.dstack([base * (1.0 + 0.05 * band), base * 0.985, base * (0.95 - 0.05 * band)])
+    c = c * (1 - 0.58 * crack)[..., None] * (1 - np.array([0.40, 0.46, 0.50]) * knot[..., None])
+    return c, fibre * 0.0009 - crack * 0.0045, 0.5 + 0.1 * fibre, 1.0
+
+
+def shingle(u, v):
+    """Split wooden shingles, silver on the sunny side and mossy where the wet stays."""
+    rows = 11
+    rng = np.random.default_rng(141)
+    y = v * rows
+    j = np.floor(y).astype(int) % rows
+    fy = y - np.floor(y)
+    h, tone, warm, off = (np.zeros_like(u) for _ in range(4))
+    for r in range(rows):
+        edges = np.cumsum(rng.uniform(0.7, 1.5, 17))
+        edges = edges / edges[-1]
+        start = rng.random()
+        x = (u - start) % 1
+        i = np.minimum(np.searchsorted(edges, x), 16)
+        left = np.where(i > 0, edges[i - 1], 0.0)
+        f = (x - left) / (edges[i] - left)
+        a, b, lift, ragged = rng.random(17)[i], rng.random(17)[i], rng.random(17)[i], rng.uniform(0, 0.16, 17)[i]
+        gap = smooth(0.0, 0.07, f) * smooth(1.0, 0.93, f)
+        foot = ragged + 0.02 * noise(u * 128, v * 0 + r / rows, 128, 142 + r)
+        lip = smooth(foot, foot + 0.045, fy)
+        here = j == r
+        h = np.where(here, (0.006 + 0.010 * (1 - fy) + 0.005 * lift + 0.004 * (f - 0.5) * (a - 0.5)) * gap * lip, h)
+        tone, warm, off = np.where(here, a, tone), np.where(here, b, warm), np.where(here, gap * (0.3 + 0.7 * lip), off)
+    grain = noise(u * 160, v * 6, 160, 156) * 0.6 + noise(u * 64, v * 4, 64, 157) * 0.5
+    moss = smooth(0.30, 0.66, fbm(u, v, 7, 5, 158) + 0.30 * smooth(0.55, 0.05, fy))
+    base = 0.62 + 0.34 * tone + 0.12 * grain
+    c = np.dstack([base * (0.99 + 0.10 * warm), base * (0.97 + 0.03 * warm), base * (0.94 - 0.05 * warm)])
+    c = mix(c, np.array([0.30, 0.32, 0.17]) * (0.8 + 0.5 * tone)[..., None], (0.62 * moss)[..., None])
+    return c * (0.22 + 0.78 * off)[..., None], h + grain * 0.0006 + moss * 0.002, 0.5 + 0.1 * grain, 1.5
+
+
+def drystone(u, v):
+    """Field stones laid flat without mortar. Between them it is dark, and small ones are wedged into the gaps."""
+    rng = np.random.default_rng(161)
+    size = 1.5
+    r = Relief(-0.07)
+    grit, rough = fbm(u, v, 18, 5, 162), fbm(u, v, 40, 4, 165)
+    hues = np.array([[1.0, 0.965, 0.90], [0.95, 0.955, 0.95], [1.0, 0.93, 0.82], [0.90, 0.92, 0.94]])
+
+    def lay(x, y, w, t, deep):
+        """One stone: a block with worn corners and a face that is nearly flat."""
+        tilt, lean, wob = rng.normal(0, 0.035), rng.normal(0, 0.07, 2), rng.uniform(0, 6.28, 4)
+        cut = rng.uniform(1.30, 1.75, 4)
+        colour = hues[rng.choice(4, p=(0.45, 0.25, 0.18, 0.12))] * rng.uniform(0.66, 0.98)
+
+        def stone_(dx, dy):
+            a, b = (dx * np.cos(tilt) + dy * np.sin(tilt)) / w, (dy * np.cos(tilt) - dx * np.sin(tilt)) / t
+            a = a + 0.05 * np.sin(4 * b + wob[0]) * t / w + 0.02 * np.sin(11 * b + wob[1]) * t / w
+            b = b + 0.07 * np.sin(3 * a + wob[2]) + 0.035 * np.sin(8 * a + wob[3])
+            # Straight sides, with each corner knocked off differently.
+            d = np.maximum(np.abs(a) ** 1.0, np.abs(b))
+            for k, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+                d = np.maximum(d, (sx * a * min(1.0, 2.2 * t / w) + (1 - min(1.0, 2.2 * t / w)) * (sx * a > 0) * np.abs(a) + sy * b) / cut[k])
+            hh = deep + 0.024 * (1 - np.clip(d, 0, 1) ** 7) + (lean[0] * a * w + lean[1] * b * t) * size * 0.5
+            return d < 1, hh, np.broadcast_to(colour, (*dx.shape, 3))
+
+        r.lay(x % 1, y % 1, max(w, t) * 1.15, stone_)
+
+    # Small ones first, further in.
+    for _ in range(420):
+        lay(rng.random(), rng.random(), rng.uniform(0.012, 0.034), rng.uniform(0.008, 0.018), rng.uniform(-0.046, -0.030))
+    y = 0.0
+    tops = np.cumsum(rng.uniform(0.6, 1.5, 12))
+    for top in tops / tops[-1]:
+        tall = top - y
+        x, end = rng.random(), 0.0
+        while end < 0.985:
+            wide = min(rng.uniform(1.0, 3.6) * tall, 1 - end)
+            if 1 - end - wide < 0.05:
+                wide = 1 - end
+            if tall > 0.085 and wide > 0.10 and rng.random() < 0.3:
+                # Two thin ones in place of a thick one.
+                f = rng.uniform(0.4, 0.6)
+                for q, k in ((f / 2, f), ((1 + f) / 2, 1 - f)):
+                    lay(x + end + wide / 2, y + tall * q, wide / 2 - 0.002, tall * k / 2 - 0.001, rng.uniform(-0.016, 0.010))
+            else:
+                lay(x + end + wide / 2, y + tall / 2, wide / 2 - 0.002, tall / 2 * rng.uniform(0.96, 1.08) - 0.001, rng.uniform(-0.016, 0.012))
+            end += wide
+        y = top
+    dark = r.own < 0
+    c = np.where(dark[..., None], np.array([0.20, 0.175, 0.14]), r.c * (0.95 + 0.20 * grit + 0.12 * rough)[..., None])
+    pale = smooth(0.30, 0.50, fbm(u, v, 9, 5, 163) + 0.22 * rough) * ~dark
+    rust = smooth(0.50, 0.66, fbm(u, v, 13, 4, 164) + 0.2 * rough) * ~dark
+    moss = smooth(0.42, 0.80, fbm(u, v, 5, 5, 166) + 0.2 * grit)
+    c = mix(c, np.array([0.80, 0.81, 0.71]), (0.42 * pale)[..., None])
+    c = mix(c, np.array([0.66, 0.47, 0.22]), (0.42 * rust)[..., None])
+    c = mix(c, np.array([0.33, 0.35, 0.17]), (0.55 * moss)[..., None])
+    return c * r.shade(8, 0.040)[..., None], r.h + (grit * 0.004 + rough * 0.002) * ~dark, 0.5 + 0.08 * grit, size
+
+
+def rock(u, v):
+    """Weathered boulder: rough, a crack or two, and pale crusts of lichen."""
+    big, mid, fine = fbm(u, v, 2, 6, 171, 0.55), fbm(u, v, 9, 5, 179), fbm(u, v, 34, 4, 172)
+    # Ridges where it broke along its grain.
+    ridge = 1 - np.abs(fbm(u + 0.05 * big, v * 1.0, 5, 5, 183)) * 2.2
+    d1, d2, *_ = cells(u + 0.05 * mid, v + 0.09 * mid, 2, 3, 174)
+    crack = smooth(0.022, 0.0, d2 - d1) * smooth(0.10, 0.45, fbm(u, v, 3, 2, 175))
+    grey = 0.68 + 0.16 * big + 0.09 * mid + 0.09 * fine + 0.05 * ridge
+    c = np.dstack([grey * 1.02, grey * 0.985, grey * 0.925])
+    crust = smooth(0.18, 0.30, fbm(u, v, 7, 6, 176, 0.62) + 0.10 * fine)
+    spots = smooth(0.30, 0.38, fbm(u, v, 23, 4, 177, 0.6))
+    gold = smooth(0.40, 0.50, fbm(u, v, 11, 5, 178, 0.6))
+    moss = smooth(0.34, 0.62, fbm(u, v, 4, 6, 184, 0.6))
+    c = mix(c, np.array([0.79, 0.80, 0.70]) * (0.94 + 0.2 * fine)[..., None], (0.62 * crust)[..., None])
+    c = mix(c, np.array([0.40, 0.39, 0.35]), (0.42 * spots * (1 - crust))[..., None])
+    c = mix(c, np.array([0.64, 0.45, 0.20]) * (0.9 + 0.3 * fine)[..., None], (0.42 * gold)[..., None])
+    c = mix(c, np.array([0.30, 0.33, 0.15]) * (0.9 + 0.5 * fine)[..., None], (0.6 * moss)[..., None])
+    c = c * (1 - 0.6 * crack)[..., None]
+    return c, big * 0.050 + mid * 0.016 + ridge * 0.012 + fine * 0.0055 - crack * 0.014 + crust * 0.002, 0.5 + 0.1 * fine, 2.2
+
+
+def hay(u, v):
+    """Dry grass that hangs: thousands of stalks, most of them pointing down."""
+    rng = np.random.default_rng(181)
+    r = Relief(-0.02)
+    tones = np.array([[0.90, 0.80, 0.56], [0.80, 0.74, 0.50], [0.98, 0.90, 0.68], [0.68, 0.66, 0.46], [0.74, 0.60, 0.40], [0.62, 0.64, 0.44]])
+    n = 5200
+    for k in range(n):
+        lie = rng.normal(0, 0.30) if rng.random() < 0.86 else rng.uniform(-1.5, 1.5)
+        long, wide = rng.uniform(0.05, 0.21), rng.uniform(0.0014, 0.0034)
+        bow, z = rng.normal(0, 0.10), 0.030 * (k / n) ** 1.3 + rng.normal(0, 0.002)
+        tone = tones[rng.integers(len(tones))] * rng.uniform(0.72, 1.12)
+        s, co = np.sin(lie), np.cos(lie)
+
+        def stalk(dx, dy):
+            along, off = dx * s + dy * co, dx * co - dy * s
+            t = along / long
+            off = off - bow * long * (t * t - 0.3)
+            w = wide * (1 - 0.35 * np.abs(t))
+            q = np.clip(np.abs(off) / w, 0, 1)
+            return (np.abs(off) < w) & (np.abs(t) < 1), z + 0.0022 * np.sqrt(1 - q * q) + 0.006 * t, np.broadcast_to(tone, (*dx.shape, 3))
+
+        r.lay(rng.random(), rng.random(), long * (np.abs(s) + 0.15) if np.abs(s) > co else long * 1.02, stalk)
+    dark = r.own < 0
+    c = np.where(dark[..., None], np.array([0.25, 0.20, 0.12]), r.c)
+    lump = fbm(u, v, 4, 3, 182)
+    return c * r.shade(5, 0.018)[..., None] * (0.98 + 0.12 * lump)[..., None], r.h + lump * 0.006, 0.5 + 0.0 * u, 0.8
+
+
+ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn, timber, shingle, drystone, rock, hay]
 
 
 def main():

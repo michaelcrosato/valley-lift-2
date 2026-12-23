@@ -16,8 +16,9 @@ import struct
 import numpy as np
 
 # Surfaces, in the order assets/surfaces/surfaces.py makes them.
-PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SACK, RUBBER, CLOTH, WORN, SKIN = range(15)
-# SKIN means the model brings its own picture instead of a repeating one.
+PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SACK, RUBBER, CLOTH, WORN, TIMBER, SHINGLE, DRYSTONE, ROCK, HAY = range(19)
+# The model brings its own picture instead of a repeating one.
+SKIN = 255
 
 # What the last byte of _surf means.
 FLAG = {"none": 0, "glow": 85, "cloth": 170, "glass": 255}
@@ -191,7 +192,7 @@ class Model:
         """Texture positions come from the shape before it is turned, so planks run along a leaning board. Each piece
         shows a different part of the picture."""
         size = v.max(0) - v.min(0)
-        k.setdefault("along", int(np.argmax(size)) if k.get("surf") in (PLANKS, IRON) else None)
+        k.setdefault("along", int(np.argmax(size)) if k.get("surf") in (PLANKS, IRON, TIMBER) else None)
         self.add(v @ m.T + vec(*at), f, **k)
         chunks = self.nodes[self.at]["chunks"]
         i = len(chunks)

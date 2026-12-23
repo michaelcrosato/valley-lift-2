@@ -98,6 +98,18 @@ export const stripsIn = (b: number, r: number): { strips: number; turned: boolea
   return { strips: Math.max(1, Math.round(span / (34 + 62 * hash2(b, r, 305)))), turned };
 };
 
+/** What stands on a line between fields: a hedge, a wall or fence, or nothing. */
+export type Border = 'hedge' | 'built' | 'open';
+const border = (luck: number, hedge: number, built: number): Border =>
+  luck < hedge ? 'hedge' : luck < built ? 'built' : 'open';
+/** Above a block, on the line between two rows. */
+export const rowBorder = (b: number, r: number): Border => border(hash2(b, r, 540), 0.42, 0.86);
+/** At the start of a block, between it and the one before. */
+export const blockBorder = (b: number, r: number): Border => border(hash2(b, r, 541), 0.36, 0.78);
+/** Between strip k of a block and the one before. */
+export const stripBorder = (b: number, k: number, r: number): Border =>
+  border(hash2(b * 16 + k, r, 542), 0.13, 0.27);
+
 export const plotAt = (x: number, z: number): Plot => {
   const { u, v } = toPlots(x, z);
   const { b, r } = blockAt(u, v);

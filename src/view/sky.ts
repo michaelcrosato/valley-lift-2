@@ -53,7 +53,7 @@ export class Sky {
       uSun: { value: new Vector3(0.6, 0.35, 0.6).normalize() },
       uSunLight: { value: new Vector3(1, 1, 1) },
       uHaze: { value: 2.6 },
-      uMist: { value: 0.0019 },
+      uMist: { value: 0.0011 },
       uDamp: { value: 0.00005 },
       uAmbient: { value: Array.from({ length: 6 }, () => new Vector3(0.2, 0.25, 0.3)) },
       uTransmittance: { value: this.#lut.through.texture },

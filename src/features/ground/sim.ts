@@ -15,7 +15,7 @@ import {
 } from '#world/terrain.ts';
 import { ROAD_HALF, RUT, WHEELS } from '#world/ways.ts';
 import { Body, Physics } from '#features/physics/api.ts';
-import { Ground, type GroundService, type TreeSpot } from './api.ts';
+import { Ground, STANDING, type GroundService, type Standing, type TreeSpot } from './api.ts';
 
 /** The ground is solid only near things that move, one square of this many metres at a time. */
 const TILE = 256;
@@ -24,6 +24,8 @@ const TILE_CELLS = TILE / HEIGHT_CELL;
 const EARTH: readonly number[] = [PLOUGHED, SPROUTING, ROOTS];
 /** Trees are solid this close to a moving thing. */
 const TREE_REACH = 26;
+/** Nothing that stands on the land is taller than this, so it is only solid for what flies lower. */
+const TALLEST = 40;
 
 const makeGround = (terrain: Terrain): GroundService => {
   const tiles = new Map<number, TreeSpot[]>();
@@ -85,14 +87,23 @@ const makeGround = (terrain: Terrain): GroundService => {
   };
 };
 
-/** Keeps a solid piece of ground, and solid trees, around everything that moves. */
+const trunk = (t: TreeSpot): Standing => ({
+  key: `tree ${t.x.toFixed(2)} ${t.z.toFixed(2)}`,
+  kind: 'tree',
+  shapes({ ColliderDesc }) {
+    const half = t.height * 0.45;
+    return [ColliderDesc.capsule(half, t.trunk).setTranslation(t.x, t.y + half, t.z)];
+  },
+});
+
+/** Keeps a solid piece of ground, and whatever stands on it, around everything that moves. */
 const solidify = (world: World): void => {
   const ground = world.use(Ground);
   const physics = world.use(Physics);
   const { rapier } = physics;
-  const { solid, trunks } = near.get(world)!;
+  const { solid, standing } = near.get(world)!;
   const wantTiles = new Set<number>();
-  const wantTrees = new Set<string>();
+  const wantThings = new Set<string>();
 
   for (const [, b] of world.query(Body)) {
     const i = Math.floor((b.p.x + WORLD_SIZE / 2) / TILE - 0.5);
@@ -122,39 +133,34 @@ const solidify = (world: World): void => {
         ]),
       );
     }
-    if (b.p.y - ground.height(b.p.x, b.p.z) > 40) continue;
-    for (const t of ground.trees(b.p.x, b.p.z, TREE_REACH)) {
-      const key = `${t.x.toFixed(2)} ${t.z.toFixed(2)}`;
-      wantTrees.add(key);
-      if (trunks.has(key)) continue;
-      const half = t.height * 0.45;
-      trunks.set(
-        key,
-        physics.addSolid('tree', [
-          rapier.ColliderDesc.capsule(half, t.trunk).setTranslation(t.x, t.y + half, t.z),
-        ]),
-      );
-    }
-  }
-  for (const [map, want] of [
-    [solid, wantTiles],
-    [trunks, wantTrees],
-  ] as const)
-    for (const [key, remove] of map as Map<number | string, () => void>)
-      if (!(want as Set<number | string>).has(key)) {
-        remove();
-        (map as Map<number | string, () => void>).delete(key);
+    if (b.p.y - ground.height(b.p.x, b.p.z) > TALLEST) continue;
+    for (const around of world.content(STANDING).values())
+      for (const t of around(world, b.p.x, b.p.z)) {
+        wantThings.add(t.key);
+        if (!standing.has(t.key)) standing.set(t.key, physics.addSolid(t.kind, t.shapes(rapier)));
       }
+  }
+  forget(solid, wantTiles);
+  forget(standing, wantThings);
 };
 
-const near = new WeakMap<World, { solid: Map<number, () => void>; trunks: Map<string, () => void> }>();
+const forget = <K>(made: Map<K, () => void>, want: ReadonlySet<K>): void => {
+  for (const [key, remove] of made)
+    if (!want.has(key)) {
+      remove();
+      made.delete(key);
+    }
+};
+
+const near = new WeakMap<World, { solid: Map<number, () => void>; standing: Map<string, () => void> }>();
 
 export default defineSim({
   id: 'ground',
   requires: ['physics'],
+  content: [STANDING.entry('trees', (world, x, z) => world.use(Ground).trees(x, z, TREE_REACH).map(trunk))],
   async setup(world, env) {
     world.provide(Ground, makeGround(await loadTerrain(env.asset)));
-    near.set(world, { solid: new Map(), trunks: new Map() });
+    near.set(world, { solid: new Map(), standing: new Map() });
   },
   start: solidify,
   resume: solidify,
