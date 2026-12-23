@@ -376,7 +376,7 @@ def drystone(u, v):
     return c * r.shade(8, 0.040)[..., None], r.h + (grit * 0.004 + rough * 0.002) * ~dark, 0.5 + 0.08 * grit, size
 
 
-def rock(u, v):
+def boulder(u, v):
     """Weathered boulder: rough, a crack or two, and pale crusts of lichen."""
     big, mid, fine = fbm(u, v, 2, 6, 171, 0.55), fbm(u, v, 9, 5, 179), fbm(u, v, 34, 4, 172)
     # Ridges where it broke along its grain.
@@ -425,7 +425,7 @@ def hay(u, v):
     return c * r.shade(5, 0.018)[..., None] * (0.98 + 0.12 * lump)[..., None], r.h + lump * 0.006, 0.5 + 0.0 * u, 0.8
 
 
-ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn, timber, shingle, drystone, rock, hay]
+ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn, timber, shingle, drystone, boulder, hay]
 
 
 def main():

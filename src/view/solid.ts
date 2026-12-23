@@ -38,7 +38,7 @@ const SURFACES = [
   ['timber', 1],
   ['shingle', 1.5],
   ['drystone', 1.5],
-  ['rock', 2.2],
+  ['boulder', 2.2],
   ['hay', 0.8],
 ] as const;
 

@@ -17,7 +17,8 @@ const SEARCH =
   'takes a job over the radio, loads it, lands it in a small town and gets paid. A realistic 3D flight simulator with ' +
   'forests, a river gorge and a field camp, for controller, keyboard with mouse, or touch.';
 
-// The same names every time, so that an update only has to send what has changed.
+// The same names every time, so that an update only has to send what has changed. tests/assets.test.ts makes sure that no
+// two files want the same one.
 const output = {
   entryFileNames: 'assets/[name].js',
   chunkFileNames: 'assets/[name].js',
