@@ -64,6 +64,7 @@ void main() {
   // Between the long and the short side of the pixel's footprint, so slopes seen edge on keep some life.
   float dx2 = dot(dx, dx), dy2 = dot(dy, dy), foot = 0.25 * (log2(max(dx2, dy2)) + log2(max(min(dx2, dy2), 1e-8)));
   Ground g = groundAt(vP, slope, exp2(foot));
+  g.shade *= 1.0 + dot(g.stripe, normalize(vP.xz - uEye.xz + 1e-3));
   float w[9] = g.w;
   vec4 mask = g.mask, tint = g.tint;
 

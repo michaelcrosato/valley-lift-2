@@ -18,8 +18,8 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { fbm2, hash2, smoothstep } from '#kernel/index.ts';
 import { WORLD_SIZE } from '#world/layout.ts';
+import { NOISE_SIZE, noisePicture } from '#world/noise.ts';
 import { RIVER_LINE } from '#world/river.ts';
 import type { Site } from '#world/site.ts';
 import type { Terrain } from '#world/terrain.ts';
@@ -27,62 +27,8 @@ import { paintMark, YARD } from '#world/yard.ts';
 import { LAND } from './glsl/common.ts';
 import { Pass, type Uniforms } from './pass.ts';
 
-/** Gradient noise that repeats, so its picture can be laid edge to edge. */
-const tiling = (size: number, period: number, octaves: number, seed: number): Float32Array => {
-  const out = new Float32Array(size * size);
-  let amp = 1;
-  for (let o = 0; o < octaves; o++) {
-    const p = period * 2 ** o;
-    const gx = new Float32Array(p * p);
-    const gy = new Float32Array(p * p);
-    for (let i = 0; i < p * p; i++) {
-      const a = hash2(i % p, Math.floor(i / p), seed + o) * Math.PI * 2;
-      gx[i] = Math.cos(a);
-      gy[i] = Math.sin(a);
-    }
-    for (let y = 0; y < size; y++) {
-      const v = ((y + 0.5) / size) * p;
-      const j = Math.floor(v);
-      const fy = v - j;
-      const sy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-      const r0 = (j % p) * p;
-      const r1 = ((j + 1) % p) * p;
-      for (let x = 0; x < size; x++) {
-        const u = ((x + 0.5) / size) * p;
-        const i = Math.floor(u);
-        const fx = u - i;
-        const sx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
-        const a = i % p;
-        const b = (i + 1) % p;
-        const n00 = gx[r0 + a]! * fx + gy[r0 + a]! * fy;
-        const n10 = gx[r0 + b]! * (fx - 1) + gy[r0 + b]! * fy;
-        const n01 = gx[r1 + a]! * fx + gy[r1 + a]! * (fy - 1);
-        const n11 = gx[r1 + b]! * (fx - 1) + gy[r1 + b]! * (fy - 1);
-        const top = n00 + (n10 - n00) * sx;
-        out[y * size + x]! += (top + (n01 + (n11 - n01) * sx - top) * sy) * amp;
-      }
-    }
-    amp *= 0.5;
-  }
-  return out;
-};
-
-/** Stretches values so that they spread evenly from 0 to 1. */
-const spread = (a: Float32Array): Uint8Array => {
-  const order = Array.from(a.keys()).sort((i, j) => a[i]! - a[j]!);
-  const out = new Uint8Array(a.length);
-  order.forEach((i, rank) => (out[i] = Math.round((rank / (a.length - 1)) * 255)));
-  return out;
-};
-
 const noiseTexture = (): DataTexture => {
-  const n = 256;
-  const channels = [tiling(n, 4, 6, 11), tiling(n, 8, 5, 29), tiling(n, 24, 3, 47), tiling(n, 64, 2, 63)].map(
-    spread,
-  );
-  const data = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i++) for (let c = 0; c < 4; c++) data[i * 4 + c] = channels[c]![i]!;
-  const t = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType);
+  const t = new DataTexture(noisePicture(), NOISE_SIZE, NOISE_SIZE, RGBAFormat, UnsignedByteType);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;
@@ -118,6 +64,8 @@ export class Land {
   readonly #uniforms: Uniforms;
   readonly #coarse: Float32Array;
   readonly #m: number;
+  /** Counts how often the ground was painted anew, for whatever keeps a copy of what lies on it. */
+  painted = 0;
   /** The place being painted, and how many of its marks are done. */
   #yard: { site: Site; done: number; pixels: Uint8Array<ArrayBuffer> } | undefined;
 
@@ -198,6 +146,7 @@ export class Land {
     if (this.#yard?.site !== site) {
       this.#yard = { site, done: 0, pixels: new Uint8Array(n * n * 4) };
       (this.#uniforms.uYardAt!.value as Vector3).z = 0;
+      this.painted++;
     }
     const yard = this.#yard;
     if (yard.done > marks.length) return;
@@ -212,6 +161,7 @@ export class Land {
         u.value = t;
         (this.#uniforms.uYardAt!.value as Vector3).set(site.x - YARD / 2, site.z - YARD / 2, 1 / YARD);
         yard.pixels = new Uint8Array(0);
+        this.painted++;
       }
     } while (all && yard.done <= marks.length);
   }
@@ -271,7 +221,3 @@ export class Land {
     this.#uniforms.uShade!.value = halfTexture(out, m);
   }
 }
-
-/** A quick look-up of patchy variation for code that places things. */
-export const patchy = (x: number, z: number, size: number, seed: number): number =>
-  smoothstep(-0.35, 0.35, fbm2(x / size, z / size, 3, seed));

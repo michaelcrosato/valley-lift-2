@@ -42,6 +42,7 @@ struct Ground {
   float pressed;    // pressed flat by wheels
   vec4 paint;      // the colour of what grows here, and how much of the ground it hides
   float shade;     // stripes left by scythes and machines
+  vec2 stripe;     // and how much lighter they look to someone who looks along this
   float rough;     // how much of it is rough pasture, with tussocks and hummocks
   float tall;      // how high it stands, where 1 is what is usual for the layer
   vec2 lean;       // furrows: slope to east and to south
@@ -148,8 +149,8 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
     // Cut some weeks ago. The scythe bends the grass one way and then the other.
     layer = MEADOW;
     float swath = clamp(crests(y, 7.6, foot) * 3.0, -1.0, 1.0);
-    vec2 look = normalize(xz - uEye.xz + 1e-3);
-    shade = 1.0 + swath * (0.05 + 0.13 * dot(look, vec2(across.y, -across.x)));
+    shade = 1.0 + swath * 0.05;
+    g.stripe = vec2(across.y, -across.x) * (swath * 0.13 * left * inside);
     paint = vec4(mix(vec3(0.105, 0.135, 0.036), vec3(0.165, 0.16, 0.055), luck), 0.62);
     paint.rgb = mix(paint.rgb, vec3(0.27, 0.215, 0.105), 0.55 * lines(y + 1.9, 3.8, 0.34, foot) * smoothstep(0.35, 0.6, n2));
     tall = 0.34;
@@ -213,7 +214,7 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
   g.wet = g.kept = g.pressed = 0.0;
   g.paint = vec4(0.0);
   g.shade = g.rough = g.tall = 1.0;
-  g.lean = vec2(0.0);
+  g.lean = g.stripe = vec2(0.0);
   g.rows = p.xz;
   g.turned = false;
   float n1 = texture(uNoise, p.xz / 61.0).r, n2 = texture(uNoise, p.xz / 13.7 + 0.3).g, n3 = texture(uNoise, p.xz / 340.0 + 0.7).r;

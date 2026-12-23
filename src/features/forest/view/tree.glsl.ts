@@ -70,7 +70,7 @@ void main() {
     float dist = distance(world, uEye);
     vec3 v = (uEye - world) / dist;
     bool wood = uv.x > 0.75;
-    vec3 light = leafLight(n, color.r, uSunLight * sun * shadeAt(world), backlight(v, wood ? 0.0 : through(aLook.y)));
+    vec3 light = leafLight(n, color.r, uSunLight * sun * shadeAt(world, 1), backlight(v, wood ? 0.0 : through(aLook.y)));
     vLight = vec4(light * paleness(aLook.z, color.b), 1.0 - inTheWay(world));
     vAir = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);
     vAir.rgb += sheen(n, v) * color.r * vAir.a;

@@ -207,15 +207,20 @@ float nearShadow(vec3 p, vec3 n) {
   }
   return light;
 }
-// The same in one look, for what is lit at its corners: only trees and buildings, in the two wide maps.
-float shadeAt(vec3 p) {
-  for (int k = 1; k < 3; k++) {
+// The same in one look at a map, for what is lit at its corners. Start with map 1 to leave out the helicopter and what
+// stands around it.
+float shadeAt(vec3 p, int first) {
+  float light = 1.0;
+  for (int k = first; k < 3; k++) {
     vec3 c = (uShadowMatrix[k] * vec4(p + uSun * uShadowInfo[k] * 2.0, 1.0)).xyz;
     vec2 e = abs(c.xy - 0.5);
     float m = max(e.x, e.y);
-    if (m < 0.492 && c.z < 1.0) return mix(tapShadow(c, k, vec2(0.0)), 1.0, k == 2 ? smoothstep(0.40, 0.49, m) : 0.0);
+    if (m < 0.492 && c.z < 1.0) {
+      light *= mix(tapShadow(c, k, vec2(0.0)), 1.0, k == 2 ? smoothstep(0.40, 0.49, m) : 0.0);
+      if (k > 0) return light;
+    }
   }
-  return 1.0;
+  return light;
 }
 // Shadows of the mountains, from a map that says how high the shade reaches at each spot.
 float hillShadow(vec3 p) {
