@@ -121,7 +121,11 @@ export class Game {
     const f: Frame = { dt: running ? dt : 0, time: this.time, alpha: this.#owed / TICK, world: sim.world };
     stage.fit();
     for (const p of this.#views) p.frame?.(f);
-    this.pose?.(stage.camera);
+    if (this.pose) {
+      this.pose(stage.camera);
+      // Whoever puts the camera somewhere by hand is not flying there.
+      stage.shutter = 0;
+    }
     this.governor.begin();
     stage.draw(this.time, f.dt);
     this.governor.end();

@@ -9,6 +9,7 @@
  *            --fly "roll=1,pitch=0.4 3; climb=-1 2"   what the hands do: axes from -1 to 1 and for how long, with ; between
  *            --every 0.5     seconds between pictures
  *            --view close    or nose, for the other two places to watch from
+ *            --break 1.5,tree   when its blades hit something, and what: tree, wire, rotor, building, ground or water
  *            --rate 60       frames a second the game runs at between the pictures
  *            --hud  --clear  --condition 0.4  --quality low  --size 640x360  --columns 4  --out out/film  --name film
  *
@@ -34,6 +35,7 @@ const { values: o } = parseArgs({
     job: { type: 'string', default: '0' },
     for: { type: 'string', default: '6' },
     every: { type: 'string', default: '0.5' },
+    break: { type: 'string', default: '' },
     rate: { type: 'string', default: '60' },
     view: { type: 'string', default: 'chase' },
     condition: { type: 'string', default: '1' },
@@ -103,14 +105,15 @@ await g.page.evaluate(
   },
 );
 
+const [breaks = '', cause = 'tree'] = o.break.split(',');
 const seen: Seen[] = [];
 /** Lets the game run for a while without drawing, and draws only the last frame. */
 const run = async (from: number, to: number): Promise<void> => {
   const got = await g.page.evaluate(
-    async ({ from, to, rate, plan, free }) => {
+    async ({ from, to, rate, plan, free, breaks, cause }) => {
       const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
       const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
-      const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
+      const { crash, playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
       const { Body } = (await load('/src/features/physics/api.ts')) as typeof PhysicsApi;
       const { stage, input } = lift;
       const pilot = free ? await autopilot() : undefined;
@@ -128,6 +131,8 @@ const run = async (from: number, to: number): Promise<void> => {
         stage.drawing = i === frames;
         lift.frame(1000 / rate);
         const { entity, craft } = playerCraft(lift.sim.world)!;
+        // Once is enough: a wreck cannot be wrecked again.
+        if (t > breaks - 1e-6) crash(lift.sim.world, entity, craft, cause);
         const { p } = lift.sim.world.need(entity, Body);
         const at = stage.camera.position.clone().set(p.x, p.y, p.z);
         const far = at.distanceTo(stage.camera.position);
@@ -137,7 +142,10 @@ const run = async (from: number, to: number): Promise<void> => {
       }
       return got;
     },
-    { from, to, rate: Number(o.rate), plan, free: plan.length === 0 },
+    {
+      ...{ from, to, rate: Number(o.rate), plan, free: plan.length === 0 },
+      ...{ breaks: breaks === '' ? Infinity : Number(breaks), cause: cause as FlightApi.CrashCause },
+    },
   );
   seen.push(...(got as unknown as Seen[]));
 };

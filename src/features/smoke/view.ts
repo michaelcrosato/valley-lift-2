@@ -1,10 +1,11 @@
-import { smoothstep, vec3 } from '#kernel/index.ts';
+import { smoothstep, vec3, type Entity } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground, type GroundService } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
+import { Wreck } from './view/wreck.ts';
 
 type Kind = ReturnType<GroundService['kind']>;
 
@@ -55,17 +56,23 @@ const STIRRED: Record<Kind, Stirred> = {
 };
 
 const wind = vec3();
-const at = vec3();
 
 /** Dust, spray and smoke that helicopters make, whichever helicopter it is. */
 export default defineView({
   id: 'smoke',
   order: 80,
-  create({ stage }) {
+  create(ctx) {
+    const { stage } = ctx;
     const puffs = puffsFor(stage);
     const chance = (): number => puffs.chance();
     const share = puffs.max / 900;
-    const owed = new Map<number, { dust: number; fire: number }>();
+    const owed = new Map<Entity, number>();
+    const wrecks = new Map<Entity, Wreck>();
+    const wreckOf = (e: Entity): Wreck => {
+      let w = wrecks.get(e);
+      if (!w) wrecks.set(e, (w = new Wreck(puffs)));
+      return w;
+    };
 
     const stir = (f: Frame, c: Readonly<CraftData>, b: Readonly<BodyData>, count: number): void => {
       const ground = f.world.use(Ground);
@@ -127,79 +134,37 @@ export default defineView({
       }
     };
 
-    const burn = (f: Frame, b: Readonly<BodyData>, age: number, count: number): void => {
-      windAt(wind, f.world, b.p);
-      const fade = smoothstep(90, 30, age);
-      for (let i = 0; i < count; i++) {
-        const flame = chance() < 0.4 * fade;
-        const spread = flame ? 1 : 1.6;
-        at.x = b.p.x + (chance() - 0.5) * spread * 1.8;
-        at.y = b.p.y - 0.4 + chance() * 0.8;
-        at.z = b.p.z + (chance() - 0.5) * spread * 1.8;
-        const dark = 0.02 + chance() * 0.03;
-        puffs.add({
-          ...{
-            ...at,
-            vx: chance() - 0.5,
-            vy: flame ? 2.4 : 3.4,
-            vz: chance() - 0.5,
-            wx: wind.x,
-            wy: 2.2,
-            wz: wind.z,
-          },
-          ...(flame
-            ? {
-                drag: 0.6,
-                size: 1.1,
-                grow: 1.9,
-                life: 0.55 + chance() * 0.5,
-                r: 0.1,
-                g: 0.05,
-                b: 0.03,
-                thick: 0.5,
-                glow: 5,
-              }
-            : {
-                drag: 0.5,
-                size: 1.5,
-                grow: 11,
-                life: 5 + chance() * 4,
-                r: dark,
-                g: dark,
-                b: dark * 1.1,
-                thick: 0.55 * fade + 0.1,
-              }),
-          rise: 1.4,
-        });
-      }
-    };
-
     return {
+      event(e) {
+        if (e.type !== 'flight:crash' && e.type !== 'flight:impact') return;
+        const { world } = ctx.sim;
+        const b = world.get(e.data.craft, Body);
+        if (!b) return;
+        if (e.type === 'flight:crash') wreckOf(e.data.craft).crash(e.data.cause, b);
+        else wreckOf(e.data.craft).strike(world, b, e.data.speed);
+      },
       frame(f) {
         if (f.dt === 0) return;
         const eye = stage.camera.position;
         for (const [e, c, b] of f.world.query(Craft, Body)) {
           if (Math.hypot(eye.x - b.p.x, eye.y - b.p.y, eye.z - b.p.z) > 900) continue;
-          let o = owed.get(e);
-          if (!o) owed.set(e, (o = { dust: 0, fire: 0 }));
-          const wash = c.read.wash;
-          if (wash > 0.04 && !c.wrecked) {
-            o.dust += f.dt * 120 * share * wash ** 1.3;
-            const n = Math.floor(o.dust);
-            o.dust -= n;
-            stir(f, c, b, n);
-          }
           if (c.wrecked) {
-            o.fire += f.dt * 26 * Math.min(1, share * 1.4);
-            const n = Math.floor(o.fire);
-            o.fire -= n;
-            burn(f, b, c.since, n);
+            wreckOf(e).frame(f.world, f.dt, c, b);
+            continue;
           }
+          wrecks.delete(e);
+          const wash = c.read.wash;
+          if (wash <= 0.04) continue;
+          const due = (owed.get(e) ?? 0) + f.dt * 120 * share * wash ** 1.3;
+          const n = Math.floor(due);
+          owed.set(e, due - n);
+          stir(f, c, b, n);
         }
       },
       reset() {
         puffs.clear();
         owed.clear();
+        wrecks.clear();
       },
     };
   },

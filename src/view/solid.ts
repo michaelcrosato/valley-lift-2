@@ -9,11 +9,12 @@ import {
   OneFactor,
   OneMinusSrcAlphaFactor,
   Vector2,
+  Vector3,
+  Vector4,
   type BufferGeometry,
   type RawShaderMaterial,
   type Side,
   type Texture,
-  type Vector4,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Assets } from './assets.ts';
@@ -84,6 +85,40 @@ vec3 fly(vec3 p, inout vec3 n) {
   p.y -= out_ * (1.0 - live) * 0.85 + out_ * out_ * 0.035;
   return p;
 }
+#ifdef SKIN
+uniform vec4 uKink; // how far the tail is bent, down and to the right in radians, how crumpled it is there, and how sooty
+uniform vec3 uFold; // where: how high, and from where to where behind the middle
+// Dents, a hand or two deep, as three waves that run across each other. The nose and the belly get the worst of it.
+vec3 dent(vec3 p, inout vec3 n) {
+  float much = uKink.z * (0.45 + 0.55 * smoothstep(-0.2, -1.0, p.y) + 0.5 * smoothstep(-1.8, -3.4, p.z)) * smoothstep(4.0, 2.2, p.z);
+  vec3 to = p, slope = vec3(0.0);
+  const mat3 way = mat3(vec3(0.052, 0.045, 0.0), vec3(-0.032, 0.055, 0.02), vec3(0.036, -0.028, 0.026));
+  const mat3 wave = mat3(vec3(2.1, 3.7, 2.9), vec3(-4.6, 1.9, 4.1), vec3(3.3, -5.9, 6.3));
+  for (int i = 0; i < 3; i++) {
+    float a = dot(wave[i], p) + float(i) * 1.7;
+    // Sharper on one side than on the other, as bent metal is.
+    to += way[i] * much * (sin(a) + 0.35 * sin(2.0 * a));
+    slope += wave[i] * dot(way[i], n) * much * (cos(a) + 0.7 * cos(2.0 * a));
+  }
+  n = normalize(n - slope);
+  return to;
+}
+// A tail boom that has buckled: what is behind the fold is turned about it, and the skin in the fold crumples.
+vec3 kink(vec3 p, inout vec3 n) {
+  if (uKink.z <= 0.0) return p;
+  if (p.z <= uFold.y) return dent(p, n);
+  float t = min((p.z - uFold.y) / (uFold.z - uFold.y), 1.0), in_ = 1.0 - abs(2.0 * t - 1.0);
+  vec3 h = vec3(0.0, uFold.x, 0.5 * (uFold.y + uFold.z)), q = p - h;
+  float round_ = atan(q.x, q.y);
+  q.xy *= 1.0 - uKink.z * in_ * (0.12 + 0.16 * sin(round_ * 3.0 + p.z * 38.0) + 0.09 * sin(round_ * 5.0 - p.z * 71.0));
+  vec2 a = uKink.xy * t, c = cos(a), s = sin(a);
+  q.yz = vec2(q.y * c.x - q.z * s.x, q.y * s.x + q.z * c.x);
+  n.yz = vec2(n.y * c.x - n.z * s.x, n.y * s.x + n.z * c.x);
+  q.xz = vec2(q.x * c.y + q.z * s.y, q.z * c.y - q.x * s.y);
+  n.xz = vec2(n.x * c.y + n.z * s.y, n.z * c.y - n.x * s.y);
+  return h + q;
+}
+#endif
 // Canvas breathes in the breeze and beats under a rotor.
 vec3 flap(vec3 p, vec3 n) {
   if (abs(_surf.w - 0.667) > 0.02) return p;
@@ -103,6 +138,9 @@ out vec2 vUv;
 out vec4 vTint;
 flat out vec4 vSurf;
 out float vRough;
+#ifdef SKIN
+out vec3 vOwn;
+#endif
 #ifdef RANGE
 uniform vec4 uRange; // comes in between the first two distances and goes between the other two
 out float vFade;
@@ -115,6 +153,10 @@ void main() {
   if (vFade <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
   #endif
   vec3 own = normal, at = fly(position, own);
+  #ifdef SKIN
+  vOwn = position;
+  at = kink(at, own);
+  #endif
   vN = mat3(m) * own;
   vP = flap((m * vec4(at, 1.0)).xyz, normalize(vN));
   vUv = uv;
@@ -130,6 +172,9 @@ ${PLACE}
 void main() {
   mat4 m = place();
   vec3 own = normal, at = fly(position, own);
+  #ifdef SKIN
+  at = kink(at, own);
+  #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(flap((m * vec4(at, 1.0)).xyz, normalize(mat3(m) * own)), 1.0);
 }
 `;
@@ -141,6 +186,10 @@ uniform float uSurfSize[${SURFACES.length}];
 #ifdef SKIN
 uniform sampler2D uSkinColour;
 uniform sampler2D uSkinShape;
+uniform vec4 uKink;
+uniform vec3 uFold;
+uniform vec3 uHearth; // the middle of the fire
+in vec3 vOwn;
 #endif
 uniform float uGlow;
 in vec3 vP;
@@ -188,6 +237,23 @@ void main() {
     rough = vRough + q.b - 0.5;
     s = q.rg * 2.0 - 1.0;
   }
+  float metal = vSurf.z;
+  #ifdef SKIN
+  if (uKink.z > 0.0) {
+    // Folds have edges, and the paint has come off along them.
+    float in_ = smoothstep(0.0, 0.05, vOwn.z - uFold.y) * smoothstep(0.0, 0.05, uFold.z - vOwn.z);
+    vec3 flat_ = normalize(cross(dFdx(vP), dFdy(vP)));
+    n = normalize(mix(n, dot(flat_, n) < 0.0 ? -flat_ : flat_, 0.9 * in_ * uKink.z));
+    float bare = in_ * uKink.z * smoothstep(0.5, 0.62, texture(uNoise, vOwn.xz * vec2(1.7, 2.3) + vOwn.y).g);
+    albedo = mix(albedo, vec3(0.42, 0.42, 0.40), bare);
+    metal = mix(metal, 0.9, bare);
+    float away = length((vOwn - uHearth) * vec3(0.8, 0.85, 0.5));
+    float soot = uKink.w * smoothstep(1.9, 0.5, away + (texture(uNoise, vOwn.zy * 0.31 + vOwn.x * 0.23).g - 0.5) * 1.9);
+    albedo = mix(albedo, vec3(0.012, 0.011, 0.010), soot);
+    rough = mix(rough, 0.92, soot);
+    metal *= 1.0 - soot;
+  }
+  #endif
   s *= 1.0 - smoothstep(60.0, 260.0, dist);
   n = bend(n, vUv, s);
   // Shine flickers where the surface is finer than a pixel, so roughen it there.
@@ -196,7 +262,7 @@ void main() {
 
   bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9;
   float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
-  vec3 c = lit(Surface(albedo, rough, vSurf.z, n, vTint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
+  vec3 c = lit(Surface(albedo, rough, metal, n, vTint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
   if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + vTint.rgb * uGlow * 5.0;
   o = finish(c, dist);
 }
@@ -258,6 +324,12 @@ export class Solids {
   readonly #uniforms: Uniforms;
   /** For models without a flag. One that has a flag brings its own `uFlag`. */
   readonly #calm = { value: new Vector2(0, 0) };
+  /** For machines that are still whole. One that can break brings its own. */
+  readonly #whole = {
+    uKink: { value: new Vector4() },
+    uFold: { value: new Vector3() },
+    uHearth: { value: new Vector3() },
+  };
 
   constructor(stage: Stage, colour: Texture, shape: Texture) {
     this.#stage = stage;
@@ -278,7 +350,9 @@ export class Solids {
       side: o.side ?? FrontSide,
       uniforms: {
         ...this.#uniforms,
-        ...(o.skin ? { uSkinColour: { value: o.skin.colour }, uSkinShape: { value: o.skin.shape } } : {}),
+        ...(o.skin
+          ? { ...this.#whole, uSkinColour: { value: o.skin.colour }, uSkinShape: { value: o.skin.shape } }
+          : {}),
         ...(o.range ? { uRange: { value: o.range } } : {}),
         ...o.uniforms,
       },
@@ -293,7 +367,7 @@ export class Solids {
       fragment: GLASS,
       side: DoubleSide,
       transparent: true,
-      uniforms: { uFlag: this.#calm, ...o.uniforms },
+      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...o.uniforms },
       defines: defines(o),
     });
     m.blending = CustomBlending;
@@ -307,7 +381,7 @@ export class Solids {
       name: 'solid',
       vertex: SHADOW_VERTEX,
       defines: defines(o),
-      uniforms: { uFlag: this.#calm, ...o.uniforms },
+      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...o.uniforms },
     });
   }
 

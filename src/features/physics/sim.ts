@@ -17,11 +17,17 @@ const EVERYTHING = 0xffff;
 /** Slowest change of speed worth telling anyone about, in m/s. */
 const QUIET = 0.45;
 
+/**
+ * The engine, once it is there. Two games that start at the same moment must share one: asked twice before it has loaded,
+ * it loads twice, and what one copy has made the other then destroys.
+ */
+let ready: Promise<void> | undefined;
+
 export default defineSim({
   id: 'physics',
   components: [Body],
   async setup(world) {
-    await RAPIER.init();
+    await (ready ??= RAPIER.init());
     const r = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     r.timestep = TICK;
     const kinds = new Map<number, SolidKind>();

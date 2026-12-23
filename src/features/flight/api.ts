@@ -351,6 +351,7 @@ export const crash = (world: World, e: Entity, c: CraftData, cause: CrashCause):
   c.wrecked = true;
   c.condition = 0;
   setEngine(world, e, c, 'off');
+  c.since = 0;
   world.emit('flight:crash', { craft: e, cause });
 };
 
@@ -373,6 +374,8 @@ declare module '#kernel/events.ts' {
     'flight:landed': { craft: Entity };
     'flight:damage': { craft: Entity; amount: number; from: CrashCause };
     'flight:crash': { craft: Entity; cause: CrashCause };
+    /** What is left of it meets the ground, at so many m/s. It can do so more than once: a tail that touches, then all of it. */
+    'flight:impact': { craft: Entity; speed: number };
   }
   interface GameCommands {
     /** Hands and feet of the player. Each is -1 to 1. */

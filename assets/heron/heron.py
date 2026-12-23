@@ -36,6 +36,9 @@ from solid import (  # noqa: E402
 OLIVE, CREAM, YELLOW, BLACK = "#565b38", "#cfc7a9", "#dba02a", "#23241f"
 STEEL, DARK, RUBBERY = "#8d8f8c", "#33352f", "#1d1e1c"
 
+# Where the tail folds when it hits the ground hard. src/features/heron/view/broken.ts has the same numbers.
+FOLD = np.linspace(4.04, 4.46, 8)
+
 HUB = vec(0, 1.75, -0.1)
 TAIL = vec(-0.35, 0.95, 8.2)
 RADIUS = 6.9
@@ -238,7 +241,7 @@ def shell_parts(m):
         loops.append((f"brow-{tag}", eyebrow(right), "window"))
         loops.append((f"door-{tag}", around(DOOR, right), "door"))
 
-    zs = np.concatenate([Z0 + 0.35 * np.linspace(0, 1, 9) ** 2, np.arange(Z0 + 0.42, 1.75, 0.085), np.arange(1.75, 3.2, 0.14), np.arange(3.2, Z1 - 0.12, 0.42), [Z1 - 0.10, Z1 - 0.04, Z1]])
+    zs = np.concatenate([Z0 + 0.35 * np.linspace(0, 1, 9) ** 2, np.arange(Z0 + 0.42, 1.75, 0.085), np.arange(1.75, 3.2, 0.14), np.arange(3.2, Z1 - 0.12, 0.42), FOLD[1:-1], [Z1 - 0.10, Z1 - 0.04, Z1]])
     pts = []
     for i, z in enumerate(zs):
         k = 72 if Z0 + 0.1 < z < 1.75 else 36 if z < 3.2 and z > Z0 + 0.02 else 24
@@ -636,7 +639,7 @@ def fairings(m):
     m.lathe([(0, 0), (0.185, 0)], (0, 1.13, 2.32), rot(x=60), 16, colour="#0b0a09", rough=1)
 
     # Shaft cover along the boom, and the gearbox that turns the tail rotor.
-    pts = np.linspace(2.9, 7.72, 12)
+    pts = np.sort(np.concatenate([np.linspace(2.9, 7.72, 12), FOLD]))
     rows = []
     for q in pts:
         top = SHELL.at(q, 0.5)[1]

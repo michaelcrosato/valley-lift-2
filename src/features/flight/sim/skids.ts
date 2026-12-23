@@ -57,7 +57,9 @@ export const stepSkids = (
     const sink = depth * n.y;
     s.sink = sink;
     // Stiffer the further it is pressed, so a hard landing does not go straight through.
-    const press = Math.max(0, spring * sink * (1 + sink * 6) - damper * vn);
+    let press = Math.max(0, spring * sink * (1 + sink * 6) - damper * vn);
+    // The skids of a wreck fold, and what has folded does not spring back.
+    if (c.wrecked && vn > 0) press *= 0.1;
     set3(f, n.x * press, n.y * press, n.z * press);
     // Held to the spot where it touched.
     let px = -(at.x - s.x) * spring * 0.8 - (v.x - n.x * vn) * damper * 0.7;

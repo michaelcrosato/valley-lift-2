@@ -15,12 +15,14 @@ import {
 } from 'three';
 import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, Pilot, type CraftData, doorOpen } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import { HERON } from './numbers.ts';
+import { Broken, Pieces } from './view/broken.ts';
 
 /**
  * Turning blades, smeared the way an eye or a camera sees them: at each spot, how much of the last moment a blade was
@@ -41,7 +43,7 @@ const BLUR_FRAGMENT = /* glsl */ `
 in vec3 vP;
 in vec3 vQ;
 uniform vec4 uBlade;   // angle, smear in radians, how many, strength
-uniform vec4 uSpan;    // root, tip, chord, 1 to turn the marks yellow at the tip only
+uniform vec4 uSpan;    // root, tip, chord. 1: the marks are yellow at the tip only. 2: no marks
 void main() {
   float r = length(vQ.xz);
   if (r > uSpan.y || r < uSpan.x) discard;
@@ -58,7 +60,7 @@ void main() {
   cover = 1.0 - pow(1.0 - cover, 2.4);
   cover *= smoothstep(uSpan.y, uSpan.y - 0.06, r) * smoothstep(uSpan.x, uSpan.x + 0.1, r) * uBlade.w;
   float t = r / uSpan.y;
-  vec3 paint = t > 0.93 ? vec3(0.66, 0.36, 0.025) : (t > 0.885 && uSpan.w < 0.5 ? vec3(0.62, 0.60, 0.52) : vec3(0.030, 0.032, 0.028));
+  vec3 paint = uSpan.w > 1.5 ? vec3(0.030, 0.032, 0.028) : t > 0.93 ? vec3(0.66, 0.36, 0.025) : (t > 0.885 && uSpan.w < 0.5 ? vec3(0.62, 0.60, 0.52) : vec3(0.030, 0.032, 0.028));
   float dist = distance(vP, uEye);
   vec3 v = (uEye - vP) / dist, n = normalize(cross(dFdx(vP), dFdy(vP)));
   if (dot(n, v) < 0.0) n = -n;
@@ -161,9 +163,12 @@ const lamps = (): BufferGeometry => {
 
 interface Shown {
   readonly model: Built;
+  readonly broken: Broken;
+  readonly light: Mesh;
   readonly rotorBlur: Mesh;
   readonly tailBlur: Mesh;
   readonly rotorBlade: { value: Vector4 };
+  readonly rotorSpan: Vector4;
   readonly tailBlade: { value: Vector4 };
   readonly cone: { value: number };
   readonly flash: { value: { x: number; y: number } };
@@ -188,10 +193,12 @@ const air = vec3();
 export default defineView({
   id: 'heron',
   order: 60,
-  async create({ stage, assets }) {
-    const [solids, file, colour, shape] = await Promise.all([
+  async create(ctx) {
+    const { stage, assets } = ctx;
+    const [solids, file, remains, colour, shape] = await Promise.all([
       solidsFor(stage, assets),
       assets.model('heron/heron.glb'),
+      assets.model('places/wreck.glb'),
       assets.texture('heron/hull-colour.avif', true, stage.quality.anisotropy),
       assets.texture('heron/hull-shape.avif', false, stage.quality.anisotropy),
     ]);
@@ -199,14 +206,7 @@ export default defineView({
     const small = ring(0.12, 1.3, 40);
     const glow = lamps();
 
-    const blur = (
-      root: number,
-      tip: number,
-      chord: number,
-      tailLike: boolean,
-      uBlade: object,
-      uCone: object,
-    ) => {
+    const blur = (span: Vector4, uBlade: object, uCone: object) => {
       const m: RawShaderMaterial = stage.material({
         name: 'rotor blur',
         vertex: BLUR_VERTEX,
@@ -216,7 +216,7 @@ export default defineView({
         uniforms: {
           uBlade: uBlade as { value: unknown },
           uCone: uCone as { value: unknown },
-          uSpan: { value: new Vector4(root, tip, chord, tailLike ? 1 : 0) },
+          uSpan: { value: span },
         },
       });
       m.blending = CustomBlending;
@@ -226,13 +226,32 @@ export default defineView({
     };
 
     const make = (): Shown => {
-      const model = solids.build(file, { skin: { colour, shape }, reach: { near: true } });
+      const broken = new Broken(
+        (own) =>
+          solids.build(file, {
+            skin: { colour, shape },
+            reach: { near: true },
+            // Its lamps go out with it.
+            uniforms: {
+              ...own,
+              uGlow: {
+                get value() {
+                  return broken.lit * solids.glow.value;
+                },
+              },
+            },
+          }),
+        solids,
+        remains,
+      );
+      const { model } = broken;
       const rotorBlade = { value: new Vector4(0, 1, 4, 1) };
       const tailBlade = { value: new Vector4(0, 1, 2, 1) };
       const cone = { value: 0 };
       const flash = { value: { x: 0, y: 0 } };
-      const rotorBlur = new Mesh(disc, blur(0.8, HERON.rotor.radius, 0.42, false, rotorBlade, cone));
-      const tailBlur = new Mesh(small, blur(0.14, 1.3, 0.2, true, tailBlade, { value: 0 }));
+      const rotorSpan = new Vector4(0.8, HERON.rotor.radius, 0.42, 0);
+      const rotorBlur = new Mesh(disc, blur(rotorSpan, rotorBlade, cone));
+      const tailBlur = new Mesh(small, blur(new Vector4(0.14, 1.3, 0.2, 1), tailBlade, { value: 0 }));
       rotorBlur.renderOrder = 7;
       tailBlur.renderOrder = 6;
       const lampMaterial = stage.material({
@@ -250,9 +269,12 @@ export default defineView({
       stage.scene.add(model.root);
       return {
         model,
+        broken,
+        light,
         rotorBlur,
         tailBlur,
         rotorBlade,
+        rotorSpan,
         tailBlade,
         cone,
         flash,
@@ -264,6 +286,8 @@ export default defineView({
 
     const shown = new Map<Entity, Shown>();
     const puffs = puffsFor(stage);
+    const pieces = new Pieces(stage, solids, remains);
+    const chance = (): number => puffs.chance();
 
     /** A cold turbine coughs white and grey as it lights. After that only a haze when it works hard. */
     const exhaust = (s: Shown, c: CraftData, b: BodyData, f: Frame): void => {
@@ -337,8 +361,9 @@ export default defineView({
       const sink = c.skids.reduce((n, p) => n + Math.max(0, p.sink), 0) / c.skids.length;
       const left = (c.skids[0]!.sink + c.skids[4]!.sink - c.skids[1]!.sink - c.skids[5]!.sink) / 2;
       const skids = s.model.part('skids');
-      skids.position.y = Math.min(sink, 0.12);
-      skids.rotation.z = clamp(-left / 2.3, -0.05, 0.05);
+      // On a wreck they have folded up against its belly.
+      skids.position.y = Math.min(sink, c.wrecked ? 0.6 : 0.12);
+      skids.rotation.z = clamp(-left / 2.3, c.wrecked ? -0.16 : -0.05, c.wrecked ? 0.16 : 0.05);
 
       const speed = c.rotor.speed;
       const share = speed / HERON.rotor.speed;
@@ -356,7 +381,9 @@ export default defineView({
       const smear = Math.max(speed * clamp(f.dt * 0.6, 0.006, 0.02), 0.002);
       const soft = smoothstep(1.6, 4.2, speed);
       const blades = s.model.part('blades');
-      blades.visible = soft < 0.98;
+      blades.visible = soft < 0.98 && !c.wrecked;
+      s.rotorSpan.y = c.wrecked ? 3.1 : HERON.rotor.radius;
+      s.rotorSpan.w = c.wrecked ? 2 : 0;
       s.rotorBlur.visible = soft > 0.02;
       s.rotorBlur.position.copy(rotor.position);
       s.rotorBlur.quaternion.copy(lean);
@@ -385,20 +412,37 @@ export default defineView({
       }
 
       const beat = (f.time * 0.9) % 1;
+      s.light.visible = !c.wrecked;
       const powered = c.engine !== 'off' && !c.wrecked;
       s.flash.value.x = powered ? Math.exp(-(((beat - 0.1) / 0.05) ** 2)) : 0;
       s.flash.value.y = powered ? Math.exp(-(((beat - 0.6) / 0.05) ** 2)) : 0;
     };
 
     return {
+      reset() {
+        pieces.clear();
+        for (const s of shown.values()) s.broken.forget();
+      },
+      event(e) {
+        if (e.type !== 'flight:crash' && e.type !== 'flight:impact') return;
+        const { world } = ctx.sim;
+        const s = shown.get(e.data.craft);
+        const c = world.get(e.data.craft, Craft);
+        const b = world.get(e.data.craft, Body);
+        if (!s || !c || !b) return;
+        if (e.type === 'flight:crash') s.broken.shatter(c, b, pieces, chance);
+        else s.broken.strike(e.data.speed, b, pieces, chance);
+      },
       frame(f) {
         const seen = new Set<Entity>();
+        const ground = f.world.use(Ground);
         for (const [e, c, b] of f.world.query(Craft, Body)) {
           if (c.airframe !== 'heron') continue;
           seen.add(e);
           let s = shown.get(e);
           if (!s) shown.set(e, (s = make()));
           pose(s, c, b, f);
+          if (s.broken.frame(c, ground, f.dt)) pieces.clear();
           exhaust(s, c, b, f);
           oil(s, c, b, f);
           if (f.world.state(Pilot).craft !== e) continue;
@@ -420,6 +464,7 @@ export default defineView({
             s.model.root.removeFromParent();
             shown.delete(e);
           }
+        pieces.frame(f.dt, (x, z) => ground.height(x, z));
       },
     };
   },

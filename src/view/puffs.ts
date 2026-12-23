@@ -38,7 +38,10 @@ export interface Puff {
   readonly thick: number;
   /** Light of its own, for flames. */
   readonly glow?: number;
-  /** 1 is a hard speck such as a leaf or a drop, not a soft ball. 2 is a stalk of straw, 3 a wisp of several. */
+  /**
+   * 1 is a hard speck such as a leaf or a drop, not a soft ball. 2 is a stalk of straw, 3 a wisp of several. 4 is a tongue
+   * of flame, standing on its spot and half as high again as it is wide. It has its own colours.
+   */
   readonly speck?: number;
   /** Extra pull upwards (or down, below 0), m/s2, fading as it thins. */
   readonly rise?: number;
@@ -67,14 +70,15 @@ void main() {
   float dist = length(to);
   vec3 f = to / dist;
   vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), f)), up = cross(f, across);
-  float c = cos(aLook.x), s = sin(aLook.x);
+  bool flame = aLook.w > 3.5;
+  float c = flame ? 1.0 : cos(aLook.x), s = flame ? 0.0 : sin(aLook.x);
   vec2 q = position.xy;
   vC = q;
   vAcross = across * c + up * s;
   vUp = up * c - across * s;
   // Specks are thin and tumble. Stalks are thinner still.
-  float narrow = aLook.w > 2.5 ? 0.85 : aLook.w > 1.5 ? 0.05 : mix(1.0, 0.35 + 0.3 * abs(sin(aLook.x * 1.7)), aLook.w);
-  vP = aAt.xyz + (vAcross * q.x + vUp * q.y * narrow) * aAt.w * 0.5;
+  float narrow = flame ? 1.6 : aLook.w > 2.5 ? 0.85 : aLook.w > 1.5 ? 0.05 : mix(1.0, 0.35 + 0.3 * abs(sin(aLook.x * 1.7)), aLook.w);
+  vP = aAt.xyz + (vAcross * q.x + vUp * (flame ? q.y + 0.8 : q.y) * narrow) * aAt.w * 0.5;
   vLook = aLook;
   // Thins out when the eye is inside it.
   vColour = vec4(aColour.rgb, aColour.a * smoothstep(0.35, 1.1, dist / max(aAt.w, 1.5)));
@@ -91,14 +95,36 @@ flat in vec4 vColour;
 flat in vec2 vSunny;
 flat in vec3 vAcross;
 flat in vec3 vUp;
+// A tongue of flame: hot at the foot and in the middle, ragged and red where it goes out. The noise runs down past it.
+vec4 flame(float much) {
+  float t = vC.y * 0.5 + 0.5;
+  vec2 at = vec2(vC.x * 0.1, t * 0.13 - uTime * 0.34) + vLook.y * vec2(13.1, 5.7);
+  vec4 q = texture(uNoise, at), q2 = texture(uNoise, at * 2.7 + 0.31);
+  float x = vC.x + ((q.r - 0.5) * 1.7 + (q2.g - 0.5) * 1.1) * t;
+  float wide = 0.7 * smoothstep(-0.1, 0.22, t) * pow(1.0 - t, 0.7);
+  float heat = sat((1.0 - abs(x) / max(wide, 0.02)) * 1.15 + (q2.b - 0.5) * 1.5 * t) * (1.0 - 0.45 * t) * much;
+  vec3 c = mix(vec3(0.55, 0.05, 0.006), vec3(2.0, 0.55, 0.06), smoothstep(0.06, 0.4, heat));
+  return vec4(mix(c, vec3(3.6, 2.2, 0.8), smoothstep(0.42, 0.85, heat)), smoothstep(0.02, 0.28, heat));
+}
 void main() {
-  float r2 = dot(vC, vC);
+  float r2 = dot(vC, vC), dist = distance(vP, uEye);
+  if (vLook.w > 3.5) {
+    vec4 f = flame(vColour.a), air = airBetween(gl_FragCoord.xy / uScreen, dist);
+    if (f.a < 0.004) discard;
+    // Mostly light: what is behind it shows through.
+    o = vec4(f.rgb * f.a * air.a + air.rgb * f.a * 0.4, f.a * 0.4);
+    return;
+  }
   if (r2 > 1.0) discard;
-  float dist = distance(vP, uEye);
   vec3 v = (uEye - vP) / dist;
   float alpha = vColour.a;
   vec3 n = normalize(vAcross * vC.x + vUp * vC.y + v * sqrt(max(1.0 - r2, 0.0)));
   float edge = 1.0;
+  if (vLook.w > 0.5 && vLook.w < 1.5) {
+    // No two leaves or lumps have the same outline.
+    float a = atan(vC.y, vC.x);
+    if (r2 > 0.62 + 0.38 * sin(a * 2.0 + vLook.y * 40.0) * sin(a * 3.0 + vLook.y * 90.0)) discard;
+  }
   if (vLook.w < 0.5) {
     vec4 q = texture(uNoise, vC * 0.145 + vec2(vLook.y, vLook.y * 1.7)), q2 = texture(uNoise, vC * 0.33 - vec2(vLook.y * 2.3, vLook.y));
     float lump = q.g * 0.62 + q2.b * 0.38;

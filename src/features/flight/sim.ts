@@ -4,12 +4,14 @@ import {
   damp,
   defineSim,
   len3,
+  lerp,
   noise1,
   quatToHeading,
   rotate3,
   set3,
   smoothstep,
   TAU,
+  TICK,
   unrotate3,
   vec3,
   type Entity,
@@ -50,6 +52,9 @@ interface Scratch {
   was: Vec3 | null;
   rise: number;
   slide: number;
+  /** When the wreck last hit something, and how hard. */
+  struck: number;
+  blow: number;
 }
 const scratches = new WeakMap<World, Map<Entity, Scratch>>();
 const scratch = (world: World, e: Entity): Scratch => {
@@ -67,6 +72,8 @@ const scratch = (world: World, e: Entity): Scratch => {
       was: null,
       rise: 0,
       slide: 0,
+      struck: -1,
+      blow: 0,
     };
     map.set(e, s);
   }
@@ -85,6 +92,8 @@ const each = (
 export const SOFT = 1.4;
 export const HARD = 3;
 const BREAKS = 6.2;
+/** Share of the lift that broken blades still have. */
+const STUBS = 0.03;
 
 const a1 = vec3();
 const a2 = vec3();
@@ -116,7 +125,7 @@ const engine = (world: World, dt: number): void =>
 
     // The rotor brake is for the ground. In the air a dead engine lets the blades turn freely.
     const brake = c.wrecked
-      ? 26000
+      ? 40000
       : c.read.landed && (c.engine === 'off' || c.engine === 'stopping')
         ? 500 + 1500 * (1 - smoothstep(0, 12, rotor.speed))
         : 0;
@@ -202,6 +211,12 @@ const forces = (world: World, dt: number): void => {
     unrotate3(air.u, b.q, a2);
     unrotate3(air.wind, b.q, wind);
     stepRotor(a.rotor, c.rotor, c.lever, air, dt, s.push);
+    if (c.wrecked) {
+      for (const v of [s.push.force, s.push.torque]) set3(v, v.x * STUBS, v.y * STUBS, v.z * STUBS);
+      c.rotor.thrust *= STUBS;
+      c.rotor.torque *= STUBS;
+      s.push.vortex = 0;
+    }
     if (s.push.vortex > 0) {
       // Rough and uneven in its own downwash.
       const t = world.time;
@@ -224,7 +239,7 @@ const forces = (world: World, dt: number): void => {
     turn(b, rotate3(a3, b.q, s.push.torque));
 
     // Tail rotor.
-    const spin = (c.rotor.speed / a.rotor.speed) ** 2;
+    const spin = c.wrecked ? 0 : (c.rotor.speed / a.rotor.speed) ** 2;
     add3(a1, rotate3(a1, b.q, a.tail.at), b.p);
     speedAt(a2, b, a1);
     set3(a2, a2.x - wind.x, a2.y - wind.y, a2.z - wind.z);
@@ -267,6 +282,45 @@ const footing = (world: World): void => {
   each(world, (_e, c, b, a, s) => stepSkids(a, c, b, ground, s.foot));
 };
 
+/** A wreck hits something. It says so once, however many parts of it do. */
+const strike = (world: World, e: Entity, speed: number): void => {
+  const s = scratch(world, e);
+  // What crumples does not bounce.
+  const b = world.get(e, Body);
+  if (b && b.v.y > 1) b.v.y = 1 + (b.v.y - 1) * 0.25;
+  if (speed < 1) return;
+  // The tip of the tail may touch a moment before all of it comes down. That is a blow of its own.
+  if (s.struck >= 0 && world.time - s.struck < 0.3 && speed < s.blow * 1.6 + 2) return;
+  s.struck = world.time;
+  s.blow = speed;
+  world.emit('flight:impact', { craft: e, speed });
+};
+
+/** Earth and water hold on to a wreck: nothing about it rolls or slides well any more. */
+const drag = (world: World): void => {
+  const ground = world.use(Ground);
+  each(world, (_e, c, b) => {
+    if (!c.wrecked) return;
+    const hold = (slow: number, turning: number, lift: number): void => {
+      set3(a1, b.v.x * slow, b.v.y * slow + lift, b.v.z * slow);
+      push(b, set3(a1, a1.x * b.mass, a1.y * b.mass, a1.z * b.mass), centreOf(a2, b));
+      const k = turning * b.inertia.z;
+      turn(b, set3(a1, b.w.x * k, b.w.y * k, b.w.z * k));
+    };
+    const level = ground.water(b.p.x, b.p.z);
+    const deep = level === undefined ? 0 : clamp((level + 0.7 - b.p.y) / 1.6, 0, 1);
+    // Water stops what is fast and lets through what is slow. The cabin floats until it has filled.
+    const air = lerp(14, 5.5, smoothstep(2, 9, c.since));
+    if (deep > 0) hold(-(1.8 + 0.9 * len3(b.v)) * deep, -4 * deep, air * deep);
+    // On its belly or on its side, its middle is little more than a metre up.
+    if (b.p.y - ground.height(b.p.x, b.p.z) > 1.8) return;
+    hold(-5 / Math.max(len3(b.v), 1), -4 * smoothstep(0.4, 2, len3(b.w)), 0);
+    // Lying over, what is left of its blades is stuck in the earth.
+    rotate3(a1, b.q, set3(a1, 0, 1, 0));
+    if (a1.y < 0.8) c.rotor.speed *= 0.9;
+  });
+};
+
 /** What the instruments show, and what just happened to it. */
 const readings = (world: World, dt: number): void => {
   const ground = world.use(Ground);
@@ -305,6 +359,7 @@ const readings = (world: World, dt: number): void => {
     // What the seat feels: how its speed changes, less how it has been changing for a while.
     rotate3(a1, b.q, set3(a1, 1, 0, 0));
     s.was ??= { ...b.v };
+    const fell = -s.was.y;
     const rise = (b.v.y - s.was.y) / dt;
     const slide = ((b.v.x - s.was.x) * a1.x + (b.v.z - s.was.z) * a1.z) / dt;
     Object.assign(s.was, b.v);
@@ -331,6 +386,8 @@ const readings = (world: World, dt: number): void => {
           crash(world, e, c, 'ground');
         else if (speed > HARD) hurt(world, e, ((speed - HARD) / (BREAKS - HARD)) * 0.6 + 0.05, 'ground');
       }
+      // The corner of a tumbling wreck that touches first may be on its way up. The rest of it is not.
+      if (c.wrecked && s.off > 0.2) strike(world, e, Math.max(foot.into, fell));
       s.off = 0;
     } else {
       if (s.off <= 0.35 && s.off + dt > 0.35) world.emit('flight:liftoff', { craft: e });
@@ -360,6 +417,7 @@ const strikes = (world: World): void => {
     const under = ground.water(b.p.x, b.p.z);
     if (under !== undefined && b.p.y + a.skids.points[0]!.y * 0.35 < under) {
       crash(world, e, c, 'water');
+      strike(world, e, len3(b.v));
       return;
     }
     if (c.rotor.speed < a.rotor.speed * 0.25) return;
@@ -389,6 +447,25 @@ const strikes = (world: World): void => {
   });
 };
 
+/**
+ * Blades that hit something break off, and a hub that turns five times a second throws the machine under it to one side and
+ * round. From here on it only falls.
+ */
+const shatter = (world: World, e: Entity): void => {
+  const c = world.get(e, Craft);
+  const b = world.get(e, Body);
+  if (!c || !b) return;
+  const a = world.define(AIRFRAMES, c.airframe);
+  const share = Math.min(1, c.rotor.speed / a.rotor.speed);
+  if (share < 0.2) return;
+  const way = world.rng('flight').range(0, TAU);
+  // Newton seconds, all in one tick.
+  const kick = (4200 * share * share) / TICK;
+  add3(a1, rotate3(a1, b.q, a.rotor.hub), b.p);
+  push(b, set3(a2, Math.cos(way) * kick, 0, Math.sin(way) * kick), a1);
+  turn(b, rotate3(a2, b.q, set3(a2, 0, (24000 * share) / TICK, 0)));
+};
+
 export default defineSim({
   id: 'flight',
   requires: ['physics', 'ground', 'weather'],
@@ -401,6 +478,7 @@ export default defineSim({
     { id: 'flight.levers', phase: 'decide', run: levers },
     { id: 'flight.forces', phase: 'push', run: forces },
     { id: 'flight.footing', phase: 'push', run: footing },
+    { id: 'flight.drag', phase: 'push', run: drag },
     { id: 'flight.readings', phase: 'react', run: readings },
     { id: 'flight.strikes', phase: 'react', every: 0.05, run: strikes },
   ],
@@ -428,16 +506,23 @@ export default defineSim({
     },
   },
   on: {
+    'flight:crash': ({ craft }, world) => shatter(world, craft),
     'flight:damage'({ craft, amount }, world) {
       const s = scratch(world, craft);
       s.jolt = Math.min(1, s.jolt + 0.3 + amount * 2);
     },
     'physics:hit'({ entity, against, speed }, world) {
       const c = world.get(entity, Craft);
-      if (!c || c.wrecked) return;
+      if (!c) return;
+      if (c.wrecked) {
+        strike(world, entity, speed);
+        return;
+      }
       const cause: CrashCause = against === 'tree' ? 'tree' : against === 'building' ? 'building' : 'ground';
-      if (speed > 2.6) crash(world, entity, c, cause);
-      else hurt(world, entity, speed * 0.12, cause);
+      if (speed > 2.6) {
+        crash(world, entity, c, cause);
+        strike(world, entity, speed);
+      } else hurt(world, entity, speed * 0.12, cause);
     },
   },
 });

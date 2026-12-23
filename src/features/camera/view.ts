@@ -10,7 +10,7 @@ import {
   vec3,
   wrapAngle,
 } from '#kernel/index.ts';
-import { playerCraft } from '#features/flight/api.ts';
+import { mine, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body } from '#features/physics/api.ts';
 import { aside } from '#ui/aside.ts';
@@ -98,11 +98,16 @@ export default defineView({
         beside.reset();
       },
       event(e) {
-        if (e.type !== 'flight:touchdown' && e.type !== 'flight:damage') return;
-        if (playerCraft(ctx.sim.world)?.entity !== e.data.craft) return;
+        const { world } = ctx.sim;
+        const side = Math.random() < 0.5 ? -1 : 1;
         // The ground comes from below. Anything else comes from wherever it was.
-        if (e.type === 'flight:touchdown') hit(0, -Math.min(0.3, Math.max(0, e.data.speed - 0.35) * 0.075));
-        else hit((Math.random() < 0.5 ? -1 : 1) * (0.1 + 0.4 * e.data.amount), 0.08 - 0.3 * Math.random());
+        if (e.type === 'flight:touchdown' && mine(world, e.data))
+          hit(0, -Math.min(0.3, Math.max(0, e.data.speed - 0.35) * 0.075));
+        else if (e.type === 'flight:damage' && mine(world, e.data))
+          hit(side * (0.1 + 0.4 * e.data.amount), 0.08 - 0.3 * Math.random());
+        else if (e.type === 'flight:crash' && mine(world, e.data)) hit(side * 0.55, 0.2);
+        else if (e.type === 'flight:impact' && mine(world, e.data))
+          hit(side * 0.15, -Math.min(0.7, e.data.speed * 0.05));
       },
       frame({ dt, time, alpha, world }) {
         const craft = playerCraft(world);
@@ -170,7 +175,8 @@ export default defineView({
         const course = Math.atan2(b.v.x, -b.v.z);
         const ahead = Math.cos(wrapAngle(course - heading));
         const along = smoothstep(9, 24, speed) * smoothstep(0.2, 0.7, ahead);
-        const want = heading + wrapAngle(course - heading) * 0.5 * along;
+        // A wreck may tumble as it likes. Whoever watches it stands still.
+        const want = wrecked && !fresh ? yaw : heading + wrapAngle(course - heading) * 0.5 * along;
         if (fresh) {
           yaw = want;
           turning = slope = lean = speedy = near = lift = 0;
@@ -212,7 +218,9 @@ export default defineView({
         const nod = read.bump * 0.0026 * rough;
         const tilt = read.sway * 0.0034 * rough;
 
-        if (view === 'nose') {
+        // From inside a tumbling wreck there would be nothing to see but tumbling.
+        const from = view === 'nose' && wrecked ? 'chase' : view;
+        if (from === 'nose') {
           // Bolted under the nose: nothing between you and the ground.
           rotate3(v, q, { x: 0, y: -0.35, z: -4.35 });
           camera.position.set(p.x + v.x + jx * still * 0.012, p.y + v.y + jy * still * 0.012, p.z + v.z);
@@ -223,7 +231,7 @@ export default defineView({
           camera.rotateZ(kx * 0.08 + tilt);
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
         } else {
-          const c = CHASE[view];
+          const c = CHASE[from];
           // Where the camera thinks it is.
           const { lag } = tow;
           const o = { x: p.x - lag.x, y: p.y - lag.y, z: p.z - lag.z };
