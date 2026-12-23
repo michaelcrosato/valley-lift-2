@@ -52,6 +52,7 @@ jobs:
       - run: npm run browser:play -- --built --quality low --size 640x360
       - run: npm run browser:screens
       - run: npm run browser:agree
+      - run: npm run browser:speed
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v7

@@ -30,8 +30,8 @@ const PACES = [
   { with: 1, sinks: 0.9 },
   { with: 1.16, sinks: 0.3 },
 ] as const;
-/** For how many seconds a picture is exposed. What moves past is drawn as long as the way it goes in that time. */
-const SHUTTER = 1 / 130;
+/** What moves past is drawn as long as the way it goes while the film is exposed, or at least for this long, seconds. */
+const QUICK = 1 / 250;
 
 const VERTEX = /* glsl */ `
 in vec3 position;   // which end of it, and which side
@@ -59,21 +59,22 @@ void main() {
   vec3 to = uEye - p;
   float dist = length(to);
   to /= dist;
-  float seen = smoothstep(uBox.x * 0.52, uBox.x * 0.44, dist) * smoothstep(0.7, 2.2, dist);
+  float seen = smoothstep(uBox.x * 0.52, uBox.x * 0.44, dist) * smoothstep(1.5, 4.5, dist);
   if (high < 0.03 || fract(luck * 91.7) > some || seen < 0.01) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
 
   // It tumbles about two axes at once, so it never shows the same face twice in a row.
   float a = t * 2.3, b = t * 1.7 + 4.0 * luck;
   vec3 along = vec3(sin(a) * cos(b), sin(b), cos(a) * cos(b)), face = normalize(cross(along, vec3(cos(a), 0.3 * sin(b), -sin(a))));
   vec3 slide = uSlide * (dot(uSlide, along) < 0.0 ? -1.0 : 1.0);
-  float size = aOwn.z, way = length(uSlide);
+  // Far ones are drawn larger than leaves are, or nobody would see them.
+  float size = aOwn.z * mix(0.5, 1.0, smoothstep(3.0, 14.0, dist)), way = length(uSlide);
   vec3 half_ = along * size + slide * 0.5;
   float pixel = 2.0 * dist / (projectionMatrix[1][1] * uScreen.y);
   float turned = abs(dot(face, to));
   float thick = size * mix(0.18 + 0.42 * turned, 0.5, down);
   // Never thinner than most of a pixel. What it lacks in width it gives in strength.
   float wide = max(thick, 0.62 * pixel);
-  float alpha = min(1.0, thick / wide) * pow(size / (size + way * 0.5), 0.55) * seen;
+  float alpha = min(1.0, thick / wide) * pow(size / (size + way * 0.5), 0.7) * seen;
   float longer = max(1.0, pixel * 0.7 / max(length(half_), 1e-4));
   vec3 q = p + half_ * position.x * longer + normalize(cross(half_, to) + vec3(1e-5)) * position.y * wide;
 
@@ -196,11 +197,12 @@ export default defineView({
         const moved = Math.hypot(eye.x - was.x, eye.y - was.y, eye.z - was.z);
         // Cutting to another place is not moving.
         if (dt > 0 && moved < 12) {
-          const k = SHUTTER / dt;
+          const open = Math.max(stage.shutter, QUICK);
+          const k = open / dt;
           slide.set(
-            wind.x * SHUTTER - (eye.x - was.x) * k,
-            wind.y * SHUTTER - (eye.y - was.y) * k,
-            wind.z * SHUTTER - (eye.z - was.z) * k,
+            wind.x * open - (eye.x - was.x) * k,
+            wind.y * open - (eye.y - was.y) * k,
+            wind.z * open - (eye.z - was.z) * k,
           );
         } else if (moved >= 12) slide.set(0, 0, 0);
         was.copy(eye);

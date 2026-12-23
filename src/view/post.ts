@@ -1,30 +1,11 @@
-import {
-  ClampToEdgeWrapping,
-  DataUtils,
-  HalfFloatType,
-  LinearFilter,
-  RGBAFormat,
-  Vector2,
-  WebGLRenderTarget,
-  type WebGLRenderer,
-} from 'three';
+import { DataUtils, Vector2, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { NOISE } from './glsl/common.ts';
-import { Pass, type Uniforms } from './pass.ts';
+import { SMEAR, type Motion } from './motion.ts';
+import { Pass, picture, type Uniforms } from './pass.ts';
 
 const LEVELS = 6;
 /** Brightness that needs no help: the sunlit valley floor in the morning. Shade is brightened from here. */
 const NORMAL = '0.053';
-
-const half = (w: number, h: number): WebGLRenderTarget =>
-  new WebGLRenderTarget(w, h, {
-    type: HalfFloatType,
-    format: RGBAFormat,
-    depthBuffer: false,
-    magFilter: LinearFilter,
-    minFilter: LinearFilter,
-    wrapS: ClampToEdgeWrapping,
-    wrapT: ClampToEdgeWrapping,
-  });
 
 /** What a camera does to light: glare, exposure, film response, a little grain. */
 export class Post {
@@ -32,14 +13,15 @@ export class Post {
   readonly #up: Pass;
   readonly #final: Pass;
   /** One pixel each: how wide the pupil is, now and in the last picture. */
-  readonly #pupil = [half(1, 1), half(1, 1)];
+  readonly #pupil = [picture(1, 1), picture(1, 1)];
   readonly #meter: Pass;
   #seen = -1;
   #chain: WebGLRenderTarget[] = [];
   readonly uniforms: Uniforms;
   readonly #bloom: boolean;
 
-  constructor(bloom: boolean, shared: Uniforms) {
+  /** `taps` is how many looks at the picture a smear may cost. */
+  constructor(bloom: boolean, shared: Uniforms, motion?: Motion, taps = 0) {
     this.#bloom = bloom;
     this.uniforms = {
       uTime: shared.uTime!,
@@ -115,9 +97,14 @@ export class Post {
         return l + (c - l) * 1.3;
       }
       vec3 at(vec2 uv) { return texture(uFrom, uv).rgb; }
+      ${motion ? SMEAR : ''}
       void main() {
         vec3 c = at(vUv);
-        if (uSharp > 0.0) {
+        bool moved = false;
+        #ifdef TAPS
+          moved = smear(vUv, uTexel, dither(gl_FragCoord.xy + 5.588238 * floor(fract(uTime) * 60.0)), c);
+        #endif
+        if (uSharp > 0.0 && !moved) {
           vec3 n = at(vUv + vec2(0.0, uTexel.y)), s = at(vUv - vec2(0.0, uTexel.y)), e = at(vUv + vec2(uTexel.x, 0.0)), w = at(vUv - vec2(uTexel.x, 0.0));
           vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
           c = clamp(c + (c * 4.0 - n - s - e - w) * uSharp * 0.25, lo, hi);
@@ -132,7 +119,8 @@ export class Post {
         float g = hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5;
         o = vec4(c + g * (0.016 * (1.0 - c) + 0.004), 1.0);
       }`,
-      this.uniforms,
+      { ...this.uniforms, ...motion?.uniforms },
+      motion ? { TAPS: taps } : {},
     );
   }
 
@@ -145,8 +133,8 @@ export class Post {
     for (let i = 0; i < LEVELS; i++) {
       x = Math.max(2, Math.ceil(x / 2));
       y = Math.max(2, Math.ceil(y / 2));
-      this.#chain.push(half(x, y));
-      this.#chain.push(half(x, y));
+      this.#chain.push(picture(x, y));
+      this.#chain.push(picture(x, y));
     }
   }
 

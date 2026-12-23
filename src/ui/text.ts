@@ -54,6 +54,10 @@ const text = defineText({
   'ui.option.invertLook': ['Look stick upside down'],
   'ui.option.lookSpeed': ['Look speed'],
   'ui.option.shake': ['Camera shake'],
+  'ui.option.smear': [
+    'Blur at speed',
+    'A switch: whether things that rush past close by are blurred, as in a film.',
+  ],
   'ui.option.rumble': ['Controller rumble'],
   'ui.option.volume': ['Volume'],
   'ui.option.radioVolume': ['Radio volume'],

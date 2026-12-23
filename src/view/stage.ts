@@ -1,4 +1,5 @@
 import {
+  DepthTexture,
   HalfFloatType,
   LinearFilter,
   PerspectiveCamera,
@@ -19,6 +20,7 @@ import type { Terrain } from '#world/terrain.ts';
 import { GUSTS } from './glsl/common.ts';
 import { Land } from './land.ts';
 import { shadowMaterial, worldMaterial, type WorldMaterialOptions } from './materials.ts';
+import { Motion, type Riding } from './motion.ts';
 import type { Uniforms } from './pass.ts';
 import { Post } from './post.ts';
 import type { Quality } from './quality.ts';
@@ -43,6 +45,7 @@ export class Stage {
   readonly sky: Sky;
   readonly shadows: Shadows;
   readonly post: Post;
+  readonly #motion: Motion | undefined;
   /** What the player looks at. Shadows are sharpest here. */
   readonly focus = new Vector3();
   /** Name of the graphics driver, for bug reports and frame times. */
@@ -92,7 +95,8 @@ export class Stage {
     this.land = new Land(terrain, renderer, this.uniforms);
     this.sky = new Sky(quality, this.uniforms);
     this.shadows = new Shadows(quality.shadowSize, this.uniforms);
-    this.post = new Post(quality.bloom, this.uniforms);
+    if (quality.smear > 0) this.#motion = new Motion();
+    this.post = new Post(quality.bloom, this.uniforms, this.#motion, quality.smear);
     this.scene.add(this.sky.mesh);
   }
 
@@ -190,8 +194,12 @@ export class Stage {
         samples: this.quality.samples,
         magFilter: LinearFilter,
         minFilter: LinearFilter,
+        // Speed smears by how far away things are. Without that nobody asks, and smoothing it out costs time.
+        resolveDepthBuffer: this.#motion !== undefined,
+        ...(this.#motion ? { depthTexture: new DepthTexture(tw, th) } : {}),
       });
       this.post.resize(tw, th);
+      this.#motion?.resize(tw, th);
       (this.uniforms.uScreen!.value as Vector2).set(tw, th);
     }
     this.camera.setViewOffset(w, h, -this.aside * w, 0, w, h);
@@ -204,6 +212,11 @@ export class Stage {
 
   /** How far the middle of the picture is moved to the right, as a share of its width. Makes room for a paper. */
   aside = 0;
+
+  /** How long the film is exposed for each picture, seconds. What rushes past in that time is smeared. */
+  shutter = 0;
+  /** What travels with the eye, so that speed does not smear it. */
+  riding: Riding | undefined;
 
   /**
    * Tools that run ahead without a picture turn this off. Everything that moves still moves, smoke and dust included.
@@ -222,6 +235,7 @@ export class Stage {
     eye.setFromMatrixPosition(camera.matrixWorld);
     this.#blow(this.#was, eye, dt);
     this.sky.clouds.move(dt);
+    this.#motion?.follow(eye, dt);
     if (!this.drawing) return;
     scene.updateMatrixWorld();
     const tan = Math.tan((camera.fov * Math.PI) / 360);
@@ -241,11 +255,16 @@ export class Stage {
     renderer.setClearColor(0, 1);
     renderer.clear();
     renderer.render(scene, camera);
+    if (this.#motion) {
+      this.#motion.shutter = this.shutter;
+      this.#motion.work(renderer, this.#target!.depthTexture!, camera, this.aside, this.riding);
+    }
     this.post.draw(renderer, this.#target!, this.scale < 0.98 ? 0.5 : 0.18);
   }
 
   dispose(): void {
     this.#target?.dispose();
+    this.#motion?.dispose();
     this.shadows.dispose();
     this.renderer.dispose();
   }

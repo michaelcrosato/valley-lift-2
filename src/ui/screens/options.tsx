@@ -64,6 +64,7 @@ export const Options = (): JSX.Element => {
           </Item>
           <Toggle label="ui.option.rumble" of={settings.rumble} />
           <Toggle label="ui.option.shake" of={settings.shake} />
+          <Toggle label="ui.option.smear" of={settings.smear} />
         </div>
         <div>
           <Item

@@ -13,6 +13,8 @@ export interface SettingValues {
   invertPitch: boolean;
   lookSpeed: number;
   shake: boolean;
+  /** Smear what rushes past close by. */
+  smear: boolean;
   rumble: boolean;
   volume: number;
   radioVolume: number;
@@ -30,6 +32,7 @@ const DEFAULTS: SettingValues = {
   invertPitch: false,
   lookSpeed: 1,
   shake: true,
+  smear: true,
   rumble: true,
   volume: 0.8,
   radioVolume: 0.9,

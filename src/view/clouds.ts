@@ -1,6 +1,5 @@
+import type { WebGLRenderTarget } from 'three';
 import {
-  ClampToEdgeWrapping,
-  HalfFloatType,
   LinearFilter,
   MirroredRepeatWrapping,
   RedFormat,
@@ -11,11 +10,10 @@ import {
   Vector3,
   Vector4,
   WebGL3DRenderTarget,
-  WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three';
 import { AIR, FRAME, NOISE, SKY } from './glsl/common.ts';
-import { Pass, type Uniforms } from './pass.ts';
+import { Pass, picture, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
 
 /** Cells along one side of the block of noise that clouds are cut from. */
@@ -196,16 +194,8 @@ const START = new Vector2(-17200, -4400);
 /** Seconds in which one picture gives way to the next. */
 const FADE = 1.5;
 
-const picture = (n: number): WebGLRenderTarget => {
-  const t = new WebGLRenderTarget(n, n, {
-    type: HalfFloatType,
-    format: RGBAFormat,
-    depthBuffer: false,
-    magFilter: LinearFilter,
-    minFilter: LinearFilter,
-    wrapS: ClampToEdgeWrapping,
-    wrapT: ClampToEdgeWrapping,
-  });
+const whole = (n: number): WebGLRenderTarget => {
+  const t = picture(n, n);
   t.scissorTest = true;
   return t;
 };
@@ -228,12 +218,9 @@ export class Clouds {
     wrapS: RepeatWrapping,
     wrapT: RepeatWrapping,
   });
-  readonly #shade = new WebGLRenderTarget(512, 512, {
+  readonly #shade = picture(512, 512, {
     type: UnsignedByteType,
     format: RedFormat,
-    depthBuffer: false,
-    magFilter: LinearFilter,
-    minFilter: LinearFilter,
     wrapS: MirroredRepeatWrapping,
     wrapT: MirroredRepeatWrapping,
   });
@@ -258,8 +245,8 @@ export class Clouds {
   constructor(quality: Quality, uniforms: Uniforms) {
     this.#uniforms = uniforms;
     this.#size = quality.cloudSize;
-    this.#up = { at: new Vector2(), picture: picture(this.#size) };
-    this.#next = { at: new Vector2(), picture: picture(this.#size) };
+    this.#up = { at: new Vector2(), picture: whole(this.#size) };
+    this.#next = { at: new Vector2(), picture: whole(this.#size) };
     this.#block.texture.wrapR = RepeatWrapping;
     Object.assign(uniforms, {
       uCover: { value: 0.46 },

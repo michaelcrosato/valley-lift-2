@@ -1,4 +1,5 @@
 import {
+  Box3,
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
@@ -171,6 +172,9 @@ interface Shown {
   smoke: number;
   oil: number;
 }
+
+/** All of it but the blades, with everybody and everything aboard. */
+const HULL = new Box3(new Vector3(-1.55, -1.8, -4.55), new Vector3(1.55, 2.3, 9.6));
 
 const at = vec3();
 const facing = quat();
@@ -409,6 +413,7 @@ export default defineView({
           (stage.uniforms.uHullA!.value as Vector4).set(a.x, a.y, a.z, 1.3);
           a.set(0, -0.15, 1.6).applyQuaternion(root.quaternion).add(root.position);
           (stage.uniforms.uHullB!.value as Vector4).set(a.x, a.y, a.z, 0.8);
+          stage.riding = { of: root, box: HULL };
         }
         for (const [e, s] of shown)
           if (!seen.has(e)) {

@@ -36,6 +36,7 @@ anything structural.
 | `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
 | `npm run browser:sound`         | Records the game's sound to a file and measures it                                   |
 | `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`   |
+| `npm run browser:speed`         | That speed blurs the ground close by and nothing else. Also for before and after     |
 | `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one |
 | `npm run page`                  | The finished build in `out/page/`, for the page the owner plays (see the end)        |
 

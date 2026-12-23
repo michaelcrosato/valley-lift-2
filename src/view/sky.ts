@@ -1,33 +1,18 @@
 import {
-  ClampToEdgeWrapping,
   DataUtils,
-  HalfFloatType,
-  LinearFilter,
   Mesh,
   RawShaderMaterial,
-  RGBAFormat,
   Vector3,
-  WebGLRenderTarget,
   BufferAttribute,
   BufferGeometry,
   GLSL3,
   type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
 import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, SKY } from './glsl/common.ts';
 import { Clouds } from './clouds.ts';
-import { Pass, type Uniforms } from './pass.ts';
+import { Pass, picture as target, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
-
-const target = (w: number, h: number): WebGLRenderTarget =>
-  new WebGLRenderTarget(w, h, {
-    type: HalfFloatType,
-    format: RGBAFormat,
-    depthBuffer: false,
-    magFilter: LinearFilter,
-    minFilter: LinearFilter,
-    wrapS: ClampToEdgeWrapping,
-    wrapT: ClampToEdgeWrapping,
-  });
 
 const AMBIENT_SAMPLES = 128;
 

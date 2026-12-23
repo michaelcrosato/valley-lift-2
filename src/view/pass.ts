@@ -2,18 +2,36 @@ import {
   BufferAttribute,
   BufferGeometry,
   Camera,
+  ClampToEdgeWrapping,
   GLSL3,
+  HalfFloatType,
+  LinearFilter,
   Mesh,
   NoBlending,
   RawShaderMaterial,
+  RGBAFormat,
   Scene,
+  WebGLRenderTarget,
   type IUniform,
+  type RenderTargetOptions,
   type WebGLRenderer,
-  type WebGLRenderTarget,
 } from 'three';
 import { HEAD } from './glsl/common.ts';
 
 export type Uniforms = Record<string, IUniform>;
+
+/** Something to draw a pass into. Holds light brighter than white, and is smooth between its pixels. */
+export const picture = (w: number, h: number, o: RenderTargetOptions = {}): WebGLRenderTarget =>
+  new WebGLRenderTarget(w, h, {
+    type: HalfFloatType,
+    format: RGBAFormat,
+    depthBuffer: false,
+    magFilter: LinearFilter,
+    minFilter: LinearFilter,
+    wrapS: ClampToEdgeWrapping,
+    wrapT: ClampToEdgeWrapping,
+    ...o,
+  });
 
 const triangle = new BufferGeometry();
 triangle.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));

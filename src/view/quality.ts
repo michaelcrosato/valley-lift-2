@@ -26,6 +26,8 @@ export interface Quality {
   /** Steps when the river looks for reflections of its banks. */
   readonly waterSteps: number;
   readonly bloom: boolean;
+  /** Looks at the picture for every spot that is smeared by speed. */
+  readonly smear: number;
 }
 
 export const QUALITY: Record<Quality['id'], Quality> = {
@@ -46,6 +48,7 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassStep: 1,
     waterSteps: 0,
     bloom: false,
+    smear: 0,
   },
   medium: {
     id: 'medium',
@@ -64,6 +67,7 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassStep: 0.55,
     waterSteps: 8,
     bloom: true,
+    smear: 6,
   },
   high: {
     id: 'high',
@@ -82,6 +86,7 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassStep: 0.42,
     waterSteps: 14,
     bloom: true,
+    smear: 8,
   },
   ultra: {
     id: 'ultra',
@@ -100,5 +105,6 @@ export const QUALITY: Record<Quality['id'], Quality> = {
     grassStep: 0.36,
     waterSteps: 20,
     bloom: true,
+    smear: 12,
   },
 };

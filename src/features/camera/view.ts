@@ -28,6 +28,8 @@ const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: 
   chase: { back: 15.2, up: 3.5, aim: 1.5, fov: 50 },
   close: { back: 10.8, up: 3.1, aim: 0.9, fov: 58 },
 };
+/** Seconds the film is exposed for each picture. Longer smears more. */
+const SHUTTER = 1 / 80;
 /** Seconds after the last touch before a dragged view swings back behind the tail. */
 const REST = 2.2;
 /** How fast a knock swings to and fro, radians a second, and how fast it dies. */
@@ -106,6 +108,7 @@ export default defineView({
         const craft = playerCraft(world);
         if (!craft) return;
         stage.aside = fresh ? aside.value : damp(stage.aside, aside.value, 5, dt);
+        stage.shutter = settings.smear.value ? SHUTTER : 0;
         const ground = world.use(Ground);
         const b = world.need(craft.entity, Body);
         const { read, stick, wrecked } = craft.craft;

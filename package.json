@@ -38,6 +38,7 @@
     "browser:sound": "node tools/browser/sound.ts",
     "browser:perf": "node tools/browser/perf.ts",
     "browser:agree": "node tools/browser/agree.ts",
+    "browser:speed": "node tools/browser/speed.ts",
     "check": "node tools/check.ts",
     "assets": "node tools/assets.ts",
     "page": "node tools/page.ts"
