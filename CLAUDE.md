@@ -139,8 +139,9 @@ Never skip or loosen a test to get it green. Say plainly what was not checked.
 - The repository is public. Nothing private goes into code, commits or pull requests.
 - Cloud sessions start ready: `.claude/hooks/session-start.sh` picks Node 24 and installs the packages. Chromium is
   already there, so never run `playwright install`.
-- The owner plays a private claude.ai page called “Valley Lift”. When there is something new worth playing: commit,
+- The owner plays a private claude.ai page called “Valley Lift 2”. When there is something new worth playing: commit,
   `npm run page`, and publish everything in `out/page/` over that page with the artifacts tools (`list_artifacts` finds
-  it, `mode: replace` clears out the old files). Do not share it, and do not put its link in the repository.
+  it, `mode: replace` clears out the old files). Do not share it, and do not put its link in the repository. The page
+  called “Valley Lift” is the first version of the game: leave it alone.
 - Rebuilding art fetches Blender once (370 MB, into `~/.cache/valley-lift`). Everything takes about ten minutes, one place
   under two.

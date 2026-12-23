@@ -9,6 +9,8 @@
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
 
+/** The owner has a page of the first version too, which is called Valley Lift. */
+const NAME = 'Valley Lift 2';
 /** What the page is, for whoever looks for it. No names of people, and nothing the page does not show. */
 const SEARCH =
   'A helicopter game played in the browser. The player flies an old helicopter through a mountain valley in autumn, ' +
@@ -21,8 +23,8 @@ await cp('dist', 'out/page', { recursive: true, filter: (from) => !from.endsWith
 
 const page = await readFile('out/page/index.html', 'utf8');
 const found = page.replace(
-  /(<title>[^<]*<\/title>)/,
-  `$1\n    <meta name="claude:search" content="${SEARCH}" />`,
+  /<title>[^<]*<\/title>/,
+  `<title>${NAME}</title>\n    <meta name="claude:search" content="${SEARCH}" />`,
 );
 if (found === page) throw new Error('index.html has no title');
 await writeFile('out/page/index.html', found);
