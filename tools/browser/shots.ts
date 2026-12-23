@@ -8,6 +8,9 @@
  *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud  --wait seconds of play
+ *            --set uMist=0,uBalance=1/1/1.1   try other numbers in the shaders before writing them down
+ *            --clear            no clouds, which saves half a minute when they do not matter
+ *            --sky              nothing but the sky
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -16,7 +19,13 @@ import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
+import type { Vector3 } from 'three';
 import { folder, open } from './lib.ts';
+
+interface Tool {
+  lift: Game;
+  settle: (clouds?: boolean) => Promise<void>;
+}
 
 /** Eye, target and lens. */
 const VIEWS: Record<string, readonly [number, number, number, number, number, number, number?]> = {
@@ -46,6 +55,9 @@ const { values: o, positionals } = parseArgs({
     job: { type: 'string', default: '0' },
     site: { type: 'string' },
     craft: { type: 'boolean', default: false },
+    set: { type: 'string', default: '' },
+    clear: { type: 'boolean', default: false },
+    sky: { type: 'boolean', default: false },
     built: { type: 'boolean', default: false },
   },
 });
@@ -86,6 +98,22 @@ await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.
 const driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
 say(`ready, drawn by ${driver}`);
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
+await g.page.evaluate(
+  (set) => {
+    const { stage } = (window as unknown as { lift: Game }).lift;
+    for (const [name = '', value] of set) {
+      const u = stage.uniforms[name] ?? stage.post.uniforms[name];
+      if (!u) throw new Error(`No shader has a number called ${name}`);
+      u.value = value!.includes('/') ? value!.split('/').map(Number) : Number(value);
+    }
+    // Light and air are worked out ahead of time, from these numbers.
+    if (set.length > 0) stage.setSun((stage.uniforms.uSun!.value as { clone(): Vector3 }).clone());
+  },
+  o.set
+    .split(',')
+    .filter(Boolean)
+    .map((s) => s.split('=')),
+);
 
 /** Plays without drawing. People, doors and smoke move with the picture, so they still need their frames. */
 const playTo = (time: number): Promise<void> =>
@@ -102,14 +130,19 @@ const playTo = (time: number): Promise<void> =>
     stage.drawing = true;
   }, time);
 
+if (o.sky)
+  await g.page.evaluate(() => {
+    const { stage } = (window as unknown as { lift: Game }).lift;
+    for (const thing of [...stage.scene.children]) if (thing !== stage.sky.mesh) stage.scene.remove(thing);
+  });
+
 const times = o.job.split(',').map(Number);
-let first = true;
 for (const time of times) {
   await playTo(time);
   for (const [name, view] of wanted) {
     const r = await g.page.evaluate(
-      async ({ view, fov, wait, first, craft }) => {
-        const { lift } = window as unknown as { lift: Game };
+      async ({ view, fov, wait, clouds, craft }) => {
+        const { lift, settle } = window as unknown as Tool;
         const { stage } = lift;
         const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view;
         const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -130,20 +163,14 @@ for (const time of times) {
           camera.updateProjectionMatrix();
         };
         for (let t = 0; t < wait; t += 0.05) lift.sim.advance(0.05);
-        // The ground around a place is painted a stroke a frame as you fly up to it.
-        stage.drawing = false;
-        for (let k = 0; k < 60; k++) lift.frame(0);
-        stage.drawing = true;
-        // Clouds are drawn a little at a time. Finish them before the first picture.
-        for (let k = 0; first && k < 400 && stage.sky.cloudStep(stage.renderer, 2) < 1; k++)
-          await new Promise((next) => setTimeout(next));
+        await settle(clouds);
         lift.frame(50);
         stage.post.cut();
         lift.frame(17);
         const { calls, triangles } = stage.renderer.info.render;
         return { calls, triangles, eye: stage.post.reading(stage.renderer) };
       },
-      { view, fov: Number(o.fov), wait: Number(o.wait), first, craft: o.craft },
+      { view, fov: Number(o.fov), wait: Number(o.wait), clouds: !o.clear, craft: o.craft },
     );
     const file = times.length > 1 ? `${name}-${time}` : name;
     await writeFile(`${out}/${file}.jpg`, await g.page.screenshot({ type: 'jpeg', quality: 90 }));
@@ -151,7 +178,6 @@ for (const time of times) {
       `${file}: ${r.calls} draws, ${(r.triangles / 1000).toFixed(0)}k triangles, ` +
         `brightness ${r.eye.seen.toFixed(3)}, exposure x${r.eye.pupil.toFixed(2)}`,
     );
-    first = false;
   }
 }
 // The driver grumbles when a screenshot is read back. That is not a fault of the game.

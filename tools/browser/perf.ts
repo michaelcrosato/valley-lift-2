@@ -103,7 +103,7 @@ for (const quality of o.quality.split(',')) {
             delete it[method];
           });
         };
-        time(stage.sky, 'cloudStep', 'clouds');
+        time(stage.sky, 'work', 'clouds');
         time(stage.shadows, 'draw', 'shadows');
         time(stage.sky, 'haze', 'haze');
         time(stage.post, 'draw', 'post');

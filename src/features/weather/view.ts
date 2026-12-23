@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { defineView } from '#view/feature.ts';
 import { Weather } from './api.ts';
 
-/** Lights the valley by where the sun stands. First of all the views, because the others are lit by it. */
+/** Sets the sun and the wind. First of all the views, because the others are lit by one and moved by the other. */
 export default defineView({
   id: 'weather',
   order: 0,
@@ -16,6 +16,12 @@ export default defineView({
       stage.setSun(new Vector3(Math.sin(heading) * flat, Math.sin(elevation), -Math.cos(heading) * flat));
     };
     light(sim.world.state(Weather).sun);
-    return { frame: ({ world }) => light(world.state(Weather).sun) };
+    return {
+      frame({ world }) {
+        const { sun, toward, wind } = world.state(Weather);
+        light(sun);
+        stage.setWind(Math.sin(toward) * wind, -Math.cos(toward) * wind);
+      },
+    };
   },
 });

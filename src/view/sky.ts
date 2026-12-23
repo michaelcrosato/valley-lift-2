@@ -1,16 +1,11 @@
-import type { RedFormat } from 'three';
 import {
   ClampToEdgeWrapping,
-  Data3DTexture,
   DataUtils,
   HalfFloatType,
   LinearFilter,
   Mesh,
   RawShaderMaterial,
-  RepeatWrapping,
   RGBAFormat,
-  RGFormat,
-  UnsignedByteType,
   Vector3,
   WebGLRenderTarget,
   BufferAttribute,
@@ -18,73 +13,21 @@ import {
   GLSL3,
   type WebGLRenderer,
 } from 'three';
-import { hash2 } from '#kernel/index.ts';
 import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, SKY } from './glsl/common.ts';
+import { Clouds } from './clouds.ts';
 import { Pass, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
 
-const target = (
-  w: number,
-  h: number,
-  format: typeof RGBAFormat | typeof RedFormat = RGBAFormat,
-): WebGLRenderTarget =>
+const target = (w: number, h: number): WebGLRenderTarget =>
   new WebGLRenderTarget(w, h, {
     type: HalfFloatType,
-    format,
+    format: RGBAFormat,
     depthBuffer: false,
     magFilter: LinearFilter,
     minFilter: LinearFilter,
     wrapS: ClampToEdgeWrapping,
     wrapT: ClampToEdgeWrapping,
   });
-
-/** Puffy noise that repeats: red for the shape of a cloud, green for its ragged edge. */
-const cloudNoise = (): Data3DTexture => {
-  const n = 64;
-  const worley = (cells: number, seed: number): Float32Array => {
-    const px = new Float32Array(cells ** 3 * 3);
-    for (let i = 0; i < px.length; i++) px[i] = hash2(i, seed, 900);
-    const out = new Float32Array(n ** 3);
-    const at = (a: number): number => (a + cells) % cells;
-    for (let z = 0, o = 0; z < n; z++)
-      for (let y = 0; y < n; y++)
-        for (let x = 0; x < n; x++, o++) {
-          const u = (x / n) * cells;
-          const v = (y / n) * cells;
-          const w = (z / n) * cells;
-          const iu = Math.floor(u);
-          const iv = Math.floor(v);
-          const iw = Math.floor(w);
-          let best = 9;
-          for (let c = -1; c <= 1; c++)
-            for (let b = -1; b <= 1; b++)
-              for (let a = -1; a <= 1; a++) {
-                const k = ((at(iw + c) * cells + at(iv + b)) * cells + at(iu + a)) * 3;
-                const dx = iu + a + px[k]! - u;
-                const dy = iv + b + px[k + 1]! - v;
-                const dz = iw + c + px[k + 2]! - w;
-                const d = dx * dx + dy * dy + dz * dz;
-                if (d < best) best = d;
-              }
-          out[o] = 1 - Math.min(1, Math.sqrt(best));
-        }
-    return out;
-  };
-  const layers = [worley(4, 1), worley(8, 2), worley(16, 3), worley(24, 4)] as const;
-  const data = new Uint8Array(n ** 3 * 2);
-  for (let i = 0; i < n ** 3; i++) {
-    data[i * 2] = 255 * Math.min(1, layers[0][i]! * 0.62 + layers[1][i]! * 0.27 + layers[2][i]! * 0.11);
-    data[i * 2 + 1] = 255 * Math.min(1, layers[1][i]! * 0.55 + layers[2][i]! * 0.28 + layers[3][i]! * 0.17);
-  }
-  const t = new Data3DTexture(data, n, n, n);
-  t.format = RGFormat;
-  t.type = UnsignedByteType;
-  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
-  t.magFilter = t.minFilter = LinearFilter;
-  t.unpackAlignment = 1;
-  t.needsUpdate = true;
-  return t;
-};
 
 const AMBIENT_SAMPLES = 128;
 
@@ -96,39 +39,31 @@ export class Sky {
   readonly #lut = { through: target(256, 64), scatter: target(32, 32), sky: target(128, 256) };
   readonly #ambient = target(6, 1);
   readonly #env = target(256, 64);
-  readonly #clouds: WebGLRenderTarget;
+  readonly clouds: Clouds;
   readonly #air: WebGLRenderTarget;
-  readonly #passes: Record<'through' | 'scatter' | 'sky' | 'ambient' | 'env' | 'clouds' | 'air', Pass>;
-  /** Which strip of the cloud picture is drawn next. Counts up to `#strips`, then rests. */
-  #strip = 0;
-  readonly #strips: number;
+  readonly #passes: Record<'through' | 'scatter' | 'sky' | 'ambient' | 'env' | 'air', Pass>;
 
   constructor(quality: Quality, uniforms: Uniforms) {
     this.#uniforms = uniforms;
     this.#quality = quality;
-    const { cloudSize } = quality;
-    this.#clouds = target(cloudSize, cloudSize);
-    this.#clouds.scissorTest = true;
-    this.#strips = Math.ceil(cloudSize / 32);
+    this.clouds = new Clouds(quality, uniforms);
     this.#air = target(quality.air[0] * 8, quality.air[1] * 4);
 
     Object.assign(uniforms, {
       uSun: { value: new Vector3(0.6, 0.35, 0.6).normalize() },
       uSunLight: { value: new Vector3(1, 1, 1) },
       uHaze: { value: 2.6 },
-      uMist: { value: 0.0011 },
-      uCover: { value: 0.46 },
+      uMist: { value: 0.0019 },
+      uDamp: { value: 0.00005 },
       uAmbient: { value: Array.from({ length: 6 }, () => new Vector3(0.2, 0.25, 0.3)) },
       uTransmittance: { value: this.#lut.through.texture },
       uScatter: { value: this.#lut.scatter.texture },
       uSky: { value: this.#lut.sky.texture },
-      uClouds: { value: this.#clouds.texture },
       uEnv: { value: this.#env.texture },
       uAir: { value: this.#air.texture },
       uAirSize: {
         value: [quality.air[0], quality.air[1], 0.5 / quality.air[0], 0.5 / quality.air[1]],
       },
-      uCloudNoise: { value: cloudNoise() },
       uRayX: { value: new Vector3() },
       uRayY: { value: new Vector3() },
       uRayZ: { value: new Vector3() },
@@ -256,98 +191,6 @@ export class Sky {
         }`,
         uniforms,
       ),
-      clouds: new Pass(
-        'clouds',
-        `${FRAME + NOISE + AIR + SKY}
-        out vec4 o;
-        uniform sampler3D uCloudNoise;
-        uniform float uCover;
-        uniform vec3 uAmbient[6];
-        const float BASE = 1550.0, TOP = 2750.0;
-        // Whether there was any cloud at the last place asked about, before its edge was frayed.
-        bool inCloud;
-        float shape(vec3 p, bool fine) {
-          inCloud = false;
-          float h = (p.y - BASE) / (TOP - BASE);
-          if (h < 0.0 || h > 1.0) return 0.0;
-          float a = textureLod(uNoise, p.xz / 21000.0 + 0.37, 0.0).r, b = textureLod(uNoise, p.xz / 7300.0 + 0.11, 0.0).g;
-          float cover = sat((a * 0.55 + b * 0.45 - (1.0 - uCover)) * 3.4);
-          if (cover <= 0.0) return 0.0;
-          float tall = mix(0.28, 1.0, cover * a);
-          float body = smoothstep(0.0, 0.09, h) * smoothstep(tall, tall * 0.35, h);
-          float n = textureLod(uCloudNoise, p / vec3(2900.0, 2300.0, 2900.0), 0.0).r;
-          float d = sat((n - (1.0 - cover * body)) / max(cover * body, 0.02));
-          if (d <= 0.0) return 0.0;
-          inCloud = true;
-          if (fine) {
-            // Bulges on bulges: a cumulus is crisp at the top and frays below.
-            float e = textureLod(uCloudNoise, p / 690.0 + n * 0.2, 0.0).g, e2 = textureLod(uCloudNoise, p / 217.0, 0.0).g;
-            d = sat((d - (1.0 - mix(e, e2, 0.36)) * 0.62 * (1.0 - d * 0.55)) / mix(0.5, 0.26, h));
-          }
-          return d * (0.35 + 0.65 * h);
-        }
-        void main() {
-          vec2 q = vUv * 2.0 - 1.0;
-          float r = length(q);
-          if (r > 1.01) { o = vec4(0.0); return; }
-          float el = max((1.0 - sqrt(max(1.0 - 4.0 * CLOUD_BEND * (1.0 - r), 0.0))) / (2.0 * CLOUD_BEND), 0.004);
-          vec2 around = normalize(q + 1e-6) * cos(el);
-          vec3 d = vec3(around.x, sin(el), around.y);
-          // Distance to the cloud layer over a round earth.
-          vec3 eye = vec3(0.0, RG * 1000.0 + 120.0, 0.0);
-          float t0 = hitSphere(eye, d, RG * 1000.0 + BASE), t1 = hitSphere(eye, d, RG * 1000.0 + TOP);
-          // Long strides through clear air, then a step back and short ones through the cloud.
-          float end = t0 + min(t1 - t0, 9000.0), stride = (end - t0) / float(STEPS), ds = stride * 0.2;
-          float t = t0 + ds * dither(gl_FragCoord.xy);
-          int clearFor = 9;
-          vec3 L = vec3(0.0); float T = 1.0, seen = 0.0, seenW = 0.0;
-          float c = dot(d, uSun);
-          float ph = mix(phaseMie(c) * 0.55, 1.0 / (4.0 * PI), 0.45) + 0.05 * pow(sat(c), 24.0);
-          vec3 sunIn = sunThrough(2.2, uSun.y) * PI;
-          for (int i = 0; i < STEPS * 5 && t < end; i++) {
-            vec3 w = eye + d * t;
-            vec3 p = vec3(w.x, length(w) - RG * 1000.0, w.z);
-            if (clearFor > 5) {
-              if (shape(p, false) > 0.0) { t -= stride * 0.8; clearFor = 0; } else t += stride;
-              continue;
-            }
-            float dens = shape(p, true);
-            clearFor = inCloud ? 0 : clearFor + 1;
-            if (dens > 0.0) {
-              float od = 0.0, s = 45.0;
-              vec3 l = p;
-              for (int k = 0; k < 5; k++) { l += uSun * s; od += shape(l, k < 2) * s; s *= 1.7; }
-              float ext = dens * 0.021;
-              float beer = exp(-od * 0.021) + 0.32 * exp(-od * 0.0052) + 0.1 * exp(-od * 0.0013);
-              float powder = 1.0 - 0.7 * exp(-dens * 5.0) * (1.0 - sat(c));
-              float h = (p.y - BASE) / (TOP - BASE);
-              vec3 amb = mix(uAmbient[3] * 1.3 + uAmbient[2] * 0.25, uAmbient[2], sat(0.25 + h)) * 0.72;
-              vec3 S = sunIn * (ph * beer * powder + 0.15 * exp(-od * 0.0042)) + amb * (0.35 + 0.65 * h);
-              float st = exp(-ext * ds);
-              L += T * S * (1.0 - st);
-              seen += t * T * (1.0 - st); seenW += T * (1.0 - st);
-              T *= st;
-              if (T < 0.01) break;
-            }
-            t += ds;
-          }
-          // Far clouds sink into the haze.
-          float km = seenW > 0.0 ? seen / seenW / 1000.0 : 0.0;
-          float clear = exp(-km * 0.028 * (0.6 + 0.4 * uHaze));
-          float a = (1.0 - T) ;
-          L = L * clear + skyAt(vec3(d.x, max(d.y, 0.02), d.z)) * a * (1.0 - clear);
-          // Thin ice cloud far above.
-          vec2 hi = d.xz / max(d.y, 0.05) * 9000.0;
-          float wisp = textureLod(uNoise, hi / vec2(52000.0, 21000.0) + 0.2, 0.0).r * textureLod(uNoise, hi / vec2(9000.0, 23000.0), 0.0).g;
-          float ice = smoothstep(0.34, 0.95, wisp) * 0.4 * smoothstep(0.02, 0.3, d.y);
-          vec3 iceL = sunThrough(9.0, uSun.y) * PI * (0.055 + 0.4 * phaseMie(c)) + uAmbient[2] * 0.2;
-          L += iceL * ice * (1.0 - a);
-          a += ice * (1.0 - a);
-          o = vec4(L, a);
-        }`,
-        uniforms,
-        { STEPS: quality.cloudSteps },
-      ),
       air: new Pass(
         'haze between things',
         `${FRAME + NOISE + LAND + AIR + MIST + LIGHT + HAZE}
@@ -404,13 +247,17 @@ export class Sky {
         fragmentShader: `${HEAD + FRAME + NOISE + LAND + MIST + AIR + SKY + HAZE}
         in vec2 vQ; out vec4 o;
         uniform vec3 uRayX, uRayY, uRayZ;
+        uniform sampler2D uCloudsBefore;
+        uniform float uCloudsNew;
         void main() {
           vec3 d = normalize(uRayZ + uRayX * vQ.x + uRayY * vQ.y);
           vec3 L = skyAt(d);
           float c = dot(d, uSun);
           float disc = smoothstep(0.99996, 0.999985, c);
           vec4 cl = cloudsAt(d);
-          L += uSunLight * disc * 260.0 * smoothstep(-0.01, 0.01, d.y);
+          if (uCloudsNew < 1.0) cl = mix(cloudDisc(uCloudsBefore, d, uCloudsGone.zw), cl, uCloudsNew);
+          // Only thin cloud lets the disc itself be seen.
+          L += uSunLight * disc * 260.0 * smoothstep(-0.01, 0.01, d.y) * smoothstep(0.05, 0.5, 1.0 - cl.a);
           L = L * (1.0 - cl.a) + cl.rgb;
           // The far end of the haze volume, for its mist only: the sky picture already has the clear air.
           float low = smoothstep(0.14, 0.0, d.y);
@@ -434,23 +281,25 @@ export class Sky {
     this.#passes.through.draw(renderer, this.#lut.through);
     this.#passes.scatter.draw(renderer, this.#lut.scatter);
     this.#passes.sky.draw(renderer, this.#lut.sky);
-    this.#clouds.scissor.set(0, 0, this.#clouds.width, this.#clouds.height);
-    renderer.setRenderTarget(this.#clouds);
-    renderer.setClearColor(0, 0);
-    renderer.clear();
+    this.clouds.renew();
     this.#bounce(renderer);
-    this.#strip = 0;
   }
 
-  /** Draws the next strip of clouds, if any are left. Returns how much is done, 0 to 1. */
-  cloudStep(renderer: WebGLRenderer, strips = 1): number {
-    if (this.#strip < this.#strips) {
-      this.#clouds.scissor.set(0, this.#strip * 32, this.#clouds.width, 32 * strips);
-      this.#passes.clouds.draw(renderer, this.#clouds);
-      this.#strip += strips;
-      if (this.#strip >= this.#strips) this.#bounce(renderer);
+  /** Draws some more of the clouds. Returns how much of what is wanted now is done, 0 to 1. For tools that wait for it. */
+  cloudStep(renderer: WebGLRenderer, rows: number): number {
+    if (this.clouds.done < 1 && this.clouds.draw(renderer, rows)) {
+      this.clouds.cut();
+      this.#bounce(renderer);
     }
-    return Math.min(1, this.#strip / this.#strips);
+    return this.clouds.done;
+  }
+
+  /** What has to be drawn up there between two frames. */
+  work(renderer: WebGLRenderer): void {
+    const waiting = this.clouds.done < 1;
+    this.clouds.work(renderer);
+    // Clouds are part of the light, so the first picture of them changes it.
+    if (waiting && this.clouds.done >= 1) this.#bounce(renderer);
   }
 
   /** Fills the haze volume for this frame's camera. */

@@ -52,7 +52,8 @@ export class Post {
       uBloom: { value: bloom ? 0.055 : 0 },
       uFade: { value: 1 },
       uSharp: { value: 0 },
-      uTint: { value: [1, 1, 1] },
+      // A camera set for daylight takes some of the orange off a morning sun.
+      uBalance: { value: [0.96, 1, 1.09] },
       uDim: { value: 0 },
       uPupil: { value: null },
       uEase: { value: 1 },
@@ -98,7 +99,7 @@ export class Post {
     this.#final = new Pass(
       'film',
       `${NOISE}
-      uniform sampler2D uFrom, uGlow, uPupil; uniform vec2 uTexel, uScreen; uniform float uExposure, uBloom, uFade, uTime, uSharp, uDim; uniform vec3 uTint;
+      uniform sampler2D uFrom, uGlow, uPupil; uniform vec2 uTexel, uScreen; uniform float uExposure, uBloom, uFade, uTime, uSharp, uDim; uniform vec3 uBalance;
       out vec4 o;
       // AgX by Troy Sobotka, in the fitted form by Benjamin Wrensch.
       vec3 agx(vec3 c) {
@@ -123,7 +124,7 @@ export class Post {
         }
         if (uBloom > 0.0) c = mix(c, texture(uGlow, vUv).rgb, uBloom);
         vec2 q = vUv - 0.5;
-        c *= uTint * uExposure * texelFetch(uPupil, ivec2(0), 0).r * mix(1.0, 0.62, smoothstep(0.12, 0.62, dot(q, q) * 1.25));
+        c *= uBalance * uExposure * texelFetch(uPupil, ivec2(0), 0).r * mix(1.0, 0.62, smoothstep(0.12, 0.62, dot(q, q) * 1.25));
         c = look(agx(c));
         c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
         c = sat(c);

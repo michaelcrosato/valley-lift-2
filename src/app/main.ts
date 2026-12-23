@@ -114,6 +114,7 @@ const boot = async (): Promise<void> => {
         const { Autopilot, byInput } = await import('./debug/autopilot.ts');
         return new Autopilot(byInput(game));
       },
+      settle: async (clouds?: boolean) => (await import('./debug/settle.ts')).settle(game, clouds),
     });
 
   const begin = async (save?: SaveData): Promise<void> => {

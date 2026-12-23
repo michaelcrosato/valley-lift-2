@@ -79,6 +79,7 @@ export class Stage {
       uTime: { value: 0 },
       uEye: { value: new Vector3() },
       uScreen: { value: new Vector2(1, 1) },
+      uWind: { value: new Vector3(1, 0, 3) },
       uWash: { value: new Vector4(0, 0, 0, 0) },
       uHullA: { value: new Vector4(0, -1e5, 0, 1) },
       uHullB: { value: new Vector4(0, -1e5, 1, 0) },
@@ -88,6 +89,14 @@ export class Stage {
     this.shadows = new Shadows(quality.shadowSize, this.uniforms);
     this.post = new Post(quality.bloom, this.uniforms);
     this.scene.add(this.sky.mesh);
+  }
+
+  /** Which way the wind blows and how hard, for all that leans, waves and drifts. m/s east and south. */
+  setWind(x: number, z: number): void {
+    const speed = Math.hypot(x, z);
+    (this.uniforms.uWind!.value as Vector3).set(x / speed, z / speed, speed);
+    // It is steadier and stronger up where the clouds are.
+    this.sky.clouds.wind.set(x, z).multiplyScalar(1.8);
   }
 
   setSun(direction: Vector3): void {
@@ -166,10 +175,11 @@ export class Stage {
     renderer.info.reset();
     uniforms.uTime!.value = time;
     for (const f of this.before) f(dt);
-    if (!this.drawing) return;
     camera.updateMatrixWorld();
-    scene.updateMatrixWorld();
     (uniforms.uEye!.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
+    this.sky.clouds.move(dt);
+    if (!this.drawing) return;
+    scene.updateMatrixWorld();
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const e = camera.matrixWorld.elements;
     (uniforms.uRayX!.value as Vector3).set(e[0], e[1], e[2]).multiplyScalar(tan * camera.aspect);
@@ -177,7 +187,7 @@ export class Stage {
     (uniforms.uRayZ!.value as Vector3).set(-e[8], -e[9], -e[10]);
     this.#forward.set(-e[8], -e[9], -e[10]);
 
-    this.sky.cloudStep(renderer);
+    this.sky.work(renderer);
     this.shadows.draw(
       renderer,
       this.focus,

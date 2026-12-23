@@ -13,6 +13,8 @@ precision highp sampler2DArray;
 precision highp sampler3D;
 precision highp sampler2DShadow;
 #define PI 3.14159265359
+// Height of the flat undersides of the clouds.
+#define CLOUD_BASE 1500.0
 #define sat(x) clamp(x, 0.0, 1.0)
 // A direction as a spot on a square, and back.
 vec2 octUv(vec3 d) {
@@ -111,15 +113,21 @@ vec3 sunThrough(float h, float sunCos) { return texture(uTransmittance, airUv(h,
 vec3 manyScatter(float h, float sunCos) { return texture(uScatter, airUv(h, sunCos)).rgb; }
 `;
 
-/** Morning mist over the river, in metres. */
+/**
+ * What hangs in the valley in the morning, a metre at a time: a thin haze that makes far hills pale, and banks of mist
+ * that lie in the lowest ground along the river.
+ */
 export const MIST = /* glsl */ `
 uniform float uMist;
+uniform float uDamp;
 float mistAt(vec3 p) {
-  float h = p.y - riverLevel(p.xz);
+  float h = max(p.y - riverLevel(p.xz), 0.0);
   float a = textureLod(uNoise, p.xz / 3900.0 + uTime * 0.00012, 0.0).r;
   float b = textureLod(uNoise, p.xz / 1150.0 - uTime * 0.0004, 0.0).g;
-  float top = mix(7.0, 44.0, a * a) + b * 9.0;
-  return uMist * smoothstep(0.3, 0.72, a * 0.62 + b * 0.38) * exp(-max(h, 0.0) / top);
+  // It lies in the lowest ground, deeper in some places than in others.
+  float top = 4.0 + 17.0 * b;
+  float bank = smoothstep(0.42, 0.7, a * 0.6 + b * 0.4) * exp(-h * h / (top * top));
+  return uMist * bank + uDamp * exp(-h / 190.0);
 }
 `;
 
@@ -135,14 +143,21 @@ vec2 skyUv(vec3 d) {
 }
 vec3 skyAt(vec3 d) { return texture(uSky, skyUv(d)).rgb; }
 uniform sampler2D uClouds;
-// Clouds were drawn once for the whole sky, onto a disc with straight up in the middle. Most of the disc goes to the
-// part you see from a cockpit: near the horizon it is as fine up and down as it is around.
+// How far the eye has gone since the picture of the clouds was drawn, with their own drift taken off.
+uniform vec4 uCloudsGone;
+// Clouds are drawn for the whole sky onto a disc with straight up in the middle. Most of the disc goes to the part you
+// see from a cockpit: near the horizon it is as fine up and down as it is around.
 const float CLOUD_BEND = 0.2314;
-vec4 cloudsAt(vec3 d) {
-  float el = asin(clamp(d.y, 0.0, 1.0));
-  vec2 p = normalize(d.xz + 1e-6) * (1.0 - el + CLOUD_BEND * el * el);
-  return texture(uClouds, p * 0.5 + 0.5) * smoothstep(-0.005, 0.03, d.y);
+vec4 cloudDisc(sampler2D disc, vec3 d, vec2 gone) {
+  // It is only a picture, but it slides past overhead as if every cloud hung at the same height.
+  float up = max(CLOUD_BASE + 200.0 - uEye.y, 100.0) * 2.0 * 6.36e6, b = 6.36e6 * max(d.y, 0.0);
+  float far = up / (b + sqrt(b * b + up));
+  vec3 q = normalize(vec3(d.x * far + gone.x, d.y * far + uEye.y - 120.0, d.z * far + gone.y));
+  float el = asin(clamp(q.y, 0.0, 1.0));
+  vec2 p = normalize(q.xz + 1e-6) * (1.0 - el + CLOUD_BEND * el * el);
+  return texture(disc, p * 0.5 + 0.5) * smoothstep(-0.005, 0.03, d.y);
 }
+vec4 cloudsAt(vec3 d) { return cloudDisc(uClouds, d, uCloudsGone.xy); }
 `;
 
 export const LIGHT = /* glsl */ `
@@ -196,11 +211,13 @@ float hillShadow(vec3 p) {
   float top = textureLod(uShade, landUv(p.xz), 0.0).r;
   return smoothstep(-3.0, 9.0, p.y - top);
 }
+uniform sampler2D uCloudShade;
+uniform vec3 uCloudShadeAt;
+// Shadows of the same clouds you see, from a map of how much sun gets past them.
 float cloudShadow(vec3 p) {
-  vec2 q = p.xz + uSun.xz / uSun.y * (1700.0 - p.y);
-  float a = textureLod(uNoise, q / 7400.0 + vec2(uTime * 0.00022, 0.13), 0.0).r;
-  float b = textureLod(uNoise, q / 2300.0 + vec2(uTime * 0.0007, 0.4), 0.0).g;
-  return mix(1.0, 0.24, smoothstep(0.53, 0.68, a * 0.72 + b * 0.28));
+  vec2 q = p.xz + uSun.xz / uSun.y * (CLOUD_BASE - p.y);
+  float light = textureLod(uCloudShade, (q - uCloudShadeAt.xy) * uCloudShadeAt.z + 0.5, 0.0).r;
+  return mix(max(light, 0.2), 1.0, smoothstep(CLOUD_BASE, CLOUD_BASE + 900.0, p.y));
 }
 float farLight(vec3 p) { return hillShadow(p) * cloudShadow(p); }
 
@@ -280,13 +297,15 @@ uniform float uTime;
 uniform vec3 uEye;
 uniform vec3 uSun;
 uniform vec3 uSunLight;
+// The way the wind blows, and how many metres a second.
+uniform vec3 uWind;
 // The rotor nearest the ground: where it is, and how hard it blows (0 to about 1).
 uniform vec4 uWash;
 /** Wind at the ground: a steady breeze with gusts travelling along it. Returns a push in metres for something 1 m tall. */
 vec2 breezeAt(vec2 xz, float phase) {
-  float g = sin(dot(xz, vec2(0.045, 0.028)) - uTime * 1.35) * 0.5 + 0.5;
+  float g = sin(dot(xz, uWind.xy) * 0.053 - uTime * 0.9) * 0.5 + 0.5;
   float f = sin(uTime * 3.1 + phase * 6.28 + xz.x * 0.6) * 0.35 + sin(uTime * 5.3 + phase * 17.0) * 0.15;
-  return vec2(0.86, 0.5) * (0.05 + 0.13 * g * g) * (1.0 + f);
+  return uWind.xy * (0.012 + 0.031 * g * g) * uWind.z * (1.0 + f);
 }
 /** The blast under a rotor: straight out along the ground, strongest a rotor's width away, with ripples. */
 vec2 washAt(vec3 p) {

@@ -19,6 +19,7 @@ import { folder, open } from './lib.ts';
 interface Tool {
   lift: Game;
   autopilot(): Promise<Autopilot>;
+  settle: (clouds?: boolean) => Promise<void>;
   pilot?: Autopilot;
   pad?: { axes: number[]; buttons: { pressed: boolean; value: number }[] };
   log: string[];
@@ -105,9 +106,7 @@ await page.evaluate(
       w.lift.frame(16);
       pad.axes[2] = 0;
     }
-    const { stage } = w.lift;
-    for (let k = 0; k < 400 && stage.sky.cloudStep(stage.renderer, 2) < 1; k++)
-      await new Promise((next) => setTimeout(next));
+    await w.settle();
     w.pilot = await w.autopilot();
     // Long enough for a picture of the question.
     w.pilot.patience = 4;
@@ -119,8 +118,9 @@ print(`ready, drawn by ${await page.evaluate(() => (window as unknown as Tool).l
 /** Draws the moment and keeps it. */
 const picture = async (name: string): Promise<void> => {
   if (only.length > 0 && !only.includes(name)) return;
-  const r = await page.evaluate(() => {
-    const { lift } = window as unknown as Tool;
+  const r = await page.evaluate(async () => {
+    const { lift, settle } = window as unknown as Tool;
+    await settle();
     lift.frame(8);
     lift.frame(8);
     const { calls, triangles } = lift.stage.renderer.info.render;
