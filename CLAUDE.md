@@ -1,0 +1,126 @@
+# Valley Lift
+
+An open-world helicopter game in the browser. You are an ex-pilot with one old helicopter, two tents and a blunt radio
+operator, in a valley five factions are fighting over. Everything in it is original: names, story, models, sounds.
+
+**Starting a session?** Read `docs/roadmap.md` for what is next and the top of `docs/log.md` for where the last session
+stopped. Read `docs/design.md` before adding anything a player will notice, and `docs/architecture.md` before adding
+anything structural.
+
+## What the owner has asked for
+
+- Work on it steadily. Get flying, the look, the sound and the core job good before adding breadth. The first version of
+  the game went wide with many small features and stayed shallow.
+- Judge everything from real browser pictures and from playing it, not from the code.
+- Leave ideas from the first version of the game out until the owner says which to bring in. Only the premise carries
+  over: Valley Lift, the Heron, Dagny Hale, Larkspur, and the five factions.
+- Controller first and readable from 10 feet away. Keyboard with mouse, and touch, are full citizens too.
+- Every word a player can read goes through the text tables, ready for translation.
+- If the environment blocks something, say exactly which setting to change. Do not work around it.
+- Keep the roadmap and the log up to date. Commit and push often.
+
+## Running and checking
+
+| Command                         | What it does                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------ |
+| `npm run dev`                   | The game at http://localhost:5173. Add `?debug` for `window.lift` and the autopilot  |
+| `npm run check`                 | Types, lint, format, unit tests, build, side by side. `-- --quick` skips the build   |
+| `npx vitest run src/features/x` | One feature's tests                                                                  |
+| `node tests/support/play.ts`    | The autopilot plays the first job without a screen and prints what happens           |
+| `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`   |
+| `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                       |
+| `npm run browser:screens`       | Every menu, card and screen size, in English and in the made-up test language        |
+| `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
+| `npm run browser:sound`         | Records the game's sound to a file and measures it                                   |
+| `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one |
+
+Each file in `tools/browser` starts with its options. `shots` is the one to know: `--site larkspur --at=x,y,z,tx,ty,tz`
+puts the camera in a place's own axes, and `--job 20,45` lets the autopilot play and takes a picture at those seconds.
+
+Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
+quote a frame time. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
+
+## How the code is laid out
+
+```
+src/kernel     worlds, features, systems, events, saves, maths. Knows nothing about the game
+src/world      pure data about the valley: terrain, river, roads, where things grow
+src/features   the game. One folder per feature
+src/view       renderer: stage, sky, shadows, materials, puffs, figures. Our own shaders on top of three.js
+src/ui  src/input  src/audio  src/text     what you see, press, hear and read, without knowing any feature
+src/app        puts it together. src/app/debug has the autopilot
+assets         scripts that make every model, texture and map. assets/built holds the results
+tests          whole-game tests, and tests/support for flying and playing without a screen
+tools          the commands above
+```
+
+A feature is a folder in `src/features`. Its files are found by name, so there is no list to edit:
+
+| File               | Holds                                                                            |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `api.ts`           | What other features may import. Nothing else in the folder may be imported       |
+| `sim.ts`, `sim/`   | What happens: `defineSim`. Runs in Node. No browser, no text, no `Math.random`   |
+| `view.ts`, `view/` | What it looks like: `defineView`                                                 |
+| `controls.ts`      | What buttons do: `defineControls`. May only send commands                        |
+| `ui.tsx`, `ui.css` | What it puts on the screen, into named slots: `defineUi`                         |
+| `audio.ts`         | What it sounds like: `defineAudio`                                               |
+| `text.ts`          | Its English, with notes for translators: `defineText`                            |
+| `site.json`        | For a place: where it is and what it does to the land, the paths and the trees   |
+| `layout.json`      | For a place: what stands there. Read by the collisions and by the Blender script |
+
+Never wrap or patch another feature to change it. If you cannot add what you want from your own folder, the other feature
+is missing a registry, an event or a condition: add that to its `api.ts`. ESLint enforces the layers
+(`eslint.layers.js`), and `tests/features.test.ts` switches every feature off in turn and checks the rest still runs.
+
+### Things you will want to add
+
+- **Something somebody says**: `remark(id, { on, who, when, … })` from `talk/api.ts`, and the line in `text.ts` under the
+  same id. The remark with the most conditions wins. A question has `ask`. See `src/features/dagny`.
+- **Somebody**: an entry in `PEOPLE` (where they live, how they stand) and, if they speak, in `SPEAKERS`. Their figure is
+  one line in `assets/places/people.py`.
+- **A delivery or a passenger**: an entry in `HAULS`. **Another kind of job**: an entry in `JOB_TYPES`.
+- **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`.
+- **A place**: a folder with `site.json`, `layout.json`, `sim.ts` (an entry in `PLACES`), `view.ts`, and a script in
+  `assets/places`. See `src/features/larkspur`.
+- **A spot worth a remark on the way**: an entry in `LANDMARKS`.
+- **Weight in a helicopter or an open door**: `carry(craft, 'your feature', kg, z)` and `craft.doors['your feature']`.
+
+### Conventions
+
+- Metres, seconds, kilograms, radians. +x is east, +y up, +z south. Headings run clockwise from north. In a craft and in
+  a place's own axes, −z is ahead.
+- The simulation steps 120 times a second and must give the same answer every time: use `world.rng(name)` and
+  `world.time`. State is plain JSON, because it is saved. Change the shape of a saved state only with a new `version` and
+  a `migrate`.
+- Views never change the world. `ctx.sim` changes when a game is loaded, so read it each time and never keep it.
+- Imports use `#kernel/`, `#world/`, `#features/`, `#view/`, `#ui/`, `#input/`, `#audio/`, `#text/`, with the file ending.
+- World shaders end in `finish(colour, distance)`, and get light, shadow, wind and rotor wash from
+  `src/view/glsl/common.ts`.
+- Text uses curly quotes, no contractions of names, no straight quotes. Radio lines stay under 150 characters: the
+  listener is flying.
+- Comments say why, in plain words. No comment that repeats the code.
+
+## The bar
+
+Something is done when all of this is true:
+
+1. You have looked at it in real browser pictures, up close and from where a player sees it, and fixed what looked weak.
+   Compare with the last picture, not with your memory of it.
+2. `npm run check` passes, and there is a test for whatever could quietly break. Tests check what a player would notice:
+   that a job can be finished, that a landing feels right in numbers, that a save loads.
+3. It works with a controller, with keyboard and mouse, and on a phone, and fits in the test language `en-XA`.
+4. It costs what it is worth. High quality at 1280×720 is meant to hold 60 frames a second on an ordinary laptop's
+   graphics chip. Nobody has measured that yet.
+5. A fresh session could find it: the roadmap, the log and any doc it touches are up to date.
+
+Never skip or loosen a test to get it green. Say plainly what was not checked.
+
+## Working here
+
+- Work on a branch and keep its pull request up to date. Do not push to `main` unless the owner has said so in your
+  session.
+- The repository is public. Nothing private goes into code, commits or pull requests.
+- Cloud sessions start ready: `.claude/hooks/session-start.sh` picks Node 24 and installs the packages. Chromium is
+  already there, so never run `playwright install`.
+- Rebuilding art fetches Blender once (370 MB, into `~/.cache/valley-lift`). Everything takes about ten minutes, one place
+  under two.
