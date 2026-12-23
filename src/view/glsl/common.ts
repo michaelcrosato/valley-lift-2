@@ -180,7 +180,8 @@ struct Surface {
 
 vec3 ambientAt(vec3 n) {
   vec3 q = n * n;
-  return q.x * uAmbient[n.x < 0.0 ? 1 : 0] + q.y * uAmbient[n.y < 0.0 ? 3 : 2] + q.z * uAmbient[n.z < 0.0 ? 5 : 4];
+  // Picking one by a number that was worked out would cost a look into memory each.
+  return q.x * (n.x < 0.0 ? uAmbient[1] : uAmbient[0]) + q.y * (n.y < 0.0 ? uAmbient[3] : uAmbient[2]) + q.z * (n.z < 0.0 ? uAmbient[5] : uAmbient[4]);
 }
 
 float tapShadow(vec3 c, int k, vec2 off) {
@@ -205,6 +206,16 @@ float nearShadow(vec3 p, vec3 n) {
     }
   }
   return light;
+}
+// The same in one look, for what is lit at its corners: only trees and buildings, in the two wide maps.
+float shadeAt(vec3 p) {
+  for (int k = 1; k < 3; k++) {
+    vec3 c = (uShadowMatrix[k] * vec4(p + uSun * uShadowInfo[k] * 2.0, 1.0)).xyz;
+    vec2 e = abs(c.xy - 0.5);
+    float m = max(e.x, e.y);
+    if (m < 0.492 && c.z < 1.0) return mix(tapShadow(c, k, vec2(0.0)), 1.0, k == 2 ? smoothstep(0.40, 0.49, m) : 0.0);
+  }
+  return 1.0;
 }
 // Shadows of the mountains, from a map that says how high the shade reaches at each spot.
 float hillShadow(vec3 p) {

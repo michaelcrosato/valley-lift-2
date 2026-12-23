@@ -27,6 +27,7 @@ export const VIEWS: Record<string, readonly number[]> = {
   cruise: [-640, 118, 640, -560, 108, 470],
   river: [-330, 84, 150, -255, 80, 105],
   sorrel: [1070, 116, -830, 1110, 104, -900],
+  wood: [-815, 68, 1245, -740, 70, 1275],
 };
 
 interface Server {

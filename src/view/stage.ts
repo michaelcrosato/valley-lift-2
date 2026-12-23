@@ -14,6 +14,7 @@ import {
   type Mesh,
   type Object3D,
   type RawShaderMaterial,
+  type RenderItem,
 } from 'three';
 import { smoothstep } from '#kernel/index.ts';
 import type { Terrain } from '#world/terrain.ts';
@@ -76,6 +77,18 @@ export class Stage {
     renderer.autoClear = false;
     renderer.outputColorSpace = LinearSRGBColorSpace;
     renderer.info.autoReset = false;
+    // What shares a shader goes together, and of that the nearest first: it hides what is behind it before any work goes
+    // into that. By itself three.js goes by material, and every block of trees has one of its own.
+    renderer.setOpaqueSort(
+      (a: RenderItem, b: RenderItem) =>
+        a.groupOrder - b.groupOrder ||
+        a.renderOrder - b.renderOrder ||
+        (a.material.name === b.material.name
+          ? a.z - b.z || a.id - b.id
+          : a.material.name < b.material.name
+            ? -1
+            : 1),
+    );
     const gl = renderer.getContext();
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     this.driver = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));

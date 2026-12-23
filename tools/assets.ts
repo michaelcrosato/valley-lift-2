@@ -24,6 +24,8 @@ interface Step {
   readonly script?: string;
   readonly args?: readonly string[];
   readonly node?: string;
+  /** Script that works on the packed results. */
+  readonly after?: string;
   /** Folder in assets/built. */
   readonly into?: string;
   /** Keeps every core busy by itself. */
@@ -43,7 +45,7 @@ const STEPS: readonly Step[] = [
   { name: 'heron-paint', script: 'heron/heron.py', args: ['2048', 'paint'], into: 'heron' },
   ...places,
   { name: 'ground', script: 'ground/ground.py', args: ['1024'], into: 'ground', heavy: true },
-  { name: 'trees', script: 'trees/trees.py', into: 'trees', heavy: true },
+  { name: 'trees', script: 'trees/trees.py', into: 'trees', heavy: true, after: 'assets/trees/outline.ts' },
 ];
 
 const blender = async (): Promise<string> => {
@@ -108,6 +110,7 @@ const make = async (s: Step): Promise<void> => {
       ...(s.args ?? []),
     ]);
     await run(process.execPath, ['assets/pack.ts', out, s.into!]);
+    if (s.after) await run(process.execPath, [s.after]);
   }
   console.log(`${s.name}: ${((performance.now() - from) / 1000).toFixed(0)} s`);
 };

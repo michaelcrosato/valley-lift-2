@@ -1,5 +1,6 @@
 import {
   BufferAttribute,
+  DataTexture,
   DoubleSide,
   DynamicDrawUsage,
   Frustum,
@@ -32,8 +33,8 @@ type Info = Record<(typeof KINDS)[number], { size: number; middle: number }>;
 const PER_BLOCK = 4;
 const BLOCK = TREE_TILE * PER_BLOCK;
 const BLOCKS = WORLD_SIZE / BLOCK;
-/** The most models of one kind drawn at once. */
-const MOST = { near: 500, mid: 3000 };
+/** Metres up to which light falls on every pixel of a twig. Beyond, it is worked out at its corners. */
+const CLOSE = 28;
 
 interface Block {
   readonly mesh: Mesh<InstancedBufferGeometry>;
@@ -89,9 +90,15 @@ export default defineView({
   async create({ stage, assets }) {
     const { quality, renderer, scene } = stage;
     const farSize = quality.id === 'low' || quality.id === 'medium' ? 640 : 1280;
-    const [models, info, sheetColour, sheetShape, farColour, farShape] = await Promise.all([
+    const [models, info, outline, sheetColour, sheetShape, farColour, farShape] = await Promise.all([
       assets.model('trees/trees.glb'),
       assets.bytes('trees/trees.json').then((b) => JSON.parse(new TextDecoder().decode(b)) as Info),
+      // Which part of each far picture has a tree in it. See assets/trees/outline.ts.
+      assets.bytes('trees/outline.bin').then((b) => {
+        const t = new DataTexture(new Uint8Array(b), 64, KINDS.length * 2);
+        t.needsUpdate = true;
+        return t;
+      }),
       assets.texture('trees/sheet-colour.avif', true),
       assets.texture('trees/sheet-shape.avif', false),
       assets.stack(
@@ -116,28 +123,35 @@ export default defineView({
       uSheetShape: { value: sheetShape },
       uFarColour: { value: farColour },
       uFarShape: { value: farShape },
-      uSize: { value: KINDS.map((k) => new Vector2(info[k].size, info[k].middle)) },
-      uNear: { value: share.map((k) => quality.treeMid * k) },
+      uOutline: { value: outline },
+      uKind: {
+        value: KINDS.map((k, i) => new Vector3(info[k].size, info[k].middle, quality.treeMid * share[i]!)),
+      },
     };
 
     // ---- models, near the camera
-    const batches = (['near', 'mid'] as const).map((level) =>
+    const levels = [
+      { name: 'close', model: 'near', from: 0, to: Math.min(CLOSE, quality.treeNear), most: 150 },
+      { name: 'near', model: 'near', from: CLOSE, to: quality.treeNear, most: 500, corners: true },
+      { name: 'mid', model: 'mid', from: quality.treeNear, to: quality.treeMid, most: 3000, corners: true },
+    ].filter((l) => l.to > l.from);
+    const batches = levels.map((level) =>
       KINDS.map((kind, i) => {
-        const range =
-          level === 'near'
-            ? new Vector2(0, quality.treeNear * share[i]!)
-            : new Vector2(quality.treeNear * share[i]!, quality.treeMid * share[i]!);
+        const range = new Vector2(level.from, level.to).multiplyScalar(share[i]!);
         const material = stage.material({
-          name: `tree ${level}`,
+          name: `tree ${level.name}`,
           vertex: TREE_VERTEX,
           fragment: TREE_FRAGMENT,
           uniforms: { ...uniforms, uRange: { value: range } },
           side: DoubleSide,
           coverage: quality.samples > 0,
-          defines: quality.samples > 0 ? { SAMPLES: quality.samples } : {},
+          defines: {
+            ...(quality.samples > 0 ? { SAMPLES: quality.samples } : {}),
+            ...(level.corners ? { CORNERS: 1 } : {}),
+          },
         });
-        const model = models.scene.getObjectByName(`${kind}-${level}`) as Mesh;
-        const b = new Batch(model.geometry, material, MOST[level]);
+        const model = models.scene.getObjectByName(`${kind}-${level.model}`) as Mesh;
+        const b = new Batch(model.geometry, material, level.most);
         scene.add(b.mesh);
         return b;
       }),
@@ -257,8 +271,10 @@ export default defineView({
               ball.center.set(t[o]!, t[o + 1]! + middle * s, t[o + 2]);
               ball.radius = size * 0.55 * s;
               if (!frustum.intersectsSphere(ball)) continue;
-              if (d < quality.treeNear * near) batches[0]![kind]!.add(t, o);
-              if (d > quality.treeNear * near * 0.86) batches[1]![kind]!.add(t, o);
+              // Each level is all there before the one closer to the eye starts to go.
+              levels.forEach((l, i) => {
+                if (d < l.to * near && d > l.from * near * 0.86) batches[i]![kind]!.add(t, o);
+              });
             }
           }
         for (const level of batches) for (const b of level) b.send();

@@ -188,14 +188,19 @@ for (const [time, wait, from] of times.flatMap((t) =>
         const { stage } = lift;
         const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view ?? [];
         const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
-        const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
-        const { Body } = (await load('/src/features/physics/api.ts')) as typeof PhysicsApi;
+        // The finished build has no such files, and can only be photographed from fixed places.
+        const of = craft
+          ? {
+              ...((await load('/src/features/flight/api.ts')) as typeof FlightApi),
+              ...((await load('/src/features/physics/api.ts')) as typeof PhysicsApi),
+            }
+          : undefined;
         const pose: Game['pose'] = (camera) => {
           camera.position.set(x, y, z);
           camera.up.set(0, 1, 0);
           stage.focus.set(tx, ty, tz);
           const { world } = lift.sim;
-          const body = craft && world.get(playerCraft(world)!.entity, Body);
+          const body = of && world.get(of.playerCraft(world)!.entity, of.Body);
           if (body) {
             for (const v of [camera.position, stage.focus]) v.applyQuaternion(body.q).add(body.p);
             camera.up.applyQuaternion(body.q);
