@@ -14,12 +14,14 @@ import {
   RGFormat,
   UnsignedByteType,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
   type Texture,
   type WebGLRenderer,
 } from 'three';
 import { WORLD_SIZE } from '#world/layout.ts';
 import { NOISE_SIZE, noisePicture } from '#world/noise.ts';
+import { plotMaps, type PlotMap } from '#world/plots.ts';
 import { RIVER_LINE } from '#world/river.ts';
 import type { Site } from '#world/site.ts';
 import type { Terrain } from '#world/terrain.ts';
@@ -58,12 +60,23 @@ const maskTexture = (data: Uint8Array<ArrayBuffer>, n: number): DataTexture => {
   return t;
 };
 
+/** Numbers to be read one by one, never mixed. */
+const numbers = (m: PlotMap): DataTexture => {
+  const type = m.data instanceof Float32Array ? FloatType : UnsignedByteType;
+  const t = new DataTexture(m.data, m.width, m.height, RGBAFormat, type);
+  t.magFilter = t.minFilter = NearestFilter;
+  t.needsUpdate = true;
+  return t;
+};
+
 /** The land as the graphics card sees it: heights, slopes, masks, the river's level and the shade of the hills. */
 export class Land {
   readonly terrain: Terrain;
   readonly #uniforms: Uniforms;
   readonly #coarse: Float32Array;
   readonly #m: number;
+  /** The nearest place, if any was near yet. */
+  place: Site | undefined;
   /** Counts how often the ground was painted anew, for whatever keeps a copy of what lies on it. */
   painted = 0;
   /** The place being painted, and how many of its marks are done. */
@@ -88,8 +101,15 @@ export class Land {
     ways.magFilter = ways.minFilter = LinearFilter;
     ways.needsUpdate = true;
     uniforms.uWays = { value: ways };
+    const { rows, blocks, strips } = plotMaps();
+    uniforms.uPlotRows = { value: numbers(rows) };
+    uniforms.uPlotBlocks = { value: numbers(blocks) };
+    uniforms.uPlotStrips = { value: numbers(strips) };
     uniforms.uYard = { value: maskTexture(new Uint8Array(4), 1) };
     uniforms.uYardAt = { value: new Vector3() };
+    uniforms.uFlowerAt = { value: new Vector4() };
+    uniforms.uFlowerLow = { value: new Vector3() };
+    uniforms.uFlowerHigh = { value: new Vector3() };
 
     const slope = new WebGLRenderTarget(n, n, {
       type: HalfFloatType,
@@ -139,13 +159,19 @@ export class Land {
 
   /**
    * Shows the ground around a place in detail: every path, rut and puddle. Call it each frame with the nearest place.
-   * It paints one mark a call, so flying up to a place costs no visible pause. `all` paints the lot at once.
+   * It paints one mark a call, so flying up to a place costs no visible pause. `all` paints the lot at once. The flower
+   * that grows around it goes with it.
    */
   tend(site: Site, n: number, all = false): void {
+    this.place = site;
     const marks = site.marks ?? [];
     if (this.#yard?.site !== site) {
       this.#yard = { site, done: 0, pixels: new Uint8Array(n * n * 4) };
       (this.#uniforms.uYardAt!.value as Vector3).z = 0;
+      const f = site.flower;
+      (this.#uniforms.uFlowerAt!.value as Vector4).set(site.x, site.z, f?.from ?? 0, f?.to ?? 0);
+      (this.#uniforms.uFlowerLow!.value as Vector3).fromArray(f?.low ?? [0, 0, 0]);
+      (this.#uniforms.uFlowerHigh!.value as Vector3).fromArray(f?.high ?? [0, 0, 0]);
       this.painted++;
     }
     const yard = this.#yard;

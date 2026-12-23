@@ -1,3 +1,4 @@
+import { DRIFTS_GLSL } from '#world/drifts.ts';
 import { HAY, PLOTS_GLSL, PLOUGHED, ROOTS, SPROUTING, STUBBLE, UNCUT } from '#world/plots.ts';
 import { DITCH, ROAD_HALF, RUT, WAY_STEPS, WHEELS } from '#world/ways.ts';
 import { SHORT } from '#world/yard.ts';
@@ -7,6 +8,20 @@ import { SHORT } from '#world/yard.ts';
  * thins out into gravel stone by stone instead of fading.
  */
 const n = (v: number): string => v.toFixed(3);
+
+/** The scans, in the order of the numbers below, and how many metres each covers before it repeats. */
+export const GROUNDS = [
+  ['meadow', 2.6],
+  ['dry', 3],
+  ['forest', 2.6],
+  ['dirt', 3],
+  ['gravel', 2.6],
+  ['rock', 7],
+  ['scree', 5],
+  ['snow', 4],
+  ['field', 4],
+  ['sward', 48],
+] as const;
 
 export const GROUND_GLSL = /* glsl */ `
 #define ROAD_HALF ${n(ROAD_HALF)}
@@ -19,6 +34,9 @@ ${Object.entries({ HAY, STUBBLE, PLOUGHED, SPROUTING, UNCUT, ROOTS })
   .map(([name, use]) => `#define USE_${name} ${use}`)
   .join('\n')}
 ${PLOTS_GLSL}
+/** Noise where the card cannot work out the size of a pixel by itself. 'foot' is that size in the picture's own measure. */
+vec4 noiseOver(vec2 uv, float foot) { return textureLod(uNoise, uv, log2(max(foot * 256.0, 1.0))); }
+${DRIFTS_GLSL}
 uniform sampler2DArray uGroundColour, uGroundShape;
 #define MEADOW 0
 #define DRY 1
@@ -30,9 +48,8 @@ uniform sampler2DArray uGroundColour, uGroundShape;
 #define SNOW 7
 #define FIELD 8
 #define SWARD 9
-#define SWARD_TILE 48.0
-const float TILE[9] = float[9](2.6, 3.0, 2.6, 3.0, 2.6, 7.0, 5.0, 4.0, 4.0);
-vec3 groundMean(int i) { return textureLod(uGroundColour, vec3(0.5, 0.5, float(i)), 12.0).rgb; }
+// The average colour of each, and 1 / the metres it covers.
+uniform vec4 uGroundMean[10];
 
 struct Ground {
   float w[9];      // how much of each layer lies here
@@ -76,7 +93,7 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
     float rut = smoothstep(RUT * 1.9 + foot * 0.5, RUT * 0.6, abs(t - WHEELS) + wander * 0.26) * min(1.0, 1.0 / (0.6 + foot));
     ruts = max(ruts, here * max(rut, 0.35 * smoothstep(1.7, 1.0, t + wander)));
     g.pressed = max(g.pressed, here * rut);
-    g.wet = max(g.wet, here * rut * smoothstep(0.62, 0.8, texture(uNoise, xz / 31.0 + 0.2).g) * step(foot, 1.0));
+    if (foot < 1.0) g.wet = max(g.wet, here * rut * smoothstep(0.62, 0.8, noiseOver(xz / 31.0 + 0.2, foot / 31.0).g));
     g.kept = max(g.kept, here * smoothstep(2.6, 1.3, t + wander) * mix(0.5, 1.0, rut));
   }
   ruts *= 1.0 - road;
@@ -88,9 +105,10 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
  */
 struct Sward { vec3 colour; vec2 tilt; float height; };
 Sward swardAt(vec2 xz, vec2 dx, vec2 dy) {
-  float k = texture(uNoise, xz / 430.0 + 0.31).g * 9.0, i = floor(k), f = smoothstep(0.3, 0.7, k - i);
-  vec2 q = xz / SWARD_TILE;
-  dx /= SWARD_TILE; dy /= SWARD_TILE;
+  float k = noiseOver(xz / 430.0 + 0.31, 0.0).g * 9.0, i = floor(k), f = smoothstep(0.3, 0.7, k - i);
+  vec4 about = uGroundMean[SWARD];
+  vec2 q = xz * about.a;
+  dx *= about.a; dy *= about.a;
   vec3 c = vec3(0.0), h = vec3(0.0);
   if (f < 1.0) {
     vec3 at = vec3(q + hash22(vec2(i, 3.0)), float(SWARD));
@@ -103,7 +121,7 @@ Sward swardAt(vec2 xz, vec2 dx, vec2 dy) {
     h += f * textureGrad(uGroundShape, at, dx, dy).rgb;
   }
   h.rg = h.rg * 2.0 - 1.0;
-  return Sward(c / groundMean(SWARD), vec2(h.r, -h.g), h.b);
+  return Sward(c / about.rgb, vec2(h.r, -h.g), h.b);
 }
 
 /** A wave with its crests 'wide' metres apart, from -1 to 1. It goes flat before it gets finer than a pixel. */
@@ -121,7 +139,7 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
   g.turned = f.turned;
   float wander = (n4 - 0.5) * 1.6;
   float side = min(f.at.y, f.size.y - f.at.y), end = min(f.at.x, f.size.x - f.at.x);
-  float luck = plotLuck(f.id, 311), luck2 = plotLuck(f.id, 312);
+  float luck = f.luck.x, luck2 = f.luck.y;
   // Carts go between the blocks, so what is sown there starts further in.
   float border = min(min(side, end), f.lane - 1.6);
   float inside = farmed * smoothstep(0.7 - foot * 0.5, 1.5 + foot * 0.5, border + wander * 0.6);
@@ -192,12 +210,17 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
     g.lean += across * (0.4 * sin(6.2832 * y / 0.8) * smoothstep(0.5, 0.2, foot / 0.8));
   }
   if (layer < 0) return;
-  g.w[layer] += left * inside;
-  g.paint = mix(g.paint, paint, left * inside);
-  g.shade = mix(g.shade, shade, left * inside);
-  g.rough = mix(g.rough, rough, left * inside);
-  g.tall = mix(g.tall, tall, left * inside);
-  left *= 1.0 - inside;
+  float sown = left * inside;
+  // Written out, because a graphics card is slow at finding a place in a list by a number it has worked out.
+  if (layer == MEADOW) g.w[MEADOW] += sown;
+  else if (layer == DRY) g.w[DRY] += sown;
+  else if (layer == DIRT) g.w[DIRT] += sown;
+  else g.w[FIELD] += sown;
+  g.paint = mix(g.paint, paint, sown);
+  g.shade = mix(g.shade, shade, sown);
+  g.rough = mix(g.rough, rough, sown);
+  g.tall = mix(g.tall, tall, sown);
+  left -= sown;
   // What the plough cannot reach grows rank.
   float rank = farmed * (1.0 - inside / max(farmed, 0.01)) * left;
   g.w[DRY] += rank * 0.75;
@@ -273,7 +296,7 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
 /** The colour of the ground from far away: what grass tints itself with. */
 vec3 groundTone(Ground g) {
   vec3 c = vec3(0.0);
-  for (int i = 0; i < 9; i++) if (g.w[i] > 0.02) c += g.w[i] * groundMean(i);
+  for (int i = 0; i < 9; i++) c += g.w[i] * uGroundMean[i].rgb;
   return mix(c, g.paint.rgb, g.paint.a) * g.shade;
 }
 /** How much of it is grass that nobody mows, with tussocks and hummocks. */

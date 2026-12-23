@@ -110,6 +110,12 @@ export const blockBorder = (b: number, r: number): Border => border(hash2(b, r, 
 export const stripBorder = (b: number, k: number, r: number): Border =>
   border(hash2(b * 16 + k, r, 542), 0.13, 0.27);
 
+const useOf = (luck: number): number => {
+  let use = PASTURE;
+  while (use < SHARE.length && luck > SHARE[use]!) use++;
+  return use;
+};
+
 export const plotAt = (x: number, z: number): Plot => {
   const { u, v } = toPlots(x, z);
   const { b, r } = blockAt(u, v);
@@ -121,9 +127,7 @@ export const plotAt = (x: number, z: number): Plot => {
   const span = turned ? du : dv;
   const across = turned ? u - u0 : v - v0;
   const k = Math.min(strips - 1, Math.floor((across / span) * strips));
-  const luck = hash2(b * 16 + k, r, 306);
-  let use = PASTURE;
-  while (use < SHARE.length && luck > SHARE[use]!) use++;
+  const use = useOf(hash2(b * 16 + k, r, 306));
   const line = v - v0 < dv / 2 ? r : r + 1;
   const lane = laneAt(u, line) ? Math.min(v - v0, v0 + dv - v) : Infinity;
   return {
@@ -138,48 +142,103 @@ export const plotAt = (x: number, z: number): Plot => {
   };
 };
 
+/** A picture of numbers for the shader. */
+export interface PlotMap {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>;
+}
+
+/** Rows, blocks and stretches of farm track, counted around in a circle: more than there are in the valley. */
+const AROUND = 64;
+/** Strips a block has at most. */
+const STRIPS = 8;
+/** Half a block, in which there is never more than one border. */
+const HALF = BLOCK / 2;
+
+/**
+ * Everything about the fields that was left to chance, for the shader. A graphics card is slow at drawing lots, and every
+ * pixel of the ground would have to draw a dozen.
+ *
+ * - rows: for the line between two rows and a stretch along it, where the line before it runs, where it runs, where the
+ *   next one does, and whether it is a farm track.
+ * - blocks: for half a block and a row, the border before, the one here or next, the one after, and in one number how
+ *   the blocks on either side of the middle one are shared out.
+ * - strips: what each is used for, and two numbers that are its own.
+ */
+export const plotMaps = (): { rows: PlotMap; blocks: PlotMap; strips: PlotMap } => {
+  const whole = (i: number, n: number): number => (i < n / 2 ? i : i - n);
+  const rows = new Float32Array(AROUND * AROUND * 4);
+  for (let j = 0; j < AROUND; j++)
+    for (let i = 0; i < AROUND; i++) {
+      const r = whole(j, AROUND);
+      const lane = laneAt((whole(i, AROUND) + 0.5) * LANE, r) ? 1 : 0;
+      rows.set([rowEdge(r - 1), rowEdge(r), rowEdge(r + 1), lane], (j * AROUND + i) * 4);
+    }
+  const blocks = new Float32Array(2 * AROUND * AROUND * 4);
+  const strips = new Uint8Array(AROUND * STRIPS * AROUND * 4);
+  for (let j = 0; j < AROUND; j++) {
+    const r = whole(j, AROUND);
+    const about = (b: number): number => {
+      const { strips: n, turned } = stripsIn(b, r);
+      return (((b % AROUND) + AROUND) % AROUND) + (n - 1) * AROUND + (turned ? AROUND * STRIPS : 0);
+    };
+    for (let i = 0; i < 2 * AROUND; i++) {
+      const from = whole(i, 2 * AROUND) * HALF;
+      let b = Math.floor(from / BLOCK) - 2;
+      while (blockEdge(b, r) < from) b++;
+      const edges = [blockEdge(b - 1, r), blockEdge(b, r), blockEdge(b + 1, r)];
+      blocks.set([...edges, about(b - 1) + about(b) * AROUND * STRIPS * 2], (j * 2 * AROUND + i) * 4);
+    }
+    for (let i = 0; i < AROUND; i++)
+      for (let k = 0; k < STRIPS; k++) {
+        const id = whole(i, AROUND) * 16 + k;
+        const own = [311, 312].map((seed) => Math.round(hash2(id, r, seed) * 255));
+        strips.set([useOf(hash2(id, r, 306)), ...own, 255], ((j * AROUND + i) * STRIPS + k) * 4);
+      }
+  }
+  return {
+    rows: { width: AROUND, height: AROUND, data: rows },
+    blocks: { width: 2 * AROUND, height: AROUND, data: blocks },
+    strips: { width: AROUND * STRIPS, height: AROUND, data: strips },
+  };
+};
+
 const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
 /** The same in the shader. `npm run browser:agree` compares the two. */
 export const PLOTS_GLSL = /* glsl */ `
-float plotLuck(ivec2 p, int seed) {
-  uint h = uint(p.x) * 0x27d4eb2du ^ uint(p.y) * 0x165667b1u ^ uint(seed) * 0x9e3779b1u;
-  h = (h ^ (h >> 15)) * 0x85ebca77u;
-  h = (h ^ (h >> 13)) * 0xc2b2ae3du;
-  return float(h ^ (h >> 16)) / 4294967296.0;
-}
-struct Plot { vec2 at, size, uv; ivec2 id; bool turned; int use; float lane; };
+uniform sampler2D uPlotRows, uPlotBlocks, uPlotStrips;
+struct Plot { vec2 at, size, uv, luck; bool turned; int use; float lane; };
 vec2 toPlots(vec2 p) {
   vec2 w = p + 40.0 * sin(p.yx * vec2(0.0045, 0.0049) + vec2(0.7, 2.1))
     + 14.0 * sin(vec2(p.x + p.y, p.x - p.y) * vec2(0.0097, 0.0103) + vec2(0.0, 1.1));
   return vec2(w.x * ${f(C)} + w.y * ${f(S)}, w.y * ${f(C)} - w.x * ${f(S)});
 }
-float rowEdge(int r) { return (float(r) + ${f(STRAY)} * (plotLuck(ivec2(r, 0), 301) - 0.5)) * ${f(ROW)}; }
-float blockEdge(int b, int r, float shift) { return (float(b) + ${f(STRAY)} * (plotLuck(ivec2(b, r), 302) - 0.5) + shift) * ${f(BLOCK)}; }
 Plot plotAt(vec2 xz) {
   Plot q;
   q.uv = toPlots(xz);
-  int r = int(floor(q.uv.y / ${f(ROW)}));
-  float v0 = rowEdge(r), v1 = rowEdge(r + 1);
-  if (q.uv.y < v0) { r--; v1 = v0; v0 = rowEdge(r); }
-  else if (q.uv.y >= v1) { r++; v0 = v1; v1 = rowEdge(r + 1); }
-  float shift = plotLuck(ivec2(0, r), 303);
-  int b = int(floor(q.uv.x / ${f(BLOCK)} - shift));
-  float u0 = blockEdge(b, r, shift), u1 = blockEdge(b + 1, r, shift);
-  if (q.uv.x < u0) { b--; u1 = u0; u0 = blockEdge(b, r, shift); }
-  else if (q.uv.x >= u1) { b++; u0 = u1; u1 = blockEdge(b + 1, r, shift); }
-  vec2 at = q.uv - vec2(u0, v0), size = vec2(u1 - u0, v1 - v0);
-  int line = at.y < size.y * 0.5 ? r : r + 1;
-  q.lane = plotLuck(ivec2(line, int(floor(q.uv.x / ${f(LANE)}))), 307) < ${f(LANES)} ? min(at.y, size.y - at.y) : 1e6;
-  q.turned = plotLuck(ivec2(b, r), 304) > 0.6;
+  // The nearest line between two rows, and the ones on either side of it.
+  int r = int(floor(q.uv.y / ${f(ROW)} + 0.5));
+  vec4 row = texelFetch(uPlotRows, ivec2(int(floor(q.uv.x / ${f(LANE)})), r) & ${AROUND - 1}, 0);
+  bool below = q.uv.y >= row.y;
+  vec2 v = below ? row.yz : row.xy;
+  if (!below) r--;
+  vec4 block = texelFetch(uPlotBlocks, ivec2(int(floor(q.uv.x / ${f(HALF)})) & ${2 * AROUND - 1}, r & ${AROUND - 1}), 0);
+  bool past = q.uv.x >= block.y;
+  vec2 u = past ? block.yz : block.xy;
+  int about = (int(block.w) >> (past ? ${Math.log2(AROUND * STRIPS * 2)} : 0)) & ${AROUND * STRIPS * 2 - 1};
+  vec2 at = q.uv - vec2(u.x, v.x), size = vec2(u.y - u.x, v.y - v.x);
+  q.lane = row.w > 0.5 ? abs(q.uv.y - row.y) : 1e6;
+  q.turned = about >= ${AROUND * STRIPS};
   if (q.turned) { at = at.yx; size = size.yx; }
-  float strips = max(1.0, floor(size.y / (34.0 + 62.0 * plotLuck(ivec2(b, r), 305)) + 0.5));
+  float strips = float(((about >> ${Math.log2(AROUND)}) & ${STRIPS - 1}) + 1);
   float k = min(strips - 1.0, floor(at.y / size.y * strips));
   q.size = vec2(size.x, size.y / strips);
   q.at = vec2(at.x, at.y - k * q.size.y);
-  q.id = ivec2(b * 16 + int(k), r);
-  float luck = plotLuck(q.id, 306);
-  q.use = ${SHARE.map((v, i) => `luck <= ${f(v)} ? ${i}`).join(' : ')} : ${SHARE.length};
+  vec4 own = texelFetch(uPlotStrips, ivec2((about & ${AROUND - 1}) * ${STRIPS} + int(k), r & ${AROUND - 1}), 0);
+  q.use = int(own.x * 255.0 + 0.5);
+  q.luck = own.yz;
   return q;
 }
 `;

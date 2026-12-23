@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import {
   BufferAttribute,
   DoubleSide,
@@ -9,9 +10,7 @@ import {
   Mesh,
   Sphere,
   Vector2,
-  Vector3,
 } from 'three';
-import { PLACES } from '#features/places/api.ts';
 import { FLOWER_STRIDE, flowersIn } from '#world/drifts.ts';
 import type { Site } from '#world/site.ts';
 import { defineView } from '#view/feature.ts';
@@ -151,7 +150,7 @@ class List {
 export default defineView({
   id: 'grass',
   order: 40,
-  create({ stage, sim }) {
+  create({ stage }) {
     const { grassReach: reach, grassStep: step } = stage.quality;
     if (reach === 0) return {};
     const height = (x: number, z: number): number => stage.land.terrain.height(x, z);
@@ -185,8 +184,6 @@ export default defineView({
     const far = reach * 1.1;
     const meadow = new Blocks(new Bed(stage, far, FLOWER_STEP, 16));
     const look = { value: new Vector2() };
-    const low = { value: new Vector3() };
-    const high = { value: new Vector3() };
     const flowers = [
       { name: 'flowers', from: 0, to: Math.min(PETALS, far), petals: 15, rows: 2, size: '1.0', most: 6000 },
       { name: 'flowers beyond', from: PETALS * 0.9, to: far, petals: 5, rows: 1, size: '1.7', most: 20000 },
@@ -200,8 +197,6 @@ export default defineView({
           ...meadow.bed.uniforms,
           uBand: { value: new Vector2(k.from, k.to) },
           uFlower: look,
-          uFlowerLow: low,
-          uFlowerHigh: high,
         },
         defines: { SIZE: k.size, ...(k.from > 0 ? { FAR: 1 } : {}) },
       });
@@ -210,22 +205,10 @@ export default defineView({
       return { ...k, list };
     });
 
-    const sites = [...sim.world.content(PLACES).values()].map((p) => p.site).filter((s) => s.flower);
     let site: Site | undefined;
     /** Flowers of every block in the bed, so that flying on by one row only looks for those in that row. */
     let known = new Map<string, readonly number[]>();
     let beds: (readonly number[])[] = [];
-
-    /** Settlements are far apart and flowers are only drawn close by, so those of the nearest one are enough. */
-    const nearest = (eye: Vector3): Site | undefined => {
-      let best: Site | undefined;
-      let least = Infinity;
-      for (const s of sites) {
-        const d = Math.hypot(s.x - eye.x, s.z - eye.z);
-        if (d < least && d < s.flower!.to + far) [best, least] = [s, d];
-      }
-      return best;
-    };
 
     const sight = new Frustum();
     const matrix = new Matrix4();
@@ -246,16 +229,15 @@ export default defineView({
         k.list.send();
       }
 
-      const next = above < far ? nearest(eye) : undefined;
-      if (next) {
+      // Settlements are far apart and flowers are only drawn close by, so those of the nearest one are enough.
+      const next = stage.land.place;
+      const f = next?.flower;
+      if (next && f && above < far && Math.hypot(next.x - eye.x, next.z - eye.z) < f.to + far) {
         const { bed } = meadow;
         const moved = meadow.follow(eye, height);
         if (next !== site) {
           known.clear();
-          const f = next.flower!;
           look.value.set(f.tall, f.petal);
-          low.value.fromArray(f.low);
-          high.value.fromArray(f.high);
         }
         if (moved || next !== site) {
           const kept = new Map<string, readonly number[]>();

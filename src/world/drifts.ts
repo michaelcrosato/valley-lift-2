@@ -43,8 +43,8 @@ float flowersAt(vec2 xz, float foot) {
   float home = distance(xz, uFlowerAt.xy);
   if (home > uFlowerAt.w || home < uFlowerAt.z * ${n(INNER[0])}) return 0.0;
   float ring = smoothstep(uFlowerAt.w * ${n(OUTER[0])}, uFlowerAt.w * ${n(OUTER[1])}, home) * smoothstep(uFlowerAt.z * ${n(INNER[0])}, uFlowerAt.z * ${n(INNER[1])}, home);
-  float swathe = smoothstep(${n(SWATHES[0])}, ${n(SWATHES[1])}, texture(uNoise, xz / ${n(SWATHE)} + 0.13).r);
-  float drift = smoothstep(${n(DRIFTS[0])}, ${n(DRIFTS[1])}, texture(uNoise, xz / ${n(DRIFT)} + 0.61).g);
+  float swathe = smoothstep(${n(SWATHES[0])}, ${n(SWATHES[1])}, noiseOver(xz / ${n(SWATHE)} + 0.13, foot / ${n(SWATHE)}).r);
+  float drift = smoothstep(${n(DRIFTS[0])}, ${n(DRIFTS[1])}, noiseOver(xz / ${n(DRIFT)} + 0.61, foot / ${n(DRIFT)}).g);
   return ring * swathe * mix(drift, ${n(COVER)}, smoothstep(0.2, 1.2, foot));
 }
 `;

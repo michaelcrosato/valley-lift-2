@@ -4,6 +4,7 @@
  *
  *   npm run browser:agree
  */
+import type * as Kernel from '#kernel/index.ts';
 import type * as Plots from '#world/plots.ts';
 import { open } from './lib.ts';
 
@@ -12,7 +13,9 @@ const g = await open({ width: 320, height: 180, query: { quality: 'low', held: '
 const result = await g.page.evaluate(async (n) => {
   // The page gets the running module from the development server.
   const from = '/src/world/plots.ts';
-  const { plotAt, PLOTS_GLSL } = (await import(/* @vite-ignore */ from)) as typeof Plots;
+  const kernel = '/src/kernel/index.ts';
+  const { hash2 } = (await import(/* @vite-ignore */ kernel)) as typeof Kernel;
+  const { plotAt, plotMaps, PLOTS_GLSL } = (await import(/* @vite-ignore */ from)) as typeof Plots;
   const gl = document.createElement('canvas').getContext('webgl2')!;
   gl.getExtension('EXT_color_buffer_float');
   const program = gl.createProgram();
@@ -41,11 +44,32 @@ const result = await g.page.evaluate(async (n) => {
       vec2 p = vec2(c - ${n / 2}) * vec2(31.7, 31.3) + vec2(3.3 * float(c.y % 7), 2.9 * float(c.x % 5));
       Plot f = plotAt(p);
       a = vec4(f.at, f.size);
-      b = vec4(f.id, float(f.use) + (f.turned ? 10.0 : 0.0), min(f.lane, 1e6));
+      b = vec4(f.luck, float(f.use) + (f.turned ? 10.0 : 0.0), min(f.lane, 1e6));
     }`,
   );
   gl.linkProgram(program);
   gl.useProgram(program);
+  const maps = plotMaps();
+  [maps.rows, maps.blocks, maps.strips].forEach((m, i) => {
+    const whole = m.data instanceof Uint8Array;
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      whole ? gl.RGBA8 : gl.RGBA32F,
+      m.width,
+      m.height,
+      0,
+      gl.RGBA,
+      whole ? gl.UNSIGNED_BYTE : gl.FLOAT,
+      m.data,
+    );
+    gl.uniform1i(gl.getUniformLocation(program, ['uPlotRows', 'uPlotBlocks', 'uPlotStrips'][i]!), i);
+  });
+  gl.activeTexture(gl.TEXTURE7);
   gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
   for (const k of [0, 1]) {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -69,16 +93,19 @@ const result = await g.page.evaluate(async (n) => {
   }) as [Float32Array, Float32Array];
   let other = 0;
   let worst = 0;
+  const luck = (id: readonly [number, number], seed: number): number =>
+    Math.round(hash2(...id, seed) * 255) / 255;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const [x, z] = spot(i, j);
       const o = (j * n + i) * 4;
       const f = plotAt(x, z);
       const same =
-        b[o] === f.id[0] &&
-        b[o + 1] === f.id[1] &&
+        Math.abs(b[o]! - luck(f.id, 311)) < 1e-5 &&
+        Math.abs(b[o + 1]! - luck(f.id, 312)) < 1e-5 &&
         b[o + 2] === f.use + (f.turned ? 10 : 0) &&
-        b[o + 3]! < 1e5 === f.lane < 1e5;
+        // Further off than a field is wide nobody asks for the track.
+        (f.lane > 60 || Math.abs(b[o + 3]! - f.lane) < 0.02);
       if (!same) other++;
       else
         worst = Math.max(

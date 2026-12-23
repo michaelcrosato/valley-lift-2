@@ -6,12 +6,18 @@ import {
   Matrix4,
   Mesh,
   Box3,
+  DataUtils,
   DynamicDrawUsage,
+  Vector4,
+  type Texture,
   type Vector3,
+  type WebGLRenderer,
 } from 'three';
 import { WORLD_SIZE } from '#world/layout.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { defineView } from '#view/feature.ts';
+import { GROUNDS } from '#view/glsl/ground.ts';
+import { Pass, picture } from '#view/pass.ts';
 import { GROUND_FRAGMENT, GROUND_VERTEX } from './view/ground.glsl.ts';
 
 /** Squares along one side of a tile. */
@@ -22,18 +28,23 @@ const MAX_TILES = 900;
 /** The land is mirrored beyond its edge, so there are always more mountains. */
 const SPAN = WORLD_SIZE * 3;
 
-export const GROUNDS = [
-  'meadow',
-  'dry',
-  'forest',
-  'dirt',
-  'gravel',
-  'rock',
-  'scree',
-  'snow',
-  'field',
-  'sward',
-] as const;
+/** The average colour of every layer of ground, and 1 / the metres it covers. */
+const averages = (renderer: WebGLRenderer, colour: Texture): Vector4[] => {
+  const n = GROUNDS.length;
+  const target = picture(n, 1);
+  const pass = new Pass(
+    'ground averages',
+    'uniform sampler2DArray uFrom; out vec4 o; void main() { o = textureLod(uFrom, vec3(0.5, 0.5, floor(gl_FragCoord.x)), 12.0); }',
+    { uFrom: { value: colour } },
+  );
+  pass.draw(renderer, target);
+  const raw = new Uint16Array(n * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, n, 1, raw);
+  pass.dispose();
+  target.dispose();
+  const at = (i: number): number => DataUtils.fromHalfFloat(raw[i]!);
+  return GROUNDS.map(([, wide], i) => new Vector4(at(i * 4), at(i * 4 + 1), at(i * 4 + 2), 1 / wide));
+};
 
 /** A flat tile, plus a skirt hanging from its rim that hides hairline gaps to coarser neighbours. */
 const tile = (): InstancedBufferGeometry => {
@@ -111,14 +122,14 @@ export default defineView({
     const [colour, shape] = await Promise.all([
       assets.stack(
         stage.renderer,
-        GROUNDS.map((g) => `ground/${g}-colour.avif`),
+        GROUNDS.map(([g]) => `ground/${g}-colour.avif`),
         quality.groundSize,
         true,
         quality.anisotropy,
       ),
       assets.stack(
         stage.renderer,
-        GROUNDS.map((g) => `ground/${g}-shape.avif`),
+        GROUNDS.map(([g]) => `ground/${g}-shape.avif`),
         quality.groundSize,
         false,
         Math.max(1, quality.anisotropy / 2),
@@ -127,6 +138,7 @@ export default defineView({
     // Other parts of the picture tint themselves to match the ground, so these are shared.
     stage.uniforms.uGroundColour = { value: colour };
     stage.uniforms.uGroundShape = { value: shape };
+    stage.uniforms.uGroundMean = { value: averages(stage.renderer, colour) };
 
     const nodes = new InstancedBufferAttribute(new Float32Array(MAX_TILES * 4), 4).setUsage(DynamicDrawUsage);
     const geometry = tile();
@@ -137,7 +149,12 @@ export default defineView({
         name: 'ground',
         vertex: GROUND_VERTEX,
         fragment: GROUND_FRAGMENT,
-        defines: { QUADS, REACH: quality.terrainReach.toFixed(2) },
+        defines: {
+          QUADS,
+          REACH: quality.terrainReach.toFixed(2),
+          SCAN: quality.groundSize.toFixed(1),
+          STALKS: (quality.grassReach * 1.1).toFixed(1),
+        },
       }),
     );
     mesh.frustumCulled = false;
