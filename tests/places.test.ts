@@ -45,47 +45,50 @@ describe.each(sites)('%s', (_, site) => {
     for (const r of site.roads ?? []) expect(['road', 'track']).toContain(r.what);
   });
 
-  it.runIf(site.level)('has level, open ground around its pad', () => {
-    const { ground, radius } = site.level!;
-    const pad = site.pad ?? 9;
-    for (let a = 0; a < 12; a++)
-      for (const r of [0, pad, pad * 2]) {
-        const x = site.x + Math.cos((a * Math.PI) / 6) * r;
-        const z = site.z + Math.sin((a * Math.PI) / 6) * r;
-        expect(Math.abs(land.height(x, z) - ground)).toBeLessThan(0.35);
-      }
-    expect(trees(site.x, site.z, radius * 0.8)).toEqual([]);
-  });
+  if (site.level)
+    it('has level, open ground around its pad', () => {
+      const { ground, radius } = site.level!;
+      const pad = site.pad ?? 9;
+      for (let a = 0; a < 12; a++)
+        for (const r of [0, pad, pad * 2]) {
+          const x = site.x + Math.cos((a * Math.PI) / 6) * r;
+          const z = site.z + Math.sin((a * Math.PI) / 6) * r;
+          expect(Math.abs(land.height(x, z) - ground)).toBeLessThan(0.35);
+        }
+      expect(trees(site.x, site.z, radius * 0.8)).toEqual([]);
+    });
 
-  it.runIf(site.clear)('keeps its strips free of trees', () => {
-    for (const strip of site.clear!) {
-      const middle = fromSite(site, strip.x, strip.z);
-      const inside = trees(middle.x, middle.z, Math.hypot(strip.wide, strip.long)).filter((t) => {
-        const p = toSite({ ...middle, heading: site.heading + (strip.turn * Math.PI) / 180 }, t.x, t.z);
-        return Math.abs(p.x) < strip.wide && Math.abs(p.z) < strip.long;
-      });
-      expect(inside).toEqual([]);
-    }
-  });
-
-  it.runIf(site.marks)('shows the same worn earth in the coarse map as up close', () => {
-    const n = 128;
-    const yard = paintYard(site, n);
-    let fine = 0;
-    let coarse = 0;
-    for (let j = 8; j < n - 8; j++)
-      for (let i = 8; i < n - 8; i++) {
-        fine += yard[(j * n + i) * 4]! / 255;
-        coarse += land.mask(
-          BARE,
-          site.x + ((i + 0.5) / n - 0.5) * YARD,
-          site.z + ((j + 0.5) / n - 0.5) * YARD,
-        );
+  if (site.clear)
+    it('keeps its strips free of trees', () => {
+      for (const strip of site.clear!) {
+        const middle = fromSite(site, strip.x, strip.z);
+        const inside = trees(middle.x, middle.z, Math.hypot(strip.wide, strip.long)).filter((t) => {
+          const p = toSite({ ...middle, heading: site.heading + (strip.turn * Math.PI) / 180 }, t.x, t.z);
+          return Math.abs(p.x) < strip.wide && Math.abs(p.z) < strip.long;
+        });
+        expect(inside).toEqual([]);
       }
-    expect(coarse).toBeGreaterThan(fine * 0.7);
-    // Tracks add some of their own.
-    expect(coarse).toBeLessThan(fine * 1.8 + 200);
-  });
+    });
+
+  if (site.marks)
+    it('shows the same worn earth in the coarse map as up close', () => {
+      const n = 128;
+      const yard = paintYard(site, n);
+      let fine = 0;
+      let coarse = 0;
+      for (let j = 8; j < n - 8; j++)
+        for (let i = 8; i < n - 8; i++) {
+          fine += yard[(j * n + i) * 4]! / 255;
+          coarse += land.mask(
+            BARE,
+            site.x + ((i + 0.5) / n - 0.5) * YARD,
+            site.z + ((j + 0.5) / n - 0.5) * YARD,
+          );
+        }
+      expect(coarse).toBeGreaterThan(fine * 0.7);
+      // Tracks add some of their own.
+      expect(coarse).toBeLessThan(fine * 1.8 + 200);
+    });
 });
 
 describe('the valley road', () => {

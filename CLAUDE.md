@@ -30,11 +30,11 @@ anything structural.
 | `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                        |
 | `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`   |
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                       |
-| `npm run browser:film`          | A strip of pictures of how something moves: a turn, a landing, the camera behind it  |
+| `npm run browser:film`          | A strip of pictures of how something moves: a turn, a landing, a crash (`--break`)   |
 | `npm run browser:models`        | Pictures of built models by themselves: `-- countryside barn wall`                   |
 | `npm run browser:screens`       | Every menu and card in four window shapes and the test language; no button buried    |
 | `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
-| `npm run browser:sound`         | Records the game's sound to a file and measures it                                   |
+| `npm run browser:sound`         | Records the game's sound to a file and measures it. `--fly`, `--break` as for `film` |
 | `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`   |
 | `npm run browser:speed`         | That speed blurs the ground close by and nothing else. Also for before and after     |
 | `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one |
@@ -95,6 +95,7 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **Something solid that is not part of a place**: an entry in `STANDING`. It exists only while a helicopter is near.
 - **Something to look at beside a parked helicopter**: an entry in `SIGHTS`.
 - **Harm to a helicopter**: `hurt(world, craft, amount, cause)`. Never set its condition yourself.
+- **Something tall to draw**: let it give way by `inTheWay(p)`, as trees do, so that it never hides the helicopter.
 - **Weight in a helicopter or an open door**: `carry(craft, 'your feature', kg, z)` and `craft.doors['your feature']`.
 
 ### The land

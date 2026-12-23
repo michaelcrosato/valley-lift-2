@@ -3,6 +3,29 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 23 December 2026, evening
+
+- **The air can be felt through the help.** The help notices a second late what the air does, as a co-pilot would. So the
+  ground cushion floats you over the last half metre, the helicopter surges as it leaves the hover, and the nose swings
+  when you pull up. None of it has to be corrected. The figures are in `flight-model.md`.
+- **Wind follows the land.** Between the walls of the gorge it turns along them and blows twice as hard. Leaves drift in
+  it, trees lean, dust goes off with it, and it howls.
+- **The camera has weight.** The helicopter moves in the picture before the camera follows. What rushes past close by is
+  smeared as on film (an option turns it off). Landings, damage and rough air reach the camera and the controller's motors.
+- **Trees never hide the helicopter.** Whatever stands between it and the eye thins out, so one can fly out of a wood.
+- **Sound of the air**: the wash on the ground, the shudder on leaving the hover, a strained rotor, rock that throws the
+  beat back, trees and pillars that rush past.
+- **A crash looks and sounds like one.** Blades break and fly off, the hull dents, the tail folds, earth or water stands
+  up, small flames and black smoke follow. The dials fade, the camera walks round to where nothing is in the way, and the
+  way home is offered in the corner. Then it goes dark, and she stands on her pad. Dagny asks after a passenger.
+- Tools: `film` and `sound` fly a plan (`--fly`) and can break the helicopter (`--break 2,tree`). `browser:speed` checks that
+  speed blurs the ground close by and nothing else.
+- Checked: 286 unit tests, the whole job in the finished build with a pretend controller, with keys and with touch
+  (paid each time), every screen in four window shapes and the test language, films of crashes into a wood, a field, the
+  river and the wires, and that a game saved by the version on the owner's page still loads.
+- Not checked: a real graphics card, controller or phone. Nobody has listened to the sound. Only forced crashes were
+  filmed, not a landing that went wrong by itself.
+
 ## 23 December 2026, later
 
 - **Things in the fields.** Dry-stone walls, fences, gates, barns, shelters, ruins, haycocks, sheaves, boulders, cairns,

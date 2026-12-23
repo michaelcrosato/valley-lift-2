@@ -39,7 +39,7 @@ Measured by the tests and the autopilot, full help, standard day, valley floor:
 | Power to hover                         | 64%             | 77%                 | 92%             |
 | Power to hover with the skids at 0.8 m | 58%             | 69%                 | 81%             |
 | Air blown down                         | 8.9 m/s         | 9.9 m/s             | 10.8 m/s        |
-| Climb with the control right up        | 7.3 m/s at 78%  | 7.3 m/s at 94%      | 2.5 m/s at 100% |
+| Climb with the control right up        | 7.3 m/s at 77%  | 7.4 m/s at 93%      | 2.8 m/s at 101% |
 | Top speed                              | 119 knots       | 102 to 112 knots    | 102 knots       |
 
 That is why the difference between a light and a full Heron is felt first in the climb: there is no power left for it.
@@ -65,7 +65,30 @@ lining up with a pad. More than a quarter of the way is flying somewhere.
 | 0.5   | 5.2  | 22   | 56   |
 | 1     | 10.8 | 40   | 58   |
 
-Let go at 59 knots and it stands still after 14 seconds and 230 metres, 0.7 m higher than before.
+Let go at 58 knots and it stands still after 14 seconds and 230 metres, 0.6 m higher than before.
+
+## What a pilot feels through the help
+
+A co-pilot who cancels everything at once leaves nothing to feel. So the help finds out about the air about a second late
+(`FEELS` in `assist.ts`), and about the pull of the engine a fifth of a second late (`TURNS`). Nobody has to correct any
+of this. It is there to be felt:
+
+- **The ground cushion.** Straight down from 20 m with the control held down: 4.3 m/s, slower from 5 m on, a moment of
+  floating over the last half metre, and the skids touch at about 0.4 m/s.
+- **The surge as it leaves the hover.** Around 38 knots it rises by 0.7 m and comes back.
+- **The nose** swings 1.0° when you pull up, 1.4° when you let it down, 2.4° as the skids leave the ground.
+- **Weight.** The climb control moves it after 0.05 s. It takes 3.1 s to reach most of its climb, and 1.1 s to sink.
+- **The wind.** Hands off, it drifts and leans as in this table, and comes back by itself.
+
+| Hands off                | Strays, at most | Rolls between   |
+| ------------------------ | --------------- | --------------- |
+| Open field, wind 4 m/s   | 0.4 m           | −3.7° and −2.2° |
+| In the gorge, wind 9 m/s | 0.6 m           | −6.4° and 0.3°  |
+| Across the wind in there | 2.1 m           | −10.5° and 5.6° |
+| Close to the rock        | 1.2 m           |                 |
+
+`craft.read` tells the picture, the sound and the controller what is going on: `shake`, `bump` and `sway` (rough air, up
+and down and to the side), `wash` and `blow` (how hard the rotor blows on the ground), `vortex`, `stall`.
 
 ## What can go wrong
 
@@ -78,7 +101,9 @@ Let go at 59 knots and it stands still after 14 seconds and 230 metres, 0.7 m hi
   breaks everything, as does landing at more than 14 m/s across the ground. Full help held right down is always soft.
 - **Wires.** With the nose at 40 knots, about half of the helicopter; with the skids a third; with the blades four fifths.
   At a walking pace they only push back.
-- **Wind.** It comes from `src/features/weather` and pushes on everything, less near the ground.
+- **Wind.** It comes from `src/features/weather` and pushes on everything, less near the ground. Land steers it
+  (`channel.ts`): between two walls it turns to run along them and blows about twice as hard, so the gorge pushes you on
+  the way out and holds you back on the way home. Beside rock it is rough.
 
 ## Bent, but flying
 
@@ -93,6 +118,22 @@ working at some number. It gets rougher all the way down, so a pilot feels how b
 
 A panel rattles from about 95% on, oil smoke begins at about half, and a bent rotor pulls from 75% down. The third gauge is
 there below 99%.
+
+## When it comes down
+
+A wreck is the same body without a rotor. In the moment of a crash the blades fly off, the engine dies, and the speed,
+height and turn it had carry on. The hull and the tail hit whatever is there, and it slides, rolls or stands on its nose
+until it lies still. Every blow of more than 1 m/s is an event, `flight:impact`, for the picture, the sound and the
+camera. In water it floats for a few seconds, then goes under. Out of 24 directions each:
+
+| Crashed at         | Down after | First blow, m/s: least, middle, most | Still after  | Slid       |
+| ------------------ | ---------- | ------------------------------------ | ------------ | ---------- |
+| 6 m up, 40 knots   | 1.1 s      | 2.4, 9.1, 13.4                       | 1.2 to 5.5 s |            |
+| 14 m up, 75 knots  | 1.8 s      | 5.6, 11.5, 24                        | 2.1 to 4.9 s | 21 to 50 m |
+| 30 m up, standing  | 2.4 s      | 9.5, 16.3, 23.5                      | 0.7 to 4.4 s |            |
+| 80 m up, 100 knots | 4.2 s      | 19, 22.6, 52                         | 1.8 to 6.1 s |            |
+
+Everybody walks away from it. That is a decision about the game, not about physics.
 
 ## Changing the feel
 

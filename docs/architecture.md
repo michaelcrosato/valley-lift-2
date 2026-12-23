@@ -199,6 +199,15 @@ right light and the right distance without knowing how.
   whole valley (`Land.shade`).
 - **The film** (`post.ts`): glare, an eye that gets used to the dark, a film curve, a little grain.
 - **Wind and rotor wash** are in the common pieces too, so grass, trees, canvas, water and dust all move in the same air.
+- **Speed** (`motion.ts`): what rushes past close by is smeared, as film would, and what is far or travels along is not.
+  The camera sets how long the film is exposed (`stage.shutter`), and the helicopter says that it travels along
+  (`stage.riding`).
+- **Nothing hides the machine.** `stage.subject` is what the player looks at, and `inTheWay(p)` in the common pieces says
+  how much of something has to give way because it stands in front. Trees do. Anything else tall that is drawn should.
+- **Smoke, dust, spray, sparks, flames and splashes** are one list of flat puffs that shade each other (`puffs.ts`), sorted
+  once and drawn in one go. `speck` picks the shape.
+- **A wreck is the same model, bent**: `solid.ts` dents the hull and folds the tail in the shader (`uKink`, `uFold`), the
+  blades change places with stumps, and what flew off is in `assets/places/wreck.py`.
 - **`stage.drawing = false`** lets the game run ahead without drawing. The tools use it to get to minute three quickly.
 - **`quality.ts`** is the one table that trades looks for speed. `governor.ts` measures frames while you play and draws
   fewer pixels when they take too long.
@@ -242,3 +251,6 @@ right light and the right distance without knowing how.
 Loops for the rotor, the engine and the wind are computed when the game loads (`src/audio`), then sped up, filtered and
 mixed from what the flight model says: rotor speed, load on the blades, how close it is to its own wake, distance,
 direction. Voices are not recorded. A murmur with the right length and rhythm stands in for them, in any language.
+
+The land is in the sound too. Rock and walls throw the blades' beat back from the side they are on (`mix.walls`), the
+ground does it as you come down (`mix.bounce`), and trees, poles and pillars rush past the ear (`Rush`).
