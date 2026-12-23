@@ -1,5 +1,5 @@
 {
-  "about": "Harrow Bridge. Its axes: z runs along the road, x across it, the middle of the gap is 0, y is height above the sea. Read by bridge.ts for collisions and by assets/places/bridge.py for the model.",
+  "about": "Six Arch, less the two that were blown. Its axes: z runs along the road, x across it, the middle of the gap is 0, y is height above the sea. Read by bridge.ts for collisions and by assets/places/bridge.py for the model.",
   "deck": 101,
   "width": 7.4,
   "pitch": 28,

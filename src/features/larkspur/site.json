@@ -1,0 +1,38 @@
+{
+  "about": "Camp Larkspur, on a shelf above the river. The track runs up to nothing much, and down to where the road used to be served by a ford. See src/world/site.ts.",
+  "x": -880,
+  "z": 1080,
+  "heading": 0.78,
+  "pad": 9,
+  "level": { "ground": 61.5, "radius": 62, "blend": 90 },
+  "roads": [
+    { "what": "track", "width": 3.4, "shoulder": 12, "points": [[-862, 1097], [-838, 1129], [-800, 1180], [-640, 1240], [-420, 1180], [-250, 960], [-120, 640], [-60, 380], [-20, 120]] }
+  ],
+  "marks": [
+    { "what": "short", "width": 24, "points": [[0, 0]], "much": 0.9 },
+    { "what": "short", "width": 11, "points": [[-17, -10], [-17, 8], [-15, 13]] },
+    { "what": "short", "width": 9, "points": [[15, -9], [18, 6], [14, 12]] },
+    { "what": "earth", "width": 11.5, "points": [[0, 0]] },
+    { "what": "earth", "width": 4.2, "points": [[6, 3], [12, 5], [19, 5], [25, 3]] },
+    { "what": "earth", "width": 2.6, "points": [[-13.6, 13.4]] },
+    { "what": "earth", "width": 1.8, "points": [[-12, -6], [-13.5, -8]] },
+    { "what": "earth", "width": 2.2, "points": [[14, -9], [16, -5]] },
+    { "what": "ruts", "width": 0.9, "points": [[16, 9], [18, 5], [24, 3], [32, 3.6], [46, 9], [64, 14]] },
+    { "what": "ruts", "width": 0.7, "points": [[23, 3], [20.5, -1.5], [18.5, -5.5]] },
+    { "what": "ruts", "width": 0.7, "points": [[14, 7], [18, 10.5], [25, 10], [31, 5]] },
+    { "what": "path", "width": 0.42, "points": [[-13, -6.6], [-10.5, -4], [-7, -1.5]] },
+    { "what": "path", "width": 0.42, "points": [[-13.6, -6], [-14.4, -1], [-14.2, 4.5]] },
+    { "what": "path", "width": 0.36, "points": [[-14.4, 5], [-12.8, 8.6], [-13.4, 12]] },
+    { "what": "path", "width": 0.4, "points": [[-14, 5], [-10.5, 4], [-7, 2.5]] },
+    { "what": "path", "width": 0.32, "points": [[-15.5, 9], [-20, 11.4], [-26, 12.6]] },
+    { "what": "path", "width": 0.32, "points": [[-13.4, -8.6], [-14.6, -11], [-16, -12.6]] },
+    { "what": "path", "width": 0.36, "points": [[6.5, -5], [11, -8.5], [13.8, -13], [14.4, -17]] },
+    { "what": "path", "width": 0.3, "points": [[7, 7], [6.6, 12], [6.2, 16.6]] },
+    { "what": "stain", "width": 0.75, "points": [[-16.2, -13], [-15.6, -12.2]] },
+    { "what": "stain", "width": 0.9, "points": [[15.2, -6.6], [16, -8.4]] },
+    { "what": "stain", "width": 0.6, "points": [[13, -11.2], [14, -10.6]] },
+    { "what": "stain", "width": 0.7, "points": [[17.2, 3.6], [17.8, 5.6]], "much": 0.8 },
+    { "what": "stain", "width": 0.8, "points": [[-13.6, 13.4]], "much": 0.7 }
+  ],
+  "flower": { "low": [0.1, 0.045, 0.34], "high": [0.24, 0.11, 0.52], "tall": 0.75, "petal": 0.032, "from": 34, "to": 190 }
+}

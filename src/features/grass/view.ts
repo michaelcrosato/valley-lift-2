@@ -8,7 +8,7 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import { SITES } from '#world/layout.ts';
+import { PLACES } from '#features/places/api.ts';
 import { defineView } from '#view/feature.ts';
 import { GROUND_GLSL } from '#view/glsl/ground.ts';
 
@@ -23,6 +23,7 @@ interface Kind {
   readonly from: number;
   readonly blades: number;
   readonly segments: number;
+  /** Stalks of the wild flower the nearest settlement is named after. */
   readonly flower?: boolean;
 }
 
@@ -54,7 +55,9 @@ ${GROUND_GLSL}
 in vec4 aBlade;
 uniform vec4 uSquare;   // first cell x and z, cells a side, metres a cell
 uniform vec2 uBand;
-uniform vec4 uCamp;
+uniform vec2 uSite;     // the middle of the nearest settlement
+uniform vec4 uFlower;   // nearest and furthest it grows, how tall, size of a petal
+uniform vec3 uFlowerLow, uFlowerHigh;
 out vec3 vColour;
 void main() {
   ivec2 c = ivec2(uSquare.xy) + ivec2(gl_InstanceID % int(uSquare.z), gl_InstanceID / int(uSquare.z));
@@ -68,13 +71,12 @@ void main() {
   if (band < 0.02) return;
 
   vec2 slope = landSlope(xz);
-  float w[9]; vec4 mask, tint;
-  groundWeights(root, slope, w, mask, tint);
+  Ground g = groundAt(root, slope, 0.0);
+  float w[9] = g.w;
   float tall = w[MEADOW] * 0.30 + w[DRY] * 0.46 + w[FIELD] * 0.17 + w[FOREST] * 0.12 + w[SCREE] * 0.06;
   float patchy = texture(uNoise, xz / 11.0).g, wide = texture(uNoise, xz / 47.0 + 0.2).r;
   tall *= 0.45 + 1.1 * patchy * wide + 0.35 * wide;
-  float trodden = smoothstep(62.0, 24.0, distance(xz, uCamp.xy)) * 0.55;
-  tall *= 1.0 - trodden;
+  tall *= 1.0 - 0.72 * g.kept;
   tall *= smoothstep(0.75, 0.35, length(slope));
   float above = root.y - riverLevel(xz);
   if (tall < 0.05 || above < 0.3) return;
@@ -83,21 +85,22 @@ void main() {
   float a = blade * 2.39996 + r.z * 6.283, spread = sqrt(blade / aBlade.w);
   vec3 q = hash32(vec2(blade * 7.7, r.z * 51.0));
   #ifdef FLOWER
-    // Larkspur: a stem, and petals in a spiral around its upper half. Grows in drifts around the camp.
-    float drift = smoothstep(0.6, 0.78, texture(uNoise, xz / 23.0 + 0.61).g) * smoothstep(190.0, 60.0, distance(xz, uCamp.xy)) * smoothstep(26.0, 44.0, distance(xz, uCamp.xy));
-    drift *= w[MEADOW] + w[DRY] * 0.7;
+    // A stem, and petals in a spiral around its upper half. Grows in drifts around the settlement.
+    float home = distance(xz, uSite);
+    float drift = smoothstep(0.6, 0.78, texture(uNoise, xz / 23.0 + 0.61).g) * smoothstep(uFlower.y, uFlower.y * 0.32, home) * smoothstep(uFlower.x * 0.76, uFlower.x * 1.3, home);
+    drift *= (w[MEADOW] + w[DRY] * 0.7) * smoothstep(0.5, 0.1, g.kept);
     if (r2.x > drift) return;
-    float h = mix(0.55, 0.95, r2.y);
+    float h = uFlower.z * mix(0.73, 1.27, r2.y);
     bool stem = blade < 1.0;
     float up = stem ? t : 0.42 + 0.58 * (blade / aBlade.w);
     vec2 push = breezeAt(xz, r.z) * 0.8 + washAt(root + vec3(0.0, 0.4, 0.0)) * 0.8;
     vec3 p = root + vec3(0.0, h * up, 0.0);
     p.xz += (vec2(r2.z, r.x) - 0.5) * 0.3 * up * up + push * up * up;
-    float size = stem ? 0.0 : 0.032 * (1.35 - 0.8 * blade / aBlade.w);
+    float size = stem ? 0.0 : uFlower.w * (1.35 - 0.8 * blade / aBlade.w);
     vec3 dir = vec3(cos(a), 0.25, sin(a)), across = vec3(-sin(a), 0.3 * (q.x - 0.5), cos(a));
     if (stem) p.xz += vec2(-sin(a), cos(a)) * side * 0.004 * (1.0 - t * 0.5);
     else p += dir * size * (0.3 + 1.6 * t) + across * side * size * 0.9;
-    vec3 colour = stem ? vec3(0.06, 0.09, 0.03) : mix(vec3(0.10, 0.045, 0.34), vec3(0.24, 0.11, 0.52), q.y * 0.6 + 0.4 * t);
+    vec3 colour = stem ? vec3(0.06, 0.09, 0.03) : mix(uFlowerLow, uFlowerHigh, q.y * 0.6 + 0.4 * t);
     vec3 n = normalize(dir + vec3(0.0, 0.6, 0.0));
     float ao = 0.8, through = 0.7;
   #else
@@ -115,9 +118,7 @@ void main() {
     // Blades seen edge on would vanish and flicker, so they never get thinner than about a pixel.
     float least = d * 0.00085;
     p += vec3(off.x + across.x * side * max(width, least) * (1.0 - t * 0.6), h * t * max(drop, 0.12), off.y + across.y * side * max(width, least) * (1.0 - t * 0.6));
-    vec3 tone = vec3(0.0);
-    for (int i = 0; i < 9; i++) if (w[i] > 0.02) tone += w[i] * groundMean(i);
-    tone *= groundPatch(xz);
+    vec3 tone = groundTone(g) * groundPatch(xz);
     vec3 straw = vec3(0.42, 0.33, 0.165), fresh = vec3(0.115, 0.15, 0.045);
     float dryness = sat(w[DRY] * 0.75 + w[FIELD] * 0.8 + 0.25 * patchy + (q.x - 0.5) * 0.5);
     vec3 colour = mix(tone, mix(fresh, straw, dryness), 0.5) * mix(0.62, 1.24, t) * (0.8 + 0.4 * r2.y);
@@ -131,7 +132,7 @@ void main() {
   float sun = farLight(p) * nearShadow(p, vec3(0.0, 1.0, 0.0));
   float nl = sat(dot(n, uSun) * 0.75 + 0.25);
   float back = 0.35 + 1.5 * pow(sat(dot(-v, uSun)), 4.0);
-  vec3 L = colour * (uSunLight * sun * (nl * mix(0.5, 1.0, ao) + back * through * 0.34 * ao) + ambientAt(n) * ao * mix(0.4, 1.0, tint.r));
+  vec3 L = colour * (uSunLight * sun * (nl * mix(0.5, 1.0, ao) + back * through * 0.34 * ao) + ambientAt(n) * ao * mix(0.4, 1.0, g.tint.r));
   L += uSunLight * sun * 0.05 * pow(sat(dot(reflect(-uSun, n), v)), 8.0) * t;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   vec4 air = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);
@@ -142,15 +143,19 @@ void main() {
 export default defineView({
   id: 'grass',
   order: 40,
-  create({ stage }) {
+  create({ stage, sim }) {
     const { grassReach: reach, grassStep: step } = stage.quality;
     if (reach === 0) return {};
     const kinds: Kind[] = [
       { name: 'grass', reach: reach * 0.42, step, from: 0, blades: 9, segments: 3 },
       { name: 'grass beyond', reach, step: step * 1.75, from: reach * 0.36, blades: 7, segments: 1 },
-      { name: 'larkspur', reach: reach * 1.1, step: 0.62, from: 0, blades: 15, segments: 2, flower: true },
+      { name: 'flowers', reach: reach * 1.1, step: 0.62, from: 0, blades: 15, segments: 2, flower: true },
     ];
-    const camp = new Vector4(SITES.larkspur.x, SITES.larkspur.z, 0, 0);
+    const sites = [...sim.world.content(PLACES).values()].map((p) => p.site);
+    const site = { value: new Vector2() };
+    const flower = { value: new Vector4() };
+    const low = { value: new Vector3() };
+    const high = { value: new Vector3() };
     const squares = kinds.flatMap((k) => {
       const geometry = tuft(k);
       const cells = Math.ceil((k.reach * 2) / k.step / CUTS);
@@ -165,7 +170,10 @@ export default defineView({
           uniforms: {
             uSquare: { value: square },
             uBand: { value: new Vector2(k.from, k.reach) },
-            uCamp: { value: camp },
+            uSite: site,
+            uFlower: flower,
+            uFlowerLow: low,
+            uFlowerHigh: high,
           },
           defines: { WIDE: k.segments === 1 ? '1.9' : '1.0', ...(k.flower ? { FLOWER: 1 } : {}) },
         });
@@ -189,6 +197,20 @@ export default defineView({
       frame() {
         const eye = stage.camera.position;
         const ground = stage.land.terrain.height(eye.x, eye.z);
+        // Settlements are far apart and grass is only drawn close by, so one at a time is enough.
+        let near = Infinity;
+        for (const s of sites) {
+          const d = Math.hypot(s.x - eye.x, s.z - eye.z);
+          if (d >= near) continue;
+          near = d;
+          site.value.set(s.x, s.z);
+          const f = s.flower;
+          flower.value.set(f?.from ?? 1, f?.to ?? 0, f?.tall ?? 0, f?.petal ?? 0);
+          if (f) {
+            low.value.fromArray(f.low);
+            high.value.fromArray(f.high);
+          }
+        }
         for (const s of squares) {
           const side = s.cells * s.k.step;
           // Squares step along with the camera a whole square at a time, so tufts stay where they grow.

@@ -1,4 +1,5 @@
-import { defineRegistry, headingToQuat, vec3, type Quat, type Vec3, type World } from '#kernel/index.ts';
+import { defineRegistry, type World } from '#kernel/index.ts';
+import type { Site } from '#world/site.ts';
 import type { ColliderDesc, Rapier, SolidKind } from '#features/physics/api.ts';
 
 /** Somewhere with a name where a helicopter can land and be loaded. */
@@ -7,12 +8,14 @@ export interface Place {
   readonly name: string;
   /** Who runs it. */
   readonly faction?: string;
-  /** Middle of the landing pad. Heading is compass radians. */
+  /** Middle of the landing pad. Heading is compass radians. `onSite` fills these in. */
   readonly x: number;
   readonly z: number;
   readonly heading: number;
   /** Land within this many metres of the middle and people come to you. */
   readonly radius: number;
+  /** What it does to the land around it. */
+  readonly site: Site;
   /** Fuel can be bought here. */
   readonly fuel?: boolean;
   /**
@@ -34,27 +37,19 @@ export interface Place {
 
 export const PLACES = defineRegistry<Place>('places');
 
+/** Where a place is, from its site.json. */
+export const onSite = (site: Site): Pick<Place, 'x' | 'z' | 'heading' | 'radius' | 'site'> => ({
+  x: site.x,
+  z: site.z,
+  heading: site.heading,
+  radius: (site.pad ?? 9) + 5,
+  site,
+});
+
 /** The place whose pad this spot is on. */
 export const placeAt = (world: World, x: number, z: number): string | undefined => {
   for (const [id, p] of world.content(PLACES)) if (Math.hypot(p.x - x, p.z - z) <= p.radius) return id;
   return undefined;
-};
-
-/** A spot measured from the pad in its own axes, in the world. */
-export const fromPlace = (
-  p: Pick<Place, 'x' | 'z' | 'heading'>,
-  x: number,
-  z: number,
-): { x: number; z: number } => {
-  const c = Math.cos(p.heading);
-  const s = Math.sin(p.heading);
-  return { x: p.x + x * c - z * s, z: p.z + x * s + z * c };
-};
-
-export const placeQuat = (p: Pick<Place, 'heading'>): Quat => headingToQuat(p.heading);
-export const placeSpot = (p: Pick<Place, 'x' | 'z' | 'heading'>, y: number, x = 0, z = 0): Vec3 => {
-  const q = fromPlace(p, x, z);
-  return vec3(q.x, y, q.z);
 };
 
 /** One thing in a layout.json file. See the "about" line in src/features/larkspur/layout.json. */

@@ -126,7 +126,7 @@ const message = (id: string): IntlMessageFormat | undefined => {
 export const hasText = (id: string): boolean => english.has(id);
 export const allText = (): ReadonlyMap<string, string> => english;
 
-/** Values that are themselves ids are translated first, so a job can say {place: 'places.fennick'}. */
+/** Values that are themselves ids are translated first, so a job can say {place: 'places.sorrel'}. */
 const settle = <T>(values: Readonly<Record<string, T>>): Record<string, T | string> =>
   Object.fromEntries(
     Object.entries(values).map(([k, v]) => [k, typeof v === 'string' && english.has(v) ? plain(v, {}) : v]),

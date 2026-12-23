@@ -1,8 +1,9 @@
+import { siteSpot } from '#world/site.ts';
 import { burst, filter, hiss, level, mix as add, RATE, ring, samples, whiteNoise } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import type { Loop, Spot } from '#audio/mixer.ts';
 import { Ground } from '#features/ground/api.ts';
-import { PLACES, placeSpot } from '#features/places/api.ts';
+import { PLACES } from '#features/places/api.ts';
 import { things } from './layout.ts';
 
 /** The camp when nobody is flying: a generator that needs a service, and a fire. */
@@ -63,7 +64,7 @@ export default defineAudio({
     ): { spot: Spot; loop: Loop } => {
       const spot = mix.spot(near, reach);
       const t = things.find((q) => q.what === name);
-      const at = placeSpot(place, base + up, t?.x, t?.z);
+      const at = siteSpot(place, base + up, t?.x, t?.z);
       spot.place(at.x, at.y, at.z);
       return { spot, loop: mix.loop(sound(name), spot.in) };
     };

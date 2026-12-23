@@ -1,5 +1,6 @@
 import { clamp, headingToQuat, quatToHeading, rotate3, vec3, wrapAngle } from '#kernel/index.ts';
-import { fromPlace, type Place } from '#features/places/api.ts';
+import { fromSite } from '#world/site.ts';
+import { type Place } from '#features/places/api.ts';
 import type { BodyData } from '#features/physics/api.ts';
 import type { Cabin } from './api.ts';
 
@@ -97,7 +98,7 @@ const beside = (
 };
 
 export const pileOf = (p: Place, freight: NonNullable<Place['freight']>): Stop => ({
-  ...fromPlace(p, freight.x, freight.z),
+  ...fromSite(p, freight.x, freight.z),
   heading: wrapAngle(p.heading + (freight.turn * Math.PI) / 180),
 });
 

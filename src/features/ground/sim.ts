@@ -12,6 +12,7 @@ import {
   type GroundKind,
   type Terrain,
 } from '#world/terrain.ts';
+import { ROAD_HALF, RUT, WHEELS } from '#world/ways.ts';
 import { Body, Physics } from '#features/physics/api.ts';
 import { Ground, type GroundService, type TreeSpot } from './api.ts';
 
@@ -61,8 +62,10 @@ const makeGround = (terrain: Terrain): GroundService => {
       const slope = Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) / 4;
       if (slope > 0.95) return 'rock';
       if (height(x, z) > SNOW_LINE) return 'snow';
-      if (terrain.mask(GRAVEL, x, z) > 0.42 || terrain.mask(SCREE, x, z) > 0.5) return 'gravel';
-      if (terrain.mask(BARE, x, z) > 0.4) return 'dirt';
+      const way = terrain.way(x, z);
+      if (way.road < ROAD_HALF || terrain.mask(GRAVEL, x, z) > 0.42 || terrain.mask(SCREE, x, z) > 0.5)
+        return 'gravel';
+      if (way.track < WHEELS + RUT || terrain.mask(BARE, x, z) > 0.4) return 'dirt';
       return terrain.mask(TREES, x, z) > 0.35 ? 'forest' : 'grass';
     },
     trees(x, z, reach) {

@@ -1,0 +1,36 @@
+{
+  "about": "The south end of Sorrel, on the terrace above the river. See src/world/site.ts.",
+  "x": 1120,
+  "z": -930,
+  "heading": 3.5,
+  "pad": 11,
+  "level": { "ground": 87.5, "radius": 78, "blend": 110 },
+  "roads": [
+    { "what": "track", "width": 3, "shoulder": 14, "points": [[1189, -868], [1176, -888], [1158, -905], [1140, -916]] }
+  ],
+  "marks": [
+    { "what": "short", "width": 30, "points": [[0, 0]], "much": 0.85 },
+    { "what": "short", "width": 13, "points": [[-22, 12], [-10, 36], [8, 34], [24, 30], [34, 40]] },
+    { "what": "earth", "width": 7.5, "points": [[0, 0]], "much": 0.75 },
+    { "what": "earth", "width": 3.4, "points": [[-7, 4], [-12, 7], [-16, 12]] },
+    { "what": "ruts", "width": 0.9, "points": [[-22, -17], [-17, -8], [-14, 0], [-12, 8]] },
+    { "what": "gravel", "width": 2.3, "points": [[-13, 9], [-9, 19], [0, 27], [9, 30]] },
+    { "what": "gravel", "width": 5.2, "points": [[6, 33], [12, 37]] },
+    { "what": "gravel", "width": 2, "points": [[12, 32], [22, 32], [30, 26], [40, 22]] },
+    { "what": "gravel", "width": 2.1, "points": [[12, 40], [14, 52], [16, 66], [20, 84]] },
+    { "what": "gravel", "width": 1.8, "points": [[2, 34], [-8, 43], [-22, 46], [-38, 42]] },
+    { "what": "path", "width": 0.5, "points": [[-14, 11], [-17, 14]] },
+    { "what": "path", "width": 0.5, "points": [[-9, 21], [-9, 28]] },
+    { "what": "path", "width": 0.5, "points": [[15, 34], [18, 28]] },
+    { "what": "path", "width": 0.45, "points": [[4.5, 34], [4.5, 44]] },
+    { "what": "path", "width": 0.45, "points": [[-20, 45], [-20.5, 42]] },
+    { "what": "path", "width": 0.45, "points": [[-27, 45], [-29, 39], [-32, 35]] },
+    { "what": "path", "width": 0.45, "points": [[14, 54], [20, 56]] },
+    { "what": "path", "width": 0.45, "points": [[15, 66], [12, 71]] },
+    { "what": "path", "width": 0.45, "points": [[-4, 41], [-9, 48], [-12, 50]] },
+    { "what": "earth", "width": 1.6, "points": [[9.4, 34.5]] },
+    { "what": "stain", "width": 1.1, "points": [[10.6, 35.6]], "much": 0.8 },
+    { "what": "stain", "width": 0.7, "points": [[-14.6, -2], [-14.8, -4.4]], "much": 0.8 }
+  ],
+  "flower": { "low": [0.3, 0.09, 0.035], "high": [0.5, 0.11, 0.05], "tall": 0.62, "petal": 0.019, "from": 30, "to": 260 }
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { waterLevel } from '#world/river.ts';
 import { BRIDGE, inBridge, PIECES } from './bridge.ts';
 
-describe('Harrow Bridge', () => {
+describe('Six Arch', () => {
   it('has a gap in the middle that a helicopter fits through with room to spare', () => {
     // The Heron's rotor is 13.8 m across. Twice that is wide enough to be brave rather than mad.
     const wide = 14;

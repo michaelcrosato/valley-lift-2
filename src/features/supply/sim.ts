@@ -74,7 +74,7 @@ const supply: JobType = {
     const l = again
       ? (LOADS.find((q) => q.id === again.data.kind) ?? LOADS[0])
       : LOADS[done.filter((d) => d.type === 'supply').length % LOADS.length]!;
-    const to = 'fennick';
+    const to = 'sorrel';
     const kg = l.crates.reduce((n, c) => n + c.mass, 0);
     // People who trust you pay a little more.
     const pay = Math.round((l.pay * (1 + 0.25 * Math.max(0, standing(world, 'hands')))) / 5) * 5;
@@ -207,6 +207,6 @@ const spot = (p: { x: number; z: number }): { x: number; z: number } => ({ x: p.
 
 export default defineSim({
   id: 'supply',
-  requires: ['jobs', 'cargo', 'larkspur', 'fennick'],
+  requires: ['jobs', 'cargo', 'larkspur', 'sorrel'],
   content: [JOB_TYPES.entry('supply', supply)],
 });

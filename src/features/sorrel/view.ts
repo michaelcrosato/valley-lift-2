@@ -1,9 +1,10 @@
 import { clamp01, dampAngle, smoothstep, vec3 } from '#kernel/index.ts';
+import { siteQuat, siteSpot } from '#world/site.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { Body } from '#features/physics/api.ts';
-import { PLACES, placeQuat, placeSpot } from '#features/places/api.ts';
+import { PLACES } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor } from '#view/figure.ts';
@@ -12,21 +13,21 @@ import { solidsFor } from '#view/solid.ts';
 import { people as spots } from './layout.ts';
 
 export default defineView({
-  id: 'fennick',
+  id: 'sorrel',
   order: 50,
   async create(ctx) {
     const { stage, assets } = ctx;
     const { world } = ctx.sim;
     const [solids, file, people] = await Promise.all([
       solidsFor(stage, assets),
-      assets.model('places/fennick.glb'),
+      assets.model('places/sorrel.glb'),
       peopleFor(stage, assets),
     ]);
-    const place = world.content(PLACES).get('fennick')!;
+    const place = world.content(PLACES).get('sorrel')!;
     const base = world.use(Ground).height(place.x, place.z);
     const { root, part } = solids.build(file, { reach: { near: true, mid: true, far: true } });
-    root.position.copy(placeSpot(place, base));
-    root.quaternion.copy(placeQuat(place));
+    root.position.copy(siteSpot(place, base));
+    root.quaternion.copy(siteQuat(place));
     stage.scene.add(root);
 
     // Kitchen fires, and the signal pot that shows a pilot where to land and which way the wind blows.
@@ -55,7 +56,7 @@ export default defineView({
 
     // Maren Oake comes out of the clinic to see what you have brought.
     const maren = people.person('maren', 0.96);
-    const post = placeSpot(place, base, spots.maren.x, spots.maren.z);
+    const post = siteSpot(place, base, spots.maren.x, spots.maren.z);
     let facing = place.heading + (spots.maren.turn * Math.PI) / 180;
     let waving = 0;
     return {
@@ -66,7 +67,7 @@ export default defineView({
         const eye = stage.camera.position;
         for (const c of chimneys) c.plume.frame(dt, eye.distanceTo(c.at));
         // Somebody lights the pot when a delivery is on its way.
-        const due = world.state(Jobs).active?.to === 'fennick';
+        const due = world.state(Jobs).active?.to === 'sorrel';
         pot.plume.frame(dt, due ? eye.distanceTo(pot.at) : Infinity);
 
         const p = playerCraft(world);

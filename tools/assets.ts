@@ -3,13 +3,13 @@
  * those scripts, because the results are in the repo.
  *
  *   npm run assets                    everything, about ten minutes on four cores
- *   npm run assets -- heron fennick   only these
+ *   npm run assets -- heron sorrel    only these
  *
  * The art is made with Blender. This fetches the right version once, checks it, and keeps it in ~/.cache/valley-lift.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
 import { join } from 'node:path';
@@ -29,22 +29,19 @@ interface Step {
   /** Keeps every core busy by itself. */
   readonly heavy?: boolean;
 }
-const place = (name: string): Step => ({
-  name,
-  script: 'places/places.py',
-  args: [name],
-  into: 'places',
-});
+/** Every script in assets/places is one model. See assets/blender/model.py. */
+const places = readdirSync(join(root, 'assets/places'))
+  .filter((f) => f.endsWith('.py'))
+  .map((f): Step => {
+    const name = f.slice(0, -3);
+    return { name, script: 'blender/model.py', args: [name], into: 'places' };
+  });
 const STEPS: readonly Step[] = [
   { name: 'terrain', node: 'assets/terrain/build.ts' },
   { name: 'surfaces', script: 'surfaces/surfaces.py', args: ['512'], into: 'surfaces' },
   { name: 'heron-shape', script: 'heron/heron.py', args: ['2048', 'shape'], into: 'heron' },
   { name: 'heron-paint', script: 'heron/heron.py', args: ['2048', 'paint'], into: 'heron' },
-  place('larkspur'),
-  place('fennick'),
-  place('bridge'),
-  place('freight'),
-  place('people'),
+  ...places,
   { name: 'ground', script: 'ground/ground.py', args: ['1024'], into: 'ground', heavy: true },
   { name: 'trees', script: 'trees/trees.py', into: 'trees', heavy: true },
 ];

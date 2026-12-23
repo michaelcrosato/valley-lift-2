@@ -3,25 +3,20 @@
  *
  *   node assets/terrain/build.ts [--preview <folder>]
  *
- * Mountains rise, the Varrow and its side streams cut into them, loose ground slides, rain washes gullies. Then people
- * arrive: level ground for the camp and the town, a road, shell holes.
+ * Mountains rise, the Curlew and its side streams cut into them, loose ground slides, rain washes gullies. Then people
+ * arrive: level ground for every place with a site.json, a road, tracks, shell holes.
  */
+import { globSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { clamp01, fbm2, hash2, lerp, noise2, Rng, smoothstep } from '#kernel/index.ts';
-import {
-  FRONT_LINE,
-  HEIGHT_CELL,
-  HEIGHT_GRID,
-  RIVER,
-  ROAD,
-  SITES,
-  TRACK,
-  WORLD_SIZE,
-} from '#world/layout.ts';
+import { FRONT_LINE, HEIGHT_CELL, HEIGHT_GRID, RIVER, ROAD, WORLD_SIZE } from '#world/layout.ts';
 import { packGrid } from '#world/pack.ts';
 import { alongPath, samplePath } from '#world/path.ts';
+import { toSite, type Road, type Site } from '#world/site.ts';
+import { ANY, beside, packWay, ROADS, TRACKS, WAY_STEPS, WAYS } from '#world/ways.ts';
+import { paintYard, YARD } from '#world/yard.ts';
 import { Drainage, rain, slump } from './erosion.ts';
 import { blur, downsample2, fillTrenches, makeGrid, upsample2, type Grid } from './grid.ts';
 import { nearestOnPath } from './path.ts';
@@ -32,6 +27,13 @@ const previewDir = previewAt > 0 ? process.argv[previewAt + 1] : undefined;
 const started = performance.now();
 const say = (what: string): void =>
   console.log(`${((performance.now() - started) / 1000).toFixed(1)}s ${what}`);
+
+const root = join(import.meta.dirname, '../..');
+const places = globSync('src/features/*/site.json', { cwd: root })
+  .sort()
+  .map((file) => JSON.parse(readFileSync(join(root, file), 'utf8')) as Site);
+/** Places that had ground made level for them. */
+const sites = places.flatMap((s) => (s.level ? [{ x: s.x, z: s.z, ...s.level }] : []));
 
 const HALF = WORLD_SIZE / 2;
 const riverLine = samplePath(RIVER, 6);
@@ -75,7 +77,7 @@ const geology = (n: number, r: ReturnType<typeof river>): { uplift: Grid; hard: 
     // The high ground: a wall along the south and west, a higher one along the north and east.
     const range = smoothstep(1000, 3300, away);
     const peaks = 0.46 + 0.42 * fbm2(x / 1500, z / 1500, 3, 5);
-    // A spur of hard rock crosses the valley between the camp and Fennick. The river had to saw through it.
+    // A spur of hard rock crosses the valley between the camp and Sorrel. The river had to saw through it.
     const spur =
       Math.exp(-(((x * 0.55 + z * 0.83 + 40) / 560) ** 2)) * Math.exp(-((r.distance[i]! / 1900) ** 2));
     uplift[i] = 0.015 + foothills + range * peaks + spur * 0.17 * smoothstep(20, 300, away + 90);
@@ -226,7 +228,6 @@ say('river');
 // ---- 5. People: level ground, a road, a track, war.
 
 const worn = makeGrid(n);
-const sites = Object.values(SITES);
 for (let i = 0; i < n * n; i++) {
   const { x, z } = pos(i, n);
   for (const s of sites) {
@@ -235,27 +236,64 @@ for (let i = 0; i < n * n; i++) {
     const wobble = 1 + 0.18 * fbm2(x / 60, z / 60, 2, 63);
     const k = 1 - smoothstep(s.radius * wobble, (s.radius + s.blend) * wobble, d);
     h[i] = lerp(h[i]!, s.ground + fbm2(x / 34, z / 34, 2, 64) * 0.22 * smoothstep(12, 40, d), k);
-    const w = 1 - smoothstep(s.worn * 0.55, s.worn * (1.25 + 0.7 * fbm2(x / 14, z / 14, 3, 65)), d);
-    worn[i] = Math.max(worn[i]!, w * 0.95);
   }
 }
 
-const layRoad = (points: typeof ROAD, width: number, shoulder: number, wear: number): void => {
-  const line = samplePath(points, 3);
+/** What feet, wheels and shovels did around each place, a cell at a time. Up close the game paints it finer. */
+const strewn = makeGrid(n);
+for (const s of places) {
+  const fine = YARD / 256;
+  const yard = paintYard(s, 256);
+  const per = HEIGHT_CELL / fine;
+  const at = (v: number): number => Math.floor((v + HALF) / HEIGHT_CELL);
+  for (let j = at(s.z - YARD / 2) + 1; j < at(s.z + YARD / 2); j++)
+    for (let i = at(s.x - YARD / 2) + 1; i < at(s.x + YARD / 2); i++) {
+      const x = (i * HEIGHT_CELL - HALF - (s.x - YARD / 2)) / fine;
+      const z = (j * HEIGHT_CELL - HALF - (s.z - YARD / 2)) / fine;
+      let bare = 0;
+      let stones = 0;
+      for (let b = 0; b < per; b++)
+        for (let a = 0; a < per; a++) {
+          const o = (Math.floor(z + b) * 256 + Math.floor(x + a)) * 4;
+          bare += yard[o]! / 255;
+          stones += yard[o + 1]! / 255;
+        }
+      const o = j * n + i;
+      worn[o] = Math.max(worn[o]!, bare / per ** 2);
+      strewn[o] = Math.max(strewn[o]!, stones / per ** 2);
+    }
+}
+
+const m = n / 2;
+/** For every cell and every map: how far the nearest road is, minus on its left. The last says there is one at all. */
+const beyond = new Float32Array(m * m * WAYS);
+for (let i = 0; i < beyond.length; i++) beyond[i] = i % WAYS === ANY ? 0 : 1e9;
+/** Every line laid so far, by the map it is in. */
+const laid: { channel: number; line: readonly { x: number; z: number }[] }[] = [];
+
+const layRoad = ({ what, points, width, shoulder }: Road): void => {
+  const line = samplePath(
+    points.map(([x, z]) => ({ x: x!, z: z! })),
+    3,
+  );
   const near = nearestOnPath(line, n, HEIGHT_CELL);
-  const read = (x: number, z: number): number => {
-    const cx = Math.min(n - 1, Math.max(0, Math.round((x + HALF) / HEIGHT_CELL - 0.5)));
-    const cz = Math.min(n - 1, Math.max(0, Math.round((z + HALF) / HEIGHT_CELL - 0.5)));
-    return h[cz * n + cx]!;
+  const cellAt = (x: number, z: number): number => {
+    const at = (v: number): number =>
+      Math.min(n - 1, Math.max(0, Math.round((v + HALF) / HEIGHT_CELL - 0.5)));
+    return at(z) * n + at(x);
   };
+  // Where it would cross the river it simply stops being there.
+  const dryCell = (i: number): number =>
+    R.floor[i]! < 80
+      ? smoothstep(R.floor[i]! * 1.12, R.floor[i]! * 1.3, R.distance[i]!)
+      : smoothstep(R.half[i]! + 9, R.half[i]! + 26, R.distance[i]!);
+  const dryAt = (x: number, z: number): number => dryCell(cellAt(x, z));
   // Over the gorge a road runs level on a bridge, from rim to rim, and leaves the ground below alone.
   const gorge = (x: number, z: number): number => {
-    const cx = Math.min(n - 1, Math.max(0, Math.round((x + HALF) / HEIGHT_CELL - 0.5)));
-    const cz = Math.min(n - 1, Math.max(0, Math.round((z + HALF) / HEIGHT_CELL - 0.5)));
-    const i = cz * n + cx;
+    const i = cellAt(x, z);
     return R.floor[i]! < 80 ? R.distance[i]! / R.floor[i]! : 9;
   };
-  let profile = line.map((p) => read(p.x, p.z));
+  let profile = line.map((p) => h[cellAt(p.x, p.z)]!);
   const over = line.map((p) => gorge(p.x, p.z) < 1.28);
   for (let i = 1; i < over.length; i++) {
     if (!over[i] || over[i - 1]) continue;
@@ -274,17 +312,33 @@ const layRoad = (points: typeof ROAD, width: number, shoulder: number, wear: num
     const d = near.distance[i]!;
     if (d > width + shoulder) continue;
     const target = profile[near.index[i]!]!;
-    // Where it would cross the river it simply stops being there.
-    const dry =
-      R.floor[i]! < 80
-        ? smoothstep(R.floor[i]! * 1.12, R.floor[i]! * 1.3, R.distance[i]!)
-        : smoothstep(R.half[i]! + 9, R.half[i]! + 26, R.distance[i]!);
+    const dry = dryCell(i);
     h[i] = lerp(h[i]!, target, (1 - smoothstep(width, width + shoulder, d)) * dry);
-    worn[i] = Math.max(worn[i]!, (1 - smoothstep(width * 0.8, width + 2.5, d)) * wear * dry);
+    // Says where there is a road at all. The map of distances says exactly where in it.
+    worn[i] = Math.max(worn[i]!, (1 - smoothstep(width * 0.8, width + 2.5, d)) * 0.26 * dry);
+  }
+
+  // Tracks that run close to each other go into different maps.
+  const close = (c: number): boolean =>
+    laid.some(
+      (l) => l.channel === c && l.line.some((p) => line.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 70)),
+    );
+  const channel = what === 'road' ? ROADS : TRACKS.find((c) => !close(c));
+  if (channel === undefined || (channel === ROADS && close(ROADS)))
+    throw new Error(`Too many ${what}s come together near ${points[0]!.join(', ')}. See src/world/ways.ts.`);
+  laid.push({ channel, line });
+  const by = nearestOnPath(line, m, WORLD_SIZE / m);
+  for (let i = 0; i < m * m; i++) {
+    const { x, z } = pos(i, m);
+    const { off, past } = beside(line, by.index[i]!, x, z);
+    const o = i * WAYS;
+    if (Math.abs(off) < Math.abs(beyond[o + channel]!)) beyond[o + channel] = off;
+    if (!past && Math.abs(off) < 14 && dryAt(x, z) > 0.5) beyond[o + ANY] = 1;
   }
 };
-layRoad(ROAD, 5.5, 22, 0.55);
-layRoad(TRACK, 3.4, 12, 0.85);
+layRoad(ROAD);
+for (const s of places) for (const road of s.roads ?? []) layRoad(road);
+const ways = Uint8Array.from(beyond, (v, i) => (i % WAYS === ANY ? v * 255 : packWay(v)));
 
 const rng = new Rng(1971);
 const craters: { x: number; z: number; r: number }[] = [];
@@ -341,9 +395,9 @@ for (const v of h) {
   if (v < low) low = v;
   if (v > high) high = v;
 }
-const m = n / 2;
 const hm = downsample2(h, n);
 const wm = downsample2(worn, n);
+const gm = downsample2(strewn, n);
 const sm = downsample2(settled, n);
 const am = blur(downsample2(area, n), m, 1);
 const Rm = river(m);
@@ -405,7 +459,7 @@ for (let y = 0; y < m; y++) {
       smoothstep(0.6, 0.8, flow) *
       (0.65 + 0.35 * noise2(p.x / 20, p.z / 20, 82)) *
       smoothstep(0.8, 1.5, d / Rm.floor[i]!);
-    const gravel = clamp01(Math.max(bars, beds * 0.8));
+    const gravel = clamp01(Math.max(bars, beds * 0.8, gm[i]!));
 
     // Forest: thick on shaded slopes and in hollows, broken by meadows, thin near people and above the tree line.
     const clumps = fbm2(p.x / 420, p.z / 420, 4, 83);
@@ -429,13 +483,21 @@ for (let y = 0; y < m; y++) {
       Math.max(bankside * 0.75, smoothstep(0.42, 0.55, glades + clumps * 0.4)),
       floor * smoothstep(80, 220, Rm.floor[i]!),
     );
-    trees *= 1 - smoothstep(0.15, 0.5, wm[i]!);
+    trees *= 1 - smoothstep(0.03, 0.14, wm[i]!);
     trees *= 1 - gravel * 0.9;
     if (d < Rm.half[i]! + 3) trees = 0;
     for (const s of sites) {
       const q = Math.hypot(p.x - s.x, p.z - s.z);
       trees *= smoothstep(s.radius * 0.9, s.radius * 1.35 + glades * 40, q);
     }
+    for (const s of places)
+      for (const c of s.clear ?? []) {
+        // A tree grows where the mask says so between the cells. Clear a cell more, so none comes back.
+        const q = toSite(s, p.x, p.z);
+        const e = toSite({ x: c.x, z: c.z, heading: (c.turn * Math.PI) / 180 }, q.x, q.z);
+        const spare = cellM * Math.SQRT2;
+        if (Math.abs(e.x) < c.wide + spare && Math.abs(e.z) < c.long + spare) trees = 0;
+      }
     treeAt[i] = trees;
 
     // Loose stones gather below cliffs.
@@ -490,6 +552,7 @@ const files = {
   'height.bin': await packGrid({ n, channels: 1, bytes: 2, scale, offset: low }, levels16),
   'masks.bin': await packGrid({ n: m, channels: 4, bytes: 1, scale: 1 / 255, offset: 0 }, masks),
   'tint.bin': await packGrid({ n: m, channels: 4, bytes: 1, scale: 1 / 255, offset: 0 }, tint),
+  'ways.bin': await packGrid({ n: m, channels: WAYS, bytes: 1, scale: 1 / WAY_STEPS, offset: 0 }, ways),
 };
 for (const [name, data] of Object.entries(files)) {
   await writeFile(join(OUT, name), data);

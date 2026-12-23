@@ -1,4 +1,4 @@
-"""The south end of Fennick: a mountain village that has been fought over twice, and the clinic that stayed open."""
+"""The south end of Sorrel: a mountain village that has been fought over twice, and the clinic that stayed open."""
 
 import math
 
@@ -6,7 +6,10 @@ import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
 
-LAYOUT = layout("fennick")
+REACH = 3.0
+GROUND = -0.02
+
+LAYOUT = layout("sorrel")
 
 WALLS = ["#e6dcc4", "#dcc9a2", "#d8c0a4", "#c9cfcb", "#e4d2c0", "#cfc3ab", "#dfd6c6", "#c8b893"]
 ROOFS = ["#b4b7ba", "#b08672", "#a9a39c", "#b57f68", "#9fa4a6", "#a8897a"]

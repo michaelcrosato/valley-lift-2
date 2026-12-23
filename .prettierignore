@@ -5,3 +5,5 @@ out
 coverage
 package-lock.json
 assets/built
+# Kept as one line per stroke, so it reads as a drawing.
+src/features/*/site.json

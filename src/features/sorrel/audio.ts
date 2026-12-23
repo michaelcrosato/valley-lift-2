@@ -1,14 +1,15 @@
+import { siteSpot } from '#world/site.ts';
 import { level, ring } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { Ground } from '#features/ground/api.ts';
-import { PLACES, placeSpot } from '#features/places/api.ts';
+import { PLACES } from '#features/places/api.ts';
 import { things } from './layout.ts';
 
 const BELL = 392;
 
-/** Fennick rings its church bell when a delivery is safe. */
+/** Sorrel rings its church bell when a delivery is safe. */
 export default defineAudio({
-  id: 'fennick',
+  id: 'sorrel',
   sounds: {
     // The tones of a cast bell are not a chord: the minor third is what makes it sound like one.
     bell: () =>
@@ -29,12 +30,12 @@ export default defineAudio({
   },
   create({ mix, sound, sim }) {
     const { world } = sim;
-    const place = world.content(PLACES).get('fennick')!;
+    const place = world.content(PLACES).get('sorrel')!;
     const church = things.find((t) => t.what === 'church');
-    const at = placeSpot(place, world.use(Ground).height(place.x, place.z) + 17, church?.x, church?.z);
+    const at = siteSpot(place, world.use(Ground).height(place.x, place.z) + 17, church?.x, church?.z);
     return {
       event(e) {
-        if (e.type !== 'jobs:paid' || e.data.slip.job.to !== 'fennick') return;
+        if (e.type !== 'jobs:paid' || e.data.slip.job.to !== 'sorrel') return;
         for (let k = 0; k < 5; k++)
           mix.shot(sound('bell'), {
             at,

@@ -16,7 +16,7 @@ const PLACES: Record<string, readonly number[]> = {
   camp: [-872, 65.5, 1096, -880, 63.5, 1080],
   cruise: [-640, 118, 640, -560, 108, 470],
   river: [-330, 84, 150, -255, 80, 105],
-  fennick: [1070, 116, -830, 1110, 104, -900],
+  sorrel: [1070, 116, -830, 1110, 104, -900],
 };
 
 const { values: o } = parseArgs({

@@ -1,9 +1,10 @@
 import type { Vector3 } from 'three';
 import { clamp01, damp, dampAngle, smoothstep, vec3 } from '#kernel/index.ts';
+import { siteQuat, siteSpot } from '#world/site.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
-import { PLACES, placeQuat, placeSpot } from '#features/places/api.ts';
+import { PLACES } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor } from '#view/figure.ts';
@@ -25,14 +26,14 @@ export default defineView({
     const place = world.content(PLACES).get('larkspur')!;
     const base = world.use(Ground).height(place.x, place.z);
     const { root, part } = solids.build(file, { reach: { near: true, mid: true } });
-    root.position.copy(placeSpot(place, base));
-    root.quaternion.copy(placeQuat(place));
+    root.position.copy(siteSpot(place, base));
+    root.quaternion.copy(siteQuat(place));
     stage.scene.add(root);
 
     // The windsock tells the truth: it reads the same wind the helicopter flies in.
     const sock = part('sock');
     sock.rotation.order = 'YXZ';
-    const at = placeSpot(place, base + sock.position.y, sock.position.x, sock.position.z);
+    const at = siteSpot(place, base + sock.position.y, sock.position.x, sock.position.z);
     const wind = vec3();
     let toward = 0;
     let droop = 1;
@@ -63,7 +64,7 @@ export default defineView({
 
     // Dagny stands by her radio and keeps an eye on you.
     const dagny = people.person('dagny');
-    const post = placeSpot(place, base, spots.dagny.x, spots.dagny.z);
+    const post = siteSpot(place, base, spots.dagny.x, spots.dagny.z);
     const desk = place.heading + (spots.dagny.turn * Math.PI) / 180;
     let facing = desk;
     let talking = 0;

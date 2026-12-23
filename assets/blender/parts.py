@@ -3,12 +3,10 @@
 import json
 import math
 import os
-import sys
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "blender"))
 from solid import *  # noqa: E402, F403
 from solid import hexc, rot, unit, vec  # noqa: E402
 

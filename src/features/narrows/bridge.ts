@@ -1,11 +1,14 @@
-import { CROSSING } from '#world/layout.ts';
+import { fromSite, type Site } from '#world/site.ts';
 import layout from './layout.json' with { type: 'json' };
+import file from './site.json' with { type: 'json' };
+
+const site: Site = file;
 
 /**
- * Harrow Bridge: a stone viaduct on six arches. The two in the middle are gone. Its axes: z runs along the road, y is
- * height above the sea, the middle of the gap is 0.
+ * Six Arch: a stone viaduct with four arches. It had six. Nobody has had the heart to change the name. Its axes: z runs
+ * along the road, y is height above the sea, the middle of the gap is 0.
  */
-export const BRIDGE = { ...layout, x: CROSSING.x, z: CROSSING.z, heading: CROSSING.heading };
+export const BRIDGE = { ...layout, x: site.x, z: site.z, heading: site.heading };
 
 /** One block of it, for bumping into. */
 export interface Piece {
@@ -15,11 +18,7 @@ export interface Piece {
 }
 
 /** A spot on the bridge, in the world. */
-export const inBridge = (x: number, z: number): { x: number; z: number } => {
-  const c = Math.cos(BRIDGE.heading);
-  const s = Math.sin(BRIDGE.heading);
-  return { x: BRIDGE.x + x * c - z * s, z: BRIDGE.z + x * s + z * c };
-};
+export const inBridge = (x: number, z: number): { x: number; z: number } => fromSite(BRIDGE, x, z);
 
 const PARAPET = 1.1;
 const SLICES = 10;

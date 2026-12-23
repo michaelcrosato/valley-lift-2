@@ -59,8 +59,12 @@ void main() {
   vec3 v = (uEye - vP) / dist;
   vec2 slope = landSlope(vP.xz);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
-  float w[9]; vec4 mask, tint;
-  groundWeights(vP, slope, w, mask, tint);
+  vec3 dx = dFdx(vP), dy = dFdy(vP);
+  // Between the long and the short side of the pixel's footprint, so slopes seen edge on keep some life.
+  float dx2 = dot(dx, dx), dy2 = dot(dy, dy), foot = 0.25 * (log2(max(dx2, dy2)) + log2(max(min(dx2, dy2), 1e-8)));
+  Ground g = groundAt(vP, slope, exp2(foot));
+  float w[9] = g.w;
+  vec4 mask = g.mask, tint = g.tint;
 
   // Only the three strongest layers are worth looking up.
   int best[3] = int[3](0, 0, 0);
@@ -70,9 +74,6 @@ void main() {
     else if (w[i] > bw[1]) { bw[2] = bw[1]; best[2] = best[1]; bw[1] = w[i]; best[1] = i; }
     else if (w[i] > bw[2]) { bw[2] = w[i]; best[2] = i; }
   }
-  vec3 dx = dFdx(vP), dy = dFdy(vP);
-  // Between the long and the short side of the pixel's footprint, so slopes seen edge on keep some life.
-  float dx2 = dot(dx, dx), dy2 = dot(dy, dy), foot = 0.25 * (log2(max(dx2, dy2)) + log2(max(min(dx2, dy2), 1e-8)));
   Scan s[3];
   float level[3] = float[3](0.0, 0.0, 0.0), top = 0.0;
   for (int k = 0; k < 3; k++) {
@@ -112,8 +113,17 @@ void main() {
   // Wet along the water's edge.
   float above = vP.y - riverLevel(vP.xz);
   float wet = smoothstep(0.9, 0.05, above + 0.5 * (texture(uNoise, vP.xz / 7.0).g - 0.5)) * smoothstep(0.02, 0.2, mask.b + step(above, 0.0));
+  // Wheels press the stones flat, and water stands where they went.
+  tilt *= 1.0 - 0.55 * g.packed;
+  colour *= mix(1.0, 1.12, g.packed * (1.0 - g.wet));
+  wet = max(wet, g.wet * 0.85);
   colour *= mix(1.0, 0.5, wet);
   rough = mix(rough, 0.32, wet);
+  // Deep enough to cover the stones: a puddle.
+  float pool = smoothstep(0.72, 0.95, g.wet - (total > 0.0 ? s[0].height - 0.5 : 0.0) * 0.5) * (1.0 - far);
+  tilt *= 1.0 - pool;
+  colour *= 1.0 - 0.45 * pool;
+  rough = mix(rough, 0.06, pool);
 
   n = normalize(n + tilt * mix(1.0, mix(0.35, 1.25, w[ROCK]), smoothstep(60.0, 700.0, dist)));
   float ao = mix(0.35, 1.0, tint.r);

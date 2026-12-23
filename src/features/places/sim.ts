@@ -1,7 +1,8 @@
 import { defineSim, quat, rotate3, vec3 } from '#kernel/index.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Physics } from '#features/physics/api.ts';
-import { PLACES, placeQuat } from './api.ts';
+import { siteQuat } from '#world/site.ts';
+import { PLACES } from './api.ts';
 
 export default defineSim({
   id: 'places',
@@ -10,7 +11,7 @@ export default defineSim({
     const physics = world.use(Physics);
     const ground = world.use(Ground);
     for (const place of world.content(PLACES).values()) {
-      const turn = placeQuat(place);
+      const turn = siteQuat(place);
       const base = ground.height(place.x, place.z);
       for (const { kind, shape } of place.solids?.(physics.rapier) ?? []) {
         // Shapes are given in the pad's axes. Turn them to the world's.

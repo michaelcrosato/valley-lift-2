@@ -6,6 +6,9 @@ import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
 
+REACH = 1.8
+GROUND = -0.02
+
 LAYOUT = layout("larkspur")
 
 

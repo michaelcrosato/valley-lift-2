@@ -9,6 +9,8 @@ import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
 
+REACH = 0.3
+
 JOINTS = {
     "hips": ((0, 0.95, 0), None),
     "chest": ((0, 1.08, 0.01), "hips"),

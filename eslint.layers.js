@@ -25,7 +25,10 @@ const INSIDES = no(
   'Import another feature only through its api.ts. That is the part it promises to keep stable.',
 );
 const FEATURES = no('^#features/', 'Features plug into this. It must work without knowing any of them.');
-const NAMES = no('^#features/', 'The app finds features by their file names. It must not know any one of them.');
+const NAMES = no(
+  '^#features/',
+  'The app finds features by their file names. It must not know any one of them.',
+);
 const APP = no('^#app/', 'The app puts the parts together. No part may import it.');
 const FACE = no(
   '^\\.\\.?/(.*/)?(view|controls|ui|audio|text)(\\.tsx?$|/)',

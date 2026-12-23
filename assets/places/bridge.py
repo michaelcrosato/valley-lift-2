@@ -1,4 +1,4 @@
-"""Harrow Bridge: six stone arches over the Narrows, less the two that were blown.
+"""Six Arch: a stone viaduct over the Narrows. Two of its arches were blown.
 
 Its axes: z along the road, x across it, y above the sea.
 """
@@ -8,6 +8,8 @@ import math
 import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
+
+REACH = 5.0
 
 B = layout("narrows")
 D, W, R = B["deck"], B["width"], B["radius"]

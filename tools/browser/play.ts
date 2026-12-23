@@ -36,7 +36,7 @@ const MOMENTS: readonly { name: string; after: string; wait: number }[] = [
   { name: 'narrows', after: 'at:narrows', wait: 0 },
   { name: 'bridge', after: 'at:bridge', wait: 0 },
   { name: 'out', after: 'at:bridge', wait: 9 },
-  { name: 'fennick', after: 'at:fennick', wait: 0 },
+  { name: 'sorrel', after: 'at:sorrel', wait: 0 },
   { name: 'flare', after: 'at:pad', wait: 0 },
   { name: 'hover', after: 'at:pad', wait: 5 },
   { name: 'touchdown', after: 'flight:touchdown', wait: 1.5 },
@@ -179,7 +179,7 @@ for (const m of MOMENTS) {
         lift.frame(1000 / 30);
         near('at:narrows', -330, 190, 90);
         near('at:bridge', -170, 90, 70);
-        near('at:fennick', 1120, -930, 480);
+        near('at:sorrel', 1120, -930, 480);
         near('at:pad', 1120, -930, 55);
         if (seen['jobs:paid'] !== undefined) near('home:near', -880, 1080, 260);
         // Let the page put its own changes on the screen now and then.

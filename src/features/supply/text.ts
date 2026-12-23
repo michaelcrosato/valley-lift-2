@@ -1,16 +1,16 @@
 import { defineText, type TextOf } from '#text/messages.ts';
 
 const text = defineText({
-  'supply.medicine.title': ['Medicine for Fennick'],
+  'supply.medicine.title': ['Medicine for Sorrel'],
   'supply.medicine.brief': [
     'The clinic ran out on Tuesday. The road bridge is down, so it goes by air. One crate is plasma. It does not like being dropped.',
     'Typed on a job slip by Dagny.',
   ],
-  'supply.flour.title': ['Flour for Fennick'],
+  'supply.flour.title': ['Flour for Sorrel'],
   'supply.flour.brief': [
     'Two crates of flour and a bale of blankets. Heavy, dull, and the reason a town is still a town.',
   ],
-  'supply.pump.title': ['A pump for Fennick'],
+  'supply.pump.title': ['A pump for Sorrel'],
   'supply.pump.brief': ['Their well pump gave up. Here is another one that has only given up once.'],
 
   'supply.fact.load': ['Load'],

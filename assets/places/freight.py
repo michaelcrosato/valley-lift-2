@@ -6,6 +6,8 @@ import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
 
+REACH = 0.8
+
 
 def straps(m, w, h, l, colour="#3c4030", at=(-0.26, 0.26)):
     for x in at:

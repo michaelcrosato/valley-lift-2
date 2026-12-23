@@ -1,4 +1,5 @@
 import {
+  ClampToEdgeWrapping,
   DataTexture,
   DataUtils,
   FloatType,
@@ -12,15 +13,17 @@ import {
   RGBAFormat,
   RGFormat,
   UnsignedByteType,
+  Vector3,
   WebGLRenderTarget,
   type Texture,
-  type Vector3,
   type WebGLRenderer,
 } from 'three';
 import { fbm2, hash2, smoothstep } from '#kernel/index.ts';
 import { WORLD_SIZE } from '#world/layout.ts';
 import { RIVER_LINE } from '#world/river.ts';
+import type { Site } from '#world/site.ts';
 import type { Terrain } from '#world/terrain.ts';
+import { paintMark, YARD } from '#world/yard.ts';
 import { LAND } from './glsl/common.ts';
 import { Pass, type Uniforms } from './pass.ts';
 
@@ -115,6 +118,8 @@ export class Land {
   readonly #uniforms: Uniforms;
   readonly #coarse: Float32Array;
   readonly #m: number;
+  /** The place being painted, and how many of its marks are done. */
+  #yard: { site: Site; done: number; pixels: Uint8Array<ArrayBuffer> } | undefined;
 
   constructor(terrain: Terrain, renderer: WebGLRenderer, uniforms: Uniforms) {
     this.terrain = terrain;
@@ -129,6 +134,14 @@ export class Land {
     uniforms.uMasks = { value: maskTexture(terrain.masks, m) };
     uniforms.uTint = { value: maskTexture(terrain.tint, m) };
     uniforms.uLevel = { value: Land.#levels() };
+    const ways = new DataTexture(terrain.ways, m, m, RGBAFormat, UnsignedByteType);
+    ways.wrapS = ways.wrapT = MirroredRepeatWrapping;
+    // No smaller copies: an average of distances is not the distance to anything.
+    ways.magFilter = ways.minFilter = LinearFilter;
+    ways.needsUpdate = true;
+    uniforms.uWays = { value: ways };
+    uniforms.uYard = { value: maskTexture(new Uint8Array(4), 1) };
+    uniforms.uYardAt = { value: new Vector3() };
 
     const slope = new WebGLRenderTarget(n, n, {
       type: HalfFloatType,
@@ -174,6 +187,33 @@ export class Land {
           4;
       }
     uniforms.uShade = { value: halfTexture(new Float32Array(4).fill(-1000), 2) };
+  }
+
+  /**
+   * Shows the ground around a place in detail: every path, rut and puddle. Call it each frame with the nearest place.
+   * It paints one mark a call, so flying up to a place costs no visible pause. `all` paints the lot at once.
+   */
+  tend(site: Site, n: number, all = false): void {
+    const marks = site.marks ?? [];
+    if (this.#yard?.site !== site) {
+      this.#yard = { site, done: 0, pixels: new Uint8Array(n * n * 4) };
+      (this.#uniforms.uYardAt!.value as Vector3).z = 0;
+    }
+    const yard = this.#yard;
+    if (yard.done > marks.length) return;
+    do {
+      const mark = marks[yard.done++];
+      if (mark) paintMark(yard.pixels, n, site, mark);
+      else {
+        const u = this.#uniforms.uYard!;
+        (u.value as Texture).dispose();
+        const t = maskTexture(yard.pixels, n);
+        t.wrapS = t.wrapT = ClampToEdgeWrapping;
+        u.value = t;
+        (this.#uniforms.uYardAt!.value as Vector3).set(site.x - YARD / 2, site.z - YARD / 2, 1 / YARD);
+        yard.pixels = new Uint8Array(0);
+      }
+    } while (all && yard.done <= marks.length);
   }
 
   /** How high the river stands near every spot. Mist, wet stones and fords read this. */

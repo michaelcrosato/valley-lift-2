@@ -26,7 +26,7 @@ const samples = (line: string): Record<string, string | number> => {
     for (const n of nodes) {
       // 0 is plain text, 1 a simple value, 2 a number, 6 a plural.
       const kind: number = n.type;
-      if (kind === 1 && 'value' in n) out[n.value] = 'Fennick';
+      if (kind === 1 && 'value' in n) out[n.value] = 'Sorrel';
       if ((kind === 2 || kind === 6) && 'value' in n) out[n.value] = 1240;
       if ('options' in n) for (const o of Object.values(n.options)) walk(o.value);
     }
@@ -102,9 +102,9 @@ describe('the text', () => {
 
   it('has a test language that is longer and leaves the values alone', async () => {
     const id = [...allText().keys()].find((k) => k === 'story.offer.3')!;
-    const english = say(id, { place: 'Fennick', pay: 420 });
+    const english = say(id, { place: 'Sorrel', pay: 420 });
     await setLanguage(TEST_LANGUAGE);
-    const test = say(id, { place: 'Fennick', pay: 420 });
+    const test = say(id, { place: 'Sorrel', pay: 420 });
     await setLanguage('en');
     expect(test.length).toBeGreaterThan(english.length * 1.25);
     expect(test).toContain('420');

@@ -1,5 +1,5 @@
 {
-  "about": "The south end of Fennick, in the landing field's own axes. The village climbs away on the +z side, which is what you see as you come in from the Narrows. Same format as Camp Larkspur.",
+  "about": "The south end of Sorrel, in the landing field's own axes. The village climbs away on the +z side, which is what you see as you come in from the Narrows. Same format as Camp Larkspur.",
   "freight": { "x": -6.8, "z": 3.4, "turn": 180, "raise": 0, "hands": ["oleg", "yara"] },
   "people": { "maren": { "x": -12.6, "z": 9.2, "turn": 128 } },
   "things": [

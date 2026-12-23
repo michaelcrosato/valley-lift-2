@@ -1,6 +1,7 @@
 import { clamp, lerp, set3, type Vec3 } from '#kernel/index.ts';
 import { WORLD_SIZE } from './layout.ts';
 import { unpackGrid } from './pack.ts';
+import { ANY, ROADS, TRACKS, unpackWay, WAYS } from './ways.ts';
 
 const HALF = WORLD_SIZE / 2;
 
@@ -19,12 +20,16 @@ export interface Terrain {
   readonly masks: Uint8Array<ArrayBuffer>;
   /** Four bytes per cell: openness to the sky, dampness, farmed, which crop. */
   readonly tint: Uint8Array<ArrayBuffer>;
+  /** Four bytes per cell: how far off the nearest road and tracks are. See ways.ts. */
+  readonly ways: Uint8Array<ArrayBuffer>;
   readonly m: number;
   height(x: number, z: number): number;
   /** Writes the direction the ground faces. */
   normal(out: Vec3, x: number, z: number): Vec3;
   /** Reads one of the four masks, 0 to 1. */
   mask(channel: 0 | 1 | 2 | 3, x: number, z: number): number;
+  /** Metres to the middle of the nearest gravel road and of the nearest track, if they are close. */
+  way(x: number, z: number): { road: number; track: number };
 }
 
 export const TREES = 0;
@@ -40,6 +45,7 @@ export const makeTerrain = (
   n: number,
   masks: Uint8Array<ArrayBuffer>,
   tint: Uint8Array<ArrayBuffer>,
+  ways: Uint8Array<ArrayBuffer>,
   m: number,
 ): Terrain => {
   const cell = WORLD_SIZE / n;
@@ -65,6 +71,18 @@ export const makeTerrain = (
     );
   };
 
+  /** Reads between the cells of one of the smaller maps. They all have four channels. */
+  const read = (map: Uint8Array, channel: number, x: number, z: number): number => {
+    const u = clamp((x + HALF) / mcell - 0.5, 0, m - 1.001);
+    const v = clamp((z + HALF) / mcell - 0.5, 0, m - 1.001);
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const fu = u - i;
+    const o = (j * m + i) * WAYS + channel;
+    const row = m * WAYS;
+    return lerp(lerp(map[o]!, map[o + WAYS]!, fu), lerp(map[o + row]!, map[o + row + WAYS]!, fu), v - j);
+  };
+
   return {
     heights,
     n,
@@ -73,6 +91,7 @@ export const makeTerrain = (
     high,
     masks,
     tint,
+    ways,
     m,
     height,
     normal(out, x, z) {
@@ -81,21 +100,16 @@ export const makeTerrain = (
       const k = 1 / Math.hypot(dx, 1, dz);
       return set3(out, -dx * k, k, -dz * k);
     },
-    mask(channel, x, z) {
-      const u = clamp((x + HALF) / mcell - 0.5, 0, m - 1.001);
-      const v = clamp((z + HALF) / mcell - 0.5, 0, m - 1.001);
-      const i = Math.floor(u);
-      const j = Math.floor(v);
-      const fu = u - i;
-      const o = (j * m + i) * 4 + channel;
-      const row = m * 4;
-      return (
-        lerp(lerp(masks[o]!, masks[o + 4]!, fu), lerp(masks[o + row]!, masks[o + row + 4]!, fu), v - j) / 255
-      );
+    mask: (channel, x, z) => read(masks, channel, x, z) / 255,
+    way(x, z) {
+      if (read(ways, ANY, x, z) < 128) return { road: Infinity, track: Infinity };
+      const off = (c: number): number => Math.abs(unpackWay(read(ways, c, x, z)));
+      return { road: off(ROADS), track: Math.min(...TRACKS.map(off)) };
     },
   };
 };
 
+type Grid = Awaited<ReturnType<typeof unpackGrid>>;
 const loaded = new WeakMap<object, Promise<Terrain>>();
 
 /** Reads the valley. Asking again with the same loader gives the same one, so the picture and the physics share it. */
@@ -106,11 +120,9 @@ export const loadTerrain = (asset: (name: string) => Promise<ArrayBuffer>): Prom
 };
 
 const readTerrain = async (asset: (name: string) => Promise<ArrayBuffer>): Promise<Terrain> => {
-  const [h, masks, tint] = await Promise.all([
-    asset('terrain/height.bin').then(unpackGrid),
-    asset('terrain/masks.bin').then(unpackGrid),
-    asset('terrain/tint.bin').then(unpackGrid),
-  ]);
+  const [h, masks, tint, ways] = await Promise.all(
+    ['height', 'masks', 'tint', 'ways'].map((name) => asset(`terrain/${name}.bin`).then(unpackGrid)),
+  ).then((all) => all as [Grid, Grid, Grid, Grid]);
   const heights = new Float32Array(h.data.length);
   for (let i = 0; i < heights.length; i++) heights[i] = h.data[i]! * h.header.scale + h.header.offset;
   return makeTerrain(
@@ -118,6 +130,7 @@ const readTerrain = async (asset: (name: string) => Promise<ArrayBuffer>): Promi
     h.header.n,
     masks.data as Uint8Array<ArrayBuffer>,
     tint.data as Uint8Array<ArrayBuffer>,
+    ways.data as Uint8Array<ArrayBuffer>,
     masks.header.n,
   );
 };

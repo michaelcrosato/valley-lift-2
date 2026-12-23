@@ -2,7 +2,7 @@ import { defineText, type TextOf } from '#text/messages.ts';
 
 /**
  * Dagny Hale runs the radio. Tough, blunt, dry, and on your side without ever saying so. She speaks in short sentences,
- * as people do on a radio. Maren Oake runs the clinic in Fennick: warm, tired, quick.
+ * as people do on a radio. Maren Oake runs the clinic in Sorrel: warm, tired, quick.
  *
  * All of these are heard while flying, so keep them short.
  */
@@ -10,7 +10,7 @@ const text = defineText({
   'story.dagny.name': ['Dagny Hale'],
   'story.dagny.role': ['Larkspur Ops', 'Her call sign on the radio: the operations tent at Camp Larkspur.'],
   'story.maren.name': ['Maren Oake'],
-  'story.maren.role': ['Open Hands, Fennick', 'The aid group she works for, and the town.'],
+  'story.maren.role': ['Open Hands, Sorrel', 'The aid group she works for, and the town.'],
 
   'story.intro.radio': [
     'Larkspur Ops, radio check. You’re reading me, so the radio works. That’s one thing that does.',
@@ -20,7 +20,7 @@ const text = defineText({
     'You’ve got a helicopter, two tents and me. You used to be somebody. The tents don’t care.',
   ],
   'story.intro.job': [
-    'Open Hands wants three crates in Fennick. Medicine. They pay when it lands. Take it or don’t, but we eat if you fly.',
+    'Open Hands wants three crates in Sorrel. Medicine. They pay when it lands. Take it or don’t, but we eat if you fly.',
   ],
 
   'story.offer.1': [
@@ -47,21 +47,21 @@ const text = defineText({
 
   'story.engine': ['There she goes. I can hear that loose panel from here.'],
   'story.up.first': [
-    'You’re up. Follow the river, it goes straight to Fennick. And stay low. High is where people get shot at.',
+    'You’re up. Follow the river, it goes straight to Sorrel. And stay low. High is where people get shot at.',
   ],
-  'story.up.1': ['Off you go, then. River, gorge, Fennick.'],
+  'story.up.1': ['Off you go, then. River, gorge, Sorrel.'],
   'story.up.2': ['I’ll be on this frequency. I’m always on this frequency.'],
 
   'story.narrows.bridge': [
-    'That’s Harrow Bridge. The government blew it up. Or the rebels did. Depends who’s buying the drinks. Go through the gap.',
+    'That’s Six Arch. The government blew it up. Or the rebels did. Depends who’s buying the drinks. Go through the gap.',
     'A broken stone viaduct across the gorge, with its middle missing.',
   ],
   'story.narrows.guns': [
     'The ridge has guns on both sides. Stay down in the valley and nobody wastes a shell on you.',
   ],
 
-  'story.fly.near': ['Fennick’s ahead. Look for orange panels and smoke. The smoke shows your wind.'],
-  'story.fly.near.again': ['Fennick’s ahead. Same pad, same smoke.'],
+  'story.fly.near': ['Sorrel’s ahead. Look for orange panels and smoke. The smoke shows your wind.'],
+  'story.fly.near.again': ['Sorrel’s ahead. Same pad, same smoke.'],
   'story.fly.slow': ['Start slowing now. You can’t brake a helicopter, you can only ask it.'],
   'story.fly.slow.again': ['Lose your speed early. You know this part.'],
 
