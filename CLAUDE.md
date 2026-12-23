@@ -30,11 +30,12 @@ anything structural.
 | `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                        |
 | `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`   |
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                       |
-| `npm run browser:screens`       | Every menu, card and screen size, in English and in the made-up test language        |
+| `npm run browser:screens`       | Every menu and card in four window shapes and the test language; no button buried    |
 | `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
 | `npm run browser:sound`         | Records the game's sound to a file and measures it                                   |
 | `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`   |
 | `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one |
+| `npm run page`                  | The finished build in `out/page/`, for the page the owner plays (see the end)        |
 
 Each file in `tools/browser` starts with its options. `shots` is the one to know: `--site larkspur --at=x,y,z,tx,ty,tz`
 puts the camera in a place's own axes, and `player --job 20,45` lets the autopilot play and shows what the player sees at
@@ -112,6 +113,8 @@ Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view
   `src/view/glsl/common.ts`.
 - Text uses curly quotes, no contractions of names, no straight quotes. Radio lines stay under 150 characters: the
   listener is flying.
+- The screen has two layouts. Where dials and words do not fit beside each other, as on an upright phone, the page has
+  `data-room='narrow'` (`src/ui/room.ts`) and things go one below the other.
 - Comments say why, in plain words. No comment that repeats the code.
 
 ## The bar
@@ -136,5 +139,8 @@ Never skip or loosen a test to get it green. Say plainly what was not checked.
 - The repository is public. Nothing private goes into code, commits or pull requests.
 - Cloud sessions start ready: `.claude/hooks/session-start.sh` picks Node 24 and installs the packages. Chromium is
   already there, so never run `playwright install`.
+- The owner plays a private claude.ai page called “Valley Lift”. When there is something new worth playing: commit,
+  `npm run page`, and publish everything in `out/page/` over that page with the artifacts tools (`list_artifacts` finds
+  it, `mode: replace` clears out the old files). Do not share it, and do not put its link in the repository.
 - Rebuilding art fetches Blender once (370 MB, into `~/.cache/valley-lift`). Everything takes about ten minutes, one place
   under two.

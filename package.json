@@ -37,7 +37,8 @@
     "browser:perf": "node tools/browser/perf.ts",
     "browser:agree": "node tools/browser/agree.ts",
     "check": "node tools/check.ts",
-    "assets": "node tools/assets.ts"
+    "assets": "node tools/assets.ts",
+    "page": "node tools/page.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

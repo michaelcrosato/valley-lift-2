@@ -18,10 +18,14 @@ commits.
   buttons on that paper could not be reached on a phone: found by the pictures of the screens, fixed.
 - Options has "Show frame rate": frames a second, the graphics card's own time, how sharp the picture is and the name of
   the driver, in one line. Nobody has measured this on a real graphics card yet, and now a player can.
-- Small phones (640×360, and 740×330 with the browser's bars in the way): the radio lies low between the thumbs instead of
-  over the dials, menus are a little smaller, and Back stays in view while a long one scrolls.
+- Small phones (down to 568×320): the radio lies low between the thumbs instead of over the dials, menus are a little
+  smaller, and Back stays in view while a long one scrolls. Upright phones and narrow windows, such as a page beside a
+  chat, have a layout of their own. Before, words were squeezed into a column a few letters wide.
+- `browser:screens` fails if a button is off the screen or under something. It found two that nobody could press.
+- `npm run page` makes the build the owner plays on a private page. It was tried in a sandboxed frame with a strict
+  content policy, which is how such pages run.
 - Checked: the unit tests, the whole job in a browser with a pretend controller, keyboard and touch in the production
-  build, every screen in five sizes and in the test language.
+  build, every screen in nine sizes and in the test language.
 - Not checked: a real graphics card, controller or phone. Nobody has listened to the sound.
 
 ## 22 December 2026

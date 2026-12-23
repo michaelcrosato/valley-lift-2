@@ -10,6 +10,7 @@ import { SLOTS, type Slot, type UiContext, type UiFeature, type UiPart } from '.
 import type { UiHost } from './host.ts';
 import { steerMenu } from './menu.tsx';
 import { Meter } from './meter.tsx';
+import { measureRoom, narrow } from './room.ts';
 import { inMenu, openDialog, screen, topDialog } from './screens.ts';
 import { settings } from './settings.ts';
 import { LoadingScreen } from './screens/loading.tsx';
@@ -97,7 +98,10 @@ export class Root implements UiHost {
       page.dir = direction.value;
       page.style.setProperty('--text', String(settings.text.value));
       page.dataset.device = device.value;
+      measureRoom();
     });
+    addEventListener('resize', measureRoom);
+    effect(() => void (page.dataset.room = narrow.value ? 'narrow' : 'wide'));
     effect(() => page.style.setProperty('--aside', `${(aside.value * 100).toFixed(2)}vw`));
   }
 

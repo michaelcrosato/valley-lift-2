@@ -1,8 +1,8 @@
 /**
  * Takes pictures of every menu and the main states of the screen, in a few seconds, without drawing the valley behind
- * them. For checking layout: a television, a phone, long languages, large text.
+ * them. For checking layout: a television, a phone, long languages, large text. Fails if a button cannot be reached.
  *
- *   npm run browser:screens                     controller 1280x720, phone 844x390, and the stretched test language
+ *   npm run browser:screens                     controller 1280x720, a phone both ways, and the stretched test language
  *   npm run browser:screens -- --size 1920x1080 --device keys --lang en-XA --text 1.3
  *   Pictures go to out/screens, or --out folder.
  */
@@ -38,9 +38,26 @@ const cases: Case[] = o.size
   : [
       { size: '1280x720', device: 'pad', lang: '', text: '1' },
       { size: '844x390', device: 'touch', lang: '', text: '1' },
+      { size: '390x844', device: 'touch', lang: '', text: '1' },
       { size: '1280x720', device: 'keys', lang: 'en-XA', text: '1.15' },
     ];
 const out = await folder(o.out);
+
+/** Buttons that are off the screen or under something else. Lines of a menu that scrolls are allowed to be away. */
+const buried = (): string[] =>
+  [...document.querySelectorAll<HTMLElement>('#ui button')]
+    .filter((b) => {
+      const panel = b.closest('.panel');
+      if (panel && panel.scrollHeight > panel.clientHeight) return false;
+      if (getComputedStyle(b).visibility === 'hidden') return false;
+      const { left, top, width, height } = b.getBoundingClientRect();
+      if (width === 0) return false;
+      const there = document.elementFromPoint(left + width / 2, top + height / 2);
+      // A menu or a paper may cover the buttons behind it.
+      const cover = there?.closest('.dialog, .paper, .wreck');
+      return !there || !(b.contains(there) || (cover && !cover.contains(b)));
+    })
+    .map((b) => b.textContent.trim() || b.className);
 
 const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   const [width = 1280, height = 720] = size.split('x').map(Number);
@@ -76,10 +93,12 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   }, device);
 
   const tag = `${device}-${size}${lang ? `-${lang}` : ''}`;
+  const faults: string[] = [];
   const shot = async (name: string): Promise<void> => {
     await page.evaluate(() => (window as unknown as Page).lift.frame(16));
     await page.waitForTimeout(450);
     await writeFile(`${out}/${tag}-${name}.jpg`, await page.screenshot({ type: 'jpeg', quality: 88 }));
+    faults.push(...(await page.evaluate(buried)).map((b) => `${tag}: on "${name}" nobody can reach "${b}"`));
   };
   /** Picks the nth line of the menu that is open, counting from the end when negative. */
   const pick = async (n: number): Promise<void> => {
@@ -158,7 +177,8 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await page.keyboard.press('Escape');
   await shot('pause');
   await g.close();
-  return g.errors.filter((e) => !/GL Driver Message/.test(e)).map((e) => `${tag}: ${e.slice(0, 900)}`);
+  const errors = g.errors.filter((e) => !/GL Driver Message/.test(e));
+  return [...faults, ...errors.map((e) => `${tag}: ${e.slice(0, 900)}`)];
 };
 
 const errors = (await Promise.all(cases.map(run))).flat();

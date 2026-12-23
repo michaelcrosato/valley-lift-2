@@ -12,6 +12,7 @@ import { number, say, t } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
 import { Item } from '#ui/menu.tsx';
+import { narrow } from '#ui/room.ts';
 import { closeDialog } from '#ui/screens.ts';
 import { distance } from '#ui/units.ts';
 import { waypoint } from '#ui/waypoint.ts';
@@ -24,7 +25,7 @@ const CLOSE = 70;
 /**
  * A phone on its side is not tall enough for a whole sheet, and nor is any screen in a wordy language. Then the facts go
  * beside the words, and if that is not enough it is a smaller sheet: the buttons at the bottom have to be on the screen.
- * The picture moves out from under it.
+ * The picture moves out from under it. A narrow window has the height, but the radio is below the sheet.
  */
 const fit = (el: HTMLElement | null, aloft = false): void => {
   if (el) {
@@ -33,9 +34,9 @@ const fit = (el: HTMLElement | null, aloft = false): void => {
     const dials = aloft && !phone ? document.querySelector('.slot.instruments') : null;
     // Not the paper's own rectangle: it is still sliding in.
     const from = (el.offsetParent?.getBoundingClientRect().top ?? 0) + el.offsetTop;
-    const top = dials ? dials.getBoundingClientRect().top - from - 8 : innerHeight;
-    const most = Math.min(innerHeight * 0.92, top);
-    if (phone || el.offsetHeight > most) el.classList.add('wide');
+    const floor = dials ? dials.getBoundingClientRect().top : innerHeight * (narrow.value ? 0.74 : 1);
+    const most = floor - from - 8;
+    if (!narrow.value && (phone || el.offsetHeight > most)) el.classList.add('wide');
     if (el.offsetHeight > most) el.style.zoom = String(most / el.offsetHeight);
   }
   aside.value = el ? besides(el) : 0;

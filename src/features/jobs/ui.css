@@ -215,6 +215,19 @@
   translate: none;
   width: min(54rem, 34vw);
 }
+[data-room='narrow'] :is(.paper, #ui .paper.wide) {
+  width: min(44rem, 100vw - 2 * var(--edge-x));
+}
+/* The sheet says it all, and more. */
+[data-room='narrow'] .slot.job:has(.paper) .tracker {
+  display: none;
+}
+[data-room='narrow'] .hud:has(.paper) .foot {
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+  width: min(54rem, 100vw - 2 * var(--edge-x));
+}
 .goal {
   position: absolute;
   left: 0;
