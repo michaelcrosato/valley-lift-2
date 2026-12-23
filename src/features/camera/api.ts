@@ -1,4 +1,4 @@
-import { defineRegistry, type Entity, type World } from '#kernel/index.ts';
+import { defineRegistry, type Entity, type Vec3, type World } from '#kernel/index.ts';
 
 export interface Spot {
   readonly x: number;
@@ -12,3 +12,16 @@ export interface Spot {
  * one thing and says where it is, or nothing. The camera goes round to the side of the first that has something.
  */
 export const SIGHTS = defineRegistry<(world: World, craft: Entity) => Spot | undefined>('camera.sights');
+
+/** A picture somebody has composed: from where, of what, and with how wide a lens, in degrees from top to bottom. */
+export interface Shot {
+  readonly at: Readonly<Vec3>;
+  readonly to: Readonly<Vec3>;
+  readonly lens: number;
+}
+
+/**
+ * Moments that are watched from somewhere else than behind the helicopter, because nobody flies. While an entry has a
+ * shot, that is what is seen. It cuts there and back, so hide the cuts.
+ */
+export const SHOTS = defineRegistry<(world: World) => Shot | undefined>('camera.shots');

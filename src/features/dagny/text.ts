@@ -91,6 +91,26 @@ const text = defineText({
     'The wind from the rotor tipped over a scarecrow.',
   ],
 
+  'dagny.dusk.1': [
+    'You’re losing the light. The wires are staying where they are.',
+    'The sun is about to set. A telegraph runs beside the road, and its wires are hard to see.',
+  ],
+  'dagny.dusk.2': ['Sun’s going. Look at it once, then look at your fuel.'],
+  'dagny.dawn': [
+    'That’s the sun. Somebody must have paid the bill.',
+    'The sun comes up as if by electricity.',
+  ],
+  'dagny.light': [
+    'Lights on. Good. Now I can see what I’m worried about.',
+    'The pilot has switched on the light of the helicopter, at night, near the camp.',
+  ],
+  'dagny.late.1': ['Go to bed. The valley will still be broken in the morning.', 'It is late at night.'],
+  'dagny.late.2': ['It’s the middle of the night. Even the owls have knocked off.'],
+  'dagny.paid.night': [
+    'A fifth more, because it was dark. I’ve been sitting in the dark for free.',
+    'Whoever pays gives a fifth more for a delivery at night.',
+  ],
+
   'dagny.wires': [
     'Mind the poles. Where there’s a pole there’s a wire, and you won’t see the wire. Cross above a pole.',
     'A dead telegraph line runs beside the road. Pilots who fly low run into the wires. Above a pole you are sure to clear them.',

@@ -266,6 +266,13 @@ export class Stage {
   riding: Riding | undefined;
 
   /**
+   * Hours go by like seconds. All the light is worked out as it is in every single picture, and clouds race. That costs
+   * more, so it is for when nobody flies.
+   */
+  hurry = false;
+  #hurried = false;
+
+  /**
    * Tools that run ahead without a picture turn this off. Everything that moves still moves, smoke and dust included.
    */
   drawing = true;
@@ -281,7 +288,7 @@ export class Stage {
     this.#was.copy(eye);
     eye.setFromMatrixPosition(camera.matrixWorld);
     this.#blow(this.#was, eye, dt);
-    this.sky.clouds.move(dt);
+    this.sky.clouds.move(dt, this.hurry);
     this.#motion?.follow(eye, dt);
     if (!this.drawing) return;
     this.sight.setFromProjectionMatrix(
@@ -300,12 +307,14 @@ export class Stage {
     this.#forward.set(-e[8], -e[9], -e[10]);
 
     const { light } = this.sky;
-    if (this.sky.jumped) {
+    // The clouds that raced by were drawn in the light of a while ago. They are done anew too when it is over.
+    if (!this.hurry && (this.#hurried || this.sky.jumped)) {
       this.relight();
       this.sky.clouds.renew();
     }
-    this.sky.work(renderer, dt);
-    this.land.work(renderer, light.caster);
+    this.#hurried = this.hurry;
+    this.sky.work(renderer, dt, this.hurry);
+    this.land.work(renderer, light.caster, this.hurry);
     // By twilight nothing throws a shadow, and nobody misses the maps.
     if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.focus, eye, this.#forward, light.caster);
     this.sky.haze(renderer);

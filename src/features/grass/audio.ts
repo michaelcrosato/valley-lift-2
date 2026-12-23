@@ -1,7 +1,7 @@
 import { damp, smoothstep, TAU } from '#kernel/index.ts';
 import { filter, hiss, level, RATE, samples, type Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
-import { daily, hourOf } from '#features/clock/api.ts';
+import { daily, hourOf, rushing } from '#features/clock/api.ts';
 import { dinAt } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 
@@ -42,6 +42,7 @@ export default defineAudio({
     // The night gets too cold for them.
     const when = daily([0, 0.25], [3, 0], [17.6, 0], [19, 1], [22, 0.75]);
     let calm = 0;
+    let haste = 0;
     return {
       frame({ dt, world }) {
         if (dt === 0) return;
@@ -49,10 +50,13 @@ export default defineAudio({
         const loud = dinAt(world, ear.x, ear.z) > 0.12;
         calm = damp(calm, loud ? 0 : 1, loud ? 3 : 0.25, dt);
         const high = ear.y - world.use(Ground).top(ear.x, ear.z);
-        loop.set(0.5 * calm * when(hourOf(world)) * smoothstep(45, 6, high));
+        // Like a film that is run too fast.
+        haste = damp(haste, rushing(world) ? 1 : 0, 5, dt);
+        loop.set(0.5 * calm * when(hourOf(world)) * smoothstep(45, 6, high), 1 + 0.8 * haste);
       },
       reset() {
         calm = 0;
+        haste = 0;
       },
     };
   },

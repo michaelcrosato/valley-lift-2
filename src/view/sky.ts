@@ -48,10 +48,14 @@ vec3 starsIn(vec3 d, float px) {
 `;
 
 const AMBIENT_SAMPLES = 128;
+/** Clouds light the sky that lights them. After so many times back and forth nothing changes any more. */
+const BOUNCES = 3;
 /** The light is worked out again as the sun moves, one part after the other, in rounds of so many pictures. */
 const ROUND = 8;
 /** Seconds in which light from the sky follows. It comes back from the graphics card in steps. */
 const EASE = 0.25;
+/** The same while hours go by like seconds. */
+const QUICK = 0.06;
 /** Radians the sun may jump before everything is drawn anew at once, and the least it has to move to matter. */
 const JUMP = 0.012;
 const LEAST = 1e-5;
@@ -215,7 +219,7 @@ export class Sky {
       ),
       ambient: new Pass(
         'light from the sky, six ways',
-        `${FRAME + SKY + AIR} out vec4 o;
+        `${FRAME + NOISE + AIR + SKY} out vec4 o;
         void main() {
           int k = int(gl_FragCoord.x);
           vec3 n = k == 0 ? vec3(1, 0, 0) : k == 1 ? vec3(-1, 0, 0) : k == 2 ? vec3(0, 1, 0) : k == 3 ? vec3(0, -1, 0) : k == 4 ? vec3(0, 0, 1) : vec3(0, 0, -1);
@@ -238,7 +242,7 @@ export class Sky {
       ),
       env: new Pass(
         'blurred sky for reflections',
-        `${FRAME + SKY + AIR} out vec4 o;
+        `${FRAME + NOISE + AIR + SKY} out vec4 o;
         uniform vec3 uAmbient[6];
         vec3 around(vec3 d) {
           vec4 cl = cloudsAt(d);
@@ -320,7 +324,6 @@ export class Sky {
         in vec2 vQ; out vec4 o;
         uniform vec3 uRayX, uRayY, uRayZ;
         uniform sampler2D uCloudsBefore;
-        uniform vec3 uCloudsTintBefore;
         uniform float uCloudsNew;
         uniform vec3 uMoon, uMoonWay;
         uniform vec4 uDay;
@@ -328,16 +331,20 @@ export class Sky {
         ${NIGHT}
         void main() {
           vec3 d = normalize(uRayZ + uRayX * vQ.x + uRayY * vQ.y);
-          vec3 L = skyAt(d);
-          vec4 cl = cloudsAt(d);
-          if (uCloudsNew < 1.0) cl = mix(cloudDisc(uCloudsBefore, d, uCloudsGone.zw) * vec4(uCloudsTintBefore, 1.0), cl, uCloudsNew);
-          float bare = smoothstep(-0.01, 0.01, d.y);
+          float away = cloudsAway(d);
+          vec4 cl = cloudDisc(uClouds, d, away, uCloudsGone.xy);
+          if (uCloudsNew < 1.0) cl = mix(cloudDisc(uCloudsBefore, d, away, uCloudsGone.zw), cl, uCloudsNew);
+          vec4 ice = iceAt(d);
+          float past = pastClouds(cl.a, away) * (1.0 - ice.a);
+          cl = cloudLit(cl);
+          cl += ice * (1.0 - cl.a);
+          vec3 L = skyAt(d) * (1.0 - cl.a) + cl.rgb;
           float px = 2.0 * length(uRayY) / uScreen.y;
-          if (uMoonWay.y > -0.02) L += moonIn(d, px) * bare;
-          if (uDay.w > 0.0) L += starsIn(d, px) * uDay.w * bare;
+          past *= smoothstep(-0.01, 0.01, d.y);
+          if (uMoonWay.y > -0.02) L += moonIn(d, px) * past;
+          if (uDay.w > 0.0) L += starsIn(d, px) * uDay.w * past;
           // Only thin cloud lets the disc of the sun itself be seen. At night uSun is the moon, which is a disc already.
-          else L += uSunLight * smoothstep(0.99996, 0.999985, dot(d, uSun)) * 260.0 * bare * smoothstep(0.05, 0.5, 1.0 - cl.a);
-          L = L * (1.0 - cl.a) + cl.rgb;
+          else L += uSunLight * smoothstep(0.99996, 0.999985, dot(d, uSun)) * 260.0 * past * smoothstep(0.05, 0.5, past);
           // The far end of the haze volume, for its mist only: the sky picture already has the clear air.
           float low = smoothstep(0.14, 0.0, d.y);
           if (low > 0.0) {
@@ -382,18 +389,21 @@ export class Sky {
     return this.clouds.done;
   }
 
-  /** What has to be drawn up there between two frames, `dt` seconds apart. */
-  work(renderer: WebGLRenderer, dt: number): void {
+  /**
+   * What has to be drawn up there between two frames, `dt` seconds apart. In a `hurry` every picture has a sky of its own:
+   * the sun goes by so fast that rounds would show.
+   */
+  work(renderer: WebGLRenderer, dt: number, hurry = false): void {
     const waiting = this.clouds.done < 1;
-    this.clouds.work(renderer);
+    this.clouds.work(renderer, hurry);
     // Clouds are part of the light, so the first picture of them changes it.
     if (waiting && this.clouds.done >= 1) this.#bounce(renderer);
 
     const turn = this.#turn++ % ROUND;
-    if (turn === 0 && this.#drawn.angleTo(this.light.sun) > LEAST) this.#paint(renderer);
-    if (turn === 2) this.#ask(renderer);
-    if (turn === 4) this.#passes.env.draw(renderer, this.#env);
-    const soon = 1 - Math.exp(-dt / EASE);
+    if ((hurry || turn === 0) && this.#drawn.angleTo(this.light.sun) > LEAST) this.#paint(renderer);
+    if (hurry || turn === 2) this.#ask(renderer);
+    if (hurry || turn === 4) this.#passes.env.draw(renderer, this.#env);
+    const soon = 1 - Math.exp(-dt / (hurry ? QUICK : EASE));
     const now = this.#uniforms.uAmbient!.value as Vector3[];
     this.#coming.forEach((v, i) => now[i]!.lerp(v, soon));
   }
@@ -412,12 +422,16 @@ export class Sky {
 
   /** Works out the light from the sky and waits for it. */
   #bounce(renderer: WebGLRenderer): void {
-    this.#passes.ambient.draw(renderer, this.#ambient);
     const raw = new Uint16Array(6 * 4);
-    renderer.readRenderTargetPixels(this.#ambient, 0, 0, 6, 1, raw);
     this.#asked++;
-    this.#take(raw);
-    (this.#uniforms.uAmbient!.value as Vector3[]).forEach((v, i) => v.copy(this.#coming[i]!));
+    for (let i = 0; i < BOUNCES; i++) {
+      this.clouds.light();
+      this.#passes.ambient.draw(renderer, this.#ambient);
+      renderer.readRenderTargetPixels(this.#ambient, 0, 0, 6, 1, raw);
+      this.#take(raw);
+      (this.#uniforms.uAmbient!.value as Vector3[]).forEach((v, k) => v.copy(this.#coming[k]!));
+    }
+    this.clouds.light();
     this.#passes.env.draw(renderer, this.#env);
   }
 

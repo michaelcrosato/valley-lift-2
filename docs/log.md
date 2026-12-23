@@ -35,10 +35,20 @@ commits.
   to zero. She does now.
 - The river was painted over everything that lets light through, such as the rotor disc, the glass and the beam of light in
   front of it. What is drawn after what is in one table now (`src/view/order.ts`).
+- **Rest at the camp** (`src/features/rest`). After the first paid job, parked at home with the engine off, one button lets
+  the day go by until evening or the night until morning. The sky races over the tents for three to seven seconds, and any
+  button gets you up at the hour it is by then. Meanwhile the helicopter is mended and filled, for the usual price, and the
+  wind wanders on. T, up on the cross, or a tap on the words.
+- For that the sky learned to hurry (`stage.hurry`): light, clouds and the shade of the hills keep up with a sun that crosses
+  the sky in seconds.
+- **Clouds take the colour of the moment.** Their picture only says how much light they catch, from the sun, from above and
+  from below. Its colour is put in when they are shown. So their edges burn at sunrise while their undersides are still
+  blue. Before, a cloud picture was tinted as a whole, and a fast dawn turned it red and then green.
+- Dagny has something to say about the light, about being late, and about who gets paid for sitting in the dark.
 - Tools: `shots --hour 6,12,18` and `film --hour 17.6`. `src/app/debug/story.ts` puts a game to where the night job begins.
 - Checked so far: the night job by autopilot in all four ways, in the browser with pictures at 960×540, on a phone both ways
-  and in the test language.
-- Still to do: resting at the camp until evening or morning, Dagny on the light, what all of it costs to draw.
+  and in the test language. Resting, pressed with the mouse and with a finger, on five kinds of screen, by day and by night.
+- Still to do: a last look at a few things at night, and what all of it costs to draw.
 
 ## 23 December 2026, night
 

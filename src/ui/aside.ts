@@ -9,6 +9,9 @@ export const aside = signal(0);
 /** The camera has walked up to somebody. Dials and sticks step back for as long as that lasts. */
 export const closeUp = signal(false);
 
+/** Somebody is talking on the radio, or about to. Whatever can wait for a quiet moment does. */
+export const talking = signal(false);
+
 /** Where the middle of the free part is when `el` covers one side. */
 export const besides = (el: HTMLElement): number => {
   const { left, right } = el.getBoundingClientRect();

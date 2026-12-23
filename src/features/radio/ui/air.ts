@@ -82,6 +82,11 @@ export class Air {
     this.open.value = { key: said?.key ?? ++this.#key, who: q.who, text };
   }
 
+  /** Somebody is talking, has more to say or waits for an answer. */
+  get busy(): boolean {
+    return (this.now.value ?? this.open.value) !== undefined || this.#waiting.length > 0;
+  }
+
   /** Seconds left of the line on the air, for the sound. */
   get left(): number {
     return this.now.value ? this.#left : 0;

@@ -9,6 +9,7 @@ import {
   smoothstep,
   vec3,
   wrapAngle,
+  type World,
 } from '#kernel/index.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -17,6 +18,7 @@ import { aside, closeUp } from '#ui/aside.ts';
 import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
+import { SHOTS, type Shot } from './api.ts';
 import { Parked } from './parked.ts';
 import { Round } from './round.ts';
 import { Tow } from './tow.ts';
@@ -75,6 +77,14 @@ export default defineView({
     const hit = (x: number, y: number): void => {
       const left = Math.exp(-DIES * knock.ago);
       if (Math.hypot(x, y) > Math.hypot(knock.x, knock.y) * left) Object.assign(knock, { x, y, ago: 0 });
+    };
+
+    /** It is somewhere else for now. When it comes back it is there at once. */
+    const away = (): void => {
+      fresh = true;
+      stage.subject.w = 0;
+      beside.reset();
+      closeUp.value = false;
     };
 
     /** Keeps the eye above the ground, and rises before it gets there. */
@@ -146,11 +156,21 @@ export default defineView({
           camera.lookAt(p.x + Math.cos(a) * 2.6, p.y + 0.9, p.z + Math.sin(a) * 2.6);
           stage.focus.set(p.x, p.y, p.z);
           camera.updateProjectionMatrix();
-          fresh = true;
-          stage.subject.w = 0;
-          beside.reset();
-          closeUp.value = false;
-          tow.reset(p, b.v);
+          away();
+          return;
+        }
+
+        const shot = composed(world);
+        if (shot) {
+          const { at, to, lens } = shot;
+          camera.fov = lens * wide(camera.aspect);
+          camera.position.set(at.x, at.y, at.z);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(to.x, to.y, to.z);
+          stage.focus.set(p.x, p.y, p.z);
+          stage.aside = 0;
+          camera.updateProjectionMatrix();
+          away();
           return;
         }
 
@@ -298,6 +318,14 @@ export default defineView({
     };
   },
 });
+
+const composed = (world: World): Shot | undefined => {
+  for (const shot of world.content(SHOTS).values()) {
+    const now = shot(world);
+    if (now) return now;
+  }
+  return undefined;
+};
 
 /** Tall, narrow windows need a wider lens to show as much of the sides. */
 const wide = (aspect: number): number => (aspect >= 1.5 ? 1 : lerp(1.45, 1, clamp((aspect - 0.5) / 1, 0, 1)));

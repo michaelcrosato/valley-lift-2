@@ -56,11 +56,11 @@ export const remark = <K extends Occasion>(id: string, r: Remark<K>): ContentEnt
   REMARKS.entry(id, r as unknown as Remark);
 
 /**
- * Somebody who keeps quiet on the radio for as long as this holds. Only what cuts in is still said, and the remarks whose
- * ids begin with `but`.
+ * Somebody who keeps quiet on the radio for as long as this holds, or everybody if it names nobody. Only what cuts in is
+ * still said, and the remarks whose ids begin with `but`.
  */
 export interface Silence {
-  readonly who: string;
+  readonly who?: string;
   readonly when: (world: World) => boolean;
   readonly but: string;
 }

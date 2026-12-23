@@ -95,6 +95,8 @@ const STEPS = 10;
 /** Pictures between two of these steps, and the least the light has to turn before it is worth starting over, radians. */
 const PAUSE = 3;
 const TURNED = 2e-4;
+/** How many of these steps go into one picture while hours go by like seconds. */
+const HURRY = 4;
 /** How many metres light falls on a metre of its way. Lower than this, and shade would be longer than the map is wide. */
 const steepness = ({ x, y, z }: Vector3): number => Math.max(-0.06, y / Math.hypot(x, z));
 
@@ -258,15 +260,22 @@ export class Land {
   }
 
   /** The same a step at a time, as the light turns. Call it once a picture. */
-  work(renderer: WebGLRenderer, sun: Vector3): void {
-    if (++this.#pause >= PAUSE) {
+  work(renderer: WebGLRenderer, sun: Vector3, hurry = false): void {
+    if (hurry) for (let i = 0; i < HURRY; i++) this.#follow(renderer, sun);
+    else if (++this.#pause >= PAUSE) {
       this.#pause = 0;
-      if (this.#step === 0 && this.#sun.angleTo(sun) > TURNED) {
-        this.#next.copy(sun);
-        this.#look(renderer);
-      } else if (this.#step > 0) this.#look(renderer);
+      this.#follow(renderer, sun);
     }
     this.#lower(sun);
+  }
+
+  /** The next step, if there is one to take. */
+  #follow(renderer: WebGLRenderer, sun: Vector3): void {
+    if (this.#step === 0) {
+      if (this.#sun.angleTo(sun) <= TURNED) return;
+      this.#next.copy(sun);
+    }
+    this.#look(renderer);
   }
 
   /** Between two rounds the shade moves on by itself: the light falls more steeply or less so from where the hill is. */

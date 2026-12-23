@@ -19,7 +19,8 @@ export const timeOfDay = (hours: number): string =>
     minute: '2-digit',
     hourCycle: 'h23',
     timeZone: 'UTC',
-  }).format(hours * 3_600_000);
+    // To the second, or a third of an hour would come out as nineteen minutes.
+  }).format(Math.round(hours * 3600) * 1000);
 
 /** The way to somewhere is in kilometres for everyone. Pilots who want miles know the sum. */
 export const distance = (m: number): string =>

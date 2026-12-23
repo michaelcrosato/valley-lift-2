@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { createRef, type JSX } from 'preact';
 import { clamp01 } from '#kernel/index.ts';
 import { say } from '#text/text.ts';
+import { talking } from '#ui/aside.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
 import { Radio, SPEAKERS, type Question } from './api.ts';
@@ -71,6 +72,7 @@ export default defineUi({
         if (q && clock.current)
           clock.current.style.transform = `scaleX(${clamp01((q.until - world.time) / (q.until - q.asked)).toFixed(3)})`;
         air.frame(dt);
+        talking.value = air.busy;
       },
       event(e) {
         if (e.type === 'radio:say') air.say(e.data);

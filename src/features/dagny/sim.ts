@@ -1,5 +1,6 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
 import '#features/cargo/api.ts';
+import { between, dayOf, hoursAt, isDark, strikes } from '#features/clock/api.ts';
 import '#features/countryside/api.ts';
 import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
@@ -27,6 +28,7 @@ const grade =
   (_: World, e: Touchdown): boolean =>
     e.grade === g;
 const flying = craft(() => true);
+const aloft = craft((c) => !c.read.landed);
 const hidden = (world: World): boolean => {
   const you = playerCraft(world);
   return you !== undefined && unlit(world, you.entity);
@@ -62,6 +64,12 @@ const near =
     return Math.hypot(goal.x - at.x, goal.z - at.z) < metres;
   };
 const atHome = (world: World): boolean => playerAt(world)?.place === HOME;
+/** She can see you from the tent. */
+const inSight = (world: World): boolean => {
+  const at = playerAt(world);
+  const camp = world.define(PLACES, HOME);
+  return at !== undefined && Math.hypot(camp.x - at.x, camp.z - at.z) < 700;
+};
 /** In the air with less than this of it in order. */
 const broken = (most: number): ((world: World) => boolean) =>
   craft((c) => c.condition < most && !c.read.landed && c.read.airborneFor > 3);
@@ -73,7 +81,7 @@ const total = (_: World, e: GameEvents['jobs:paid']): { total: number } => ({ to
 /** Dagny Hale, Larkspur Ops: she watches the needle, the fuel and your landings, whatever the job is. */
 export default defineSim({
   id: 'dagny',
-  requires: ['jobs', 'player', 'talk', 'people', 'larkspur'],
+  requires: ['jobs', 'player', 'talk', 'people', 'larkspur', 'clock', 'lights'],
   content: [
     SPEAKERS.entry('dagny', { name: 'dagny.name', role: 'dagny.role', pitch: 1, pace: 1 }),
     PEOPLE.entry('dagny', {
@@ -256,6 +264,38 @@ export default defineSim({
       once: (world) => world.state(Jobs).done.length,
       after: 1.2,
       params: (world) => ({ money: world.state(Outfit).money }),
+    }),
+
+    remark('dagny.dusk', {
+      on: 'clock:struck',
+      who: 'dagny',
+      ways: 2,
+      when: [strikes(17.5), aloft],
+      once: dayOf,
+    }),
+    remark('dagny.dawn', { on: 'clock:struck', who: 'dagny', when: [strikes(6), aloft], once: dayOf }),
+    remark('dagny.light', {
+      on: 'lights:switched',
+      who: 'dagny',
+      when: [mine, (_, e) => e.on, isDark, inSight],
+      once: true,
+      after: 0.8,
+    }),
+    remark('dagny.late', {
+      on: 'flight:touchdown',
+      who: 'dagny',
+      ways: 2,
+      when: [mine, flew, atHome, idle, workedBefore, between(21.5, 4)],
+      // Once a night, and a night has two dates.
+      once: (world) => Math.floor(hoursAt(world) / 24 + 0.5),
+      after: 1.2,
+    }),
+    remark('dagny.paid.night', {
+      on: 'jobs:paid',
+      who: 'dagny',
+      when: [isDark, (_, e) => e.slip.job.pay > 0],
+      once: true,
+      after: 1,
     }),
 
     remark('dagny.wires', {

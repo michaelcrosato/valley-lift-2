@@ -169,6 +169,11 @@ export const comingUp =
 /** For things said once in every job. */
 export const perJob = (world: World): number => world.state(Jobs).active?.id ?? 0;
 
+/** Nobody comes to you with anything new for so many seconds. */
+export const quiet = (world: World, seconds: number): void => {
+  world.state(Jobs).quietUntil = world.time + seconds;
+};
+
 /** Message id of what a client is called. */
 export const clientName = (world: World, client: string): string =>
   (world.content(FACTIONS).get(client) ?? world.define(PLACES, client)).name;

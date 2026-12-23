@@ -150,7 +150,7 @@ float mistAt(vec3 p) {
 }
 `;
 
-/** The sky as seen from the valley, from a picture that is redrawn as the sun moves. */
+/** The sky as seen from the valley, from pictures that are redrawn as the sun moves. Needs NOISE and AIR before it. */
 export const SKY = /* glsl */ `
 uniform sampler2D uSky;
 // The way to the sun over the ground, also when it is down.
@@ -162,24 +162,50 @@ vec2 skyUv(vec3 d) {
   return vec2(sqrt(u), v);
 }
 vec3 skyAt(vec3 d) { return texture(uSky, skyUv(d)).rgb; }
+// The picture of the clouds says how much light they catch from the sun, from above and from below, each by itself. It
+// takes a while to draw, and by the time it is up the light has another colour.
 uniform sampler2D uClouds;
-// How far the eye has gone since the picture of the clouds was drawn, with their own drift taken off.
+// What those three are like at this moment, one in each column.
+uniform mat3 uCloudLight;
+// How far the eye has gone since the picture was drawn, with the drift of the clouds taken off.
 uniform vec4 uCloudsGone;
-// How the light has changed since then.
-uniform vec3 uCloudsTint;
+// What the sun sends as high up as the ice, and where the eye is under its threads.
+uniform vec3 uIceCast;
+uniform vec2 uIceAt;
 // Clouds are drawn for the whole sky onto a disc with straight up in the middle. Most of the disc goes to the part you
 // see from a cockpit: near the horizon it is as fine up and down as it is around.
 const float CLOUD_BEND = 0.2314;
-vec4 cloudDisc(sampler2D disc, vec3 d, vec2 gone) {
-  // It is only a picture, but it slides past overhead as if every cloud hung at the same height.
+// Metres to the clouds that way, as if every one of them hung at the same height.
+float cloudsAway(vec3 d) {
   float up = max(CLOUD_BASE + 200.0 - uEye.y, 100.0) * 2.0 * 6.36e6, b = 6.36e6 * max(d.y, 0.0);
-  float far = up / (b + sqrt(b * b + up));
-  vec3 q = normalize(vec3(d.x * far + gone.x, d.y * far + uEye.y - 120.0, d.z * far + gone.y));
+  return up / (b + sqrt(b * b + up));
+}
+// It is only a picture, but it slides past overhead.
+vec4 cloudDisc(sampler2D disc, vec3 d, float away, vec2 gone) {
+  vec3 q = normalize(vec3(d.x * away + gone.x, d.y * away + uEye.y - 120.0, d.z * away + gone.y));
   float el = asin(clamp(q.y, 0.0, 1.0));
   vec2 p = normalize(q.xz + 1e-6) * (1.0 - el + CLOUD_BEND * el * el);
   return texture(disc, p * 0.5 + 0.5) * smoothstep(-0.005, 0.03, d.y);
 }
-vec4 cloudsAt(vec3 d) { return cloudDisc(uClouds, d, uCloudsGone.xy) * vec4(uCloudsTint, 1.0); }
+vec4 cloudLit(vec4 c) { return vec4(uCloudLight * c.rgb, c.a); }
+// Far clouds sink into the haze: this much of them is lost with every metre.
+float cloudHaze() { return 0.028e-3 * (0.6 + 0.4 * uHaze); }
+// The sky shines through hazy clouds as if they were thin. Sun, moon and stars must not. The tops of tall ones are twice
+// as far away as their floor and more.
+float pastClouds(float a, float away) { return 1.0 - min(a * exp(away * 2.3 * cloudHaze()), 1.0); }
+// Ice far above, combed into long soft threads by the wind.
+vec4 iceAt(vec3 d) {
+  vec2 p = mat2(0.86, 0.5, -0.5, 0.86) * (d.xz / max(d.y, 0.05) * 9000.0 + uIceAt), bend = p / 31000.0;
+  p += vec2(5480.0, 16320.0) + 5200.0 * vec2(sin(bend.y * 1.7 + 2.0 * sin(bend.x)), sin(bend.x * 1.3 + 1.0 + 1.5 * sin(bend.y * 0.8)));
+  float where = smoothstep(0.4, 0.9, textureLod(uNoise, p / vec2(118000.0, 66000.0) + 0.21, 0.0).r);
+  float thread = textureLod(uNoise, p / vec2(94000.0, 21000.0), 1.0).g * 0.55 + textureLod(uNoise, p / vec2(151000.0, 17000.0) + 0.4, 1.0).b * 0.45;
+  float ice = where * smoothstep(0.3, 1.0, thread) * 0.42 * smoothstep(0.02, 0.3, d.y);
+  return vec4(uIceCast * (0.07 + 0.4 * phaseMie(dot(d, uSun))) + uCloudLight[1] * 0.2, 1.0) * ice;
+}
+vec4 cloudsAt(vec3 d) {
+  vec4 c = cloudLit(cloudDisc(uClouds, d, cloudsAway(d), uCloudsGone.xy));
+  return c + iceAt(d) * (1.0 - c.a);
+}
 `;
 
 /** A beam is as strong as this many square metres further away from it. */

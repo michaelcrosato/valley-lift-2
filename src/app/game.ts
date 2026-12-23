@@ -146,7 +146,8 @@ export class Game {
       const ms = this.#last === 0 ? 16 : now - this.#last;
       this.#last = now;
       this.frame(ms);
-      this.stage.scale = this.governor.update(ms, this.stage.scale);
+      // While hours go by a picture costs more than usual. That is over before fewer pixels would help.
+      if (!this.stage.hurry) this.stage.scale = this.governor.update(ms, this.stage.scale);
       this.#measure(ms);
     };
     requestAnimationFrame(next);

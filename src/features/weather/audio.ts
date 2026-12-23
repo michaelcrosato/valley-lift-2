@@ -1,6 +1,7 @@
-import { smoothstep, vec3 } from '#kernel/index.ts';
+import { damp, smoothstep, vec3 } from '#kernel/index.ts';
 import { filter, level, mix as add, RATE, shape, sweep, whiteNoise, type Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { rushing } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { flowAt, Weather, windAt } from './api.ts';
 
@@ -55,12 +56,19 @@ export default defineAudio({
     const air = mix.loop(sound('air'), mix.bus.world);
     const howling = mix.loop(sound('howl'), mix.bus.world);
     const wind = vec3();
+    let haste = 0;
     return {
+      reset() {
+        haste = 0;
+      },
       frame({ world, dt }) {
         if (dt === 0) return;
         windAt(wind, world, mix.ear);
         const speed = Math.hypot(wind.x, wind.z);
-        air.set(0.1 + 0.42 * smoothstep(0.8, 8, speed), 0.9 + 0.03 * speed, 0.5);
+        // Hours that go by like seconds take their wind along.
+        haste = damp(haste, rushing(world) ? 1 : 0, 4, dt);
+        const swift = 1 + 0.55 * haste;
+        air.set((0.1 + 0.42 * smoothstep(0.8, 8, speed)) * swift, (0.9 + 0.03 * speed) * swift, 0.5);
         const { closed, wall } = flowAt(world.state(Weather), world.use(Ground), mix.ear);
         // It rises with every gust.
         howling.set(

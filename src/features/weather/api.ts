@@ -12,6 +12,8 @@ export interface WeatherData {
   rough: number;
   /** How far the air had moved east and south, in metres, when the wind last changed, and when that was. */
   drift: { x: number; z: number; since: number };
+  /** Up to which hour the wind has wandered on, or nothing if nobody has looked yet. */
+  seen: number | null;
 }
 
 export const Weather = defineState<WeatherData>(
@@ -21,13 +23,15 @@ export const Weather = defineState<WeatherData>(
     wind: 4.2,
     rough: 0.35,
     drift: { x: 0, z: 0, since: 0 },
+    seen: null,
   }),
   {
-    version: 3,
-    // The first version worked out where the gusts are from the time alone. In the first two the sun stood still.
+    version: 4,
+    // The first version worked out where the gusts are from the time alone. In the first two the sun stood still, and in
+    // the first three the wind did while hours went by like seconds.
     migrate: (old) => {
       const { toward, wind, rough, drift } = old as Omit<WeatherData, 'drift'> & Partial<WeatherData>;
-      return { toward, wind, rough, drift: drift ?? { x: 0, z: 0, since: 0 } };
+      return { toward, wind, rough, drift: drift ?? { x: 0, z: 0, since: 0 }, seen: null };
     },
   },
 );

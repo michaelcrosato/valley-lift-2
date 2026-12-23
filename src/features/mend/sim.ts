@@ -1,6 +1,7 @@
 import { add3, defineSim, quatToHeading, rotate3, vec3, wrapAngle, type World } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
 import { SIGHTS } from '#features/camera/api.ts';
+import '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { book } from '#features/outfit/api.ts';
@@ -118,7 +119,7 @@ const work = (world: World): void => {
 /** A damaged helicopter is mended where somebody knows how, for as long as its engine is off. */
 export default defineSim({
   id: 'mend',
-  requires: ['flight', 'people', 'places', 'outfit', 'ground'],
+  requires: ['flight', 'people', 'places', 'outfit', 'ground', 'clock'],
   states: [Mend],
   content: [
     SIGHTS.entry('mend', (world, craft) => {
@@ -127,4 +128,15 @@ export default defineSim({
     }),
   ],
   systems: [{ id: 'mend.work', phase: 'story', every: 0.05, run: work }],
+  on: {
+    // Nobody puts the hammer down because the pilot has fallen asleep.
+    'clock:passed'(_, world) {
+      if (!world.state(Mend).job) look(world);
+      const { job } = world.state(Mend);
+      const craft = job && world.get(job.craft, Craft);
+      if (!craft) return;
+      craft.condition = 1;
+      stop(world, true);
+    },
+  },
 });

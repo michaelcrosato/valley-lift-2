@@ -1,4 +1,5 @@
 import { defineSim, type World } from '#kernel/index.ts';
+import '#features/clock/api.ts';
 import { AIRFRAMES, playerCraft } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
@@ -37,7 +38,10 @@ const refuel = (world: World, dt: number): void => {
 
 export default defineSim({
   id: 'outfit',
-  requires: ['flight', 'places'],
+  requires: ['flight', 'places', 'clock'],
   states: [Outfit],
   systems: [{ id: 'outfit.refuel', phase: 'story', every: 0.1, run: refuel }],
+  on: {
+    'clock:passed': ({ hours }, world) => refuel(world, hours * 3600),
+  },
 });

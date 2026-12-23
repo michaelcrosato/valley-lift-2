@@ -66,11 +66,11 @@ export const passTo = (world: World, until: number, seconds = 0): void => {
   if (seconds <= 0) arrive(world);
 };
 
-/** The hours have gone by. */
-export const arrive = (world: World): void => {
+/** The hours have gone by. Or somebody gets up early, and as many have as it is by then. */
+export const arrive = (world: World, early = false): void => {
   const s = world.state(Clock);
   if (!s.rush) return;
-  const { to } = s.rush;
+  const to = early ? hoursAt(world) : s.rush.to;
   const from = s.hours;
   s.hours = to;
   s.since = world.time;

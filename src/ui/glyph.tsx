@@ -169,6 +169,8 @@ export const Icon = ({ name }: { name: Action }): JSX.Element => (
       <path d="M3.5 12 C7 6.6 17 6.6 20.5 12 C17 17.4 7 17.4 3.5 12 Z M12 9.4 A2.6 2.6 0 1 0 12 14.6 A2.6 2.6 0 1 0 12 9.4" />
     ) : name === 'lamp' ? (
       <path d="M4 8.5 H8 A4.5 3.5 0 0 1 8 15.5 H4 Z M14.5 12 H20.5 M14 8.4 19 5.6 M14 15.6 19 18.4" />
+    ) : name === 'rest' ? (
+      <path d="M18.6 14.6 A7.4 7.4 0 1 1 9.4 5.4 A5.9 5.9 0 0 0 18.6 14.6 Z" />
     ) : name === 'pause' ? (
       <path d="M9 6 V18 M15 6 V18" />
     ) : name === 'job' ? (
