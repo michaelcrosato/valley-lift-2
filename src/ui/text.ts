@@ -57,6 +57,11 @@ const text = defineText({
   'ui.option.rumble': ['Controller rumble'],
   'ui.option.volume': ['Volume'],
   'ui.option.radioVolume': ['Radio volume'],
+  'ui.option.meter': ['Show frame rate'],
+  'ui.meter': [
+    '{fps} frames a second · graphics {gpu} ms · {size} · {quality}',
+    'A line of numbers along the edge of the screen. gpu is how long the graphics card takes for one picture, size is like 1280 × 720, quality is Low, Medium, High or Ultra.',
+  ],
   'ui.option.language': ['Language'],
 
   'ui.control.tilt': ['Tilt: fly that way'],

@@ -29,6 +29,10 @@ Then open http://localhost:5173. A controller is best. Plug it in and press a bu
 
 Let go of everything and it stops and hovers. The pause menu has the full list, and settings for how much help you get.
 
+If it runs badly, or well, **Options → Show frame rate** puts one line at the bottom of the screen: frames a second, how
+long the graphics card takes for one, how sharp the picture is, and what draws it. That line is the most useful thing
+anyone can send us.
+
 ## Working on it
 
 `CLAUDE.md` says how the code is laid out and how to check it. `docs/` holds the reasons

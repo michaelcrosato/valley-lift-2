@@ -4,7 +4,9 @@ import type { ControlFeature, ControlPart } from '#input/feature.ts';
 import type { Input } from '#input/input.ts';
 import { loadTerrain } from '#world/terrain.ts';
 import type { UiHost } from '#ui/host.ts';
+import { measured } from '#ui/measured.ts';
 import { clockStopped, inMenu, screen } from '#ui/screens.ts';
+import { settings } from '#ui/settings.ts';
 import { Assets } from '#view/assets.ts';
 import type { Frame, ViewFeature, ViewPart } from '#view/feature.ts';
 import type { Quality } from '#view/quality.ts';
@@ -51,6 +53,7 @@ export class Game {
   #last = 0;
   #saveSoon = 0;
   #saving = false;
+  #sinceMeasured = 0;
 
   constructor(parts: GameParts) {
     this.#parts = parts;
@@ -139,6 +142,7 @@ export class Game {
       this.#last = now;
       this.frame(ms);
       this.stage.scale = this.governor.update(ms, this.stage.scale);
+      this.#measure(ms);
     };
     requestAnimationFrame(next);
     // A hidden page gets no frames. Do not try to catch up when it comes back.
@@ -146,6 +150,22 @@ export class Game {
       this.#last = 0;
       if (document.hidden) void this.save();
     });
+  }
+
+  /** For the line of numbers a player can switch on. Twice a second, or nobody could read it. */
+  #measure(ms: number): void {
+    this.#sinceMeasured += ms;
+    if (!settings.meter.value || this.#sinceMeasured < 500) return;
+    this.#sinceMeasured = 0;
+    const { governor, stage } = this;
+    measured.value = {
+      fps: 1000 / governor.frame,
+      gpu: governor.gpu,
+      width: stage.size.x,
+      height: stage.size.y,
+      quality: stage.quality.id,
+      driver: stage.driver,
+    };
   }
 
   async save(): Promise<void> {

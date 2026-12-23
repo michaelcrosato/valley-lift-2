@@ -16,6 +16,8 @@ export interface SettingValues {
   rumble: boolean;
   volume: number;
   radioVolume: number;
+  /** Show how fast the picture is drawn. */
+  meter: boolean;
   language: string;
 }
 
@@ -31,6 +33,7 @@ const DEFAULTS: SettingValues = {
   rumble: true,
   volume: 0.8,
   radioVolume: 0.9,
+  meter: false,
   language: '',
 };
 const KEY = 'valley-lift.settings';

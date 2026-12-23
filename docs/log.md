@@ -16,8 +16,12 @@ commits.
   poplars along the road. The gorge, the river and the town again up close. Shade that is not violet.
 - The camera keeps the whole helicopter in view and clear of the captions. The picture steps aside for a job's paper. The
   buttons on that paper could not be reached on a phone: found by the pictures of the screens, fixed.
+- Options has "Show frame rate": frames a second, the graphics card's own time, how sharp the picture is and the name of
+  the driver, in one line. Nobody has measured this on a real graphics card yet, and now a player can.
+- Small phones (640×360, and 740×330 with the browser's bars in the way): the radio lies low between the thumbs instead of
+  over the dials, menus are a little smaller, and Back stays in view while a long one scrolls.
 - Checked: the unit tests, the whole job in a browser with a pretend controller, keyboard and touch in the production
-  build, every screen in three sizes and in the test language.
+  build, every screen in five sizes and in the test language.
 - Not checked: a real graphics card, controller or phone. Nobody has listened to the sound.
 
 ## 22 December 2026

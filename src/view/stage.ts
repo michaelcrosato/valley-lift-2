@@ -163,6 +163,11 @@ export class Stage {
     this.camera.setViewOffset(w, h, -this.aside * w, 0, w, h);
   }
 
+  /** Pixels the valley is drawn at. The interface on top is always at full size. */
+  get size(): Vector2 {
+    return this.uniforms.uScreen!.value as Vector2;
+  }
+
   /** How far the middle of the picture is moved to the right, as a share of its width. Makes room for a paper. */
   aside = 0;
 

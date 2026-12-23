@@ -9,6 +9,7 @@ import { device, watchDevice } from './device.ts';
 import { SLOTS, type Slot, type UiContext, type UiFeature, type UiPart } from './feature.ts';
 import type { UiHost } from './host.ts';
 import { steerMenu } from './menu.tsx';
+import { Meter } from './meter.tsx';
 import { inMenu, openDialog, screen, topDialog } from './screens.ts';
 import { settings } from './settings.ts';
 import { LoadingScreen } from './screens/loading.tsx';
@@ -78,7 +79,7 @@ const Screen = ({ o }: { o: RootOptions }): JSX.Element => {
       <Touch input={o.input} />
       {at === 'title' && topDialog.value === undefined && <Title />}
       <Dialog own={o.dialogs} />
-      {at === 'loading' && <LoadingScreen />}
+      {at === 'loading' ? <LoadingScreen /> : <Meter />}
     </>
   );
 };

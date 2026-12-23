@@ -87,6 +87,7 @@ export const Options = (): JSX.Element => {
           </Item>
           <Slider label="ui.option.volume" of={settings.volume} />
           <Slider label="ui.option.radioVolume" of={settings.radioVolume} />
+          <Toggle label="ui.option.meter" of={settings.meter} />
           {spoken.length > 1 && (
             <Item
               onChange={(by) => {
