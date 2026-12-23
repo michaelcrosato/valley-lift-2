@@ -21,17 +21,43 @@ export interface OpenOptions {
   readonly deviceScaleFactor?: number;
 }
 
-const serve = async (built: boolean): Promise<{ url: string; close(): Promise<void> }> => {
+interface Server {
+  readonly url: string;
+  close(): Promise<void>;
+}
+
+/** Vite moves on to the next port if this one is taken, even by something that started at the same moment. */
+const FIRST_PORT = 5300;
+
+const start = async (built: boolean): Promise<Server> => {
   if (built) {
-    const s = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'warn' });
+    const s = await preview({ preview: { port: FIRST_PORT, host: '127.0.0.1' }, logLevel: 'warn' });
     return { url: s.resolvedUrls!.local[0]!, close: () => s.close() };
   }
   const s = await createServer({
-    server: { port: 0, host: '127.0.0.1', hmr: false, watch: null },
+    server: { port: FIRST_PORT, host: '127.0.0.1', hmr: false, watch: null },
     logLevel: 'warn',
   });
   await s.listen();
   return { url: s.resolvedUrls!.local[0]!, close: () => s.close() };
+};
+
+/** Browsers opened side by side share one server, which goes away with the last of them. */
+const running = new Map<boolean, { users: number; readonly server: Promise<Server> }>();
+
+const serve = async (built: boolean): Promise<Server> => {
+  let r = running.get(built);
+  if (!r) running.set(built, (r = { users: 0, server: start(built) }));
+  r.users++;
+  const server = await r.server;
+  return {
+    url: server.url,
+    async close() {
+      if (--r.users > 0) return;
+      running.delete(built);
+      await server.close();
+    },
+  };
 };
 
 export const launch = (): Promise<Browser> =>
