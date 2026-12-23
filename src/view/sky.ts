@@ -160,7 +160,9 @@ export class Sky {
             // Hills stand all round, so light from near the horizon comes off them.
             sum += mix(bounce * 1.2, up, smoothstep(0.02, 0.2, d.y));
           }
-          o = vec4(sum / ${AMBIENT_SAMPLES}.0, 1.0);
+          sum /= ${AMBIENT_SAMPLES}.0;
+          // The eye gets used to the blue of the shade. A camera does not, and grey stone would come out violet.
+          o = vec4(mix(sum, vec3(dot(sum, vec3(0.2126, 0.7152, 0.0722))), 0.3), 1.0);
         }`,
         uniforms,
       ),

@@ -493,13 +493,6 @@ kbd svg,
   width: 38vw;
   gap: 0.5rem;
 }
-/* Something to read is up: the radio makes room. */
-[data-device='touch'] .hud:has(.paper) .foot {
-  left: auto;
-  right: var(--edge-x);
-  translate: none;
-  width: 34vw;
-}
 [data-device='touch'] .hud:has(.paper, .wreck) .slot.instruments {
   visibility: hidden;
 }

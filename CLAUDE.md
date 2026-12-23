@@ -27,15 +27,18 @@ anything structural.
 | `npm run check`                 | Types, lint, format, unit tests, build, side by side. `-- --quick` skips the build   |
 | `npx vitest run src/features/x` | One feature's tests                                                                  |
 | `node tests/support/play.ts`    | The autopilot plays the first job without a screen and prints what happens           |
+| `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                        |
 | `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`   |
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                       |
 | `npm run browser:screens`       | Every menu, card and screen size, in English and in the made-up test language        |
 | `npm run browser:perf`          | Frame times, with the name of the graphics driver                                    |
 | `npm run browser:sound`         | Records the game's sound to a file and measures it                                   |
+| `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`   |
 | `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one |
 
 Each file in `tools/browser` starts with its options. `shots` is the one to know: `--site larkspur --at=x,y,z,tx,ty,tz`
-puts the camera in a place's own axes, and `--job 20,45` lets the autopilot play and takes a picture at those seconds.
+puts the camera in a place's own axes, and `player --job 20,45` lets the autopilot play and shows what the player sees at
+those seconds. `--clear` leaves out the clouds and is twice as fast, but colder in the shade than the real thing.
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
 quote a frame time. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
@@ -84,6 +87,17 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   `assets/places`. See `src/features/larkspur`.
 - **A spot worth a remark on the way**: an entry in `LANDMARKS`.
 - **Weight in a helicopter or an open door**: `carry(craft, 'your feature', kg, z)` and `craft.doors['your feature']`.
+
+### The land
+
+Nothing that grows is stored. Fields, crops, hedges, bushes and trees follow from where they are, by the same sums for the
+picture, the collisions and the tests, so no two can disagree:
+
+- `src/world/plots.ts`: fields and what is sown. Also written as GLSL, because the ground shader draws them.
+- `src/world/scatter.ts`: every tree and bush. The kinds are numbered like the rows in `assets/trees/trees.py`.
+- `src/world/ways.ts`: roads, tracks and paths. `site.json` of a place flattens the land and keeps the trees away.
+
+Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view/glsl/ground.ts`.
 
 ### Conventions
 

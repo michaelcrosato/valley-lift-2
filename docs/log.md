@@ -5,11 +5,20 @@ commits.
 
 ## 23 December 2026
 
+- **The first slice is complete.** "A radio for Sorrel": Emil Wick walked four days to ask for a radio for a silent town.
+  Load it, fly him there through the gorge, answer the Front at Six Arch or do not, land on the town's bed sheets, and
+  hear the next voice on the net. It replaces a stand-in job that had borrowed its idea from the first version of the
+  game.
 - People have bodies in the simulation. They walk round tents and tails, push the hand cart, climb aboard, weigh
-  something, and run from under a rotor. Checked with 7 tests and in pictures of the loading at the camp.
-- Wrote `CLAUDE.md`, `design.md`, this log and the roadmap.
-- Working on: the new first job, "A radio for Sorrel". It replaces a stand-in job (`src/features/supply`) that borrowed
-  its idea from the first version of the game.
+  something, wave, and run from under a rotor. What they say comes from remarks any feature can add (`talk`).
+- A pass over how everything looks, judged from pictures before and after. Clouds with shapes that drift and throw
+  shadows. Rough pasture, and fields with their own crops, borders and tracks. Eight kinds of trees and bushes, hedges,
+  poplars along the road. The gorge, the river and the town again up close. Shade that is not violet.
+- The camera keeps the whole helicopter in view and clear of the captions. The picture steps aside for a job's paper. The
+  buttons on that paper could not be reached on a phone: found by the pictures of the screens, fixed.
+- Checked: the unit tests, the whole job in a browser with a pretend controller, keyboard and touch in the production
+  build, every screen in three sizes and in the test language.
+- Not checked: a real graphics card, controller or phone. Nobody has listened to the sound.
 
 ## 22 December 2026
 

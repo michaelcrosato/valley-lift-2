@@ -173,37 +173,47 @@
 [data-device='touch'] .choice kbd {
   display: none;
 }
-/* A phone on its side is not tall enough for a whole sheet, and nor is any screen in a wordy language. Then the facts
-   go beside the words. */
-:is([data-device='touch'] .paper, .paper.wide) {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 0 2.2rem;
-  width: 56vw;
+/* When one column is too tall for the screen. */
+#ui .paper.wide {
+  width: min(66rem, 57vw);
   margin-top: 0;
-  padding: 2.4rem 1.8rem 1rem;
+  padding: 2.6rem 1.8rem 1.1rem;
   font-size: 1.6rem;
   line-height: 1.22;
   z-index: 3;
 }
-:is([data-device='touch'] .paper, .paper.wide) > :is(h3, .for, .choices, table) {
+#ui .paper.wide.job {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  grid-template-rows: auto auto auto 1fr;
+  gap: 0 2.2rem;
+}
+.paper.wide > :is(h3, .for) {
   grid-column: 1 / -1;
 }
-:is([data-device='touch'] .paper, .paper.wide) > p {
-  grid-row: 3 / 6;
-}
-:is([data-device='touch'] .paper, .paper.wide) dl {
-  margin: 0 0 0.8rem;
-}
-:is([data-device='touch'] .paper, .paper.wide) > .more {
+.paper.wide dl {
   grid-column: 2;
+  grid-row: 3 / 5;
+  gap: 0.3rem 1.1rem;
+  margin: 0 0 0.6rem;
 }
-:is([data-device='touch'] .paper, .paper.wide) .choices {
+.paper.wide .deal {
+  grid-column: 1;
+  grid-row: 4;
+  align-self: end;
+}
+.paper.wide .choices {
   margin-top: 0.8rem;
 }
-
-#ui .paper.wide {
-  width: min(64rem, 56vw);
+/* It ends above the radio, except on a phone, where the radio makes room. */
+.hud:has(.paper.wide) .foot {
+  translate: -50% 0;
+}
+[data-device='touch'] .hud:has(.paper) .foot {
+  left: auto;
+  right: var(--edge-x);
+  translate: none;
+  width: min(54rem, 34vw);
 }
 .goal {
   position: absolute;

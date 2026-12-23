@@ -3,6 +3,8 @@
  *
  *   npm run browser:shots                          every viewpoint below, into out/shots
  *   npm run browser:shots -- camp gorge            only these
+ *   npm run browser:shots -- player --job 20,60    what the player sees, at these seconds of the first job. --view close
+ *                                                  or nose for the other two places to watch from
  *   npm run browser:shots -- "--at=x,y,z,tx,ty,tz" somewhere else; several with ; between them
  *   options: --site larkspur    --at is in this place's own axes, with y above its pad
  *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
@@ -53,6 +55,7 @@ const { values: o, positionals } = parseArgs({
     hud: { type: 'boolean', default: false },
     wait: { type: 'string', default: '0' },
     job: { type: 'string', default: '0' },
+    view: { type: 'string', default: 'chase' },
     site: { type: 'string' },
     craft: { type: 'boolean', default: false },
     set: { type: 'string', default: '' },
@@ -74,13 +77,15 @@ const placed = (v: readonly number[]): number[] => {
   const base = site.level?.ground ?? 0;
   return [eye.x, base + y, eye.z, to.x, base + ty, to.z, ...lens];
 };
-const wanted: [string, readonly number[]][] = o.at
+const wanted: [string, readonly number[] | null][] = o.at
   ? o.at
       .split(';')
       .map((s, i, all) => [`${o.name}${all.length > 1 ? i : ''}`, placed(s.split(',').map(Number))])
-  : Object.entries(VIEWS)
-      .filter(([n]) => positionals.length === 0 || positionals.includes(n))
-      .map(([n, v]) => [n, v as readonly number[]]);
+  : positionals.includes('player')
+    ? [[o.name === 'shot' ? 'player' : o.name, null]]
+    : Object.entries(VIEWS)
+        .filter(([n]) => positionals.length === 0 || positionals.includes(n))
+        .map(([n, v]) => [n, v as readonly number[]]);
 
 const [width = 1280, height = 720] = o.size.split('x').map(Number);
 const from = performance.now();
@@ -136,6 +141,16 @@ if (o.sky)
     for (const thing of [...stage.scene.children]) if (thing !== stage.sky.mesh) stage.scene.remove(thing);
   });
 
+// The way a player gets there: by pressing the button.
+for (let n = ['chase', 'close', 'nose'].indexOf(o.view); n > 0; n--)
+  await g.page.evaluate(() => {
+    const { lift } = window as unknown as Tool;
+    lift.input.tap('view', false);
+    lift.stage.drawing = false;
+    lift.frame(0);
+    lift.stage.drawing = true;
+  });
+
 const times = o.job.split(',').map(Number);
 for (const time of times) {
   await playTo(time);
@@ -144,11 +159,11 @@ for (const time of times) {
       async ({ view, fov, wait, clouds, craft }) => {
         const { lift, settle } = window as unknown as Tool;
         const { stage } = lift;
-        const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view;
+        const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view ?? [];
         const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
         const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
         const { Body } = (await load('/src/features/physics/api.ts')) as typeof PhysicsApi;
-        lift.pose = (camera) => {
+        const pose: Game['pose'] = (camera) => {
           camera.position.set(x, y, z);
           camera.up.set(0, 1, 0);
           stage.focus.set(tx, ty, tz);
@@ -162,6 +177,7 @@ for (const time of times) {
           camera.fov = lens;
           camera.updateProjectionMatrix();
         };
+        if (view) lift.pose = pose;
         for (let t = 0; t < wait; t += 0.05) lift.sim.advance(0.05);
         await settle(clouds);
         lift.frame(50);

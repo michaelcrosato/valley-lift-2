@@ -24,7 +24,7 @@ type ViewName = (typeof VIEWS)[number];
 
 const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: number; fov: number }> = {
   chase: { back: 15.2, up: 3.5, aim: 1.5, fov: 50 },
-  close: { back: 9.6, up: 2.0, aim: 0.9, fov: 58 },
+  close: { back: 10.8, up: 3.1, aim: 0.9, fov: 58 },
 };
 /** Seconds after the last touch before a dragged view swings back behind the tail. */
 const REST = 2.2;
@@ -176,7 +176,7 @@ export default defineView({
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
         } else {
           const c = CHASE[view];
-          const back = c.back * lerp(1, 0.93, near) * lerp(1, 0.86, parked) * lerp(1, 1.06, speedy);
+          const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy);
           const up = c.up * lerp(1, 2.05, near) * lerp(1, 0.72, parked);
           const tip = Math.atan2(up, back) - slope * 0.4 + lookY;
           const round = yaw + lookX;
@@ -190,9 +190,10 @@ export default defineView({
           lift = Math.max(lift, clear(ground, x, z, y + 0.9) > 0 ? need - 0.9 : 0);
           camera.position.set(x + jx * still * 0.05, y + lift + jy * still * 0.05, z + jx * still * 0.05);
           camera.up.set(0, 1, 0);
-          // Aim over the rotor and ahead of the nose. The machine sits below the middle and leaves room to see.
+          // Aim ahead of the nose. The machine sits just below the middle: there is room to see where it is going, and
+          // the tail and the skids stay clear of what is written along the bottom.
           const lead = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
-          const over = lerp(c.aim, 0.2, near) + lerp(0, 1.6, speedy);
+          const over = lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy);
           camera.lookAt(p.x + Math.sin(yaw) * lead, p.y + over, p.z - Math.cos(yaw) * lead);
           camera.rotateZ(-lean * Math.cos(lookX));
           camera.fov = lerp(c.fov, c.fov + 9, speedy) * wide(camera.aspect);

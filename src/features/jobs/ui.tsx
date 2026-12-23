@@ -7,6 +7,7 @@ import { HOME } from '#features/outfit/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 import type { MessageId } from '#text/messages.ts';
 import { aside, besides } from '#ui/aside.ts';
+import { device } from '#ui/device.ts';
 import { number, say, t } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
@@ -20,11 +21,27 @@ import './ui.css';
 
 /** Closer than this the pad speaks for itself. */
 const CLOSE = 70;
-/** Lays a paper out in two columns when it would not fit on the screen in one, and moves the picture out from under it. */
-const fit = (el: HTMLElement | null): void => {
-  if (el && el.offsetHeight > innerHeight * 0.92) el.classList.add('wide');
+/**
+ * A phone on its side is not tall enough for a whole sheet, and nor is any screen in a wordy language. Then the facts go
+ * beside the words, and if that is not enough it is a smaller sheet: the buttons at the bottom have to be on the screen.
+ * The picture moves out from under it.
+ */
+const fit = (el: HTMLElement | null, aloft = false): void => {
+  if (el) {
+    const phone = device.value === 'touch';
+    // Somebody may be flying while they read. Speed and height stay in view.
+    const dials = aloft && !phone ? document.querySelector('.slot.instruments') : null;
+    // Not the paper's own rectangle: it is still sliding in.
+    const from = (el.offsetParent?.getBoundingClientRect().top ?? 0) + el.offsetTop;
+    const top = dials ? dials.getBoundingClientRect().top - from - 8 : innerHeight;
+    const most = Math.min(innerHeight * 0.92, top);
+    if (phone || el.offsetHeight > most) el.classList.add('wide');
+    if (el.offsetHeight > most) el.style.zoom = String(most / el.offsetHeight);
+  }
   aside.value = el ? besides(el) : 0;
 };
+const onDesk = (el: HTMLElement | null): void => fit(el);
+const onKnee = (el: HTMLElement | null): void => fit(el, true);
 
 /** Seconds the pay slip stays up by itself once you are flying. */
 const LINGER = 6;
@@ -52,7 +69,7 @@ export default defineUi({
     );
 
     const JobPaper = ({ job, offered }: { job: Job; offered: boolean }): JSX.Element => (
-      <div class="paper" key={`job ${job.id}`} ref={fit}>
+      <div class="paper job" key={`job ${job.id}`} ref={offered ? onDesk : onKnee}>
         <h3>{say(job.title, job.params)}</h3>
         <div class="for">{t('jobs.for', { client: job.asks })}</div>
         <p>{say(job.brief, job.params)}</p>
@@ -66,25 +83,27 @@ export default defineUi({
             </Fragment>
           ))}
         </dl>
-        <div class="sum">
-          {t('jobs.pay')} {t('outfit.money', { amount: job.pay })}
-        </div>
-        <div class="more">{t('jobs.bonus', { amount: job.bonus })}</div>
-        <div class="choices">
-          {offered ? (
-            <>
-              <Choice of="confirm" name="jobs.take" />
-              <Choice of="back" name="jobs.later" />
-            </>
-          ) : (
-            <Choice of="back" name="ui.back" />
-          )}
+        <div class="deal">
+          <div class="sum">
+            {t('jobs.pay')} {t('outfit.money', { amount: job.pay })}
+          </div>
+          <div class="more">{t('jobs.bonus', { amount: job.bonus })}</div>
+          <div class="choices">
+            {offered ? (
+              <>
+                <Choice of="confirm" name="jobs.take" />
+                <Choice of="back" name="jobs.later" />
+              </>
+            ) : (
+              <Choice of="back" name="ui.back" />
+            )}
+          </div>
         </div>
       </div>
     );
     const signed = (n: number): string => number(n, { signDisplay: 'exceptZero' });
     const SlipPaper = ({ of }: { of: Slip }): JSX.Element => (
-      <div class="paper" key={`slip ${of.job.id}`} ref={fit}>
+      <div class="paper" key={`slip ${of.job.id}`} ref={onDesk}>
         <h3>{say(of.job.title, of.job.params)}</h3>
         <div class="for">{t('jobs.for', { client: of.job.asks })}</div>
         <div class="stamp">{t('jobs.slip')}</div>

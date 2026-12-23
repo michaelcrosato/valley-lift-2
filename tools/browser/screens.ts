@@ -89,22 +89,32 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
     }, n);
     await page.waitForTimeout(60);
   };
-  /** So many seconds of the game, or until something happens. */
-  const play = (seconds: number, fly = false, until = ''): Promise<void> =>
-    page.evaluate(
-      async ({ seconds, fly, until }) => {
+  /** So many seconds of the game. */
+  const play = (seconds: number, fly = false): Promise<unknown> => until('', seconds, fly);
+  /** Until something happens. The autopilot flies if it is asked to. */
+  const until = async (event: string, most: number, fly = false): Promise<void> => {
+    const came = await page.evaluate(
+      async ({ event, most, fly }) => {
         const w = window as unknown as Page;
         const pilot = fly ? await w.autopilot() : undefined;
-        const seen = new Set<string>();
-        const stop = w.lift.sim.listen((e) => seen.add(e.type));
-        for (let t = 0; t < seconds && !seen.has(until); t += 1 / 30) {
+        // Long enough for a question to be seen.
+        if (pilot) pilot.patience = 4;
+        let came = false;
+        const stop = w.lift.sim.listen((e) => (came ||= e.type === event));
+        for (let t = 0; t < most && !came; t += 1 / 30) {
           pilot?.work();
           w.lift.frame(1000 / 30);
+          // On the screen before it is an event: a question is open for as long as nobody answers.
+          came ||= event === 'question' && document.querySelector('.answers') !== null;
+          if (event === 'question' && Math.round(t * 30) % 15 === 0) await new Promise((r) => setTimeout(r));
         }
         stop();
+        return came;
       },
-      { seconds, fly, until },
+      { event, most, fly },
     );
+    if (event && !came) throw new Error(`${tag}: no ${event} within ${most} s`);
+  };
   const tap = (action: 'confirm' | 'engine' | 'job'): Promise<void> =>
     page.evaluate((a) => (window as unknown as Page).lift.input.tap(a, false), action);
 
@@ -117,16 +127,22 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await pick(-1);
   await pick(0);
   await page.waitForFunction(() => document.querySelector('.hud') !== null);
-  await play(17);
+  await until('jobs:offered', 60);
+  await play(2);
   await shot('offer');
   await tap('confirm');
   await play(1.2);
   await shot('engine');
-  await tap('engine');
-  await play(18);
-  await play(9, true);
+  await until('flight:liftoff', 90, true);
+  await play(8, true);
   await shot('flying');
-  await play(200, true, 'jobs:paid');
+  await tap('job');
+  await play(0.4, true);
+  await shot('paper');
+  await tap('job');
+  await until('question', 90, true);
+  await shot('question');
+  await until('jobs:paid', 200, true);
   await play(1.5);
   await shot('paid');
   await tap('confirm');
@@ -147,5 +163,5 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
 
 const errors = (await Promise.all(cases.map(run))).flat();
 for (const e of errors.slice(0, 8)) console.log(e);
-console.log(`${cases.length * 9} pictures in ${out}`);
+console.log(`${cases.length * 11} pictures in ${out}`);
 process.exitCode = errors.length > 0 ? 1 : 0;
