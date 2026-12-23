@@ -25,9 +25,12 @@ export const hoverAt = (
   body.v.z = -Math.cos(heading) * speed;
   craft.engine = 'running';
   craft.rotor.speed = a.rotor.speed;
-  craft.rotor.inflow = 9;
+  // The faster it goes, the less the rotor has to push down the same air twice. The help must know that too, or it starts
+  // with a jump.
+  const still = 9;
+  craft.rotor.inflow = Math.sqrt(Math.sqrt(speed ** 4 / 4 + still ** 4) - speed ** 2 / 2);
   craft.lever.collective = 0.13;
-  craft.hold = newHold();
+  craft.hold = { ...newHold(), wash: craft.rotor.inflow / still };
   // The assistant steers by the instruments, so they have to be right from the start.
   Object.assign(craft.read, { heading, landed: false, landedFor: 0, airborneFor: 10 });
 };
