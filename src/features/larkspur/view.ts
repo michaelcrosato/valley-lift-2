@@ -1,16 +1,12 @@
 import type { Vector3 } from 'three';
-import { clamp01, damp, dampAngle, smoothstep, vec3 } from '#kernel/index.ts';
+import { damp, dampAngle, smoothstep, vec3 } from '#kernel/index.ts';
 import { siteQuat, siteSpot } from '#world/site.ts';
-import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
-import { Body } from '#features/physics/api.ts';
 import { PLACES } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
-import { peopleFor } from '#view/figure.ts';
 import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
-import { people as spots } from './layout.ts';
 
 export default defineView({
   id: 'larkspur',
@@ -18,11 +14,7 @@ export default defineView({
   async create(ctx) {
     const { stage, assets } = ctx;
     const { world } = ctx.sim;
-    const [solids, file, people] = await Promise.all([
-      solidsFor(stage, assets),
-      assets.model('places/larkspur.glb'),
-      peopleFor(stage, assets),
-    ]);
+    const [solids, file] = await Promise.all([solidsFor(stage, assets), assets.model('places/larkspur.glb')]);
     const place = world.content(PLACES).get('larkspur')!;
     const base = world.use(Ground).height(place.x, place.z);
     const { root, part } = solids.build(file, { reach: { near: true, mid: true } });
@@ -62,18 +54,7 @@ export default defineView({
       ),
     ];
 
-    // Dagny stands by her radio and keeps an eye on you.
-    const dagny = people.person('dagny');
-    const post = siteSpot(place, base, spots.dagny.x, spots.dagny.z);
-    const desk = place.heading + (spots.dagny.turn * Math.PI) / 180;
-    let facing = desk;
-    let talking = 0;
-    let waving = 0;
     return {
-      event(e) {
-        if (e.type === 'radio:say' && e.data.who === 'dagny') talking = 5;
-        if (e.type === 'flight:liftoff') waving = 3.2;
-      },
       frame({ dt, time, world }) {
         windAt(wind, world, at);
         const speed = Math.hypot(wind.x, wind.z);
@@ -84,23 +65,6 @@ export default defineView({
         sock.rotation.x = -droop + 0.04 * Math.sin(time * 3.1);
 
         for (const q of smokes) q.plume.frame(dt, stage.camera.position.distanceTo(q.at));
-
-        const p = playerCraft(world);
-        const craft = p && world.need(p.entity, Body).p;
-        const away = craft ? Math.hypot(craft.x - post.x, craft.z - post.z) : Infinity;
-        talking = Math.max(0, talking - dt);
-        waving = Math.max(0, waving - dt);
-        const wind_ = p ? clamp01(p.craft.read.blow) * (1 - smoothstep(9, 21, away)) : 0;
-        // She turns from the desk when you are close.
-        const watch = craft && away < 90 && (talking <= 0 || waving > 0);
-        facing = dampAngle(facing, watch ? Math.atan2(craft.x - post.x, post.z - craft.z) : desk, 2, dt);
-        dagny.to(post.x, base, post.z, facing, dt);
-        dagny.look = craft && away < 400 ? craft : null;
-        dagny.doing.listen = talking > 0 ? 1 : 0;
-        dagny.doing.wave = waving > 0 && away < 90 ? 1 : 0;
-        dagny.doing.brace = wind_ * 0.6;
-        dagny.doing.hips = talking > 0 || waving > 0 || wind_ > 0.3 ? 0 : 1;
-        dagny.frame(dt, time);
       },
     };
   },

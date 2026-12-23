@@ -9,7 +9,18 @@ import {
   type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, damp, dampAngle, hashString, noise1, smoothstep, wrapAngle } from '#kernel/index.ts';
+import {
+  clamp,
+  damp,
+  dampAngle,
+  hashString,
+  lerp,
+  noise1,
+  smoothstep,
+  wrapAngle,
+  type Quat,
+  type Vec3,
+} from '#kernel/index.ts';
 import type { Assets } from './assets.ts';
 import { solidsFor } from './solid.ts';
 import type { Stage } from './stage.ts';
@@ -64,7 +75,12 @@ export interface Doing {
   /** Hands on hips, and arms folded. */
   hips: number;
   folded: number;
+  /** In a seat, with their hands on their knees. */
+  sit: number;
 }
+const nothing = (): Doing => ({ push: 0, brace: 0, wave: 0, listen: 0, hips: 0, folded: 0, sit: 0 });
+/** Height of a sitting person's hip joints above the floor their feet are on. */
+const SEAT = 0.54;
 
 const DOWN = new Vector3(0, -1, 0);
 const v1 = new Vector3();
@@ -79,12 +95,12 @@ const ONE = new Vector3(1, 1, 1);
 /** One person. Tell them where to be and what to do; they work out their own steps. */
 export class Figure {
   readonly root = new Object3D();
-  readonly doing: Doing = { push: 0, brace: 0, wave: 0, listen: 0, hips: 0, folded: 0 };
+  readonly doing: Doing = nothing();
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
   readonly #size: number;
   readonly #seed: number;
-  readonly #now: Doing = { push: 0, brace: 0, wave: 0, listen: 0, hips: 0, folded: 0 };
+  readonly #now: Doing = nothing();
   readonly #joints: Record<Joint, Object3D>;
   readonly #body: Object3D;
   readonly #bones: Matrix4[];
@@ -140,7 +156,17 @@ export class Figure {
     }
     this.#at.set(x, y, z);
     this.root.position.set(x, y, z);
-    this.root.rotation.y = -heading;
+    this.root.rotation.set(0, -heading, 0);
+  }
+
+  /** Takes them along in something that moves and leans. `at` is the floor under them. */
+  carry(at: Readonly<Vec3>, turn: Readonly<Quat>, heading: number): void {
+    this.#placed = true;
+    this.#speed = 0;
+    this.#heading = heading;
+    this.#at.copy(at);
+    this.root.position.copy(at);
+    this.root.quaternion.copy(turn);
   }
 
   /** Metres covered by a left and a right step together. */
@@ -167,22 +193,33 @@ export class Figure {
       ['r', phase + Math.PI],
     ] as const) {
       const lifted = Math.max(0, Math.cos(a - 0.4)) ** 1.4;
-      const thigh = Math.sin(a) * swing + 0.04 * walk + bend * 0.9 + lifted * 0.16 * walk;
-      const knee = -(lifted * (0.85 + 0.75 * run) * walk + 0.1 * walk + 0.02 + bend * 1.65);
+      const thigh = lerp(
+        Math.sin(a) * swing + 0.04 * walk + bend * 0.9 + lifted * 0.16 * walk,
+        1.46,
+        now.sit,
+      );
+      const knee = lerp(
+        -(lifted * (0.85 + 0.75 * run) * walk + 0.1 * walk + 0.02 + bend * 1.65),
+        side === 'l' ? -1.3 : -1.42,
+        now.sit,
+      );
       j[`leg-${side}`].rotation.set(thigh, 0, 0);
       j[`shin-${side}`].rotation.set(knee, 0, 0);
       reach = Math.max(reach, THIGH * Math.cos(thigh) + SHIN * Math.cos(thigh + knee));
     }
 
     // Standing people are never quite still: they breathe and move their weight from foot to foot.
-    const shift = (noise1(t * 0.21, 3) * 2 - 1) * still * (1 - now.brace);
+    const shift = noise1(t * 0.21, 3) * still * (1 - now.brace) * (1 - now.sit);
     const breath = Math.sin(t * 1.7) * 0.5;
     const twist = Math.sin(phase) * 0.1 * walk;
-    j.hips.position.set(shift * 0.035, 0.95 - (LEG - reach) - 0.006 * Math.abs(shift), 0);
+    const stand = 0.95 - (LEG - reach) - 0.006 * Math.abs(shift);
+    j.hips.position.set(shift * 0.035, lerp(stand, SEAT / this.#size, now.sit), 0);
     j.hips.rotation.set(0, twist * 0.5, shift * 0.035);
-    for (const side of ['l', 'r'] as const) j[`leg-${side}`].rotation.z = -shift * 0.07;
+    j['leg-l'].rotation.z = -shift * 0.07 - 0.1 * now.sit;
+    j['leg-r'].rotation.z = -shift * 0.07 + 0.1 * now.sit;
 
-    const lean = 0.03 * walk + 0.1 * run + 0.62 * now.brace + 0.24 * now.push + 0.012 * breath * still;
+    const lean =
+      0.03 * walk + 0.1 * run + 0.62 * now.brace + 0.24 * now.push + 0.012 * breath * still - 0.13 * now.sit;
     this.#aim(dt);
     j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -shift * 0.05);
     j.head.rotation.set(lean * 0.72 + this.#nod - 0.3 * now.brace, this.#turn * 0.7, 0.03 * shift, 'YXZ');
@@ -203,6 +240,9 @@ export class Figure {
     }
     const sway = Math.sin(t * 6.3) * 0.15;
     const bar = 1.05 / this.#size;
+    const knee = (SEAT + 0.13) / this.#size;
+    this.#hand('l', now.sit, -0.13, knee, -0.3, 0.5);
+    this.#hand('r', now.sit, 0.14, knee, -0.27, 0.5);
     this.#hand('l', now.push, -0.14, bar, -0.4, 0.35);
     this.#hand('r', now.push, 0.14, bar, -0.4, 0.35);
     this.#hand('l', now.hips, -0.17, 1.0, -0.03, 1);

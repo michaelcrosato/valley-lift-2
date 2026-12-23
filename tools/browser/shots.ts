@@ -4,12 +4,14 @@
  *   npm run browser:shots                          every viewpoint below, into out/shots
  *   npm run browser:shots -- camp gorge            only these
  *   npm run browser:shots -- "--at=x,y,z,tx,ty,tz" somewhere else; several with ; between them
- *   options: --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud  --wait seconds of play
- *            --job seconds      let the autopilot take the job and fly it this long first
+ *   options: --site larkspur    --at is in this place's own axes, with y above its pad
+ *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
+ *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud  --wait seconds of play
  */
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
+import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
 import { folder, open } from './lib.ts';
 
@@ -39,12 +41,27 @@ const { values: o, positionals } = parseArgs({
     hud: { type: 'boolean', default: false },
     wait: { type: 'string', default: '0' },
     job: { type: 'string', default: '0' },
+    site: { type: 'string' },
     built: { type: 'boolean', default: false },
   },
 });
 
+const site = o.site
+  ? (JSON.parse(await readFile(`src/features/${o.site}/site.json`, 'utf8')) as Site)
+  : undefined;
+/** Eye and target, from a place's own axes to the world's. */
+const placed = (v: readonly number[]): number[] => {
+  if (!site) return [...v];
+  const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, ...lens] = v;
+  const eye = fromSite(site, x, z);
+  const to = fromSite(site, tx, tz);
+  const base = site.level?.ground ?? 0;
+  return [eye.x, base + y, eye.z, to.x, base + ty, to.z, ...lens];
+};
 const wanted: [string, readonly number[]][] = o.at
-  ? o.at.split(';').map((s, i, all) => [`${o.name}${all.length > 1 ? i : ''}`, s.split(',').map(Number)])
+  ? o.at
+      .split(';')
+      .map((s, i, all) => [`${o.name}${all.length > 1 ? i : ''}`, placed(s.split(',').map(Number))])
   : Object.entries(VIEWS)
       .filter(([n]) => positionals.length === 0 || positionals.includes(n))
       .map(([n, v]) => [n, v as readonly number[]]);
@@ -64,52 +81,61 @@ await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.
 });
 const driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
 say(`ready, drawn by ${driver}`);
-await g.page.evaluate(async (seconds) => {
-  const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
-  if (seconds <= 0) return;
-  const pilot = await autopilot();
-  // Play it without drawing. People, doors and smoke move with the picture, so they need their frames.
-  const { stage } = lift;
-  stage.drawing = false;
-  while (lift.sim.world.time < seconds) {
-    pilot.work();
-    lift.frame(50);
-  }
-  stage.drawing = true;
-}, Number(o.job));
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 
-for (const [i, [name, view]] of wanted.entries()) {
-  const r = await g.page.evaluate(
-    async ({ view, fov, wait, first }) => {
-      const { lift } = window as unknown as { lift: Game };
-      const { stage } = lift;
-      const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view;
-      lift.pose = (camera) => {
-        camera.position.set(x, y, z);
-        camera.up.set(0, 1, 0);
-        camera.lookAt(tx, ty, tz);
-        camera.fov = lens;
-        camera.updateProjectionMatrix();
-        stage.focus.set(tx, ty, tz);
-      };
-      for (let t = 0; t < wait; t += 0.05) lift.sim.advance(0.05);
-      // Clouds are drawn a little at a time. Finish them before the first picture.
-      for (let k = 0; first && k < 400 && stage.sky.cloudStep(stage.renderer, 2) < 1; k++)
-        await new Promise((next) => setTimeout(next));
+/** Plays without drawing. People, doors and smoke move with the picture, so they still need their frames. */
+const playTo = (time: number): Promise<void> =>
+  g.page.evaluate(async (time) => {
+    const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
+    if (time <= 0) return;
+    const pilot = await autopilot();
+    const { stage } = lift;
+    stage.drawing = false;
+    while (lift.sim.world.time < time) {
+      pilot.work();
       lift.frame(50);
-      stage.post.cut();
-      lift.frame(17);
-      const { calls, triangles } = stage.renderer.info.render;
-      return { calls, triangles, eye: stage.post.reading(stage.renderer) };
-    },
-    { view, fov: Number(o.fov), wait: Number(o.wait), first: i === 0 },
-  );
-  await writeFile(`${out}/${name}.jpg`, await g.page.screenshot({ type: 'jpeg', quality: 90 }));
-  say(
-    `${name}: ${r.calls} draws, ${(r.triangles / 1000).toFixed(0)}k triangles, ` +
-      `brightness ${r.eye.seen.toFixed(3)}, exposure x${r.eye.pupil.toFixed(2)}`,
-  );
+    }
+    stage.drawing = true;
+  }, time);
+
+const times = o.job.split(',').map(Number);
+let first = true;
+for (const time of times) {
+  await playTo(time);
+  for (const [name, view] of wanted) {
+    const r = await g.page.evaluate(
+      async ({ view, fov, wait, first }) => {
+        const { lift } = window as unknown as { lift: Game };
+        const { stage } = lift;
+        const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view;
+        lift.pose = (camera) => {
+          camera.position.set(x, y, z);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(tx, ty, tz);
+          camera.fov = lens;
+          camera.updateProjectionMatrix();
+          stage.focus.set(tx, ty, tz);
+        };
+        for (let t = 0; t < wait; t += 0.05) lift.sim.advance(0.05);
+        // Clouds are drawn a little at a time. Finish them before the first picture.
+        for (let k = 0; first && k < 400 && stage.sky.cloudStep(stage.renderer, 2) < 1; k++)
+          await new Promise((next) => setTimeout(next));
+        lift.frame(50);
+        stage.post.cut();
+        lift.frame(17);
+        const { calls, triangles } = stage.renderer.info.render;
+        return { calls, triangles, eye: stage.post.reading(stage.renderer) };
+      },
+      { view, fov: Number(o.fov), wait: Number(o.wait), first },
+    );
+    const file = times.length > 1 ? `${name}-${time}` : name;
+    await writeFile(`${out}/${file}.jpg`, await g.page.screenshot({ type: 'jpeg', quality: 90 }));
+    say(
+      `${file}: ${r.calls} draws, ${(r.triangles / 1000).toFixed(0)}k triangles, ` +
+        `brightness ${r.eye.seen.toFixed(3)}, exposure x${r.eye.pupil.toFixed(2)}`,
+    );
+    first = false;
+  }
 }
 // The driver grumbles when a screenshot is read back. That is not a fault of the game.
 const errors = g.errors.filter((e) => !e.includes('GL Driver Message'));

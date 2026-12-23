@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { headingToQuat, vec3 } from '#kernel/index.ts';
+import type { Cabin } from '#features/flight/api.ts';
 import type { BodyData } from '#features/physics/api.ts';
-import { along, roundTo, step, trip, type Stop } from './cart.ts';
+import { along, drive, roundTo, type Stop } from './cart.ts';
 
-const cabin = { door: { x: 2, z: -0.45 }, slots: [vec3()] };
+const cabin: Cabin = {
+  floor: -0.9,
+  door: { x: 2, z: -0.45 },
+  step: { x: 1.8, z: -1.3 },
+  slots: [vec3()],
+  seats: [],
+};
 const body = (heading: number): BodyData =>
   ({ p: vec3(100, 5, 50), q: headingToQuat(heading) }) as unknown as BodyData;
 const pile: Stop = { x: 112, z: 44, heading: 0.4 };
 const headings = Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2);
+const TICK = 1 / 120;
 
 describe('the hand cart', () => {
   it.each(headings)('comes to the nearer door and never jumps, helicopter facing %f', (heading) => {
@@ -31,24 +39,32 @@ describe('the hand cart', () => {
     expect(Math.hypot(last.x - pile.x, last.z - pile.z)).toBeLessThan(0.5);
   });
 
-  it('takes a few seconds for each crate, longer when it has to be fetched', () => {
+  it.each([
+    ['pile', 0, 'door', 1],
+    ['door', 1, 'pile', 0],
+    ['way out, turned back early', 0.3, 'pile', 0],
+    ['way out, turned back late', 0.8, 'pile', 0],
+    ['way home, wanted again', 1.4, 'door', 1],
+  ] as const)('is driven from the %s and stops where it should', (_, from, to, end) => {
     const round = roundTo(pile, body(1), cabin);
-    const first = trip(round, 'in', false).seconds;
-    const next = trip(round, 'in', true).seconds;
-    expect(first).toBeGreaterThan(3);
-    expect(next).toBeGreaterThan(first);
-    expect(next).toBeLessThan(16);
-  });
-
-  it('goes through its steps in order', () => {
-    const round = roundTo(pile, body(1), cabin);
-    const seen: string[] = [];
-    for (let p = 0; p <= 1; p += 0.005) {
-      const { leg, part } = step(round, 'out', true, p);
-      expect(part).toBeGreaterThanOrEqual(0);
-      expect(part).toBeLessThanOrEqual(1);
-      if (seen.at(-1) !== leg) seen.push(leg);
+    const cart = { round, u: from, u0: from, v: 0 };
+    let last = along(round, from);
+    let seconds = 0;
+    let fastest = 0;
+    while (!drive(cart, to, 2.4, TICK)) {
+      const at = along(round, cart.u);
+      const speed = Math.hypot(at.x - last.x, at.z - last.z) / TICK;
+      // From a stand to a trot and back, never by a jerk.
+      expect(speed).toBeLessThan(2.9);
+      fastest = Math.max(fastest, speed);
+      last = at;
+      seconds += TICK;
+      expect(seconds).toBeLessThan(30);
     }
-    expect(seen).toEqual(['fetch', 'lift', 'carry', 'set']);
+    expect(cart).toMatchObject({ u: end, v: 0 });
+    expect(fastest).toBeGreaterThan(1.8);
+    // And it stays there.
+    expect(drive(cart, to, 2.4, TICK)).toBe(true);
+    expect(cart.u).toBe(end);
   });
 });

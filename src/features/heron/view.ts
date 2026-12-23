@@ -13,7 +13,7 @@ import {
   type RawShaderMaterial,
 } from 'three';
 import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity } from '#kernel/index.ts';
-import { AIRFRAMES, Craft, Pilot, type CraftData } from '#features/flight/api.ts';
+import { AIRFRAMES, Craft, Pilot, type CraftData, doorOpen } from '#features/flight/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
@@ -331,7 +331,7 @@ export default defineView({
         ['left', -1],
         ['right', 1],
       ] as const) {
-        const d = (s.doors[side] = damp(s.doors[side], c.open === way ? 1 : 0, 2.6, f.dt));
+        const d = (s.doors[side] = damp(s.doors[side], doorOpen(c, way) ? 1 : 0, 2.6, f.dt));
         const slide = smoothstep(0, 1, d);
         s.model
           .part(`door-${side}`)

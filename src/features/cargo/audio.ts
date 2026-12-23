@@ -1,6 +1,6 @@
 import { burst, filter, mix as add, peak, RATE, ring, samples, shape, whiteNoise } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
-import { Craft } from '#features/flight/api.ts';
+import { Craft, doorOpen } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
 
 /** Crates and doors. */
@@ -47,10 +47,11 @@ export default defineAudio({
       frame({ world }) {
         for (const [e, c, b] of world.query(Craft, Body)) {
           const was = open.get(e);
-          if (was === c.open) continue;
-          open.set(e, c.open);
+          const now = Number(doorOpen(c, -1)) + Number(doorOpen(c, 1));
+          if (was === now) continue;
+          open.set(e, now);
           if (was !== undefined)
-            mix.shot(sound('door'), { at: b.p, near: 15, gain: 0.45, speed: c.open === 0 ? 1.08 : 0.96 });
+            mix.shot(sound('door'), { at: b.p, near: 15, gain: 0.45, speed: now < was ? 1.08 : 0.96 });
         }
       },
       event(e) {

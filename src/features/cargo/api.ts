@@ -1,13 +1,7 @@
-import {
-  defineComponent,
-  defineRegistry,
-  defineState,
-  type Entity,
-  type Vec3,
-  type World,
-} from '#kernel/index.ts';
-import { PLACES } from '#features/places/api.ts';
-import { pileOf } from './cart.ts';
+import { defineComponent, defineState, type Entity, type World } from '#kernel/index.ts';
+import { carry, Craft } from '#features/flight/api.ts';
+import { PLACES, standAt } from '#features/places/api.ts';
+import type { Round } from './cart.ts';
 
 /** One thing to carry. */
 export interface Crate {
@@ -25,32 +19,63 @@ export interface Crate {
   at: { readonly x: number; readonly z: number; readonly heading: number } | { readonly slot: number };
 }
 
-/** The part of a craft that crates go into, in the craft's own axes. */
-export interface Cabin {
-  /** Where a cart stops beside the right-hand door. The left is the same, mirrored. */
-  readonly door: { readonly x: number; readonly z: number };
-  /** Middle of the floor under each crate, in the order they are filled. */
-  readonly slots: readonly Vec3[];
-}
-/** Cabins by airframe. A craft without one carries nothing. */
-export const CABINS = defineRegistry<Cabin>('cargo.cabins');
-
+/** What is inside a craft. */
 export interface HoldData {
   crates: Crate[];
-  /** What is being carried in or out right now, and how far along it is, 0 to 1. */
-  moving: {
-    crate: number;
-    way: 'in' | 'out';
-    progress: number;
-    /** The cart is at the other end and has to come for it first. */
-    fetch: boolean;
-  } | null;
-  /** Where the cart was left. */
-  cart: 'pile' | 'door';
 }
-/** What is inside a craft. */
 export const Hold = defineComponent<HoldData>('cargo.hold');
-export const newHold = (): HoldData => ({ crates: [], moving: null, cart: 'pile' });
+export const newHold = (): HoldData => ({ crates: [] });
+
+/** A place's hand cart, and what is being done with it. */
+export interface CartData {
+  /** The way it goes, worked out for the craft that stands there. Kept until it is back at the pile. */
+  round: Round | null;
+  /** How far round it is: 0 at the pile, 1 at the door, 2 at the pile again. And where that was a tick ago. */
+  u: number;
+  u0: number;
+  /** m/s. */
+  v: number;
+  /** What is on it. */
+  crate: Crate | null;
+  /** Which crate it goes for, or is taking somewhere. */
+  task: { readonly craft: Entity; readonly crate: number; readonly way: 'in' | 'out' } | null;
+  /** How far a crate has been shifted on or off, 0 to 1. */
+  shift: number;
+  /** Who has their hands on the bar, and how far to the side: -1 left, 1 right. */
+  crew: { readonly who: string; side: number }[];
+  /** People who are passing through and lend a hand. */
+  helpers: string[];
+}
+export const Carts = defineState<Record<string, CartData>>('cargo.carts', () => ({}));
+
+export const cartAt = (world: World, place: string): CartData =>
+  (world.state(Carts)[place] ??= {
+    round: null,
+    u: 0,
+    u0: 0,
+    v: 0,
+    crate: null,
+    task: null,
+    shift: 0,
+    crew: [],
+    helpers: [],
+  });
+
+/** Has somebody help with the cart until there is nothing more to load. */
+export const lendHand = (world: World, place: string, who: string): void => {
+  const { helpers } = cartAt(world, place);
+  if (!helpers.includes(who)) helpers.push(who);
+};
+
+/** How far the crate that is being moved at a place has got, 0 to 1. */
+export const underway = (world: World, place: string): number => {
+  const { task, crate, u, shift } = cartAt(world, place);
+  if (!task) return 0;
+  // First the cart comes for it, then it takes it across.
+  const done = task.way === 'in' ? u : u === 0 ? 1 : u - 1;
+  if (!crate) return 0.3 * (task.way === 'in' ? (u === 0 ? 1 : u - 1) : u) + 0.1 * shift;
+  return 0.4 + 0.5 * done + 0.1 * shift;
+};
 
 /** Crates on the ground, by place. */
 export const Depot = defineState<{ next: number; at: Record<string, Crate[]> }>('cargo.depot', () => ({
@@ -63,7 +88,7 @@ export const depot = (world: World, place: string): Crate[] => (world.state(Depo
 /** The next free spot beside the pile: rows of three on the right of where the cart stands. */
 export const freeSpot = (world: World, place: string): { x: number; z: number; heading: number } => {
   const p = world.define(PLACES, place);
-  const pile = p.freight ? pileOf(p, p.freight) : { x: p.x, z: p.z, heading: p.heading };
+  const pile = standAt(p, p.freight ?? { x: 0, z: 0, turn: 0 });
   const c = Math.cos(pile.heading);
   const s = Math.sin(pile.heading);
   const taken = depot(world, place);
@@ -75,6 +100,45 @@ export const freeSpot = (world: World, place: string): { x: number; z: number; h
     const free = taken.every((q) => !('x' in q.at) || Math.hypot(q.at.x - x, q.at.z - z) > 0.6);
     if (free) return { x, z, heading: pile.heading };
   }
+};
+
+/** The first space in a cabin that nothing stands in. */
+export const freeSlot = (crates: readonly { at: object }[]): number => {
+  const taken = new Set(crates.map((c) => ('slot' in c.at ? c.at.slot : -1)));
+  let i = 0;
+  while (taken.has(i)) i++;
+  return i;
+};
+
+/** Takes crates out of the world, wherever they are. */
+export const removeCrates = (world: World, ids: readonly number[]): void => {
+  const kept = (c: Crate): boolean => !ids.includes(c.id);
+  const { at } = world.state(Depot);
+  for (const [place, list] of Object.entries(at)) at[place] = list.filter(kept);
+  for (const cart of Object.values(world.state(Carts))) {
+    if (cart.crate && !kept(cart.crate)) cart.crate = null;
+    if (cart.task && ids.includes(cart.task.crate)) cart.task = null;
+  }
+  for (const [e, hold] of world.query(Hold)) {
+    hold.crates = hold.crates.filter(kept);
+    weighHold(world, e);
+  }
+};
+
+/** Where the load sits, metres behind the mast. */
+const FLOOR = -0.35;
+
+/** Tells a craft how much the crates in it weigh. */
+export const weighHold = (world: World, e: Entity): void => {
+  const craft = world.get(e, Craft);
+  const hold = world.get(e, Hold);
+  if (craft && hold)
+    carry(
+      craft,
+      'cargo',
+      hold.crates.reduce((n, c) => n + c.mass, 0),
+      FLOOR,
+    );
 };
 
 export const addCrate = (world: World, place: string, c: Omit<Crate, 'id' | 'condition' | 'at'>): number => {

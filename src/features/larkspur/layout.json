@@ -1,7 +1,7 @@
 {
   "about": "Camp Larkspur, in the pad's own axes: x to the right, z back, metres. turn is degrees clockwise from above, 0 faces -z. Read by layout.ts for collisions and by assets/places/larkspur.py for the model.",
-  "freight": { "x": 6.6, "z": 1.4, "turn": 0, "raise": 0.14, "hands": ["tobin", "ansa"] },
-  "people": { "dagny": { "x": -11.7, "z": -7.4, "turn": 76 } },
+  "freight": { "x": 6.6, "z": 1.4, "turn": 0, "raise": 0.14, "hands": ["dagny"] },
+  "spots": { "radio": { "x": -11.7, "z": -7.4, "turn": 76 } },
   "things": [
     { "what": "ops-tent", "x": -17.5, "z": -7, "turn": 90, "size": [5.6, 3.2, 7.6] },
     { "what": "sleep-tent", "x": -18.2, "z": 5.6, "turn": 78, "size": [4.6, 2.8, 6] },

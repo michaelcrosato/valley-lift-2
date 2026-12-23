@@ -3,6 +3,7 @@ import '#features/cargo/api.ts';
 import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { idle, Jobs, workedBefore } from '#features/jobs/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
+import { PEOPLE } from '#features/people/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
@@ -33,9 +34,15 @@ const kg = (world: World): { kg: number } => ({ kg: playerCraft(world)?.craft.lo
 /** Dagny Hale, Larkspur Ops: she watches the needle, the fuel and your landings, whatever the job is. */
 export default defineSim({
   id: 'dagny',
-  requires: ['jobs', 'player', 'talk'],
+  requires: ['jobs', 'player', 'talk', 'people', 'larkspur'],
   content: [
     SPEAKERS.entry('dagny', { name: 'dagny.name', role: 'dagny.role', pitch: 1, pace: 1 }),
+    PEOPLE.entry('dagny', {
+      figure: 'dagny',
+      mass: 70,
+      manner: 'hips',
+      lives: { place: 'larkspur', home: 'radio' },
+    }),
 
     remark('dagny.warn.vortex', {
       on: 'watch',

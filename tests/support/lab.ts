@@ -1,7 +1,15 @@
 /** A helicopter by itself over a bare plain, for flying by hand from a test. */
 import { defineSim, headingToQuat, set3, vec3, type Simulation } from '#kernel/index.ts';
 import type { Terrain } from '#world/terrain.ts';
-import { Craft, newCraft, parkedHeight, Pilot, type Assist, type CraftData } from '#features/flight/api.ts';
+import {
+  carry,
+  Craft,
+  newCraft,
+  parkedHeight,
+  Pilot,
+  type Assist,
+  type CraftData,
+} from '#features/flight/api.ts';
 import flight from '#features/flight/sim.ts';
 import { Ground } from '#features/ground/api.ts';
 import { HERON } from '#features/heron/numbers.ts';
@@ -80,7 +88,7 @@ export const startLab = async (o: LabOptions = {}): Promise<Lab> => {
       const { shape, emptyMass: mass } = HERON;
       world.add(e, Body, makeBody({ shape, mass, inertia: { ...HERON.inertia }, p, q: headingToQuat(0) }));
       const c = world.add(e, Craft, newCraft('heron', HERON, fuel));
-      c.load = load;
+      carry(c, 'lab', load);
       if (height > 0) {
         c.engine = 'running';
         c.rotor.speed = HERON.rotor.speed;

@@ -1,7 +1,7 @@
-import { defineRegistry, type Entity, type World } from '#kernel/index.ts';
-import type { Site } from '#world/site.ts';
+import { defineRegistry, wrapAngle, type Entity, type World } from '#kernel/index.ts';
+import { fromSite, type Site } from '#world/site.ts';
 import { playerCraft, type CraftData } from '#features/flight/api.ts';
-import { Body, type ColliderDesc, type Rapier, type SolidKind } from '#features/physics/api.ts';
+import { Body, type SolidKind } from '#features/physics/api.ts';
 
 /** Somewhere with a name where a helicopter can land and be loaded. */
 export interface Place {
@@ -19,21 +19,28 @@ export interface Place {
   readonly site: Site;
   /** Fuel can be bought here. */
   readonly fuel?: boolean;
-  /**
-   * Where things are loaded, in the pad's own axes: where the hand cart stands, with crates in rows on its right, how
-   * high they lie, and who does the carrying. `turn` is degrees clockwise from above.
-   */
-  readonly freight?: {
-    readonly x: number;
-    readonly z: number;
-    readonly turn: number;
-    readonly raise: number;
-    readonly hands: readonly string[];
-  };
-  /**
-   * Walls and other fixed things, in the pad's own axes: -z is ahead, y is height above the pad.
-   */
-  readonly solids?: (r: Rapier) => readonly { readonly kind: SolidKind; readonly shape: ColliderDesc }[];
+  /** Where the hand cart stands, with crates in rows on its right, how high they lie, and the people who push it. */
+  readonly freight?: Spot & { readonly raise: number; readonly hands: readonly string[] };
+  /** Spots with a name, where people of the place stand: by the stove, at the edge of the pad. */
+  readonly spots?: Readonly<Record<string, Spot>>;
+  /** Walls and other fixed things: to bump into, and to walk round. */
+  readonly solids?: readonly Block[];
+}
+
+/** Somewhere to stand, in the pad's own axes: -z is ahead. `turn` is degrees clockwise from above. */
+export interface Spot {
+  readonly x: number;
+  readonly z: number;
+  readonly turn: number;
+}
+
+/** A box that stands on the ground, in the pad's own axes: -z is ahead. `turn` is degrees clockwise from above. */
+export interface Block {
+  readonly kind: SolidKind;
+  readonly x: number;
+  readonly z: number;
+  readonly turn: number;
+  readonly size: readonly [width: number, height: number, length: number];
 }
 
 export const PLACES = defineRegistry<Place>('places');
@@ -45,6 +52,12 @@ export const onSite = (site: Site): Pick<Place, 'x' | 'z' | 'heading' | 'radius'
   heading: site.heading,
   radius: (site.pad ?? 9) + 5,
   site,
+});
+
+/** Somewhere to stand in a place, in the world. */
+export const standAt = (p: Place, s: Spot): { x: number; z: number; heading: number } => ({
+  ...fromSite(p, s.x, s.z),
+  heading: wrapAngle(p.heading + (s.turn * Math.PI) / 180),
 });
 
 /** The place whose pad this spot is on. */
@@ -84,22 +97,13 @@ export interface Thing {
 }
 
 /** A box around every solid thing in a layout, for landing beside and not in. */
-export const boxes =
-  (
-    things: readonly Thing[],
-    kind: (what: string) => SolidKind = () => 'prop',
-  ): NonNullable<Place['solids']> =>
-  (r) =>
-    things
-      .filter((t) => t.solid !== false)
-      .map((t) => {
-        const [w = 1, h = 1, d = 1] = t.size;
-        const a = (-t.turn * Math.PI) / 360;
-        return {
-          kind: kind(t.what),
-          shape: r.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
-            .setTranslation(t.x, h / 2, t.z)
-            .setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) })
-            .setFriction(0.7),
-        };
-      });
+export const boxes = (things: readonly Thing[], kind: (what: string) => SolidKind = () => 'prop'): Block[] =>
+  things
+    .filter((t) => t.solid !== false)
+    .map(({ what, x, z, turn, size: [w = 1, h = 1, l = 1] }) => ({
+      kind: kind(what),
+      x,
+      z,
+      turn,
+      size: [w, h, l],
+    }));

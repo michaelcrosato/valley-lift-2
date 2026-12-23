@@ -1,13 +1,8 @@
-import { clamp, headingToQuat, quatToHeading, rotate3, vec3, wrapAngle } from '#kernel/index.ts';
+import { clamp, quatToHeading, wrapAngle } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
-import { type Place } from '#features/places/api.ts';
+import type { Cabin } from '#features/flight/api.ts';
 import type { BodyData } from '#features/physics/api.ts';
-import type { Cabin } from './api.ts';
-
-/** Two people behind a hand cart: metres a second without and with a load, and seconds to shift a crate across. */
-const EMPTY = 3;
-const LADEN = 2.25;
-const SHIFT = 0.75;
+import type { CartData } from './api.ts';
 
 export interface Stop {
   readonly x: number;
@@ -27,9 +22,12 @@ export interface Round {
   /** Metres there and back. */
   readonly there: number;
   readonly back: number;
+  /** Where the craft stood when this was worked out. */
+  readonly craft: Stop;
 }
 
-const STEPS = 20;
+/** Short enough pieces that the cart moves at an even pace along them. */
+const STEPS = 48;
 
 const curve = (a: Stop, b: Stop, t: number): Stop => {
   const reach = clamp(Math.hypot(b.x - a.x, b.z - a.z) * 1.25, 3.2, 9);
@@ -84,83 +82,57 @@ export const along = (r: Round, u: number): Stop => {
   return b;
 };
 
-const spot = vec3();
-
-/** The stop beside a cabin door. The cart stands along the craft, so a crate slides straight across. */
-const beside = (
-  body: Readonly<BodyData>,
-  cabin: Cabin,
-  side: -1 | 1,
-): { x: number; z: number; heading: number } => {
-  const heading = quatToHeading(body.q);
-  rotate3(spot, headingToQuat(heading), vec3(cabin.door.x * side, 0, cabin.door.z));
-  return { x: body.p.x + spot.x, z: body.p.z + spot.z, heading };
-};
-
-export const pileOf = (p: Place, freight: NonNullable<Place['freight']>): Stop => ({
-  ...fromSite(p, freight.x, freight.z),
-  heading: wrapAngle(p.heading + (freight.turn * Math.PI) / 180),
-});
-
-/** The shortest round between the pile and whichever door is nearer to it. */
+/** The round between the pile and whichever cabin door is nearer to it. The cart stops along the craft at the door. */
 export const roundTo = (pile: Stop, body: Readonly<BodyData>, cabin: Cabin): Round => {
-  const doors = ([-1, 1] as const).map((side) => ({ side, ...beside(body, cabin, side) }));
+  const heading = quatToHeading(body.q);
+  const at = { x: body.p.x, z: body.p.z, heading };
+  const doors = ([-1, 1] as const).map((side) => ({
+    side,
+    ...fromSite(at, cabin.door.x * side, cabin.door.z),
+  }));
   const far = (d: { x: number; z: number }): number => Math.hypot(d.x - pile.x, d.z - pile.z);
   const near = far(doors[0]!) < far(doors[1]!) ? doors[0]! : doors[1]!;
-  // Along the craft either way, and past the pile either way: take the easiest of the four.
-  let best: Round | undefined;
-  for (const a of [0, Math.PI])
-    for (const b of [0, Math.PI]) {
-      const from = { ...pile, heading: wrapAngle(pile.heading + a) };
-      const door = { x: near.x, z: near.z, heading: wrapAngle(near.heading + b) };
-      const there = long(from, door);
-      const back = long(door, from);
-      if (!best || there + back < best.there + best.back - 0.05)
-        best = { pile: from, door, side: near.side, there, back };
-    }
-  return best!;
+  // Along the craft one way or the other, whichever makes the shorter loop.
+  const [one, two] = [0, Math.PI].map((turn): Round => {
+    const door = { x: near.x, z: near.z, heading: wrapAngle(heading + turn) };
+    return { pile, door, side: near.side, there: long(pile, door), back: long(door, pile), craft: at };
+  });
+  return two!.there + two!.back < one!.there + one!.back - 0.05 ? two! : one!;
 };
 
-export type Leg = 'fetch' | 'lift' | 'carry' | 'set';
+/** Whether a craft still stands where a round was made for. */
+export const fits = ({ craft }: Round, body: Readonly<BodyData>): boolean =>
+  Math.hypot(craft.x - body.p.x, craft.z - body.p.z) < 0.15 &&
+  Math.abs(wrapAngle(craft.heading - quatToHeading(body.q))) < 0.05;
+
+/** How hard a cart is to get going and to stop, m/s2. */
+const PUSH = 1.5;
 
 /**
- * One crate's trip: the cart comes for it if it is at the other end, the crate is shifted on, taken across and shifted
- * off. Gives the seconds it takes and when each part ends.
+ * Moves the cart toward the pile or the door at up to `pace` metres a second. True when it is there. It keeps on the way
+ * it faces, unless it has only just set out.
  */
-export const trip = (
-  r: Round,
-  way: 'in' | 'out',
-  fetch: boolean,
-): { seconds: number; ends: readonly number[] } => {
-  const empty = fetch ? (way === 'in' ? r.back : r.there) / EMPTY : 0;
-  const laden = (way === 'in' ? r.there : r.back) / LADEN;
-  const seconds = empty + SHIFT + laden + SHIFT;
-  return { seconds, ends: [empty, empty + SHIFT, empty + SHIFT + laden, seconds].map((s) => s / seconds) };
-};
-
-/** Which part of its trip a crate is in, how far through that part, and where that puts the cart. */
-export const step = (
-  r: Round,
-  way: 'in' | 'out',
-  fetch: boolean,
-  progress: number,
-): { leg: Leg; part: number; cart: number } => {
-  const { ends } = trip(r, way, fetch);
-  const [from, to] = way === 'in' ? [0, 1] : [1, 2];
-  let start = 0;
-  for (const [i, leg] of (['fetch', 'lift', 'carry', 'set'] as const).entries()) {
-    const end = ends[i]!;
-    if (progress < end || leg === 'set') {
-      const part = clamp((progress - start) / Math.max(1e-6, end - start), 0, 1);
-      // The cart eases off at the ends of its way.
-      const eased = part * part * (3 - 2 * part) * 0.5 + part * 0.5;
-      if (leg === 'fetch') return { leg, part, cart: way === 'in' ? 1 + eased : eased };
-      return { leg, part, cart: leg === 'lift' ? from : leg === 'carry' ? from + eased : to };
-    }
-    start = end;
+export const drive = (
+  c: Pick<CartData, 'round' | 'u' | 'u0' | 'v'>,
+  to: 'pile' | 'door',
+  pace: number,
+  dt: number,
+): boolean => {
+  const { round } = c;
+  if (!round) return to === 'pile';
+  const goal = to === 'door' ? (c.u <= 1 ? 1 : 2) : c.u < 0.5 ? 0 : 2;
+  const first = Math.max(0, Math.min(goal, 1) - c.u) * round.there;
+  const left =
+    goal < c.u ? c.u * round.there : first + (goal - Math.max(c.u, 1)) * (goal > 1 ? round.back : 0);
+  if (left < 0.004) {
+    c.v = 0;
+    c.u = goal === 1 ? 1 : 0;
+    // Round again: the two ends of the loop are the same spot.
+    if (goal === 2) c.u0 = 0;
+    return goal === 1 ? to === 'door' : to === 'pile';
   }
-  return { leg: 'set', part: 1, cart: to };
+  c.v = Math.min(c.v + PUSH * dt, pace, Math.sqrt(2 * PUSH * left));
+  const by = (c.v * dt) / (c.u < 1 || goal <= 1 ? round.there : round.back);
+  c.u = goal < c.u ? Math.max(goal, c.u - by) : Math.min(goal, c.u + by);
+  return false;
 };
-
-/** Seconds for the empty cart to go once round, for putting it away. */
-export const EMPTY_PACE = EMPTY;

@@ -1,7 +1,14 @@
 {
   "about": "The south end of Sorrel, in the landing field's own axes. The village climbs away on the +z side, which is what you see as you come in from the Narrows. Same format as Camp Larkspur.",
   "freight": { "x": -6.8, "z": 3.4, "turn": 180, "raise": 0, "hands": ["oleg", "yara"] },
-  "people": { "maren": { "x": -12.6, "z": 9.2, "turn": 128 } },
+  "spots": {
+    "clinic": { "x": -15.4, "z": 13.2, "turn": 128 },
+    "clinic-yard": { "x": -12.6, "z": 9.2, "turn": 110 },
+    "well": { "x": 7.6, "z": 33, "turn": 160 },
+    "well-side": { "x": 11.2, "z": 32.6, "turn": 215 },
+    "pad-left": { "x": -11.6, "z": 5.4, "turn": 100 },
+    "pad-back": { "x": -9.4, "z": 7.6, "turn": 60 }
+  },
   "things": [
     { "what": "clinic", "x": -21.5, "z": 17.5, "turn": 128, "size": [9.4, 7.2, 13] },
     { "what": "aid-truck", "x": -14.6, "z": -3.4, "turn": 164, "size": [2.3, 2.9, 6.6] },

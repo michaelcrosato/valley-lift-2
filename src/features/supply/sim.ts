@@ -1,5 +1,5 @@
 import { defineSim, type World } from '#kernel/index.ts';
-import { addCrate, depot, Hold, type Crate } from '#features/cargo/api.ts';
+import { addCrate, depot, Hold, removeCrates, underway, type Crate } from '#features/cargo/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import {
@@ -154,9 +154,7 @@ const supply: JobType = {
     const d = data(job);
     const at = where(world);
     const goal = world.define(PLACES, job.to);
-    const p = playerCraft(world);
-    const hold = p && world.get(p.entity, Hold);
-    const step = hold?.moving?.progress ?? 0;
+    const step = at.place === undefined ? 0 : underway(world, at.place);
     const total = d.load.length;
     if (job.stage === 'load') {
       const from = world.define(PLACES, d.from);
@@ -196,17 +194,7 @@ const supply: JobType = {
 
   end(world, job) {
     const d = data(job);
-    const mine = new Set(d.crates);
-    world.state(Jobs);
-    const left = depot(world, d.from);
-    left.splice(0, left.length, ...left.filter((c) => !mine.has(c.id)));
-    const p = playerCraft(world);
-    const hold = p && world.get(p.entity, Hold);
-    if (p && hold) {
-      hold.crates = hold.crates.filter((c) => !mine.has(c.id));
-      hold.moving = null;
-      p.craft.load = hold.crates.reduce((n, c) => n + c.mass, 0);
-    }
+    removeCrates(world, d.crates);
     // What was delivered is carried indoors before long.
     const there = depot(world, job.to);
     if (there.length > 6) there.splice(0, there.length - 6);

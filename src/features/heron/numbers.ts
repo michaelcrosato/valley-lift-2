@@ -49,4 +49,21 @@ export const HERON: Airframe = {
     grip: 0.6,
   },
   handling: { pitchMax: 0.4, rollMax: 0.66, yawRate: 1.05, climb: 7.5, descend: 6.5 },
+  cabin: {
+    floor: -0.94,
+    door: { x: 2, z: -0.45 },
+    step: { x: 1.78, z: -1.3 },
+    slots: [
+      vec3(-0.47, -0.93, 0.18),
+      vec3(0.47, -0.93, 0.18),
+      vec3(-0.47, -0.93, -0.92),
+      vec3(0.47, -0.93, -0.92),
+    ],
+    // The left-hand seat up front, with the best view in the valley.
+    seats: [vec3(-0.5, -0.5, -2.12)],
+  },
+  keepOff: [
+    { z: -1, wide: 2.4, long: 5.2 },
+    { z: 7, wide: 2.8, long: 11 },
+  ],
 };

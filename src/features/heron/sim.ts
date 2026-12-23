@@ -1,5 +1,4 @@
-import { defineSim, vec3 } from '#kernel/index.ts';
-import { CABINS } from '#features/cargo/api.ts';
+import { defineSim } from '#kernel/index.ts';
 import { AIRFRAMES } from '#features/flight/api.ts';
 import { SHAPES } from '#features/physics/api.ts';
 import { HERON } from './numbers.ts';
@@ -9,15 +8,6 @@ export default defineSim({
   requires: ['flight'],
   content: [
     AIRFRAMES.entry('heron', HERON),
-    CABINS.entry('heron', {
-      door: { x: 2, z: -0.45 },
-      slots: [
-        vec3(-0.47, -0.93, 0.18),
-        vec3(0.47, -0.93, 0.18),
-        vec3(-0.47, -0.93, -0.92),
-        vec3(0.47, -0.93, -0.92),
-      ],
-    }),
     SHAPES.entry('heron', (r) => [
       r.ColliderDesc.roundCuboid(0.85, 0.65, 2.1, 0.2).setTranslation(0, -0.2, -1.1).setFriction(0.6),
       r.ColliderDesc.cuboid(0.6, 0.32, 1.7).setTranslation(0, 0.85, 0.5).setFriction(0.6),

@@ -1,7 +1,7 @@
-import { defineSim, quat, rotate3, vec3 } from '#kernel/index.ts';
+import { defineSim, headingToQuat } from '#kernel/index.ts';
+import { fromSite } from '#world/site.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Physics } from '#features/physics/api.ts';
-import { siteQuat } from '#world/site.ts';
 import { PLACES } from './api.ts';
 
 export default defineSim({
@@ -9,22 +9,18 @@ export default defineSim({
   requires: ['physics', 'ground'],
   setup(world) {
     const physics = world.use(Physics);
+    const { ColliderDesc } = physics.rapier;
     const ground = world.use(Ground);
     for (const place of world.content(PLACES).values()) {
-      const turn = siteQuat(place);
       const base = ground.height(place.x, place.z);
-      for (const { kind, shape } of place.solids?.(physics.rapier) ?? []) {
-        // Shapes are given in the pad's axes. Turn them to the world's.
-        const at = rotate3(vec3(), turn, shape.translation);
-        const r = shape.rotation;
-        const q = quat(
-          turn.w * r.x + turn.x * r.w + turn.y * r.z - turn.z * r.y,
-          turn.w * r.y - turn.x * r.z + turn.y * r.w + turn.z * r.x,
-          turn.w * r.z + turn.x * r.y - turn.y * r.x + turn.z * r.w,
-          turn.w * r.w - turn.x * r.x - turn.y * r.y - turn.z * r.z,
-        );
+      for (const { kind, x, z, turn, size } of place.solids ?? []) {
+        const [w, h, l] = size;
+        const at = fromSite(place, x, z);
         physics.addSolid(kind, [
-          shape.setTranslation(place.x + at.x, base + at.y, place.z + at.z).setRotation(q),
+          ColliderDesc.cuboid(w / 2, h / 2, l / 2)
+            .setTranslation(at.x, base + h / 2, at.z)
+            .setRotation(headingToQuat(place.heading + (turn * Math.PI) / 180))
+            .setFriction(0.7),
         ]);
       }
     }

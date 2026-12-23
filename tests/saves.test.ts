@@ -1,9 +1,9 @@
 /** A game can be put down anywhere and picked up again. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Hold } from '#features/cargo/api.ts';
+import { Hold, underway } from '#features/cargo/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
-import { Outfit } from '#features/outfit/api.ts';
+import { HOME, Outfit } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
 import { allFeatures, startSim } from './support/headless.ts';
@@ -30,10 +30,7 @@ describe('a saved game', () => {
   };
 
   it.each([
-    [
-      'while a crate is being carried across',
-      (w: Simulation['world']) => (w.get(playerCraft(w)!.entity, Hold)?.moving?.progress ?? 0) > 0.4,
-    ],
+    ['while a crate is being carried across', (w: Simulation['world']) => underway(w, HOME) > 0.4],
     [
       'in the air under the bridge',
       (w: Simulation['world']) => w.state(Jobs).active?.stage === 'fly' && w.time > 82,

@@ -7,6 +7,18 @@ import {
   type World,
 } from '#kernel/index.ts';
 
+/** Room inside, for whoever puts things and people into it. In the craft's own axes. */
+export interface Cabin {
+  readonly floor: number;
+  /** Where a cart stops beside the right-hand door, and where somebody stands to climb in. The left is a mirror image. */
+  readonly door: { readonly x: number; readonly z: number };
+  readonly step: { readonly x: number; readonly z: number };
+  /** Middle of the floor under each crate, in the order they are filled. */
+  readonly slots: readonly Vec3[];
+  /** Middle of each cushion, in the order they are taken. */
+  readonly seats: readonly Vec3[];
+}
+
 /** The numbers that make one helicopter different from another. SI units; places are in the craft's own axes. */
 export interface Airframe {
   /** Collision shape, a name in the physics SHAPES registry. */
@@ -78,6 +90,10 @@ export interface Airframe {
     readonly climb: number;
     readonly descend: number;
   };
+  /** A craft without a cabin carries nothing. */
+  readonly cabin?: Cabin;
+  /** Boxes nobody walks through while it stands: the body, and a good stretch behind it for the tail rotor. */
+  readonly keepOff: readonly { readonly z: number; readonly wide: number; readonly long: number }[];
 }
 
 export const AIRFRAMES = defineRegistry<Airframe>('flight.airframes');
@@ -93,11 +109,13 @@ export interface CraftData {
   /** Seconds since the engine last changed state. */
   since: number;
   fuel: number;
-  /** Weight carried and how far behind the mast it sits. The cargo feature sets these. */
+  /** What is carried besides fuel and crew, by the feature that put it there. Change it with `carry`. */
+  readonly loads: Record<string, { readonly kg: number; readonly z: number }>;
+  /** The weight of all that, and how far behind the mast it sits. */
   load: number;
   loadAt: number;
-  /** Which cabin door stands open: -1 left, 1 right, 0 neither. Whoever is loading sets it. */
-  open: -1 | 0 | 1;
+  /** Which cabin door each feature needs open: -1 left, 1 right, 0 neither. */
+  readonly doors: Record<string, -1 | 0 | 1>;
   /** 1 is sound, 0 is a wreck. */
   condition: number;
   wrecked: boolean;
@@ -204,14 +222,30 @@ export const mine = (world: World, e: { readonly craft: Entity }): boolean =>
 
 export const totalMass = (a: Airframe, c: CraftData): number => a.emptyMass + a.crewMass + c.fuel + c.load;
 
+/** Says how much weight a feature has put aboard, and how far behind the mast. No feature needs to know the others. */
+export const carry = (c: CraftData, what: string, kg: number, z = 0): void => {
+  c.loads[what] = { kg, z };
+  c.load = 0;
+  let turn = 0;
+  for (const l of Object.values(c.loads)) {
+    c.load += l.kg;
+    turn += l.kg * l.z;
+  }
+  c.loadAt = c.load > 0 ? turn / c.load : 0;
+};
+
+export const doorOpen = (c: Readonly<CraftData>, side: -1 | 1): boolean =>
+  Object.values(c.doors).includes(side);
+
 export const newCraft = (airframe: string, a: Airframe, fuel: number): CraftData => ({
   airframe,
   engine: 'off',
   since: 0,
   fuel,
+  loads: {},
   load: 0,
   loadAt: 0,
-  open: 0,
+  doors: {},
   condition: 1,
   wrecked: false,
   stick: { pitch: 0, roll: 0, yaw: 0, climb: 0 },

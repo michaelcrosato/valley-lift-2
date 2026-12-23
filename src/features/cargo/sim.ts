@@ -1,63 +1,179 @@
-import { clamp, defineSim, smoothstep, type Entity, type World } from '#kernel/index.ts';
-import { Craft } from '#features/flight/api.ts';
-import { Body } from '#features/physics/api.ts';
-import { placeAt, PLACES } from '#features/places/api.ts';
-import { CABINS, Depot, depot, freeSpot, Hold } from './api.ts';
-import { pileOf, roundTo, trip } from './cart.ts';
+import { approach, clamp, defineSim, smoothstep, type Entity, type World } from '#kernel/index.ts';
+import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
+import { engage, findPerson, halt, HURRY, letGo, walkTo } from '#features/people/api.ts';
+import { Body, type BodyData } from '#features/physics/api.ts';
+import { placeAt, PLACES, standAt, type Place } from '#features/places/api.ts';
+import {
+  cartAt,
+  Carts,
+  Depot,
+  depot,
+  freeSlot,
+  freeSpot,
+  Hold,
+  weighHold,
+  type CartData,
+  type HoldData,
+} from './api.ts';
+import { along, drive, fits, roundTo, type Stop } from './cart.ts';
 
-/** Where the load sits, metres behind the mast. */
-const FLOOR = -0.35;
+/** Two people behind the cart: m/s without and with a load, and seconds to shift a crate across. One takes longer. */
+const EMPTY = 2.7;
+const LADEN = 2.1;
+const SHIFT = 0.8;
+const ALONE = 0.7;
 
-const hands = (world: World, dt: number): void => {
-  for (const [e, craft, hold, body] of [...world.query(Craft, Hold, Body)]) {
-    const place = placeAt(world, body.p.x, body.p.z);
-    const here = place === undefined ? undefined : world.define(PLACES, place);
-    const cabin = world.content(CABINS).get(craft.airframe);
-    const ready = craft.read.landed && craft.read.landedFor > 1.2 && !craft.wrecked;
-    if (place === undefined || !here?.freight || !cabin || !ready) {
-      // Took off with someone halfway: the crate goes back where it came from.
-      hold.moving = null;
-      hold.cart = 'pile';
-      craft.open = 0;
+/** Where hands go on the bar: metres behind the middle of the cart, and to either side. */
+const BEHIND = 1.13;
+const BESIDE = 0.29;
+
+/** A craft that stands at a place and can be loaded. */
+interface Visit {
+  readonly e: Entity;
+  readonly craft: CraftData;
+  readonly hold: HoldData;
+  readonly body: BodyData;
+  readonly cabin: Cabin;
+}
+
+const atBar = (at: Stop, side: number): { x: number; z: number; heading: number } => {
+  const s = Math.sin(at.heading);
+  const c = Math.cos(at.heading);
+  return {
+    x: at.x + side * BESIDE * c - BEHIND * s,
+    z: at.z + side * BESIDE * s + BEHIND * c,
+    heading: at.heading,
+  };
+};
+
+/** What to do next: last in, first out, and then whatever waits to go. */
+const nextTask = (world: World, id: string, v: Visit, cart: CartData): CartData['task'] => {
+  if (cart.crate) return cart.crate.to === id ? null : { craft: v.e, crate: cart.crate.id, way: 'in' };
+  const out = v.hold.crates.findLast((c) => c.to === id);
+  if (out) return { craft: v.e, crate: out.id, way: 'out' };
+  const room = v.hold.crates.length < v.cabin.slots.length;
+  const waiting = room ? depot(world, id).find((c) => c.to !== id) : undefined;
+  return waiting ? { craft: v.e, crate: waiting.id, way: 'in' } : null;
+};
+
+/** Calls the hands to the bar and keeps them there. */
+const crew = (world: World, id: string, hands: readonly string[], cart: CartData, pile: Stop): void => {
+  const by = `cargo:${id}`;
+  const at = cart.round ? along(cart.round, cart.u) : pile;
+  const waiting = cart.u !== 0;
+  // An empty cart that only has to be put away needs nobody new.
+  const enough = cart.crew.length > 1 || (cart.crew.length > 0 && !cart.task && !cart.crate);
+  for (const who of enough ? [] : hands) {
+    if (cart.crew.some((c) => c.who === who) || cart.crew.length > 1) continue;
+    const p = engage(world, who, by);
+    if (!p || p.aboard) continue;
+    // While it is away, stand clear of where it will come back to.
+    const to = atBar(waiting ? pile : at, waiting ? -4.5 : cart.crew.length);
+    if (Math.hypot(p.x - to.x, p.z - to.z) < 0.3) {
+      if (!waiting) cart.crew.push({ who, side: cart.crew.length });
       continue;
     }
-    const round = roundTo(pileOf(here, here.freight), body, cabin);
-    craft.open = round.side;
-    if (!hold.moving) {
-      // Last in, first out.
-      const out = hold.crates.findLast((c) => c.to === place);
-      const room = hold.crates.length < cabin.slots.length;
-      const waiting = room ? depot(world, place).find((c) => c.to !== place) : undefined;
-      const next = out ?? waiting;
-      if (!next) continue;
-      const way = out ? 'out' : 'in';
-      hold.moving = { crate: next.id, way, progress: 0, fetch: hold.cart !== (out ? 'door' : 'pile') };
-      world.emit('cargo:moving', { craft: e, crate: next.id, way, place });
-    }
-    const m = hold.moving;
-    m.progress += dt / trip(round, m.way, m.fetch).seconds;
-    if (m.progress < 1) continue;
-    hold.moving = null;
-    hold.cart = m.way === 'in' ? 'door' : 'pile';
-    const from = m.way === 'in' ? depot(world, place) : hold.crates;
-    const into = m.way === 'in' ? hold.crates : depot(world, place);
-    const i = from.findIndex((c) => c.id === m.crate);
-    if (i < 0) continue;
-    const crate = from.splice(i, 1)[0]!;
-    crate.at = m.way === 'in' ? { slot: freeSlot(hold.crates) } : freeSpot(world, place);
-    into.push(crate);
-    craft.load = hold.crates.reduce((n, c) => n + c.mass, 0);
-    craft.loadAt = FLOOR;
-    if (m.way === 'in') world.emit('cargo:loaded', { craft: e, crate: crate.id, place });
-    else world.emit('cargo:unloaded', { craft: e, crate: crate.id, place, condition: crate.condition });
+    const end = p.way.at(-1);
+    if (!end || Math.hypot(end.x - to.x, end.z - to.z) > 0.2) walkTo(world, p, to, HURRY);
+  }
+  for (const [i, c] of cart.crew.entries()) {
+    const p = findPerson(world, c.who);
+    if (!p) continue;
+    c.side = approach(c.side, cart.crew.length === 1 ? 0 : i * 2 - 1, 0.02);
+    halt(p);
+    Object.assign(p, atBar(at, c.side), { push: true });
   }
 };
 
-const freeSlot = (crates: readonly { at: object }[]): number => {
-  const taken = new Set(crates.map((c) => ('slot' in c.at ? c.at.slot : -1)));
-  let i = 0;
-  while (taken.has(i)) i++;
-  return i;
+const dismiss = (world: World, id: string, cart: CartData, who: readonly string[]): void => {
+  for (const w of who) letGo(world, w, `cargo:${id}`);
+  cart.crew = cart.crew.filter((c) => !who.includes(c.who));
+};
+
+/** Shifts a crate across. True when it is over. */
+const shifted = (cart: CartData, dt: number): boolean => {
+  cart.shift += dt / (SHIFT / (cart.crew.length > 1 ? 1 : ALONE));
+  if (cart.shift < 1) return false;
+  cart.shift = 0;
+  return true;
+};
+
+const work = (world: World, id: string, place: Place, v: Visit | undefined, dt: number): void => {
+  const { freight } = place;
+  if (!freight) return;
+  const cart = cartAt(world, id);
+  const pile = standAt(place, freight);
+  cart.u0 = cart.u;
+
+  if (cart.task && cart.task.craft !== v?.e) {
+    // It left in the middle of things. What is on the cart goes back.
+    cart.task = null;
+    cart.shift = 0;
+  }
+  if (v) {
+    if (!cart.task) {
+      cart.task = nextTask(world, id, v, cart);
+      if (cart.task) world.emit('cargo:moving', { ...cart.task, place: id });
+    }
+    if (!cart.round || !fits(cart.round, v.body)) cart.round = roundTo(pile, v.body, v.cabin);
+    v.craft.doors.cargo = cart.round.side;
+  }
+
+  const { task } = cart;
+  const hands = [...freight.hands, ...cart.helpers];
+  if (!task && !cart.crate) {
+    dismiss(world, id, cart, cart.helpers);
+    cart.helpers = [];
+    if (cart.u === 0) {
+      dismiss(world, id, cart, hands);
+      return;
+    }
+  }
+  crew(world, id, hands, cart, pile);
+  const pushing = cart.crew.length;
+  if (pushing === 0) return;
+  const pace = (cart.crate ? LADEN : EMPTY) * (pushing > 1 ? 1 : ALONE);
+
+  if (task && v && !cart.crate) {
+    // Go and get it.
+    if (!drive(cart, task.way === 'in' ? 'pile' : 'door', pace, dt) || !shifted(cart, dt)) return;
+    const from = task.way === 'in' ? depot(world, id) : v.hold.crates;
+    const i = from.findIndex((c) => c.id === task.crate);
+    if (i < 0) cart.task = null;
+    else cart.crate = from.splice(i, 1)[0]!;
+    if (task.way === 'out') weighHold(world, v.e);
+  } else if (task?.way === 'in' && v && cart.crate) {
+    if (!drive(cart, 'door', pace, dt) || !shifted(cart, dt)) return;
+    cart.crate.at = { slot: freeSlot(v.hold.crates) };
+    v.hold.crates.push(cart.crate);
+    weighHold(world, v.e);
+    world.emit('cargo:loaded', { craft: v.e, crate: cart.crate.id, place: id });
+    cart.crate = null;
+    cart.task = null;
+  } else if (cart.crate) {
+    if (!drive(cart, 'pile', pace, dt) || !shifted(cart, dt)) return;
+    const { crate } = cart;
+    crate.at = 'x' in crate.at ? crate.at : freeSpot(world, id);
+    depot(world, id).push(crate);
+    if (task) {
+      const { craft } = task;
+      world.emit('cargo:unloaded', { craft, crate: crate.id, place: id, condition: crate.condition });
+    }
+    cart.crate = null;
+    cart.task = null;
+  } else drive(cart, 'pile', pace, dt);
+};
+
+const hands = (world: World, dt: number): void => {
+  const visits = new Map<string, Visit>();
+  for (const [e, craft, hold, body] of world.query(Craft, Hold, Body)) {
+    craft.doors.cargo = 0;
+    const { cabin } = world.define(AIRFRAMES, craft.airframe);
+    const id = cabin && craft.read.landed && craft.read.landedFor > 1.2 && !craft.wrecked;
+    const place = id ? placeAt(world, body.p.x, body.p.z) : undefined;
+    if (cabin && place !== undefined) visits.set(place, { e, craft, hold, body, cabin });
+  }
+  for (const [id, place] of world.content(PLACES)) work(world, id, place, visits.get(id), dt);
 };
 
 const jolt = (world: World, e: Entity, force: number): void => {
@@ -74,18 +190,16 @@ const jolt = (world: World, e: Entity, force: number): void => {
 
 export default defineSim({
   id: 'cargo',
-  requires: ['flight', 'places'],
+  requires: ['flight', 'places', 'people'],
   components: [Hold],
-  states: [Depot],
-  systems: [{ id: 'cargo.hands', phase: 'react', after: ['flight.readings'], every: 0.05, run: hands }],
+  states: [Depot, Carts],
+  systems: [{ id: 'cargo.hands', phase: 'react', after: ['flight.readings', 'people.walk'], run: hands }],
   on: {
     'flight:touchdown'({ craft, speed, drift }, world) {
       // A firm landing rattles glass. A hard one breaks it.
       jolt(world, craft, smoothstep(1.7, 6, speed) * 0.9 + smoothstep(4, 12, drift) * 0.4);
     },
     'flight:crash'({ craft }, world) {
-      const hold = world.get(craft, Hold);
-      if (hold) hold.moving = null;
       jolt(world, craft, 1);
     },
   },
