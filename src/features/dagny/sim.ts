@@ -9,6 +9,7 @@ import { playerAt, PLACES } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { remark } from '#features/talk/api.ts';
+import { wiresNear } from '#features/telegraph/api.ts';
 
 /** Something about the helicopter you fly, while it still flies. */
 const craft =
@@ -30,6 +31,14 @@ const ruined =
   (least: number) =>
   (_: World, e: Ruined): boolean =>
     e.count >= least;
+/** Low, and on the way to where it matters what hangs there. The wires are about as high as a house. */
+const wiresAhead = (world: World): boolean => {
+  const c = playerCraft(world)?.craft;
+  const at = playerAt(world);
+  if (!c || !at || c.read.landed || c.read.height > 26 || c.read.speed < 5) return false;
+  const wires = wiresNear(world, at.x, at.z);
+  return wires !== undefined && wires.away < 25 + c.read.speed * 3.5;
+};
 /** It came down out of the air, and did not just hop. */
 const flew = craft((c) => c.read.airborneFor >= 8);
 const atGoal = (world: World): boolean => {
@@ -227,6 +236,28 @@ export default defineSim({
       params: (world) => ({ money: world.state(Outfit).money }),
     }),
 
+    remark('dagny.wires', {
+      on: 'watch',
+      who: 'dagny',
+      when: [wiresAhead],
+      once: true,
+      urgency: 'now',
+    }),
+    remark('dagny.wires.cut', {
+      on: 'telegraph:cut',
+      who: 'dagny',
+      when: [mine, craft(() => true)],
+      once: true,
+      after: 2,
+    }),
+    remark('dagny.wires.cut.again', {
+      on: 'telegraph:cut',
+      who: 'dagny',
+      when: [mine, craft(() => true), (_, e) => e.count > 4],
+      every: 60,
+      after: 2,
+      params: (_, e) => ({ count: e.count }),
+    }),
     remark('dagny.crash', {
       on: 'flight:crash',
       who: 'dagny',
@@ -239,6 +270,14 @@ export default defineSim({
       on: 'flight:crash',
       who: 'dagny',
       when: [mine, (_, e) => e.cause === 'water'],
+      hush: true,
+      after: 0.9,
+      urgency: 'now',
+    }),
+    remark('dagny.crash.wire', {
+      on: 'flight:crash',
+      who: 'dagny',
+      when: [mine, (_, e) => e.cause === 'wire'],
       hush: true,
       after: 0.9,
       urgency: 'now',

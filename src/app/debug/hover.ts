@@ -3,13 +3,26 @@ import { AIRFRAMES, newHold, parkedHeight, playerCraft } from '#features/flight/
 import { Ground } from '#features/ground/api.ts';
 import { Body, placeBody } from '#features/physics/api.ts';
 
-/** Puts the player's helicopter in the air somewhere, hovering this many metres up. For tests and pictures. */
-export const hoverAt = (sim: Simulation, x: number, z: number, height: number, heading = 0): void => {
+/**
+ * Puts the player's helicopter in the air somewhere, this many metres up, hovering or going straight ahead at `speed`
+ * m/s. For tests and pictures.
+ */
+export const hoverAt = (
+  sim: Simulation,
+  x: number,
+  z: number,
+  height: number,
+  heading = 0,
+  speed = 0,
+): void => {
   const { world } = sim;
   const { entity, craft } = playerCraft(world)!;
   const a = world.define(AIRFRAMES, craft.airframe);
   const y = world.use(Ground).top(x, z) + parkedHeight(a) + height;
-  placeBody(world.need(entity, Body), vec3(x, y, z), headingToQuat(heading));
+  const body = world.need(entity, Body);
+  placeBody(body, vec3(x, y, z), headingToQuat(heading));
+  body.v.x = Math.sin(heading) * speed;
+  body.v.z = -Math.cos(heading) * speed;
   craft.engine = 'running';
   craft.rotor.speed = a.rotor.speed;
   craft.rotor.inflow = 9;

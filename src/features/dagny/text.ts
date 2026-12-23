@@ -69,12 +69,29 @@ const text = defineText({
     'The wind from the rotor tipped over a scarecrow.',
   ],
 
+  'dagny.wires': [
+    'Mind the poles. Where there’s a pole there’s a wire, and you won’t see the wire. Cross above a pole.',
+    'A dead telegraph line runs beside the road. Pilots who fly low run into the wires. Above a pole you are sure to clear them.',
+  ],
+  'dagny.wires.cut': [
+    'That was the telegraph. It hasn’t said a word in four years, and you still managed to interrupt it.',
+    'The helicopter has cut a wire of a telegraph that has been dead for four years.',
+  ],
+  'dagny.wires.cut.again': [
+    'That’s {count, number} wires. If anybody ever mends that line, I’m sending them to you.',
+    'The number of telegraph wires the pilot has cut so far, 5 or more.',
+  ],
+
   'dagny.crash': [
     'Larkspur to pilot. Larkspur to pilot. Say something rude so I know you’re alive.',
     'She is worried and will not admit it.',
   ],
   'dagny.crash.water': [
     'You’re in the river. Of all the places to park. Get out of there and wave at somebody.',
+  ],
+  'dagny.crash.wire': [
+    'It was the wires, wasn’t it. It’s always the wires. Sit still. Somebody’s coming.',
+    'The helicopter flew into telegraph wires and crashed.',
   ],
   'dagny.recovered.1': [
     'You walked away. I’ve had her dragged home and hammered straight. That’s {cost, number} we didn’t have.',

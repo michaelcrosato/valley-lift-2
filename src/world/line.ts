@@ -49,6 +49,8 @@ export const WIRES = 4;
 /** Where the insulators sit on a pole, in its own axes. */
 export const PINS = [-0.84, -0.46, 0.46, 0.84] as const;
 export const PIN_HEIGHT = 7.02;
+/** The arm is bolted to the front of the pole. */
+const FRONT = 0.115;
 /** Metres from the middle of the road to the poles. That is outside the poplars. */
 export const LINE_OFF = 11.5;
 /** No branch grows this close to the wires. Somebody used to see to that. */
@@ -71,10 +73,16 @@ const across = (dx: number, dz: number): number => Math.atan2(dx, dz);
 /** Where one insulator is: the wire starts here. */
 export const pinAt = (p: Pole, k: number): { x: number; y: number; z: number } => {
   const off = PINS[k]!;
+  const c = Math.cos(p.turn);
+  const s = Math.sin(p.turn);
+  const up = Math.sqrt(1 - p.leanX ** 2 - p.leanZ ** 2);
+  // The arm leans with the pole, so one end of it is higher.
+  const arm = -(c * p.leanX - s * p.leanZ) / up;
+  const front = -(s * p.leanX + c * p.leanZ) / up;
   return {
-    x: p.x + Math.cos(p.turn) * off + p.leanX * PIN_HEIGHT,
-    y: p.y + PIN_HEIGHT * Math.sqrt(1 - Math.min(0.5, p.leanX ** 2 + p.leanZ ** 2)),
-    z: p.z - Math.sin(p.turn) * off + p.leanZ * PIN_HEIGHT,
+    x: p.x + c * off + s * FRONT + p.leanX * PIN_HEIGHT,
+    y: p.y + arm * off + front * FRONT + up * PIN_HEIGHT,
+    z: p.z - s * off + c * FRONT + p.leanZ * PIN_HEIGHT,
   };
 };
 

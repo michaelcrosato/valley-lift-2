@@ -9,9 +9,10 @@
  *   options: --site larkspur    --at is in this place's own axes, with y above its pad
  *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
  *            --hover x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
- *                               degrees. --wait then says for how long
+ *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
- *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud  --wait seconds of play
+ *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
+ *            --wait 2           seconds of play before the picture. Several, as in 0.5,0.7,1.2, make a picture at each
  *            --set uMist=0,uBalance=1/1/1.1   try other numbers in the shaders before writing them down
  *            --clear            no clouds, which saves half a minute when they do not matter
  *            --sky              nothing but the sky
@@ -156,15 +157,20 @@ for (let n = ['chase', 'close', 'nose'].indexOf(o.view); n > 0; n--)
   });
 
 if (o.hover)
-  await g.page.evaluate(async ([x = 0, z = 0, height = 3, heading = 0]) => {
+  await g.page.evaluate(async ([x = 0, z = 0, height = 3, heading = 0, speed = 0]) => {
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
     const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
-    hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180);
+    hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
   }, o.hover.split(',').map(Number));
 
 const times = o.job.split(',').map(Number);
-for (const time of times) {
-  await playTo(time);
+const waits = o.wait.split(',').map(Number);
+/** Seconds that go by while a picture is taken. */
+const TAKES = 0.067;
+for (const [time, wait, from] of times.flatMap((t) =>
+  waits.map((w, i) => [t, w, i > 0 ? waits[i - 1]! + TAKES : 0] as const),
+)) {
+  if (from === 0) await playTo(time);
   for (const [name, view] of wanted) {
     const r = await g.page.evaluate(
       async ({ view, fov, wait, clouds, craft }) => {
@@ -191,7 +197,7 @@ for (const time of times) {
         if (view) lift.pose = pose;
         // Smoke, straw and people move with the picture, so they need their frames.
         stage.drawing = false;
-        for (let t = 0; t < wait; t += 0.05) lift.frame(50);
+        for (let left = wait; left > 0.001; left -= 0.05) lift.frame(Math.min(left, 0.05) * 1000);
         stage.drawing = true;
         await settle(clouds);
         lift.frame(50);
@@ -200,9 +206,9 @@ for (const time of times) {
         const { calls, triangles } = stage.renderer.info.render;
         return { calls, triangles, eye: stage.post.reading(stage.renderer) };
       },
-      { view, fov: Number(o.fov), wait: Number(o.wait), clouds: !o.clear, craft: o.craft },
+      { view, fov: Number(o.fov), wait: Math.max(0, wait - from), clouds: !o.clear, craft: o.craft },
     );
-    const file = times.length > 1 ? `${name}-${time}` : name;
+    const file = [name, ...(times.length > 1 ? [time] : []), ...(waits.length > 1 ? [wait] : [])].join('-');
     await writeFile(`${out}/${file}.jpg`, await g.page.screenshot({ type: 'jpeg', quality: 90 }));
     say(
       `${file}: ${r.calls} draws, ${(r.triangles / 1000).toFixed(0)}k triangles, ` +

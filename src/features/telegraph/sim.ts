@@ -15,7 +15,7 @@ import { AIRFRAMES, Craft, hurt, type Airframe } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import { Body, push, speedAt } from '#features/physics/api.ts';
 import { PLACES } from '#features/places/api.ts';
-import { Telegraph, Wires } from './api.ts';
+import { nameOf, Telegraph, Wires } from './api.ts';
 
 /**
  * How hard one wire pulls before it breaks, N, how quickly it gets there, N/m, and how far it can be pulled, m. Together
@@ -49,14 +49,6 @@ const midsOf = (line: Line): Float32Array => {
     mids.set(line, m);
   }
   return m;
-};
-
-/** The name a span is saved under. */
-const nameOf = (line: Line, i: number): string => {
-  const { from, to } = line.spans[i]!;
-  const a = line.poles[from]!;
-  const b = line.poles[to]!;
-  return `${Math.round((a.x + b.x) / 2)},${Math.round((a.z + b.z) / 2)}`;
 };
 
 type Box = readonly [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];

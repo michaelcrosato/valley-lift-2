@@ -61,12 +61,10 @@ interface Flight {
 const approach = async (away: number, level: number, speed: number): Promise<Flight> => {
   const sim = await startSim(features);
   const at = pick(sim);
-  hoverAt(sim, at.x - at.dx * away, at.z - at.dz * away, 5, Math.atan2(at.dx, -at.dz));
+  hoverAt(sim, at.x - at.dx * away, at.z - at.dz * away, 5, Math.atan2(at.dx, -at.dz), speed);
   const p = playerCraft(sim.world)!;
   const body = sim.world.need(p.entity, Body);
   body.p.y = at.y - level;
-  body.v.x = at.dx * speed;
-  body.v.z = at.dz * speed;
   p.craft.hold.height = body.p.y;
   const events: Flight['events'] = [];
   sim.listen((e) => {

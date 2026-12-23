@@ -30,9 +30,19 @@ export const Wires = defineState<{ readonly cut: Record<string, number>; count: 
   () => ({ cut: {}, count: 0, caught: [] }),
 );
 
+/** The name a span is saved under: where it is, so that a saved game survives changes to the line elsewhere. */
+export const nameOf = (line: Line, i: number): string => {
+  const { from, to } = line.spans[i]!;
+  const a = line.poles[from]!;
+  const b = line.poles[to]!;
+  return `${Math.round((a.x + b.x) / 2)},${Math.round((a.z + b.z) / 2)}`;
+};
+
 /** Metres from a spot to the nearest stretch that still has wires, seen from above, and how high they hang. */
 export const wiresNear = (world: World, x: number, z: number): { away: number; top: number } | undefined => {
-  const { line, up } = world.use(Telegraph);
+  const t = world.maybe(Telegraph);
+  if (!t) return undefined;
+  const { line, up } = t;
   let best: { away: number; top: number } | undefined;
   for (const [i, s] of line.spans.entries()) {
     if (!up[i]) continue;
