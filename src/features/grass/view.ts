@@ -76,7 +76,7 @@ void main() {
   float tall = w[MEADOW] * 0.30 + w[DRY] * 0.46 + w[FIELD] * 0.17 + w[FOREST] * 0.12 + w[SCREE] * 0.06;
   float patchy = texture(uNoise, xz / 11.0).g, wide = texture(uNoise, xz / 47.0 + 0.2).r;
   tall *= 0.45 + 1.1 * patchy * wide + 0.35 * wide;
-  tall *= 1.0 - 0.72 * g.kept;
+  tall *= g.kept > 1.1 ? 0.0 : 1.0 - 0.72 * min(g.kept, 1.0);
   tall *= smoothstep(0.75, 0.35, length(slope));
   float above = root.y - riverLevel(xz);
   if (tall < 0.05 || above < 0.3) return;

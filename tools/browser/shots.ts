@@ -130,6 +130,10 @@ for (const time of times) {
           camera.updateProjectionMatrix();
         };
         for (let t = 0; t < wait; t += 0.05) lift.sim.advance(0.05);
+        // The ground around a place is painted a stroke a frame as you fly up to it.
+        stage.drawing = false;
+        for (let k = 0; k < 60; k++) lift.frame(0);
+        stage.drawing = true;
         // Clouds are drawn a little at a time. Finish them before the first picture.
         for (let k = 0; first && k < 400 && stage.sky.cloudStep(stage.renderer, 2) < 1; k++)
           await new Promise((next) => setTimeout(next));

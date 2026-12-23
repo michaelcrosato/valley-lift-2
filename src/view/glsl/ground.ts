@@ -1,4 +1,5 @@
 import { DITCH, ROAD_HALF, RUT, WAY_STEPS, WHEELS } from '#world/ways.ts';
+import { SHORT } from '#world/yard.ts';
 
 /**
  * Layers of ground, chosen by the masks and by how steep and high it is. Each layer is a scan with height, so grass
@@ -12,6 +13,7 @@ export const GROUND_GLSL = /* glsl */ `
 #define WHEELS ${n(WHEELS)}
 #define RUT ${n(RUT)}
 #define WAY_STEPS ${n(WAY_STEPS)}
+#define SHORT ${n(SHORT)}
 uniform sampler2DArray uGroundColour, uGroundShape;
 #define MEADOW 0
 #define DRY 1
@@ -29,7 +31,7 @@ struct Ground {
   float w[9];      // how much of each layer lies here
   vec4 mask, tint;
   float wet;       // puddles and spills
-  float kept;      // grass trodden or cut short
+  float kept;      // grass trodden or cut short, 0 to 1. Above 1.1 something lies on it
   float packed;    // pressed flat by wheels
 };
 
@@ -85,7 +87,7 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
     bare = smoothstep(0.22, 0.7, y.r + (n4 - 0.5) * 0.3) * in_;
     laid = smoothstep(0.25, 0.65, y.g + (n4 - 0.5) * 0.3) * in_;
     g.wet = smoothstep(0.35, 0.8, y.b + (n4 - 0.5) * 0.25) * in_;
-    g.kept = y.a * in_;
+    g.kept = y.a / SHORT * in_;
     g.mask.g *= 1.0 - in_;
     g.mask.b *= 1.0 - in_;
   }

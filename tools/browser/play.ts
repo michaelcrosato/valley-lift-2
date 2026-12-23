@@ -20,6 +20,7 @@ interface Tool {
   lift: Game;
   autopilot(): Promise<Autopilot>;
   pilot?: Autopilot;
+  pad?: { axes: number[]; buttons: { pressed: boolean; value: number }[] };
   log: string[];
   seen: Record<string, number>;
 }
@@ -28,11 +29,13 @@ interface Tool {
 const MOMENTS: readonly { name: string; after: string; wait: number }[] = [
   { name: 'camp', after: 'start', wait: 3 },
   { name: 'offer', after: 'jobs:offered', wait: 2.5 },
-  { name: 'loading', after: 'cargo:moving', wait: 3 },
-  { name: 'running', after: 'engine:running', wait: 1 },
+  { name: 'loading', after: 'jobs:accepted', wait: 7 },
+  { name: 'boarding', after: 'jobs:accepted', wait: 11.5 },
+  { name: 'aboard', after: 'people:boarded', wait: 2 },
   { name: 'liftoff', after: 'flight:liftoff', wait: 1.6 },
   { name: 'climb', after: 'flight:liftoff', wait: 9 },
   { name: 'river', after: 'flight:liftoff', wait: 22 },
+  { name: 'hail', after: 'landmark:in', wait: 2.5 },
   { name: 'narrows', after: 'at:narrows', wait: 0 },
   { name: 'bridge', after: 'at:bridge', wait: 0 },
   { name: 'out', after: 'at:bridge', wait: 9 },
@@ -42,6 +45,7 @@ const MOMENTS: readonly { name: string; after: string; wait: number }[] = [
   { name: 'touchdown', after: 'flight:touchdown', wait: 1.5 },
   { name: 'unloading', after: 'cargo:unloaded', wait: 2 },
   { name: 'paid', after: 'jobs:paid', wait: 2.5 },
+  { name: 'net', after: 'net:joined', wait: 3 },
   { name: 'home', after: 'home:near', wait: 0 },
   { name: 'home-pad', after: 'home:landed', wait: 5 },
 ];
@@ -96,6 +100,7 @@ await page.evaluate(
         buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
       };
       Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+      w.pad = pad;
       pad.axes[2] = 0.5;
       w.lift.frame(16);
       pad.axes[2] = 0;
@@ -128,14 +133,20 @@ const picture = async (name: string): Promise<void> => {
 };
 
 await picture('title');
-await page.keyboard.press('ArrowDown');
-await page.evaluate(() => {
-  const w = window as unknown as Tool;
-  w.lift.frame(16);
-});
-
 // Start through the menu, as a player does.
-await page.evaluate(() => document.querySelector<HTMLElement>('[data-item]')?.click());
+if (o.device === 'pad')
+  await page.evaluate(() => {
+    const { lift, pad } = window as unknown as Tool;
+    const [confirm] = pad!.buttons;
+    Object.assign(confirm!, { pressed: true, value: 1 });
+    lift.frame(16);
+    Object.assign(confirm!, { pressed: false, value: 0 });
+    lift.frame(16);
+  });
+else if (o.device === 'keys') {
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => (window as unknown as Tool).lift.frame(16));
+} else await page.locator('[data-item]').first().tap();
 await page.waitForFunction(() => document.querySelector('.hud') !== null);
 await page.evaluate(() => {
   const w = window as unknown as Tool;

@@ -32,6 +32,12 @@ def soffit(dz):
     return SPRING + math.sqrt(max(0.0, R * R - dz * dz))
 
 
+def upright(p):
+    """Courses of stone stay level on a wall whose lower edge follows an arch."""
+    p = np.asarray(p, dtype=np.float64)
+    return np.dstack([p[:, :, 2], p[:, :, 1]])
+
+
 def pier(m, z, base, top=None, seed=0):
     rng = np.random.default_rng(seed)
     head = SPRING if top is None else top
@@ -81,7 +87,7 @@ def arch(m, z):
     zs = sorted({*np.round(R * np.cos(a), 4), *np.linspace(-half, -R, 3), *np.linspace(R, half, 3)})
     for x in (-1, 1):
         p = [[(x * W / 2, lo + (D - lo) * t, z + q) for t in np.linspace(0, 1, 6)] for q in zs for lo in (soffit(q) if abs(q) < R else SPRING,)]
-        m.grid(p, colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
+        m.grid(p, uv=upright(p), colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
 
 
 def ledge(m, z0, z1, seed=0, broken=()):
@@ -126,7 +132,7 @@ def stub(m, z, way, long, seed):
                 row.append((x * W / 2, y, z + way * d))
             p.append(row)
             edge[(x, round(t, 4))] = row[-1]
-        m.grid(p, colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
+        m.grid(p, uv=upright(p), colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
     # The torn face, fresh stone.
     face = []
     for t in np.linspace(0, 1, rows):

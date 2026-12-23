@@ -7,10 +7,10 @@ import { RUT, WHEELS } from './ways.ts';
 export const YARD = 256;
 
 /**
- * What people have done to the ground: worn it bare, walked a path, driven over it, spread gravel, spilt something, or
- * only kept the grass short.
+ * What people have done to the ground: worn it bare, walked a path, driven over it, spread gravel, spilt something, only
+ * kept the grass short, or laid something flat on it that no grass comes through.
  */
-export type MarkKind = 'earth' | 'path' | 'ruts' | 'gravel' | 'stain' | 'short';
+export type MarkKind = 'earth' | 'path' | 'ruts' | 'gravel' | 'stain' | 'short' | 'covered';
 
 /** One stroke on the ground, in the place's own axes. A single point makes a round patch. */
 export interface Mark {
@@ -22,14 +22,18 @@ export interface Mark {
   readonly much?: number;
 }
 
+/** How much of the last number means short grass. Above it, nothing grows there at all. */
+export const SHORT = 0.8;
+
 /** What a kind of mark leaves: bare earth, gravel, wet or dark, short grass. */
 const LEAVES: Record<MarkKind, readonly [number, number, number, number]> = {
-  earth: [1, 0, 0, 1],
-  path: [0.9, 0, 0.12, 1],
-  ruts: [1, 0, 0.55, 1],
-  gravel: [0.35, 1, 0, 1],
-  stain: [0.8, 0, 1, 1],
-  short: [0, 0, 0, 1],
+  earth: [1, 0, 0, SHORT],
+  path: [0.9, 0, 0.12, SHORT],
+  ruts: [1, 0, 0.55, SHORT],
+  gravel: [0.35, 1, 0, SHORT],
+  stain: [0.8, 0, 1, SHORT],
+  short: [0, 0, 0, SHORT],
+  covered: [0, 0, 0, 1],
 };
 
 /**
@@ -94,13 +98,18 @@ export const paintMark = (out: Uint8Array, n: number, site: Site, mark: Mark): v
     for (let i = i0; i <= i1; i++) {
       const d = near[(j - j0) * wide + i - i0]!;
       if (d > reach) continue;
+      const o = (j * n + i) * 4;
+      if (mark.what === 'covered') {
+        // Cloth has a clean edge.
+        if (d < mark.width) out[o + 3] = 255;
+        continue;
+      }
       const x = x0 + (i + 0.5) * cell;
       const z = z0 + (j + 0.5) * cell;
       // Deep inside a wide patch nothing below can change the answer.
       const rough = !ruts && d + wander < mark.width * 0.55 ? 0 : fbm2(x / 3.1, z / 3.1, 4, 71);
       const edge = d + rough * wander;
       const grass = 1 - smoothstep(mark.width * 0.6, mark.width * 1.45, edge);
-      const o = (j * n + i) * 4;
       let bare = 1 - smoothstep(mark.width * 0.55, mark.width * 1.1, edge);
       let wet = bare;
       if (ruts) {

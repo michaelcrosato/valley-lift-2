@@ -7,6 +7,7 @@ import {
   Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
+  type Vector3,
   type Vector4,
 } from 'three';
 import { clamp, smoothstep } from '#kernel/index.ts';
@@ -42,6 +43,8 @@ export interface Puff {
   readonly speck?: number;
   /** Extra pull upwards (or down, below 0), m/s2, fading as it thins. */
   readonly rise?: number;
+  /** 0 bursts open and then slows down, as dust under a rotor does. 1 widens evenly, as a plume in the wind does. */
+  readonly even?: number;
 }
 
 const VERTEX = /* glsl */ `
@@ -49,11 +52,12 @@ in vec3 position;
 in vec4 aAt;      // place and size
 in vec4 aColour;  // colour and how solid
 in vec4 aLook;    // turn, seed, glow, speck
+in float aLit;    // how much sun gets through the puffs in front of it
 out vec2 vC;
 out vec3 vP;
 flat out vec4 vLook;
 flat out vec4 vColour;
-flat out vec3 vSunny;
+flat out vec2 vSunny;
 flat out vec3 vAcross;
 flat out vec3 vUp;
 void main() {
@@ -72,7 +76,7 @@ void main() {
   vLook = aLook;
   // Thins out when the eye is inside it.
   vColour = vec4(aColour.rgb, aColour.a * smoothstep(0.35, 1.1, dist / max(aAt.w, 1.5)));
-  vSunny = vec3(farLight(aAt.xyz) * nearShadow(aAt.xyz, uSun), 0.0, 0.0);
+  vSunny = vec2(farLight(aAt.xyz) * nearShadow(aAt.xyz, uSun), aLit);
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
 }
 `;
@@ -82,7 +86,7 @@ in vec2 vC;
 in vec3 vP;
 flat in vec4 vLook;
 flat in vec4 vColour;
-flat in vec3 vSunny;
+flat in vec2 vSunny;
 flat in vec3 vAcross;
 flat in vec3 vUp;
 void main() {
@@ -105,9 +109,10 @@ void main() {
   }
   alpha *= edge;
   if (alpha < 0.003) discard;
-  // Light goes through it: bright against the sun, darker on the far side.
-  float around = 0.32 + 0.68 * sat(dot(n, uSun) * 0.55 + 0.45), through = pow(sat(dot(-v, uSun)), 5.0) * 1.5 * (1.0 - alpha * 0.6);
-  vec3 c = vColour.rgb * (uSunLight * vSunny.x * (around + through) + ambientAt(n) * 1.1);
+  // Light goes through it: bright against the sun, darker on the far side and behind other puffs.
+  float around = 0.26 + 0.74 * sat(dot(n, uSun) * 0.55 + 0.45), through = pow(sat(dot(-v, uSun)), 5.0) * 1.5 * (1.0 - alpha * 0.6);
+  float lit = vSunny.y;
+  vec3 c = vColour.rgb * (uSunLight * vSunny.x * (around * mix(0.12, 1.0, lit) + through * lit) + ambientAt(n) * mix(0.6, 1.1, lit));
   c += vec3(1.0, 0.36, 0.07) * vLook.z;
   vec4 air = airBetween(gl_FragCoord.xy / uScreen, dist);
   o = vec4((c * air.a + air.rgb) * alpha, alpha);
@@ -117,7 +122,10 @@ void main() {
 const HOW_MANY = { low: 180, medium: 460, high: 900, ultra: 1400 } as const;
 
 /** Numbers kept for each puff. */
-const WIDE = 24;
+const WIDE = 25;
+/** Puffs shade each other on a grid across the sun: metres a cell, and cells a side before it repeats. */
+const CELL = 1.5;
+const CELLS = 128;
 const wash = { x: 0, z: 0 };
 
 /** All the dust, smoke and spray there is. Add puffs to it; it moves, sorts and draws them. */
@@ -127,9 +135,13 @@ export class Puffs {
   readonly #n: Float32Array;
   readonly #order: Uint16Array;
   readonly #far: Float32Array;
+  /** How much smoke the sun has met in each cell so far. */
+  readonly #met = new Float32Array(CELLS * CELLS);
+  readonly #lit: Float32Array;
   readonly #at: InstancedBufferAttribute;
   readonly #colour: InstancedBufferAttribute;
   readonly #look: InstancedBufferAttribute;
+  readonly #shade: InstancedBufferAttribute;
   readonly #geometry: InstancedBufferGeometry;
   readonly #mesh: Mesh;
   #count = 0;
@@ -143,20 +155,22 @@ export class Puffs {
     this.#n = new Float32Array(this.max * WIDE);
     this.#order = new Uint16Array(this.max);
     this.#far = new Float32Array(this.max);
+    this.#lit = new Float32Array(this.max);
     const g = (this.#geometry = new InstancedBufferGeometry());
     g.setAttribute(
       'position',
       new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
     );
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    const four = (): InstancedBufferAttribute => {
-      const a = new InstancedBufferAttribute(new Float32Array(this.max * 4), 4);
+    const each = (n: number): InstancedBufferAttribute => {
+      const a = new InstancedBufferAttribute(new Float32Array(this.max * n), n);
       a.setUsage(DynamicDrawUsage);
       return a;
     };
-    g.setAttribute('aAt', (this.#at = four()));
-    g.setAttribute('aColour', (this.#colour = four()));
-    g.setAttribute('aLook', (this.#look = four()));
+    g.setAttribute('aAt', (this.#at = each(4)));
+    g.setAttribute('aColour', (this.#colour = each(4)));
+    g.setAttribute('aLook', (this.#look = each(4)));
+    g.setAttribute('aLit', (this.#shade = each(1)));
     g.instanceCount = 0;
     const material = stage.material({ name: 'puffs', vertex: VERTEX, fragment: FRAGMENT, transparent: true });
     material.blending = CustomBlending;
@@ -196,7 +210,7 @@ export class Puffs {
       [
         ...[p.x, p.y, p.z, p.vx, p.vy, p.vz, p.wx, p.wy, p.wz, p.drag, p.size, p.grow, 0, p.life],
         ...[p.r, p.g, p.b, p.thick, turn, (this.chance() - 0.5) * (p.speck ? 9 : 0.7), this.chance()],
-        ...[p.glow ?? 0, p.speck ?? 0, p.rise ?? 0],
+        ...[p.glow ?? 0, p.speck ?? 0, p.rise ?? 0, p.even ?? 0],
       ],
       i * WIDE,
     );
@@ -235,6 +249,66 @@ export class Puffs {
     wash.z = (dz / r) * k;
   }
 
+  /** Metres across, now. */
+  #size(o: number): number {
+    const n = this.#n;
+    const t = n[o + 12]! / n[o + 13]!;
+    const burst = 1 - (1 - t) * (1 - t);
+    return n[o + 10]! + (n[o + 11]! - n[o + 10]!) * (burst + (t - burst) * n[o + 24]!);
+  }
+
+  /** How solid it is, now. It comes in quickly and thins out slowly. */
+  #solid(o: number): number {
+    const n = this.#n;
+    const t = n[o + 12]! / n[o + 13]!;
+    const shown =
+      n[o + 22]! > 0.5 ? smoothstep(1, 0.75, t) : smoothstep(0, 0.12, t) * clamp((1 - t) * 1.25, 0, 1) ** 1.4;
+    return n[o + 17]! * shown;
+  }
+
+  /**
+   * Finds out how much sun reaches each puff through the others. Starting with the one nearest the sun, each reads what
+   * the sun has met on its way so far and then adds itself.
+   */
+  #shadeEachOther(order: Uint16Array): void {
+    const n = this.#n;
+    const met = this.#met.fill(0);
+    const { x: sx, y: sy, z: sz } = this.#stage.uniforms.uSun!.value as Vector3;
+    // Two directions across the sun: one level, one up.
+    const flat = Math.hypot(sx, sz) || 1;
+    const ax = sz / flat;
+    const az = -sx / flat;
+    const bx = -sy * az;
+    const by = sx * az - sz * ax;
+    const bz = sy * ax;
+    for (let i = 0; i < order.length; i++) {
+      const o = i * WIDE;
+      order[i] = i;
+      this.#far[i] = n[o]! * sx + n[o + 1]! * sy + n[o + 2]! * sz;
+    }
+    order.sort((a, b) => this.#far[b]! - this.#far[a]!);
+    for (const i of order) {
+      const o = i * WIDE;
+      const size = this.#size(o) / CELL;
+      const r = size * 0.42;
+      const u = (n[o]! * ax + n[o + 2]! * az) / CELL;
+      const v = (n[o]! * bx + n[o + 1]! * by + n[o + 2]! * bz) / CELL;
+      // A puff smaller than a cell covers only part of it. A speck hardly any.
+      const adds = this.#solid(o) * Math.min(1, size * size) * (n[o + 22]! > 0.5 ? 0.1 : 1);
+      let seen = 0;
+      let cells = 0;
+      for (let y = Math.floor(v - r); y <= Math.floor(v + r); y++)
+        for (let x = Math.floor(u - r); x <= Math.floor(u + r); x++) {
+          const at = (y & (CELLS - 1)) * CELLS + (x & (CELLS - 1));
+          seen += met[at]!;
+          met[at]! += adds;
+          cells++;
+        }
+      // Pale smoke scatters light more than it swallows it, so this falls off slowly.
+      this.#lit[i] = 1 / (1 + (0.75 * seen) / cells);
+    }
+  }
+
   #step(dt: number): void {
     const n = this.#n;
     const eye = this.#stage.camera.position;
@@ -252,8 +326,9 @@ export class Puffs {
     this.#geometry.instanceCount = count;
     if (count === 0) return;
 
-    // Far ones first, so near ones cover them.
     const order = this.#order.subarray(0, count);
+    this.#shadeEachOther(order);
+    // Far ones first, so near ones cover them.
     for (let i = 0; i < count; i++) {
       const o = i * WIDE;
       order[i] = i;
@@ -263,32 +338,28 @@ export class Puffs {
     const at = this.#at.array as Float32Array;
     const colour = this.#colour.array as Float32Array;
     const look = this.#look.array as Float32Array;
+    const shade = this.#shade.array as Float32Array;
     for (let i = 0; i < count; i++) {
       const o = order[i]! * WIDE;
       const t = n[o + 12]! / n[o + 13]!;
       const j = i * 4;
-      const size = n[o + 10]! + (n[o + 11]! - n[o + 10]!) * (1 - (1 - t) * (1 - t));
       at[j] = n[o]!;
       at[j + 1] = n[o + 1]!;
       at[j + 2] = n[o + 2]!;
-      at[j + 3] = size;
+      at[j + 3] = this.#size(o);
       colour[j] = n[o + 14]!;
       colour[j + 1] = n[o + 15]!;
       colour[j + 2] = n[o + 16]!;
-      // Comes in quickly and thins out slowly.
-      const speck = n[o + 22]! > 0.5;
-      const shown = speck
-        ? smoothstep(1, 0.75, t)
-        : smoothstep(0, 0.12, t) * clamp((1 - t) * 1.25, 0, 1) ** 1.4;
-      colour[j + 3] = n[o + 17]! * shown;
+      colour[j + 3] = this.#solid(o);
+      shade[i] = this.#lit[order[i]!]!;
       look[j] = n[o + 18]!;
       look[j + 1] = n[o + 20]!;
       look[j + 2] = n[o + 21]! * (1 - t) ** 2;
       look[j + 3] = n[o + 22]!;
     }
-    for (const a of [this.#at, this.#colour, this.#look]) {
+    for (const a of [this.#at, this.#colour, this.#look, this.#shade]) {
       a.clearUpdateRanges();
-      a.addUpdateRange(0, count * 4);
+      a.addUpdateRange(0, count * a.itemSize);
       a.needsUpdate = true;
     }
   }
@@ -371,5 +442,6 @@ export const smoke = (
     b: o.colour[2] * shade,
     thick: o.thick * (0.6 + chance() * 0.4),
     rise: o.warm * 0.12,
+    even: 0.75,
   };
 };

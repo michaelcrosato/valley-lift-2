@@ -30,7 +30,10 @@
     { "what": "path", "width": 0.45, "points": [[-4, 41], [-9, 48], [-12, 50]] },
     { "what": "earth", "width": 1.6, "points": [[9.4, 34.5]] },
     { "what": "stain", "width": 1.1, "points": [[10.6, 35.6]], "much": 0.8 },
-    { "what": "stain", "width": 0.7, "points": [[-14.6, -2], [-14.8, -4.4]], "much": 0.8 }
+    { "what": "stain", "width": 0.7, "points": [[-14.6, -2], [-14.8, -4.4]], "much": 0.8 },
+    { "what": "covered", "width": 0.9, "points": [[-2.45, -2.85], [-2.45, 2.85]] },
+    { "what": "covered", "width": 0.9, "points": [[2.45, -2.85], [2.45, 2.85]] },
+    { "what": "covered", "width": 0.85, "points": [[-2.45, 0], [2.45, 0]] }
   ],
   "flower": { "low": [0.3, 0.09, 0.035], "high": [0.5, 0.11, 0.05], "tall": 0.62, "petal": 0.019, "from": 30, "to": 260 }
 }
