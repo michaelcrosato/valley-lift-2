@@ -1,5 +1,6 @@
 import { clamp, hash2, smoothstep } from '#kernel/index.ts';
-import { FRONT_LINE, ROAD, WORLD_SIZE } from './layout.ts';
+import { war } from './front.ts';
+import { ROAD, WORLD_SIZE } from './layout.ts';
 import { samplePath } from './path.ts';
 import {
   blockAt,
@@ -120,15 +121,6 @@ class Yard {
     return { things, starts };
   }
 }
-
-/** How close the war has come: 1 on the front line, 0 half a kilometre from it. */
-const war = (x: number, z: number): number => {
-  const { x0, z0, x1, z1 } = FRONT_LINE;
-  const dx = x1 - x0;
-  const dz = z1 - z0;
-  const t = clamp(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz), 0, 1);
-  return 1 - smoothstep(140, 620, Math.hypot(x - x0 - dx * t, z - z0 - dz * t));
-};
 
 /** Up on the terraces the fields are full of stones, so that is what people build with. Down by the river it is wood. */
 const stony = (y: number): number => smoothstep(64, 88, y);

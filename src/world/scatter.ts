@@ -1,5 +1,6 @@
 import { hash2, smoothstep } from '#kernel/index.ts';
 import { ROAD, WORLD_SIZE } from './layout.ts';
+import { LINE_CLEAR, underLine } from './line.ts';
 import { samplePath } from './path.ts';
 import {
   blockAt,
@@ -129,6 +130,7 @@ const woods = (t: Terrain, tx: number, tz: number, x0: number, z0: number): void
         (0.5 + 0.72 * Math.sqrt(age)) *
         (0.66 + 0.42 * smoothstep(0.1, 0.8, d)) *
         (1 - 0.38 * smoothstep(380, 660, y));
+      if (underLine(t, x, z) < LINE_CLEAR + TREE_SHAPES[kind].crown * scale * 0.7) continue;
       grove.add(t, x, z, kind, scale, hash2(gx, gz, 507), hash2(gx, gz, 508));
     }
 };
@@ -157,6 +159,7 @@ const undergrowth = (t: Terrain, tx: number, tz: number, x0: number, z0: number)
       const high = smoothstep(260, 520, t.height(x, z));
       const kind = what < 0.24 + high * 0.6 ? SPRUCE : what < 0.62 ? HAZEL : THORN;
       const size = hash2(gx, gz, 526);
+      if (kind === SPRUCE && underLine(t, x, z) < LINE_CLEAR) continue;
       grove.add(
         t,
         x,
@@ -191,6 +194,7 @@ const hedge = (
     const kind = what < 0.035 ? BIRCH : what < 0.42 ? HAZEL : THORN;
     const size = hash2(k, id, 535);
     const scale = kind === BIRCH ? 0.5 + 0.35 * size : 0.55 + 0.7 * size;
+    if (kind === BIRCH && underLine(t, x, z) < LINE_CLEAR) continue;
     grove.add(t, x, z, kind, scale, hash2(k, id, 536), hash2(Math.floor(k / 9), id, 537) * 0.6 + size * 0.4);
   }
 };

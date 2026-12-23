@@ -35,6 +35,8 @@ export interface Site {
   readonly roads?: readonly Road[];
   /** Walls, fences, hay and the like that stand around it. The fields further off fill up by themselves. */
   readonly farm?: readonly FarmWork[];
+  /** Poles of the branch that brings the telegraph here, in its own axes, starting nearest the road. See line.ts. */
+  readonly line?: readonly (readonly number[])[];
   /** Settlements in this valley are named after what grows around them. */
   readonly flower?: Flower;
 }

@@ -1,4 +1,5 @@
 import {
+  clamp,
   defineComponent,
   defineRegistry,
   defineState,
@@ -300,7 +301,32 @@ export const parkedHeight = (a: Airframe): number =>
   -Math.min(...a.skids.points.map((p) => p.y)) -
   (a.emptyMass * 9.81) / (a.skids.points.length * a.skids.spring);
 
-export type CrashCause = 'ground' | 'water' | 'tree' | 'building' | 'rotor';
+export type CrashCause = 'ground' | 'water' | 'tree' | 'building' | 'rotor' | 'wire';
+
+export const setEngine = (world: World, e: Entity, c: CraftData, state: EngineState): void => {
+  if (c.engine === state) return;
+  c.engine = state;
+  c.since = 0;
+  world.emit('flight:engine', { craft: e, state });
+};
+
+/** The end of a flight. */
+export const crash = (world: World, e: Entity, c: CraftData, cause: CrashCause): void => {
+  if (c.wrecked) return;
+  c.wrecked = true;
+  c.condition = 0;
+  setEngine(world, e, c, 'off');
+  world.emit('flight:crash', { craft: e, cause });
+};
+
+/** Something on it broke: `amount` out of 1. When nothing is left it comes down. */
+export const hurt = (world: World, e: Entity, amount: number, from: CrashCause): void => {
+  const c = world.get(e, Craft);
+  if (!c || c.wrecked || amount <= 0) return;
+  c.condition = clamp(c.condition - amount, 0, 1);
+  world.emit('flight:damage', { craft: e, amount, from });
+  if (c.condition <= 0) crash(world, e, c, from);
+};
 
 declare module '#kernel/events.ts' {
   interface GameEvents {

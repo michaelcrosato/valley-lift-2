@@ -19,14 +19,16 @@ import { Body, centreOf, Physics, push, speedAt, turn, type BodyData } from '#fe
 import { airDensity, windAt } from '#features/weather/api.ts';
 import {
   AIRFRAMES,
+  crash,
   Craft,
+  hurt,
   Pilot,
   playerCraft,
+  setEngine,
   totalMass,
   type Airframe,
   type CraftData,
   type CrashCause,
-  type EngineState,
 } from './api.ts';
 import { flyLevers } from './sim/assist.ts';
 import { newPush, stepRotor, type Air, type Push } from './sim/rotor.ts';
@@ -67,32 +69,10 @@ const each = (
     run(e, c, b, world.define(AIRFRAMES, c.airframe), scratch(world, e));
 };
 
-const setEngine = (world: World, e: Entity, c: CraftData, state: EngineState): void => {
-  if (c.engine === state) return;
-  c.engine = state;
-  c.since = 0;
-  world.emit('flight:engine', { craft: e, state });
-};
-
 /** Landing speeds, straight down in m/s. */
 export const SOFT = 1.4;
 export const HARD = 3;
 const BREAKS = 6.2;
-
-export const crash = (world: World, e: Entity, c: CraftData, cause: CrashCause): void => {
-  if (c.wrecked) return;
-  c.wrecked = true;
-  c.condition = 0;
-  setEngine(world, e, c, 'off');
-  world.emit('flight:crash', { craft: e, cause });
-};
-
-const damage = (world: World, e: Entity, c: CraftData, amount: number, from: CrashCause): void => {
-  if (c.wrecked || amount <= 0) return;
-  c.condition = clamp(c.condition - amount, 0, 1);
-  world.emit('flight:damage', { craft: e, amount, from });
-  if (c.condition <= 0) crash(world, e, c, from);
-};
 
 const a1 = vec3();
 const a2 = vec3();
@@ -304,7 +284,7 @@ const readings = (world: World, dt: number): void => {
         });
         if (speed > BREAKS || foot.drift > 14 || Math.abs(r.roll) > 0.75 || Math.abs(r.pitch) > 0.8)
           crash(world, e, c, 'ground');
-        else if (speed > HARD) damage(world, e, c, ((speed - HARD) / (BREAKS - HARD)) * 0.6 + 0.05, 'ground');
+        else if (speed > HARD) hurt(world, e, ((speed - HARD) / (BREAKS - HARD)) * 0.6 + 0.05, 'ground');
       }
       s.off = 0;
     } else {
@@ -408,7 +388,7 @@ export default defineSim({
       if (!c || c.wrecked) return;
       const cause: CrashCause = against === 'tree' ? 'tree' : against === 'building' ? 'building' : 'ground';
       if (speed > 2.6) crash(world, entity, c, cause);
-      else damage(world, entity, c, speed * 0.12, cause);
+      else hurt(world, entity, speed * 0.12, cause);
     },
   },
 });

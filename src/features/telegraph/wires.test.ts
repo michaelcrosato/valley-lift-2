@@ -1,0 +1,142 @@
+/** Wires and a helicopter, on the real line beside the real road. */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { hoverAt } from '#app/debug/hover.ts';
+import { Craft, playerCraft, type CraftData } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { Body, type BodyData } from '#features/physics/api.ts';
+import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
+import { endsOf, sagOf, WIRES } from '#world/line.ts';
+import { allFeatures, startSim } from '../../../tests/support/headless.ts';
+import { Telegraph, Wires, wiresNear } from './api.ts';
+
+let features: SimFeature[];
+beforeAll(async () => {
+  features = await allFeatures();
+});
+
+interface Spot {
+  readonly span: number;
+  /** The middle of the wires, how high they are there, and which way is across. */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly dx: number;
+  readonly dz: number;
+}
+/** The stretch with all its wires that has the fewest trees and the most level ground on the way across. */
+const pick = (sim: Simulation): Spot => {
+  const { line, up } = sim.world.use(Telegraph);
+  const ground = sim.world.use(Ground);
+  let best: (Spot & { bad: number }) | undefined;
+  for (const [span, s] of line.spans.entries()) {
+    if (up[span] !== (1 << WIRES) - 1) continue;
+    const [a, b] = endsOf(line, s, 1);
+    const x = (a.x + b.x) / 2;
+    const z = (a.z + b.z) / 2;
+    const long = Math.hypot(b.x - a.x, b.z - a.z);
+    const dx = (b.z - a.z) / long;
+    const dz = -(b.x - a.x) / long;
+    let bad = 0;
+    for (let d = -40; d <= 60; d += 10) {
+      bad += 10 * ground.trees(x + dx * d, z + dz * d, 12).length;
+      bad += Math.max(0, ground.height(x + dx * d, z + dz * d) - ground.height(x, z)) * 0.4;
+    }
+    // Near the edge of the map a gale turns everybody back.
+    if (Math.max(Math.abs(x), Math.abs(z)) > 3000) continue;
+    if (long > 38 && bad < (best?.bad ?? Infinity))
+      best = { span, x, y: (a.y + b.y) / 2 - sagOf(s, 1), z, dx, dz, bad };
+  }
+  if (!best || best.bad > 8) throw new Error(`No open stretch: ${best?.bad}`);
+  return best;
+};
+
+interface Flight {
+  readonly sim: Simulation;
+  readonly at: Spot;
+  readonly craft: CraftData;
+  readonly body: BodyData;
+  readonly events: { type: string; data: Record<string, unknown> }[];
+}
+/** Puts the helicopter this far in front of the wires, with this part of it level with them. */
+const approach = async (away: number, level: number, speed: number): Promise<Flight> => {
+  const sim = await startSim(features);
+  const at = pick(sim);
+  hoverAt(sim, at.x - at.dx * away, at.z - at.dz * away, 5, Math.atan2(at.dx, -at.dz));
+  const p = playerCraft(sim.world)!;
+  const body = sim.world.need(p.entity, Body);
+  body.p.y = at.y - level;
+  body.v.x = at.dx * speed;
+  body.v.z = at.dz * speed;
+  p.craft.hold.height = body.p.y;
+  const events: Flight['events'] = [];
+  sim.listen((e) => {
+    if (/^(telegraph|flight:(damage|crash))/.test(e.type)) events.push({ type: e.type, data: e.data });
+  });
+  return { sim, at, craft: sim.world.need(p.entity, Craft), body, events };
+};
+const cuts = (f: Flight): Record<string, unknown>[] =>
+  f.events.filter((e) => e.type === 'telegraph:cut').map((e) => e.data);
+const pitch = (f: Flight, stick: number, seconds: number): void => {
+  f.sim.send('flight:stick', { pitch: stick, roll: 0, yaw: 0, climb: 0 });
+  f.sim.advance(seconds);
+};
+
+describe('flying into the wires', () => {
+  it('with the nose breaks them and does harm, but a sound helicopter gets away with it', async () => {
+    const f = await approach(16, -0.3, 20);
+    pitch(f, 0.5, 2);
+    expect(cuts(f).length).toBe(WIRES);
+    expect(cuts(f).every((c) => c.by === 'body')).toBe(true);
+    expect(f.craft.wrecked).toBe(false);
+    expect(f.craft.condition).toBeGreaterThan(0.3);
+    expect(f.craft.condition).toBeLessThan(0.7);
+    expect(f.sim.world.use(Telegraph).up[f.at.span]).toBe(0);
+  });
+
+  it('with the blades is worse, and the second time is the last', async () => {
+    const f = await approach(16, 1.75, 14);
+    pitch(f, 0.3, 2);
+    expect(cuts(f).some((c) => c.by === 'rotor')).toBe(true);
+    expect(f.craft.wrecked).toBe(false);
+    expect(f.craft.condition).toBeLessThan(0.45);
+
+    const again = await approach(16, 1.75, 14);
+    again.craft.condition = 0.3;
+    pitch(again, 0.3, 2);
+    expect(again.craft.wrecked).toBe(true);
+    expect(again.events.find((e) => e.type === 'flight:crash')?.data.cause).toBe('wire');
+  });
+
+  it('slowly only pushes back', async () => {
+    const f = await approach(4.6, -0.3, 0.7);
+    // Nobody at the controls: it wants to stop, and the first wire helps.
+    pitch(f, 0, 6);
+    expect(f.events.some((e) => e.type === 'telegraph:caught')).toBe(true);
+    expect(cuts(f)).toEqual([]);
+    expect(f.craft.condition).toBe(1);
+  });
+
+  it('is easily avoided from above', async () => {
+    const f = await approach(30, -5, 20);
+    pitch(f, 0.5, 3);
+    expect(f.events).toEqual([]);
+  });
+
+  it('is remembered in a saved game', async () => {
+    const f = await approach(16, -0.3, 20);
+    pitch(f, 0.5, 2);
+    const save = JSON.parse(JSON.stringify(f.sim.save())) as SaveData;
+    const again = await startSim(features, { save });
+    expect(again.world.use(Telegraph).up[f.at.span]).toBe(0);
+    expect(again.world.state(Wires).count).toBe(WIRES);
+  });
+});
+
+it('knows how far off the next wires are', async () => {
+  const sim = await startSim(features);
+  const at = pick(sim);
+  const near = wiresNear(sim.world, at.x + at.dx * 30, at.z + at.dz * 30)!;
+  expect(near.away).toBeGreaterThan(29);
+  expect(near.away).toBeLessThan(31);
+  expect(Math.abs(near.top - at.y)).toBeLessThan(1.6);
+});
