@@ -8,6 +8,8 @@
  *   npm run browser:shots -- "--at=x,y,z,tx,ty,tz" somewhere else; several with ; between them
  *   options: --site larkspur    --at is in this place's own axes, with y above its pad
  *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
+ *            --hover x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
+ *                               degrees. --wait then says for how long
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud  --wait seconds of play
  *            --set uMist=0,uBalance=1/1/1.1   try other numbers in the shaders before writing them down
@@ -17,6 +19,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
+import type * as Hover from '#app/debug/hover.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
@@ -58,6 +61,7 @@ const { values: o, positionals } = parseArgs({
     view: { type: 'string', default: 'chase' },
     site: { type: 'string' },
     craft: { type: 'boolean', default: false },
+    hover: { type: 'string' },
     set: { type: 'string', default: '' },
     clear: { type: 'boolean', default: false },
     sky: { type: 'boolean', default: false },
@@ -151,6 +155,13 @@ for (let n = ['chase', 'close', 'nose'].indexOf(o.view); n > 0; n--)
     lift.stage.drawing = true;
   });
 
+if (o.hover)
+  await g.page.evaluate(async ([x = 0, z = 0, height = 3, heading = 0]) => {
+    const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+    const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
+    hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180);
+  }, o.hover.split(',').map(Number));
+
 const times = o.job.split(',').map(Number);
 for (const time of times) {
   await playTo(time);
@@ -178,7 +189,10 @@ for (const time of times) {
           camera.updateProjectionMatrix();
         };
         if (view) lift.pose = pose;
-        for (let t = 0; t < wait; t += 0.05) lift.sim.advance(0.05);
+        // Smoke, straw and people move with the picture, so they need their frames.
+        stage.drawing = false;
+        for (let t = 0; t < wait; t += 0.05) lift.frame(50);
+        stage.drawing = true;
         await settle(clouds);
         lift.frame(50);
         stage.post.cut();

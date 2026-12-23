@@ -4,6 +4,9 @@
  *
  *   npm run browser:sound -- --from 0 --seconds 60
  *   options: --out out/sound  --built (dist/)  --radio 0 (radio volume, 0 to 1)
+ *            --hover x,z,height   instead of the job: hang in the air there, so many metres up. A fourth number is the
+ *                                 heading in degrees
+ *            --every 1            seconds in each line of the table
  *
  * Writes flight.wav to listen to, and flight.png to look at: time runs right, pitch runs up from 20 Hz to 20 kHz.
  * Prints how loud each stretch is. A full-scale sine is -3 dB here; people are comfortable around -20.
@@ -12,6 +15,7 @@ import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import type { Autopilot } from '#app/debug/autopilot.ts';
+import type * as Hover from '#app/debug/hover.ts';
 import type { Game } from '#app/game.ts';
 import type { Sound } from '#audio/host.ts';
 import { folder, open } from './lib.ts';
@@ -30,6 +34,8 @@ const { values: o } = parseArgs({
     out: { type: 'string', default: 'out/sound' },
     built: { type: 'boolean', default: false },
     radio: { type: 'string', default: '' },
+    hover: { type: 'string' },
+    every: { type: 'string', default: '4' },
   },
 });
 const seconds = Number(o.seconds);
@@ -50,17 +56,23 @@ print('ready');
 
 const RATE = 48000;
 const notes = await page.evaluate(
-  async ({ seconds, before, rate, radio }) => {
+  async ({ seconds, before, rate, radio, hover }) => {
     const w = window as unknown as Tool;
     const { lift } = w;
     if (radio !== '')
       localStorage.setItem('valley-lift.settings', JSON.stringify({ radioVolume: Number(radio) }));
     lift.stage.drawing = false;
-    const pilot = await w.autopilot();
+    const pilot = hover ? undefined : await w.autopilot();
+    if (hover) {
+      const path = '/src/app/debug/hover.ts';
+      const { hoverAt } = (await import(/* @vite-ignore */ path)) as typeof Hover;
+      const [x = 0, z = 0, height = 3, heading = 0] = hover;
+      hoverAt(lift.sim, x, z, height, (heading * Math.PI) / 180);
+    }
     const step = 0.032;
     let n = 0;
     const play = (): void => {
-      if (n++ % 2 === 0) pilot.work();
+      if (n++ % 2 === 0) pilot?.work();
       lift.frame(step * 1000);
     };
     while (lift.sim.world.time < before) play();
@@ -69,7 +81,7 @@ const notes = await page.evaluate(
     const start = lift.sim.world.time;
     lift.sim.listen((e) => {
       if (
-        /^(flight:(engine|liftoff|touchdown|landed|crash)|cargo:(loaded|unloaded)|narrows|jobs:(offered|paid)|radio)/.test(
+        /^(flight:(engine|liftoff|touchdown|landed|crash)|cargo:(loaded|unloaded)|narrows|countryside:ruined|jobs:(offered|paid)|radio)/.test(
           e.type,
         )
       )
@@ -95,7 +107,13 @@ const notes = await page.evaluate(
     w.heard = both;
     return log;
   },
-  { seconds, before: Number(o.from), rate: RATE, radio: o.radio },
+  {
+    seconds,
+    before: Number(o.from),
+    rate: RATE,
+    radio: o.radio,
+    hover: o.hover?.split(',').map(Number),
+  },
 );
 print('recorded');
 
@@ -171,7 +189,7 @@ const LANES: readonly (readonly [string, number, number])[] = [
   ['1.2-5k', 1200, 5000],
   ['5-20k', 5000, 20000],
 ];
-const EVERY = 4;
+const EVERY = Number(o.every);
 console.log(`\n   from   loud   peak | ${LANES.map(([n]) => n.padStart(8)).join(' ')}   (dB)`);
 for (let t = 0; t < seconds; t += EVERY) {
   const some = mono.subarray(t * RATE, Math.min(mono.length, (t + EVERY) * RATE));

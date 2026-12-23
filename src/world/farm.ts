@@ -20,6 +20,7 @@ import {
 } from './plots.ts';
 import { waterLevel } from './river.ts';
 import { TREE_STRIDE, TREE_TILE, treesInTile, VERGE } from './scatter.ts';
+import { fromSite, type Site } from './site.ts';
 import { SCREE, TREES, type Terrain } from './terrain.ts';
 
 /**
@@ -135,13 +136,57 @@ const stony = (y: number): number => smoothstep(64, 88, y);
 /** Turns something so that its front, -z, looks this way. */
 const facing = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
-const lay = (t: Terrain): Farm => {
+/** A spot on the map. */
+interface Spot {
+  readonly x: number;
+  readonly z: number;
+}
+
+const lay = (t: Terrain, sites: readonly Site[]): Farm => {
   const yard = new Yard();
   const tilt = (x: number, z: number, d: number): number =>
     Math.hypot(t.height(x + d, z) - t.height(x - d, z), t.height(x, z + d) - t.height(x, z - d)) / (2 * d);
   const free = (x: number, z: number, more = 0): boolean => {
     const { road, track } = t.way(x, z);
     return road > VERGE.road + more && track > VERGE.track + more && t.mask(TREES, x, z) < 0.3;
+  };
+
+  /**
+   * Pieces of a wall or a fence, end to end. `at` says where the line runs, from 0 to 1 along it, and `what` decides
+   * what each piece is, or that there is none.
+   */
+  const pieces = (
+    n: number,
+    id: number,
+    at: (along: number) => Spot,
+    what: (k: number, x: number, z: number) => FarmKind | undefined,
+  ): void => {
+    let a = at(0);
+    let ay = t.height(a.x, a.z);
+    for (let k = 0; k < n; k++) {
+      const b = at((k + 1) / n);
+      const by = t.height(b.x, b.z);
+      const x = (a.x + b.x) / 2;
+      const z = (a.z + b.z) / 2;
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const long = Math.hypot(dx, dz);
+      const slope = (by - ay) / long;
+      const kind = Math.abs(slope) < 0.8 ? what(k, x, z) : undefined;
+      if (kind)
+        yard.put(
+          x,
+          (ay + by) / 2,
+          z,
+          kind,
+          Math.atan2(-dz, dx),
+          long / PIECE,
+          hash2(k, id, 564),
+          kind === 'gate' ? 0 : slope,
+        );
+      a = b;
+      ay = by;
+    }
   };
 
   /** A wall or a fence from one corner on the flat grid of the fields to another. */
@@ -152,58 +197,31 @@ const lay = (t: Terrain): Farm => {
     const wall = hash2(id, 0, 561) < 0.08 + 0.84 * stony(t.height(middle.x, middle.z));
     const gate = 2 + Math.floor(hash2(id, 1, 561) * (n - 4));
     const shut = hash2(id, 2, 561) < 0.7;
-    let a = fromPlots(u0, v0);
-    let ay = t.height(a.x, a.z);
-    for (let k = 0; k < n; k++) {
-      const f = (k + 1) / n;
-      const b = fromPlots(u0 + (u1 - u0) * f, v0 + (v1 - v0) * f);
-      const by = t.height(b.x, b.z);
-      const x = (a.x + b.x) / 2;
-      const z = (a.z + b.z) / 2;
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const long = Math.hypot(dx, dz);
-      const slope = (by - ay) / long;
-      const near = war(x, z);
-      const luck = hash2(k, id, 562);
-      // Stones get fetched for other walls, and rails for firewood.
-      const gone = hash2(Math.floor(k / 7), id, 563) < (wall ? 0.06 : 0.1) + near * (wall ? 0.12 : 0.4);
-      if (!gone && (k !== gate || shut) && t.farmed(x, z) > 0.5 && free(x, z) && Math.abs(slope) < 0.8) {
-        const kind =
-          k === gate
-            ? 'gate'
-            : luck < 0.045 + near * 0.3
-              ? wall
-                ? 'wall-fallen'
-                : 'fence-fallen'
-              : wall
-                ? 'wall'
-                : 'fence';
-        yard.put(
-          x,
-          (ay + by) / 2,
-          z,
-          kind,
-          Math.atan2(-dz, dx),
-          long / PIECE,
-          hash2(k, id, 564),
-          k === gate ? 0 : slope,
-        );
-      }
-      a = b;
-      ay = by;
-    }
+    pieces(
+      n,
+      id,
+      (f) => fromPlots(u0 + (u1 - u0) * f, v0 + (v1 - v0) * f),
+      (k, x, z) => {
+        const near = war(x, z);
+        // Stones get fetched for other walls, and rails for firewood.
+        const gone = hash2(Math.floor(k / 7), id, 563) < (wall ? 0.06 : 0.1) + near * (wall ? 0.12 : 0.4);
+        if (gone || (k === gate && !shut) || t.farmed(x, z) <= 0.5 || !free(x, z)) return undefined;
+        if (k === gate) return 'gate';
+        const down = hash2(k, id, 562) < 0.045 + near * 0.3;
+        return wall ? (down ? 'wall-fallen' : 'wall') : down ? 'fence-fallen' : 'fence';
+      },
+    );
   };
 
   /** Somewhere on a strip of land: metres along it and across it. */
-  type Spot = (along: number, across: number) => { x: number; z: number };
+  type Strip = (along: number, across: number) => Spot;
 
-  const field = (at: Spot, id: number, r: number): void => {
+  const field = (at: Strip, id: number, r: number): void => {
     const c = at(0.5, 0.5);
     const plot = plotAt(c.x, c.z);
     const { long, wide, use } = plot;
     const luck = (what: number): number => hash2(id, r, what);
-    const on = (along: number, across: number): { x: number; z: number } => at(along / long, across / wide);
+    const on: Strip = (along, across) => at(along / long, across / wide);
     const good = (x: number, z: number): boolean =>
       t.farmed(x, z) > 0.6 && free(x, z, 2) && tilt(x, z, 3) < 0.4;
     /** The way the strip runs. */
@@ -372,7 +390,7 @@ const lay = (t: Terrain): Farm => {
           if (turned) border(c, top + start, c, bottom - end, id + 1 + k);
           else border(left, c, right, c, id + 1 + k);
         }
-        const at: Spot = (i, j) => {
+        const at: Strip = (i, j) => {
           const c = f + j / strips;
           return turned
             ? fromPlots(left + (right - left) * c, top + (bottom - top) * i)
@@ -456,14 +474,61 @@ const lay = (t: Terrain): Farm => {
     yard.put(x, t.height(x, z) - 0.03, z, 'trunks', Math.atan2(-dz, dx), 1, hash2(i, 2, 631), slope);
     last = p.s;
   }
+
+  // ---- what each place has put around itself
+  for (const site of sites)
+    for (const [i, work] of (site.farm ?? []).entries()) {
+      const kind = FARM_KINDS.find((k) => k === work.what);
+      if (!kind) throw new Error(`Nothing on a farm is called "${work.what}"`);
+      const id = Math.round(site.x) * 97 + Math.round(site.z) * 13 + i;
+      const spots = work.points.map(([x = 0, z = 0]) => fromSite(site, x, z));
+      if (kind === 'wall' || kind === 'fence') {
+        const worn = work.worn ?? 0;
+        for (let leg = 0; leg + 1 < spots.length; leg++) {
+          const a = spots[leg]!;
+          const b = spots[leg + 1]!;
+          const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / PIECE));
+          pieces(
+            n,
+            id * 8 + leg,
+            (f) => ({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }),
+            (k) => {
+              const luck = hash2(k + leg * 64, id, 641);
+              return luck < worn * 0.45 ? undefined : luck < worn ? `${kind}-fallen` : kind;
+            },
+          );
+        }
+        continue;
+      }
+      const stand = work.every === undefined ? spots : samplePath(spots, work.every);
+      const soft = kind === 'haycock' || kind === 'stook';
+      for (const [k, p] of stand.entries()) {
+        const luck = hash2(k, id, 642);
+        // Nobody hangs up hay with a ruler.
+        const x = p.x + (soft ? 1.6 * (hash2(k, id, 643) - 0.5) : 0);
+        const z = p.z + (soft ? 1.6 * (hash2(k, id, 644) - 0.5) : 0);
+        yard.put(
+          x,
+          t.height(x, z) - (soft ? 0.04 : 0),
+          z,
+          kind,
+          work.turn === undefined ? luck * Math.PI * 14 : -site.heading - (work.turn * Math.PI) / 180,
+          (work.scale ?? 1) * (soft ? 0.84 + 0.3 * hash2(k, id, 645) : 1),
+          luck,
+        );
+      }
+    }
   return yard.finish();
 };
 
-const made = new WeakMap<Terrain, Farm>();
-/** Everything people have put on this land. Worked out once. */
-export const farmOf = (t: Terrain): Farm => {
-  let f = made.get(t);
-  if (!f) made.set(t, (f = lay(t)));
+const made = new WeakMap<Terrain, Map<string, Farm>>();
+/** Everything people have put on this land, in its fields and around these places. Worked out once. */
+export const farmOf = (t: Terrain, sites: readonly Site[] = []): Farm => {
+  let farms = made.get(t);
+  if (!farms) made.set(t, (farms = new Map<string, Farm>()));
+  const key = JSON.stringify(sites.map((s) => [s.x, s.z, s.heading, s.farm]));
+  let f = farms.get(key);
+  if (!f) farms.set(key, (f = lay(t, sites)));
   return f;
 };
 

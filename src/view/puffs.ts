@@ -39,7 +39,7 @@ export interface Puff {
   readonly thick: number;
   /** Light of its own, for flames. */
   readonly glow?: number;
-  /** 1 is a hard speck such as a leaf or a drop, not a soft ball. */
+  /** 1 is a hard speck such as a leaf or a drop, not a soft ball. 2 is a stalk of straw, 3 a wisp of several. */
   readonly speck?: number;
   /** Extra pull upwards (or down, below 0), m/s2, fading as it thins. */
   readonly rise?: number;
@@ -70,8 +70,8 @@ void main() {
   vC = q;
   vAcross = across * c + up * s;
   vUp = up * c - across * s;
-  // Specks are thin and tumble.
-  float narrow = mix(1.0, 0.35 + 0.3 * abs(sin(aLook.x * 1.7)), aLook.w);
+  // Specks are thin and tumble. Stalks are thinner still.
+  float narrow = aLook.w > 2.5 ? 0.85 : aLook.w > 1.5 ? 0.05 : mix(1.0, 0.35 + 0.3 * abs(sin(aLook.x * 1.7)), aLook.w);
   vP = aAt.xyz + (vAcross * q.x + vUp * q.y * narrow) * aAt.w * 0.5;
   vLook = aLook;
   // Thins out when the eye is inside it.
@@ -106,6 +106,18 @@ void main() {
     n = normalize(n + (vAcross * (q.r - 0.5) + vUp * (q2.r - 0.5)) * 1.1);
     // Fades into the ground instead of being cut by it.
     edge = sat((vP.y - landHeight(vP.xz)) * 1.6 + 0.12);
+  } else if (vLook.w > 2.5) {
+    // Bent stalks that hang together, never thinner than a pixel.
+    float off = 1.0, thin = 0.021, wide = max(thin, 0.55 * length(vec2(dFdx(vC.x), dFdy(vC.x))));
+    for (int i = 0; i < 9; i++) {
+      vec3 h = hash32(vec2(vLook.y * 91.0 + float(i) * 7.3, float(i) * 3.1 + vLook.y * 17.0)) - 0.5;
+      float a = h.x * 1.9, c = cos(a), s = sin(a);
+      vec2 q = vC - h.yz * vec2(0.6, 0.9);
+      float along = q.x * c + q.y * s;
+      if (abs(along) < 0.6 + h.y * 0.3) off = min(off, abs(q.y * c - q.x * s + along * along * h.z * 1.4));
+    }
+    if (off > wide) discard;
+    alpha *= min(1.0, 1.6 * thin / wide);
   }
   alpha *= edge;
   if (alpha < 0.003) discard;

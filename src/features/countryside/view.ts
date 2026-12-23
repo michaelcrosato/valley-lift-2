@@ -1,14 +1,24 @@
 import { DynamicDrawUsage, Vector3, Vector4, type InstancedMesh } from 'three';
-import { FARM_KINDS, FARM_STRIDE, farmOf, type FarmKind } from '#world/farm.ts';
+import { vec3 } from '#kernel/index.ts';
+import { FARM_KINDS, FARM_STRIDE } from '#world/farm.ts';
+import { Body } from '#features/physics/api.ts';
+import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
+import { puffsFor } from '#view/puffs.ts';
 import type { Reach } from '#view/stage.ts';
 import { solidsFor } from '#view/solid.ts';
+import { Countryside, SOFT } from './api.ts';
+
+/** What is left lying where hay has been. Models of their own. */
+const STREWN = ['haycock-strewn', 'stook-strewn'] as const;
+const SHAPES = [...FARM_KINDS, ...STREWN] as const;
+type Shape = (typeof SHAPES)[number];
 
 /**
  * Metres at which each kind turns into its simpler shape, then into its simplest, and where it is no longer worth
  * drawing. For high quality.
  */
-const REACH: Record<FarmKind, readonly [mid: number, far: number, gone: number]> = {
+const REACH: Record<Shape, readonly [mid: number, far: number, gone: number]> = {
   wall: [45, 170, 1800],
   'wall-fallen': [45, 170, 1200],
   fence: [38, 120, 420],
@@ -26,9 +36,14 @@ const REACH: Record<FarmKind, readonly [mid: number, far: number, gone: number]>
   wagon: [55, 200, 1400],
   scarecrow: [45, 150, 700],
   trunks: [55, 200, 1400],
+  'haycock-strewn': [40, 120, 420],
+  'stook-strewn': [40, 120, 420],
 };
+const HAYCOCK = FARM_KINDS.indexOf('haycock');
+const STOOK = FARM_KINDS.indexOf('stook');
+const IS_HAY = FARM_KINDS.map((k) => k === 'haycock' || k === 'stook');
 /** Along a border only the length changes with the scale. */
-const BORDER = /^(wall|fence|gate)/;
+const IS_BORDER = FARM_KINDS.map((k) => /^(wall|fence|gate)/.test(k));
 
 interface Level {
   readonly name: 'near' | 'mid' | 'far';
@@ -44,18 +59,30 @@ const LEVELS: readonly Level[] = [
   { name: 'far', slack: 30, shadow: { far: true }, most: Infinity },
 ];
 
+/** How a copy differs from the whole thing: how wide and how tall it still is, and whether it has fallen over. */
+interface Look {
+  wide: number;
+  tall: number;
+  over: boolean;
+}
+const WHOLE: Look = { wide: 1, tall: 1, over: false };
+
+const wind = vec3();
+
 export default defineView({
   id: 'countryside',
   order: 45,
-  async create({ stage, assets }) {
+  async create(ctx) {
+    const { stage, assets } = ctx;
     const [solids, file] = await Promise.all([
       solidsFor(stage, assets),
       assets.model('places/countryside.glb'),
     ]);
-    const { things } = farmOf(stage.land.terrain);
-    const total = new Map<number, number>();
-    for (let o = 3; o < things.length; o += FARM_STRIDE)
-      total.set(things[o]!, (total.get(things[o]!) ?? 0) + 1);
+    const { things } = ctx.sim.world.use(Countryside).farm;
+    const total = new Array<number>(SHAPES.length).fill(0);
+    for (let o = 3; o < things.length; o += FARM_STRIDE) total[things[o]!]!++;
+    total[SHAPES.indexOf('haycock-strewn')] = Math.min(600, total[HAYCOCK]!);
+    total[SHAPES.indexOf('stook-strewn')] = Math.min(600, total[STOOK]!);
     const { treeNear, treeMid } = stage.quality;
     const close = treeNear / 80;
     const wide = treeMid / 260;
@@ -70,9 +97,9 @@ export default defineView({
     const levels = LEVELS.map((l, i) => ({
       ...l,
       drawnFrom: new Vector3(Infinity, 0, 0),
-      shelves: FARM_KINDS.map((kind, k): Shelf | undefined => {
-        const count = Math.min(total.get(k) ?? 0, l.most);
-        const [mid, far, gone] = REACH[kind];
+      shelves: SHAPES.map((shape, k): Shelf | undefined => {
+        const count = Math.min(total[k]!, l.most);
+        const [mid, far, gone] = REACH[shape];
         const edges = [0, mid * close, far * wide, gone * Math.min(1.25, 0.45 + 0.55 * wide)];
         const from = edges[i]!;
         const to = edges[i + 1]!;
@@ -84,7 +111,7 @@ export default defineView({
           to * (i === 2 ? 0.8 : 0.93),
           to,
         );
-        const mesh = solids.many(file, `${kind}-${l.name}`, count, l.shadow, range);
+        const mesh = solids.many(file, `${shape}-${l.name}`, count, l.shadow, range);
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         mesh.count = 0;
         mesh.visible = false;
@@ -93,19 +120,35 @@ export default defineView({
       }),
     }));
 
+    const look: Look = { ...WHOLE };
     /** Writes down which copies are at the right distance for a level, and where they stand. */
-    const fill = ({ shelves }: (typeof levels)[number], eye: Vector3): void => {
+    const fill = ({ shelves }: (typeof levels)[number], eye: Vector3, left: Readonly<Float32Array>): void => {
       for (const s of shelves) if (s) s.count = 0;
-      for (let o = 0; o < things.length; o += FARM_STRIDE) {
+      const show = (shape: number, o: number, away: number, how: Readonly<Look>): void => {
+        const s = shelves[shape];
+        if (!s || away < s.from || away > s.to || s.count >= s.mesh.instanceMatrix.count) return;
+        write(s.mesh.instanceMatrix.array as Float32Array, s.count++ * 16, o, how);
+      };
+      for (let o = 0, i = 0; o < things.length; o += FARM_STRIDE, i++) {
         const kind = things[o + 3]!;
-        const s = shelves[kind];
-        if (!s) continue;
-        const x = things[o]!;
-        const y = things[o + 1]!;
-        const z = things[o + 2]!;
-        const away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-        if (away < s.from || away > s.to || s.count >= s.mesh.instanceMatrix.count) continue;
-        write(s.mesh.instanceMatrix.array as Float32Array, s.count++ * 16, o);
+        const away = Math.hypot(things[o]! - eye.x, things[o + 1]! - eye.y, things[o + 2]! - eye.z);
+        const still = left[i]!;
+        if (still === 1) {
+          show(kind, o, away, WHOLE);
+          continue;
+        }
+        look.over = false;
+        if (kind === HAYCOCK || (kind === STOOK && still === 0)) {
+          // What has come down lies around the pole. It is there from the start, hidden inside what still hangs.
+          look.wide = 0.4 + 0.6 * Math.sqrt(1 - still);
+          look.tall = 1;
+          show(FARM_KINDS.length + (kind === HAYCOCK ? 0 : 1), o, away, look);
+        }
+        if (still === 0 && IS_HAY[kind]) continue;
+        look.over = still === 0;
+        look.wide = kind === HAYCOCK ? 0.45 + 0.55 * still : 1;
+        look.tall = kind === HAYCOCK ? 0.25 + 0.75 * still : 1;
+        show(kind, o, away, look);
       }
       for (const s of shelves) {
         if (!s) continue;
@@ -118,54 +161,108 @@ export default defineView({
       }
     };
 
-    const write = (m: Float32Array, i: number, o: number): void => {
-      const border = BORDER.test(FARM_KINDS[things[o + 3]!]!);
+    const write = (m: Float32Array, i: number, o: number, how: Readonly<Look>): void => {
+      const kind = things[o + 3]!;
+      const border = IS_BORDER[kind]!;
+      const hay = IS_HAY[kind]!;
       const luck = things[o + 7]!;
       // A wall looks the same from both sides, so half of the pieces are turned round and the eye finds no pattern.
       const round = border && luck < 0.5 ? -1 : 1;
       const turn = things[o + 4]!;
       const c = Math.cos(turn) * round;
       const s = Math.sin(turn) * round;
-      const scale = things[o + 5]!;
+      const scale = things[o + 5]! * how.wide;
       const rise = things[o + 6]! * round;
       const second = (luck * 7.31) % 1;
       const third = (luck * 23.7) % 1;
-      const soft = SOFT.has(things[o + 3]!);
-      const tall = border ? 1 : soft ? scale * (0.86 + 0.28 * second) : scale;
+      const tall = (border ? 1 : things[o + 5]! * (hay ? 0.86 + 0.28 * second : 1)) * how.tall;
       const deep = border ? 1 : scale;
-      // Hay settles to one side as it dries.
-      const lean = soft ? 0.13 : 0;
-      const light = (soft ? 0.34 : 0.2) * (third - 0.5);
-      const warm = (soft ? 0.12 : 0.06) * (second - 0.5);
+      // Hay settles to one side as it dries. Something that has fallen over lies on its back.
+      const lean = hay ? 0.13 : 0;
+      const up = how.over ? 0.1 : 1;
+      const back = how.over ? 0.995 : 0;
+      const light = (hay ? 0.34 : 0.2) * (third - 0.5);
+      const warm = (hay ? 0.12 : 0.06) * (second - 0.5);
       m[i] = c * scale;
       m[i + 1] = rise * scale;
       m[i + 2] = -s * scale;
       m[i + 3] = light + warm;
-      m[i + 4] = lean * (second - 0.5) * tall;
-      m[i + 5] = tall;
-      m[i + 6] = lean * (third - 0.5) * tall;
+      m[i + 4] = (lean * (second - 0.5) + back * s) * tall;
+      m[i + 5] = up * tall;
+      m[i + 6] = (lean * (third - 0.5) + back * c) * tall;
       m[i + 7] = light;
-      m[i + 8] = s * deep;
-      m[i + 9] = 0;
-      m[i + 10] = c * deep;
+      m[i + 8] = s * deep * up;
+      m[i + 9] = -back * deep;
+      m[i + 10] = c * deep * up;
       m[i + 11] = light - warm;
       m[i + 12] = things[o]!;
-      m[i + 13] = things[o + 1]!;
+      m[i + 13] = things[o + 1]! + (how.over ? 0.16 : 0);
       m[i + 14] = things[o + 2]!;
       m[i + 15] = 1;
     };
 
+    const puffs = puffsFor(stage);
+    const chance = (): number => puffs.chance();
+    const share = puffs.max / 900;
+    /** The last change of the hay that is in the picture. */
+    let seen = -1;
+
     return {
-      frame() {
+      frame({ world }) {
+        const { left, changes } = world.use(Countryside);
         const eye = stage.camera.position;
+        const anew = changes !== seen;
+        seen = changes;
         for (const l of levels) {
-          if (l.drawnFrom.distanceToSquared(eye) < l.slack * l.slack) continue;
+          if (!anew && l.drawnFrom.distanceToSquared(eye) < l.slack * l.slack) continue;
           l.drawnFrom.copy(eye);
-          fill(l, eye);
+          fill(l, eye, left);
         }
+      },
+      event(e) {
+        if (e.type !== 'countryside:loose') return;
+        const { what, x, y, z, lost, hit, craft } = e.data;
+        const b = ctx.sim.world.get(craft, Body);
+        const soft = SOFT[what];
+        if (!b || !soft || stage.camera.position.distanceToSquared(b.p) > 250_000) return;
+        windAt(wind, ctx.sim.world, b.p);
+        const away = Math.hypot(x - b.p.x, z - b.p.z) || 1;
+        const ox = (x - b.p.x) / away;
+        const oz = (z - b.p.z) / away;
+        const n = lost * soft.mass * 4.4 * share;
+        for (let i = Math.floor(n + chance()); i > 0; i--) {
+          const a = chance() * 6.283;
+          const r = soft.wide * (0.3 + 0.7 * chance());
+          const kind = chance();
+          const grey = 0.6 + 0.5 * chance();
+          // Hay that is blown off flies away from the rotor. Hay that is run into goes along with the skids.
+          const go = hit ? 0.35 + 0.55 * chance() : 0;
+          const out = hit ? 0 : 2 + 5 * chance();
+          puffs.add({
+            x: x + Math.cos(a) * r,
+            y: y + soft.tall * (0.15 + 0.85 * chance()),
+            z: z + Math.sin(a) * r,
+            vx: b.v.x * go + ox * out + (chance() - 0.5) * 4,
+            vy: Math.max(0, b.v.y * go) + 0.6 + 3.2 * chance(),
+            vz: b.v.z * go + oz * out + (chance() - 0.5) * 4,
+            wx: wind.x * 0.8,
+            wy: 0,
+            wz: wind.z * 0.8,
+            ...(kind < 0.62
+              ? { size: 0.12 + 0.3 * chance() ** 2, grow: 0.34, speck: 3, thick: 0.95, drag: 1.2, rise: -2.4 }
+              : kind < 0.93
+                ? { size: 0.14 + 0.16 * chance(), grow: 0.16, speck: 2, thick: 0.95, drag: 1, rise: -2.8 }
+                : { size: 0.5, grow: 2.6, thick: 0.14, drag: 0.9, rise: 0.3 }),
+            life: 1.4 + 2.2 * chance(),
+            r: 0.46 * grey,
+            g: 0.36 * grey,
+            b: 0.17 * grey,
+          });
+        }
+      },
+      reset() {
+        seen = -1;
       },
     };
   },
 });
-
-const SOFT = new Set([FARM_KINDS.indexOf('haycock'), FARM_KINDS.indexOf('stook')]);

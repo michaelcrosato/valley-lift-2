@@ -1,7 +1,28 @@
-import { defineSim } from '#kernel/index.ts';
+import {
+  add3,
+  defineSim,
+  rotate3,
+  set3,
+  TICK_HZ,
+  unrotate3,
+  vec3,
+  type Vec3,
+  type World,
+} from '#kernel/index.ts';
 import { eachNear, FARM_KINDS, FARM_STRIDE, farmOf, type FarmKind } from '#world/farm.ts';
+import { AIRFRAMES, Craft, type Airframe } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
-import type { ColliderDesc, Rapier, SolidKind } from '#features/physics/api.ts';
+import {
+  Body,
+  push,
+  speedAt,
+  type BodyData,
+  type ColliderDesc,
+  type Rapier,
+  type SolidKind,
+} from '#features/physics/api.ts';
+import { PLACES } from '#features/places/api.ts';
+import { Countryside, Loose, SOFT } from './api.ts';
 
 /** Boxes in the thing's own axes: middle, then half sizes. Its front is -z. */
 type Box = readonly [x: number, y: number, z: number, hx: number, hy: number, hz: number];
@@ -80,13 +101,102 @@ const shapesOf = (t: Float32Array, o: number, s: Shape) => (r: Rapier) => {
   return made;
 };
 
+/** Metres from a helicopter at which hay can still feel it. */
+const WASH = 26;
+const hub = vec3();
+const spot = vec3();
+const arm = vec3();
+const shove = vec3();
+
+/** The name something soft is saved under. */
+const nameOf = (t: Float32Array, o: number): string => `${Math.round(t[o]!)},${Math.round(t[o + 2]!)}`;
+
+/** Whether the body of a craft is in something soft whose top is here. */
+const touches = (b: Readonly<BodyData>, a: Airframe, top: Readonly<Vec3>, wide: number): boolean => {
+  unrotate3(arm, b.q, set3(arm, top.x - b.p.x, top.y - b.p.y, top.z - b.p.z));
+  const feet = a.skids.points;
+  return (
+    arm.y > Math.min(...feet.map((p) => p.y)) + 0.1 &&
+    Math.abs(arm.x) < Math.max(...feet.map((p) => p.x)) + wide * 0.7 &&
+    arm.z > Math.min(...feet.map((p) => p.z)) - wide &&
+    arm.z < Math.max(...feet.map((p) => p.z)) + wide
+  );
+};
+
+/** Hay gives way. A rotor strips it, bit by bit, and a helicopter that runs into it takes all of it along. */
+const loosen = (world: World, dt: number): void => {
+  const here = world.use(Countryside);
+  const { farm, left } = here;
+  const loose = world.state(Loose);
+  for (const [e, c, b] of world.query(Craft, Body)) {
+    if (c.read.height > WASH) continue;
+    const a = world.define(AIRFRAMES, c.airframe);
+    add3(hub, rotate3(hub, b.q, a.rotor.hub), b.p);
+    eachNear(farm, b.p.x, b.p.z, WASH, (t, o) => {
+      const what = FARM_KINDS[t[o + 3]!]!;
+      const soft = SOFT[what];
+      const i = o / FARM_STRIDE;
+      if (!soft || left[i]! <= 0) return;
+      const x = t[o]!;
+      const z = t[o + 2]!;
+      const r2 = (x - hub.x) ** 2 + (z - hub.z) ** 2;
+      if (r2 > WASH * WASH) return;
+      const scale = t[o + 5]!;
+      set3(spot, x, t[o + 1]! + soft.tall * scale, z);
+
+      // The same wind as washAt() in src/view/glsl/common.ts, but it also blows straight down on what is under the hub.
+      const above = Math.max(hub.y - spot.y, 0);
+      const wind = 11 * c.read.blow * Math.exp(-r2 / 520) * Math.exp((-above * above) / 330);
+      let lost = soft.gives * Math.max(0, wind - soft.stands) ** 2 * dt;
+      const hit = touches(b, a, spot, soft.wide * scale);
+      if (hit) {
+        lost = left[i]!;
+        // It takes some push to get it out of the way.
+        speedAt(shove, b, spot);
+        const k = -soft.mass * scale * lost * TICK_HZ;
+        push(b, set3(shove, shove.x * k, shove.y * k, shove.z * k), spot);
+      }
+      if (lost < 1e-3) return;
+      if (left[i]! - lost < soft.falls) lost = left[i]!;
+      left[i]! -= lost;
+      here.changes++;
+      loose.left[nameOf(t, o)] = Math.round(left[i]! * 1000) / 1000;
+      world.emit('countryside:loose', { craft: e, what, x, y: t[o + 1]!, z, lost, hit });
+      if (left[i]! > 0) return;
+      loose.ruined++;
+      world.emit('countryside:ruined', { craft: e, what, x, z, count: loose.ruined });
+    });
+  }
+};
+
+/** What stands in the fields and around every place, and what becomes of the hay when you fly low over it. */
 export default defineSim({
   id: 'countryside',
-  requires: ['ground'],
+  requires: ['ground', 'places', 'flight'],
+  states: [Loose],
+  setup(world) {
+    const { terrain } = world.use(Ground);
+    const sites = [...world.content(PLACES).values()].map((p) => p.site);
+    const farm = farmOf(terrain, sites);
+    world.provide(Countryside, {
+      farm,
+      left: new Float32Array(farm.things.length / FARM_STRIDE).fill(1),
+      changes: 0,
+    });
+  },
+  resume(world) {
+    const { farm, left } = world.use(Countryside);
+    const known = world.state(Loose).left;
+    for (let i = 0; i < left.length; i++) {
+      const o = i * FARM_STRIDE;
+      if (SOFT[FARM_KINDS[farm.things[o + 3]!]!]) left[i] = known[nameOf(farm.things, o)] ?? 1;
+    }
+  },
+  systems: [{ id: 'countryside.loosen', phase: 'push', every: 0.05, run: loosen }],
   content: [
     STANDING.entry('farm', (world, x, z) => {
       const near: Standing[] = [];
-      eachNear(farmOf(world.use(Ground).terrain), x, z, REACH, (t, o) => {
+      eachNear(world.use(Countryside).farm, x, z, REACH, (t, o) => {
         if ((t[o]! - x) ** 2 + (t[o + 2]! - z) ** 2 > REACH * REACH) return;
         const shape = SHAPES[FARM_KINDS[t[o + 3]!]!];
         if (shape) near.push({ key: `farm ${o}`, kind: shape.kind, shapes: shapesOf(t, o, shape) });

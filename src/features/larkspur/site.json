@@ -8,6 +8,15 @@
   "roads": [
     { "what": "track", "width": 3.4, "shoulder": 12, "points": [[-862, 1097], [-838, 1129], [-800, 1180], [-640, 1240], [-420, 1180], [-250, 960], [-120, 640], [-60, 380], [-20, 120]] }
   ],
+  "farm": [
+    { "what": "fence", "points": [[-62, -30], [-34, -43], [2, -43], [34, -38], [58, -20], [64.4, 3.9]], "worn": 0.3 },
+    { "what": "gate", "points": [[65, 5.4]], "turn": 72 },
+    { "what": "fence", "points": [[65.6, 6.9], [60, 36], [34, 54]], "worn": 0.5 },
+    { "what": "trough", "points": [[43, -26]], "turn": 35 },
+    { "what": "boulder", "points": [[27, -30]], "scale": 1.1 },
+    { "what": "slab", "points": [[-31, -35]], "scale": 1.2 },
+    { "what": "shelter", "points": [[-48, -24]], "turn": 118 }
+  ],
   "marks": [
     { "what": "short", "width": 24, "points": [[0, 0]], "much": 0.9 },
     { "what": "short", "width": 11, "points": [[-17, -10], [-17, 8], [-15, 13]] },

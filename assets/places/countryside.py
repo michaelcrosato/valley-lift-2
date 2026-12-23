@@ -1,6 +1,6 @@
 """What people have put on the land: walls, fences, barns, hay on poles, sheaves, heaps of stones, a cart.
 
-Each comes three times: close up, further off, and as a shape you can only just make out. The order of KINDS is the one in
+Each comes three times: close up, further off, and as a shape you can only just make out. The names are those in
 src/world/farm.ts. Things that run along the ground are three metres long and lie along x, so they can be put end to end.
 Barns and carts face -z.
 """
@@ -442,7 +442,7 @@ def haycock_(m, level):
     f = [(i * c + j, (i + 1) * c + j, (i + 1) * c + j + 1, i * c + j + 1) for i in range(len(prof) - 1) for j in range(sides)]
     # Grey outside where rain has been at it, greener under the cap.
     tint = lambda p: (0.80 + 0.36 * noise3(p * 2.6, 9))[:, None] * (1 - 0.18 * smooth(1.2, 2.1, p[:, 1])[:, None] * np.array([0.6, 0.8, 1.0]))
-    m.add(v, f, uv=np.array(uv), colour=HAYS[0], surf=HAY, rough=0.98, smooth=85, tint=tint)
+    m.add(v, f, uv=np.array(uv), colour=HAYS[0], surf=HAY, rough=0.98, smooth=85, tint=tint, flag="cloth")
     pole(m, (0, -0.3, 0), (0.02, 2.36, 0.01), 0.036, (6, 4, 3)[level], DARKWOOD, caps=level == 0)
     if level == 0:
         spots = []
@@ -462,7 +462,7 @@ def stook_(m, level):
     """Eight sheaves of straw leaning against each other, and a ninth over them as a hat against the rain."""
     rng = np.random.default_rng(63)
     tint = lambda p: (0.80 + 0.32 * noise3(p * 3.1, 11))[:, None] * (1 - 0.24 * smooth(0.45, 0.0, p[:, 1]))[:, None]
-    straw = {"surf": HAY, "rough": 0.97, "tint": tint}
+    straw = {"surf": HAY, "rough": 0.97, "tint": tint, "flag": "cloth"}
     if level == 2:
         m.lathe([(0.66, -0.05), (0.33, 0.86)], (0, 0, 0), None, 5, colour=STRAW, smooth=50, **straw)
         m.lathe([(0.45, 0.80), (0.10, 1.30), (0.0, 1.46)], (0, 0, 0), rot(y=30), 5, colour=STRAW, smooth=50, **straw)
@@ -500,6 +500,80 @@ def stook_(m, level):
         ring = [(q, rng.uniform(0.40, 0.52), rng.uniform(0.86, 1.02)) for q in rng.uniform(0, 6.283, 70)]
         wisps(m, [((r * math.cos(q), y, r * math.sin(q)), (0.7 * math.cos(q), -1.0, 0.7 * math.sin(q))) for q, r, y in ring], rng, STRAW, 0.22, 0.010, 0.35)
         wisps(m, [((0.12 * math.cos(q), 1.62, 0.12 * math.sin(q)), (0.6 * math.cos(q), 1.0, 0.6 * math.sin(q))) for q in rng.uniform(0, 6.283, 16)], rng, STRAW, 0.15, 0.007, 0.1)
+
+
+def strewn_(m, level):
+    """What a rotor leaves of a haycock: a ragged mat of hay on the grass, tufts around it, and the pole it hung on."""
+    rng = np.random.default_rng(65)
+    look = {"colour": HAYS[0], "surf": HAY, "rough": 0.98, "smooth": 80, "tint": lambda p: 0.80 + 0.40 * noise3(p * 2.4, 12), "flag": "cloth"}
+
+    def reach(b):
+        """How far the mat goes in one direction: tongues of hay with grass between them."""
+        q = noise3(np.array([[math.cos(b) * 2.3 + 2, 0.5, math.sin(b) * 2.3], [math.cos(b) * 5 + 7, 1.5, math.sin(b) * 5]]), 8)
+        return 1.25 + 1.5 * (q[0] - 0.5) + 0.7 * (q[1] - 0.5)
+
+    def thick(x, z, t):
+        q = noise3(np.array([[x * 2.2, 3.1, z * 2.2]]), 10)[0]
+        return 0.26 * (1 - t) ** 0.8 + 0.24 * max(0, q - 0.42) * (1 - t**4)
+
+    sides, rings = ((26, 5), (11, 2), (7, 1))[level]
+    v, uv = [], []
+    for i in range(rings + 1):
+        t = i / rings
+        for j in range(sides + 1):
+            b = 2 * math.pi * (j % sides) / sides
+            x, z = t * reach(b) * math.cos(b), t * reach(b) * math.sin(b)
+            v.append((x, thick(x, z, t) if i < rings else -0.05, z))
+            uv.append((x, z))
+    c = sides + 1
+    f = [(i * c + j, i * c + j + 1, (i + 1) * c + j + 1, (i + 1) * c + j) for i in range(rings) for j in range(sides)]
+    f = [q if i >= sides else (q[0], q[2], q[3]) for i, q in enumerate(f)]
+    m.add(v, f, uv=np.array(uv), **look)
+    # The same pole as in the whole one, so that it can stand inside it.
+    pole(m, (0, -0.3, 0), (0.02, 2.36, 0.01), 0.036, (6, 4, 3)[level], DARKWOOD, caps=level == 0)
+    if level == 2:
+        return
+    tufts = []
+    for i in range((9, 4)[level]):
+        b, r = rng.uniform(0, 6.283), rng.uniform(1.2, 2.3)
+        w = rng.uniform(0.24, 0.5)
+        x, z = r * math.cos(b), r * math.sin(b)
+        lump(m, (x, 0.0, z), (w, w * 0.3, w * rng.uniform(0.6, 1)), 7 if level == 0 else 5, 2 if level == 0 else 1, HAYS[0], 200 + i, flag="cloth")
+        tufts += [((x + 0.8 * w * math.cos(q), w * rng.uniform(0.02, 0.24), z + 0.7 * w * math.sin(q)), (math.cos(q), rng.uniform(0, 0.7), math.sin(q))) for q in rng.uniform(0, 6.283, 16)]
+    if level == 0:
+        for b in (0.4, 2.0):
+            pole(m, (-0.62 * math.cos(b), 0.34, -0.62 * math.sin(b)), (0.62 * math.cos(b), 0.40, 0.62 * math.sin(b)), 0.018, 5, DARKWOOD, caps=False)
+        spots = []
+        for i in range(260):
+            b = rng.uniform(0, 6.283)
+            # Most of them lie along the edge, where the mat would end in a line.
+            t = rng.uniform(0.82, 1.0) if i % 3 else rng.uniform(0.1, 0.9)
+            x, z = t * reach(b) * math.cos(b), t * reach(b) * math.sin(b)
+            spots.append(((x, thick(x, z, t) + 0.012, z), (math.cos(b), 0.12 + 0.3 * rng.random(), math.sin(b))))
+        for _ in range(70):
+            b, r = rng.uniform(0, 6.283), rng.uniform(1.2, 2.7)
+            spots.append(((r * math.cos(b), 0.03, r * math.sin(b)), (rng.normal(), 0.2, rng.normal())))
+        # A little still hangs from the pole.
+        spots += [((0.0, 0.2 + 2.0 * t, 0.0), (rng.normal(), -0.8, rng.normal())) for t in rng.uniform(0.15, 0.8, 26)]
+        wisps(m, spots + tufts, rng, HAYS[2], 0.40, 0.015, 0.35)
+
+
+def scattered_(m, level):
+    """Sheaves that fell over, every one its own way."""
+    rng = np.random.default_rng(67)
+    straw = {"surf": HAY, "rough": 0.97, "tint": lambda p: 0.80 + 0.32 * noise3(p * 3.1, 13), "flag": "cloth"}
+    for i in range((9, 7, 4)[level]):
+        b = 2 * math.pi * i / 9 * (1 if level < 2 else 2.2) + rng.uniform(-0.3, 0.3)
+        r = rng.uniform(0.25, 0.95)
+        lie = rot(y=-math.degrees(b) + rng.uniform(-50, 50)) @ rot(z=-88 + rng.uniform(-5, 6))
+        at = vec(math.cos(b) * r, 0.13 + 0.10 * (i % 3 == 0), math.sin(b) * r)
+        prof = [(0.165, -0.04), (0.145, 0.24), (0.092, 0.55), (0.115, 0.68), (0.175, 1.0), (0.05, 1.16)] if level == 0 else [(0.17, -0.04), (0.10, 0.58), (0.17, 1.0), (0.0, 1.15)]
+        m.lathe(prof, at - lie @ vec(0, 0.55, 0), lie @ rot(y=rng.uniform(0, 360)), 8 if level == 0 else 4, colour=shades(rng, STRAW, 0.09), smooth=75, **straw)
+        if level == 0:
+            m.lathe([(0.100, 0.53), (0.112, 0.55), (0.106, 0.58)], at - lie @ vec(0, 0.55, 0), lie, 8, colour="#a88f5e", surf=SACK, rough=0.98)
+    if level == 0:
+        spots = [((r * math.cos(b), 0.03, r * math.sin(b)), (math.cos(b), 0.3, math.sin(b))) for b, r in zip(rng.uniform(0, 6.283, 110), rng.uniform(0.3, 1.7, 110))]
+        wisps(m, spots, rng, STRAW, 0.32, 0.009, 0.3)
 
 
 # ---- stones
@@ -702,6 +776,9 @@ KINDS = {
     "wagon": wagon_,
     "scarecrow": scarecrow_,
     "trunks": trunks_,
+    # Not in farm.ts: what is left of a haycock and of a stook.
+    "haycock-strewn": strewn_,
+    "stook-strewn": scattered_,
 }
 
 

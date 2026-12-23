@@ -33,6 +33,8 @@ export interface Site {
     readonly long: number;
   }[];
   readonly roads?: readonly Road[];
+  /** Walls, fences, hay and the like that stand around it. The fields further off fill up by themselves. */
+  readonly farm?: readonly FarmWork[];
   /** Settlements in this valley are named after what grows around them. */
   readonly flower?: Flower;
 }
@@ -45,6 +47,21 @@ export interface Road {
   readonly width: number;
   readonly shoulder: number;
   readonly points: readonly (readonly number[])[];
+}
+
+/** Something people have put on the land around a place. See farm.ts. */
+export interface FarmWork {
+  /** One of FARM_KINDS. */
+  readonly what: string;
+  /** In the place's own axes. A wall or a fence runs from one to the next. Anything else stands on each of them. */
+  readonly points: readonly (readonly number[])[];
+  /** For anything else: one every so many metres along the line through the points instead. */
+  readonly every?: number;
+  /** Degrees clockwise from above, 0 faces -z. Left out, it stands any way round. */
+  readonly turn?: number;
+  readonly scale?: number;
+  /** Walls and fences: how much of it is down or gone, 0 to 1. */
+  readonly worn?: number;
 }
 
 /** Drifts of one wild flower. Colours are what the petals reflect, from the bottom of the stem to the top. */

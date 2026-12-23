@@ -1,4 +1,6 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
+import '#features/countryside/api.ts';
+import { mine } from '#features/flight/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { Jobs, perJob, working } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
@@ -138,6 +140,20 @@ export default defineSim({
       ways: 3,
       when: [(_, e) => e.id === 'sorrel', working('fly'), bound, calls],
       once: perJob,
+    }),
+    remark('sorrel.hay', {
+      on: 'countryside:ruined',
+      who: 'tilda',
+      when: [mine, calls, (_, e) => e.what !== 'scarecrow' && Math.hypot(e.x - site.x, e.z - site.z) < 400],
+      once: true,
+      after: 5,
+    }),
+    remark('sorrel.scarecrow', {
+      on: 'countryside:ruined',
+      who: 'tilda',
+      when: [mine, calls, (_, e) => e.what === 'scarecrow' && Math.hypot(e.x - site.x, e.z - site.z) < 400],
+      once: true,
+      after: 5,
     }),
     remark('sorrel.flour.thanks', {
       on: 'jobs:paid',

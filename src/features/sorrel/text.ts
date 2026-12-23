@@ -53,6 +53,15 @@ const text = defineText({
   'sorrel.near.1': ['I can see you! I can see you! Over!'],
   'sorrel.near.2': ['I heard you before I saw you. Everybody did. The hens did. Over.'],
   'sorrel.near.3': ['Oleg says a bit to the left. No. The other left. Over.'],
+
+  'sorrel.hay': [
+    'Hedda said a word about your helicopter that I’m not allowed to say. It’s because of the hay. Over.',
+    'The wind from the rotor scattered hay that was drying on poles beside the town.',
+  ],
+  'sorrel.scarecrow': [
+    'You knocked over the scarecrow! It’s all right. I never liked how it looked at me. Over.',
+    'The wind from the rotor tipped over the scarecrow in the town’s garden.',
+  ],
 });
 export default text;
 

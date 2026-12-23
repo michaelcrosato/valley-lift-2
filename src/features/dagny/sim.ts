@@ -1,5 +1,6 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
 import '#features/cargo/api.ts';
+import '#features/countryside/api.ts';
 import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
@@ -22,6 +23,13 @@ const grade =
   (g: Touchdown['grade']) =>
   (_: World, e: Touchdown): boolean =>
     e.grade === g;
+const flying = craft(() => true);
+type Ruined = GameEvents['countryside:ruined'];
+const hay = (_: World, e: Ruined): boolean => e.what !== 'scarecrow';
+const ruined =
+  (least: number) =>
+  (_: World, e: Ruined): boolean =>
+    e.count >= least;
 /** It came down out of the air, and did not just hop. */
 const flew = craft((c) => c.read.airborneFor >= 8);
 const atGoal = (world: World): boolean => {
@@ -84,6 +92,41 @@ export default defineSim({
       when: [craft((c) => c.read.height > 130)],
       urgency: 'chat',
       every: 240,
+    }),
+
+    // How she knows: she has the radio open, and hay is loud.
+    remark('dagny.hay', {
+      on: 'countryside:ruined',
+      who: 'dagny',
+      when: [mine, flying, hay],
+      once: true,
+      after: 1.2,
+      urgency: 'chat',
+    }),
+    remark('dagny.hay.again', {
+      on: 'countryside:ruined',
+      who: 'dagny',
+      when: [mine, flying, hay, ruined(9)],
+      once: true,
+      after: 1.2,
+      urgency: 'chat',
+      params: (_, e) => ({ count: e.count }),
+    }),
+    remark('dagny.hay.many', {
+      on: 'countryside:ruined',
+      who: 'dagny',
+      when: [mine, flying, hay, ruined(9), ruined(40)],
+      once: true,
+      after: 1.2,
+      urgency: 'chat',
+    }),
+    remark('dagny.scarecrow', {
+      on: 'countryside:ruined',
+      who: 'dagny',
+      when: [mine, flying, (_, e) => e.what === 'scarecrow'],
+      once: true,
+      after: 1.2,
+      urgency: 'chat',
     }),
 
     remark('dagny.take', { on: 'jobs:accepted', who: 'dagny', ways: 3 }),

@@ -52,6 +52,23 @@ const text = defineText({
   'dagny.warn.high': ['You’re high. There are guns on both ridges, and they’re bored. Come down a bit.'],
   'dagny.warn.fuel': ['You’re low on fuel. Land before she decides to.', 'She is the helicopter.'],
 
+  'dagny.hay': [
+    'I can hear hay. That’s somebody’s whole summer on a stick, and you’re blowing on it. Go round.',
+    'The wind from the rotor scatters a haycock: hay hung on a pole to dry. She hears it rustle over the radio.',
+  ],
+  'dagny.hay.again': [
+    'That’s {count, number} now. Farmers can count, you know. It’s most of what they do in winter.',
+    'The number of haycocks and sheaves the pilot has ruined, 9 or more.',
+  ],
+  'dagny.hay.many': [
+    'I’ve had a letter about the hay. It’s not a nice letter. There’s a drawing.',
+    'About the many haycocks the pilot has ruined.',
+  ],
+  'dagny.scarecrow': [
+    'Was that a scarecrow? It had one job, and it was better at it than you.',
+    'The wind from the rotor tipped over a scarecrow.',
+  ],
+
   'dagny.crash': [
     'Larkspur to pilot. Larkspur to pilot. Say something rude so I know you’re alive.',
     'She is worried and will not admit it.',
