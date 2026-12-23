@@ -1,37 +1,29 @@
-import { Vector3 } from 'three';
 import { damp, vec3 } from '#kernel/index.ts';
+import { hourOf } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { defineView } from '#view/feature.ts';
-import { flowAt, Weather } from './api.ts';
+import { flowAt, mistAt, Weather } from './api.ts';
 
 /** Metres above the ground where the wind that moves the grass and the trees is read. */
 const TREETOPS = 10;
 
-/** Sets the sun and the wind. First of all the views, because the others are lit by one and moved by the other. */
+/** Sets the wind and the mist. Before the other views, because they move in one and are seen through the other. */
 export default defineView({
   id: 'weather',
   order: 0,
-  create({ stage, sim }) {
-    const lit = { heading: NaN, elevation: NaN };
-    const light = ({ heading, elevation }: typeof lit): void => {
-      if (heading === lit.heading && elevation === lit.elevation) return;
-      lit.heading = heading;
-      lit.elevation = elevation;
-      const flat = Math.cos(elevation);
-      stage.setSun(new Vector3(Math.sin(heading) * flat, Math.sin(elevation), -Math.cos(heading) * flat));
-    };
-    light(sim.world.state(Weather).sun);
+  create({ stage }) {
     const open = { x: 0, z: 0 };
     const here = { x: 0, z: 0 };
     const at = vec3();
     let fresh = true;
+    const mist = stage.uniforms.uMist!;
+    const haze = stage.uniforms.uDamp!;
     return {
       reset() {
         fresh = true;
       },
       frame({ world, dt }) {
         const s = world.state(Weather);
-        light(s.sun);
         open.x = Math.sin(s.toward) * s.wind;
         open.z = -Math.cos(s.toward) * s.wind;
         // What leans and waves near you does so in the wind you are in, not in that of the whole valley.
@@ -43,6 +35,10 @@ export default defineView({
         here.z = damp(here.z, f.z * f.gain * s.wind, soon, Math.max(dt, fresh ? 1 : 0));
         fresh = false;
         stage.setWind(open, here);
+        // Banks along the river, and a thin haze everywhere else that never quite goes.
+        const m = mistAt(hourOf(world));
+        mist.value = 0.0022 * m;
+        haze.value = 0.0000225 + 0.000055 * m;
       },
     };
   },

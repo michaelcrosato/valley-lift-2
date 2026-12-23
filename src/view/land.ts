@@ -13,6 +13,7 @@ import {
   RGBAFormat,
   RGFormat,
   UnsignedByteType,
+  Vector2,
   Vector3,
   Vector4,
   WebGLRenderTarget,
@@ -27,7 +28,7 @@ import type { Site } from '#world/site.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { paintMark, YARD } from '#world/yard.ts';
 import { LAND } from './glsl/common.ts';
-import { Pass, type Uniforms } from './pass.ts';
+import { Pass, picture, type Uniforms } from './pass.ts';
 
 const noiseTexture = (): DataTexture => {
   const t = new DataTexture(noisePicture(), NOISE_SIZE, NOISE_SIZE, RGBAFormat, UnsignedByteType);
@@ -69,12 +70,51 @@ const numbers = (m: PlotMap): DataTexture => {
   return t;
 };
 
+/**
+ * How high the shade of the hills reaches, and how far away the hill is that throws it. The first step looks one cell
+ * toward the light: the shade of what stands there reaches as high as that is, less what the light falls on the way. Every
+ * step after that looks twice as far, and counts the shade that was already found there. So ten steps see a thousand
+ * cells far.
+ */
+const SHADE = /* glsl */ `
+out vec4 o;
+uniform sampler2D uFound;
+uniform vec2 uStride; // cells to look ahead, east and south
+uniform vec2 uFall;   // how many metres the light falls over that, less than nothing, and how many metres that is
+void main() {
+  #ifdef FIRST
+  o = vec4(vec2(landHeight((vUv - 0.5) * LAND_SIZE + uStride * CELL), 0.0) + uFall, 0.0, 1.0);
+  #else
+  vec2 here = texture(uFound, vUv).rg, there = texture(uFound, vUv + uStride * CELL / LAND_SIZE).rg + uFall;
+  o = vec4(here.r > there.r ? here : there, 0.0, 1.0);
+  #endif
+}
+`;
+/** Steps that look on. More would see past the other end of the map. */
+const STEPS = 10;
+/** Pictures between two of these steps, and the least the light has to turn before it is worth starting over, radians. */
+const PAUSE = 3;
+const TURNED = 2e-4;
+/** How many metres light falls on a metre of its way. Lower than this, and shade would be longer than the map is wide. */
+const steepness = ({ x, y, z }: Vector3): number => Math.max(-0.06, y / Math.hypot(x, z));
+
 /** The land as the graphics card sees it: heights, slopes, masks, the river's level and the shade of the hills. */
 export class Land {
   readonly terrain: Terrain;
   readonly #uniforms: Uniforms;
-  readonly #coarse: Float32Array;
-  readonly #m: number;
+  readonly #first: Pass;
+  readonly #further: Pass;
+  readonly #stride = { value: new Vector2() };
+  readonly #fall = { value: new Vector2() };
+  readonly #found: { value: Texture | null } = { value: null };
+  /** The one in use, and two to work in. */
+  #shades: [WebGLRenderTarget, WebGLRenderTarget, WebGLRenderTarget];
+  /** The way to the light the shade in use belongs to, and the one that is being worked out. */
+  readonly #sun = new Vector3();
+  readonly #next = new Vector3();
+  /** Which step comes next. 0 while there is nothing to do. */
+  #step = 0;
+  #pause = 0;
   /** The nearest place, if any was near yet. */
   place: Site | undefined;
   /** Counts how often the ground was painted anew, for whatever keeps a copy of what lies on it. */
@@ -140,21 +180,15 @@ export class Land {
     pass.dispose();
     uniforms.uSlope.value = slope.texture;
 
-    // Heights at the resolution of the shade map.
-    this.#m = m;
-    this.#coarse = new Float32Array(m * m);
-    const k = n / m;
-    for (let y = 0; y < m; y++)
-      for (let x = 0; x < m; x++) {
-        const i = y * k * n + x * k;
-        this.#coarse[y * m + x] =
-          (terrain.heights[i]! +
-            terrain.heights[i + 1]! +
-            terrain.heights[i + n]! +
-            terrain.heights[i + n + 1]!) /
-          4;
-      }
-    uniforms.uShade = { value: halfTexture(new Float32Array(4).fill(-1000), 2) };
+    const shade = (): WebGLRenderTarget =>
+      picture(m, m, { format: RGFormat, wrapS: MirroredRepeatWrapping, wrapT: MirroredRepeatWrapping });
+    this.#shades = [shade(), shade(), shade()];
+    uniforms.uShade = { value: this.#shades[0].texture };
+    uniforms.uShadeFall = { value: 0 };
+    const own = { ...uniforms, uFound: this.#found, uStride: this.#stride, uFall: this.#fall };
+    const cell = { CELL: (WORLD_SIZE / m).toFixed(1) };
+    this.#first = new Pass('shade of the hills', LAND + SHADE, own, { ...cell, FIRST: 1 });
+    this.#further = new Pass('shade of the hills, further', LAND + SHADE, own, cell);
   }
 
   /**
@@ -214,36 +248,48 @@ export class Land {
     return halfTexture(out, n);
   }
 
-  /**
-   * Works out how high the shade of the hills reaches everywhere, by walking the height map away from the sun. Anything
-   * above that height is in sunlight.
-   */
-  shade(sun: Vector3): void {
-    const m = this.#m;
-    const h = this.#coarse;
-    const cell = WORLD_SIZE / m;
-    const out = new Float32Array(m * m).fill(-1000);
-    const major = Math.max(Math.abs(sun.x), Math.abs(sun.z));
-    const sx = sun.x / major;
-    const sz = sun.z / major;
-    const drop = (Math.hypot(sx, sz) * cell * sun.y) / Math.hypot(sun.x, sun.z);
-    const alongX = Math.abs(sun.x) >= Math.abs(sun.z);
-    const forward = alongX ? sx > 0 : sz > 0;
-    for (let a = 0; a < m; a++) {
-      const line = forward ? m - 1 - a : a;
-      if (a === 0) continue;
-      const from = line + (forward ? 1 : -1);
-      for (let b = 0; b < m; b++) {
-        const c = Math.min(m - 1.001, Math.max(0, b + (alongX ? sz : sx)));
-        const lo = Math.floor(c);
-        const f = c - lo;
-        const i0 = alongX ? lo * m + from : from * m + lo;
-        const i1 = alongX ? (lo + 1) * m + from : from * m + lo + 1;
-        const top = Math.max(h[i0]!, out[i0]!) * (1 - f) + Math.max(h[i1]!, out[i1]!) * f;
-        out[alongX ? b * m + line : line * m + b] = top - drop;
-      }
+  /** Works out the shade of the hills for a light, all at once. */
+  shade(renderer: WebGLRenderer, sun: Vector3): void {
+    this.#next.copy(sun);
+    this.#step = 0;
+    do this.#look(renderer);
+    while (this.#step > 0);
+    this.#lower(sun);
+  }
+
+  /** The same a step at a time, as the light turns. Call it once a picture. */
+  work(renderer: WebGLRenderer, sun: Vector3): void {
+    if (++this.#pause >= PAUSE) {
+      this.#pause = 0;
+      if (this.#step === 0 && this.#sun.angleTo(sun) > TURNED) {
+        this.#next.copy(sun);
+        this.#look(renderer);
+      } else if (this.#step > 0) this.#look(renderer);
     }
-    (this.#uniforms.uShade!.value as Texture).dispose();
-    this.#uniforms.uShade!.value = halfTexture(out, m);
+    this.#lower(sun);
+  }
+
+  /** Between two rounds the shade moves on by itself: the light falls more steeply or less so from where the hill is. */
+  #lower(sun: Vector3): void {
+    this.#uniforms.uShadeFall!.value = steepness(this.#sun) - steepness(sun);
+  }
+
+  #look(renderer: WebGLRenderer): void {
+    const { x, z } = this.#next;
+    const far = Math.max(Math.abs(x), Math.abs(z));
+    // The first two steps look one cell ahead: at the land itself, and at what the first one found there.
+    const cells = 2 ** Math.max(0, this.#step - 1);
+    this.#stride.value.set(x / far, z / far).multiplyScalar(cells);
+    const metres = (Math.hypot(x, z) / far) * cells * (WORLD_SIZE / this.terrain.m);
+    this.#fall.value.set(-metres * steepness(this.#next), metres);
+    const [, from, to] = this.#shades;
+    this.#found.value = from.texture;
+    (this.#step === 0 ? this.#first : this.#further).draw(renderer, to);
+    this.#shades = [this.#shades[0], to, from];
+    if (this.#step++ < STEPS) return;
+    this.#step = 0;
+    this.#sun.copy(this.#next);
+    this.#shades = [to, from, this.#shades[0]];
+    this.#uniforms.uShade!.value = to.texture;
   }
 }

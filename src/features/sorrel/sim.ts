@@ -28,7 +28,7 @@ const via = ['gorge', 'six-arch'];
 /** A town that was silent for four years. Once it has a radio, a girl called Tilda does the talking. */
 export default defineSim({
   id: 'sorrel',
-  requires: ['people', 'haul', 'net', 'talk', 'landmarks'],
+  requires: ['clock', 'people', 'haul', 'net', 'talk', 'landmarks'],
   content: [
     PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, spots }),
     LANDMARKS.entry('sorrel', { name: 'places.sorrel', x: site.x, z: site.z, radius: 1150 }),

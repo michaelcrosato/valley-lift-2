@@ -84,11 +84,15 @@ export const AIR = /* glsl */ `
 #define RT 6460.0
 uniform float uHaze;
 const vec3 GROUND_ALBEDO = vec3(0.105, 0.10, 0.065);
+// Ozone takes the red out of light that comes a long way through the upper air, and that is what makes dusk blue. Its
+// first number is for all of the red a screen shows, which is more than for the one wavelength the others go by. So the
+// sun starts with a little more red, to have the colour it should by the time it arrives.
+#define SUN_COLOUR vec3(1.06, 1.0, 1.0)
 void airAt(float h, out vec3 ray, out float mie, out vec3 ext) {
   float dm = exp(-h / 1.05) * uHaze;
   ray = vec3(5.802, 13.558, 33.1) * 1e-3 * exp(-h / 8.0);
   mie = 3.996e-3 * dm;
-  ext = ray + mie + 0.5e-3 * dm + vec3(0.650, 1.881, 0.085) * 1e-3 * max(0.0, 1.0 - abs(h - 25.0) / 15.0);
+  ext = ray + mie + 0.5e-3 * dm + vec3(2.1, 1.881, 0.085) * 1e-3 * max(0.0, 1.0 - abs(h - 25.0) / 15.0);
 }
 float hitSphere(vec3 o, vec3 d, float r) {
   float b = dot(o, d), c = dot(o, o) - r * r, q = b * b - c;
@@ -108,9 +112,24 @@ float phaseMie(float c) {
 }
 uniform sampler2D uTransmittance;
 uniform sampler2D uScatter;
-vec2 airUv(float h, float sunCos) { return vec2(0.5 + 0.5 * sunCos, h / (RT - RG)); }
-vec3 sunThrough(float h, float sunCos) { return texture(uTransmittance, airUv(h, sunCos)).rgb; }
-vec3 manyScatter(float h, float sunCos) { return texture(uScatter, airUv(h, sunCos)).rgb; }
+// Kilometres from the ground to the end of the air, looking along the horizon.
+#define AIR_WIDE 1132.2544
+// What is left of the sun or the moon at a height in kilometres. c is the sine of how high it stands. Most of the picture
+// is about lights just above the horizon, where the air takes the most. The rim of the earth cuts the disc of the sun.
+vec3 sunThrough(float h, float c) {
+  h = max(h, 0.0);
+  float r = RG + h, low = h * (2.0 * RG + h), rho = sqrt(low), near = RT - r;
+  float d = sqrt(r * r * c * c + near * (RT + r)) - r * c;
+  vec2 uv = vec2((d - near) / (rho + AIR_WIDE - near), rho / AIR_WIDE);
+  return texture(uTransmittance, uv * vec2(255.0 / 256.0, 63.0 / 64.0) + vec2(0.5 / 256.0, 0.5 / 64.0)).rgb * smoothstep(-0.005, 0.005, c + rho / r);
+}
+// Light that has bounced about in the air many times. Finer near the horizon and near the ground.
+vec3 manyScatter(float h, float c) { return texture(uScatter, vec2(0.5 + 0.5 * sign(c) * sqrt(abs(c)), sqrt(max(h, 0.0) / (RT - RG)))).rgb; }
+uniform sampler2D uAirBy;
+// The same two for the light there is now, by height alone: straight from whichever throws the shadows, and from all of
+// the air around.
+vec3 castAt(float h) { return texture(uAirBy, vec2(0.25, sqrt(h / (RT - RG)))).rgb; }
+vec3 glowAt(float h) { return texture(uAirBy, vec2(0.75, sqrt(h / (RT - RG)))).rgb; }
 `;
 
 /**
@@ -131,20 +150,23 @@ float mistAt(vec3 p) {
 }
 `;
 
-/** The sky as seen from the valley, from a picture that is redrawn only when the sun moves. */
+/** The sky as seen from the valley, from a picture that is redrawn as the sun moves. */
 export const SKY = /* glsl */ `
 uniform sampler2D uSky;
+// The way to the sun over the ground, also when it is down.
+uniform vec2 uSkyWay;
 vec2 skyUv(vec3 d) {
   float el = asin(clamp(d.y, -1.0, 1.0)) / (0.5 * PI);
   float v = 0.5 + 0.5 * sign(el) * sqrt(abs(el));
-  vec2 a = normalize(d.xz + 1e-6), s = normalize(uSun.xz);
-  float u = acos(clamp(dot(a, s), -1.0, 1.0)) / PI;
+  float u = acos(clamp(dot(normalize(d.xz + 1e-6), uSkyWay), -1.0, 1.0)) / PI;
   return vec2(sqrt(u), v);
 }
 vec3 skyAt(vec3 d) { return texture(uSky, skyUv(d)).rgb; }
 uniform sampler2D uClouds;
 // How far the eye has gone since the picture of the clouds was drawn, with their own drift taken off.
 uniform vec4 uCloudsGone;
+// How the light has changed since then.
+uniform vec3 uCloudsTint;
 // Clouds are drawn for the whole sky onto a disc with straight up in the middle. Most of the disc goes to the part you
 // see from a cockpit: near the horizon it is as fine up and down as it is around.
 const float CLOUD_BEND = 0.2314;
@@ -157,7 +179,7 @@ vec4 cloudDisc(sampler2D disc, vec3 d, vec2 gone) {
   vec2 p = normalize(q.xz + 1e-6) * (1.0 - el + CLOUD_BEND * el * el);
   return texture(disc, p * 0.5 + 0.5) * smoothstep(-0.005, 0.03, d.y);
 }
-vec4 cloudsAt(vec3 d) { return cloudDisc(uClouds, d, uCloudsGone.xy); }
+vec4 cloudsAt(vec3 d) { return cloudDisc(uClouds, d, uCloudsGone.xy) * vec4(uCloudsTint, 1.0); }
 `;
 
 export const LIGHT = /* glsl */ `
@@ -222,16 +244,18 @@ float shadeAt(vec3 p, int first) {
   }
   return light;
 }
-// Shadows of the mountains, from a map that says how high the shade reaches at each spot.
+// Shadows of the mountains, from a map that says how high the shade reaches at each spot, and how far away the mountain
+// is. By that much the shade has sunk or risen since the map was drawn.
+uniform float uShadeFall;
 float hillShadow(vec3 p) {
-  float top = textureLod(uShade, landUv(p.xz), 0.0).r;
-  return smoothstep(-3.0, 9.0, p.y - top);
+  vec2 top = textureLod(uShade, landUv(p.xz), 0.0).rg;
+  return smoothstep(-3.0, 9.0, p.y - top.x - top.y * uShadeFall);
 }
 uniform sampler2D uCloudShade;
 uniform vec3 uCloudShadeAt;
 // Shadows of the same clouds you see, from a map of how much sun gets past them.
 float cloudShadow(vec3 p) {
-  vec2 q = p.xz + uSun.xz / uSun.y * (CLOUD_BASE - p.y);
+  vec2 q = p.xz + uSun.xz / max(uSun.y, 0.05) * (CLOUD_BASE - p.y);
   float light = textureLod(uCloudShade, (q - uCloudShadeAt.xy) * uCloudShadeAt.z + 0.5, 0.0).r;
   return mix(max(light, 0.2), 1.0, smoothstep(CLOUD_BASE, CLOUD_BASE + 900.0, p.y));
 }

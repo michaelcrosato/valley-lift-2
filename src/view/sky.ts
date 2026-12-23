@@ -9,40 +9,102 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three';
+import type { Heavens } from '#world/heavens.ts';
 import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, SKY } from './glsl/common.ts';
 import { Clouds } from './clouds.ts';
+import { Daylight } from './daylight.ts';
 import { Pass, picture as target, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
 
+/** What there is to see up there without the sun. `px` is how many radians a pixel covers. */
+const NIGHT = /* glsl */ `
+// The moon, twice as big as the real one, with its seas. By day it is a pale thing hardly brighter than the sky.
+vec3 moonIn(vec3 d, float px) {
+  const float R = 0.009;
+  float c = dot(d, uMoonWay);
+  vec3 L = uMoon * (0.10 * phaseMie(c) + 1.1 * exp((c - 1.0) * 2600.0));
+  if (c < 0.9999) return L;
+  vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonWay)), n = cross(uMoonWay, e);
+  vec2 q = vec2(dot(d, e), dot(d, n)) / R;
+  float r = length(q), sea = texture(uNoise, q * 0.052 + vec2(0.31, 0.74)).r * 0.65 + texture(uNoise, q * 0.13 + 0.2).g * 0.35;
+  float face = mix(0.5, 1.0, smoothstep(0.40, 0.56, sea)) * (0.86 + 0.14 * sqrt(max(1.0 - r * r, 0.0)));
+  return L + vec3(1.0, 0.96, 0.87) * face * min(0.1 * uDay.y, 2.4) * smoothstep(1.0, 1.0 - 1.5 * px / R, r);
+}
+// One star at most in each square of a grid laid over the whole sky. Far more faint ones than bright ones.
+vec3 starsOf(vec3 d, float n, float seed, float px) {
+  vec2 i = floor(octUv(d) * n);
+  vec3 h = hash32(i + seed);
+  float kind = hash12(i * 1.37 + seed), bright = pow(h.z, 9.0);
+  float away = length(d - octDir((i + 0.2 + 0.6 * h.xy) / n)), wide = px * (0.7 + 0.8 * bright);
+  float twinkle = 1.0 + 0.35 * sin(uTime * (4.0 + 7.0 * kind) + 40.0 * h.x) * smoothstep(0.8, 0.1, d.y);
+  return mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.86, 0.68), kind * kind) * (0.035 + 1.5 * bright) * twinkle * smoothstep(wide, wide * 0.15, away);
+}
+vec3 starsIn(vec3 d, float px) {
+  vec3 s = uStars * d;
+  // Air near the horizon swallows the faint ones, and so does the light of the moon.
+  return (starsOf(s, 60.0, 3.0, px) + starsOf(s, 150.0, 71.0, px) * 0.35) * smoothstep(0.02, 0.35, d.y) * (1.0 - 0.7 * smoothstep(0.75, 1.0, dot(d, uMoonWay)));
+}
+`;
+
 const AMBIENT_SAMPLES = 128;
+/** The light is worked out again as the sun moves, one part after the other, in rounds of so many pictures. */
+const ROUND = 8;
+/** Seconds in which light from the sky follows. It comes back from the graphics card in steps. */
+const EASE = 0.25;
+/** Radians the sun may jump before everything is drawn anew at once, and the least it has to move to matter. */
+const JUMP = 0.012;
+const LEAST = 1e-5;
 
 /** Everything overhead: the colour of the air, clouds, the light they give, and the haze between things. */
 export class Sky {
   readonly mesh: Mesh;
   readonly #uniforms: Uniforms;
   readonly #quality: Quality;
-  readonly #lut = { through: target(256, 64), scatter: target(32, 32), sky: target(128, 256) };
+  readonly #lut = {
+    through: target(256, 64),
+    scatter: target(32, 32),
+    sky: target(128, 256),
+    by: target(2, 64),
+  };
   readonly #ambient = target(6, 1);
   readonly #env = target(256, 64);
   readonly clouds: Clouds;
   readonly #air: WebGLRenderTarget;
-  readonly #passes: Record<'through' | 'scatter' | 'sky' | 'ambient' | 'env' | 'air', Pass>;
+  readonly #passes: Record<'through' | 'scatter' | 'sky' | 'by' | 'ambient' | 'env' | 'air', Pass>;
+  readonly light = new Daylight();
+  /** Where the sun was when the sky was last drawn, and which haze the air was worked out for. */
+  readonly #drawn = new Vector3();
+  #haze = NaN;
+  #turn = 0;
+  /** What light from the sky is on its way to. Read back from the graphics card, which takes a few pictures. */
+  readonly #coming = Array.from({ length: 6 }, () => new Vector3());
+  /** Counts what was asked for, so that an old answer cannot replace a newer one. */
+  #asked = 0;
+  #waiting = false;
 
   constructor(quality: Quality, uniforms: Uniforms) {
     this.#uniforms = uniforms;
     this.#quality = quality;
-    this.clouds = new Clouds(quality, uniforms);
     this.#air = target(quality.air[0] * 8, quality.air[1] * 4);
 
+    const { light } = this;
     Object.assign(uniforms, {
-      uSun: { value: new Vector3(0.6, 0.35, 0.6).normalize() },
-      uSunLight: { value: new Vector3(1, 1, 1) },
+      // Whichever throws the shadows: the sun, or the moon at night.
+      uSun: { value: light.caster },
+      uSunLight: { value: light.arrives },
+      uCast: { value: light.cast },
+      uMoon: { value: light.moonlight },
+      uMoonWay: { value: light.moon },
+      uStars: { value: light.stars },
+      uSkyWay: { value: light.way },
+      uDay: { value: light.day },
       uHaze: { value: 2.6 },
       uMist: { value: 0.0011 },
       uDamp: { value: 0.00005 },
       uAmbient: { value: Array.from({ length: 6 }, () => new Vector3(0.2, 0.25, 0.3)) },
       uTransmittance: { value: this.#lut.through.texture },
       uScatter: { value: this.#lut.scatter.texture },
+      uAirBy: { value: this.#lut.by.texture },
       uSky: { value: this.#lut.sky.texture },
       uEnv: { value: this.#env.texture },
       uAir: { value: this.#air.texture },
@@ -53,6 +115,7 @@ export class Sky {
       uRayY: { value: new Vector3() },
       uRayZ: { value: new Vector3() },
     } satisfies Uniforms);
+    this.clouds = new Clouds(quality, uniforms, light);
 
     const air = FRAME + AIR;
     this.#passes = {
@@ -60,16 +123,20 @@ export class Sky {
         'air: light left',
         `${air} out vec4 o;
         void main() {
-          float c = vUv.x * 2.0 - 1.0, h = vUv.y * (RT - RG);
-          vec3 p = vec3(0.0, RG + max(h, 0.001), 0.0), d = vec3(sqrt(max(0.0, 1.0 - c * c)), c, 0.0);
-          if (hitSphere(p, d, RG) > 0.0) { o = vec4(0.0); return; }
-          float far = hitSphere(p, d, RT), ds = far / 48.0;
-          vec3 sum = vec3(0.0), ray, ext; float mie;
-          for (int i = 0; i < 48; i++) {
-            airAt(length(p + d * ds * (float(i) + 0.5)) - RG, ray, mie, ext);
-            sum += ext * ds;
+          vec2 uv = (gl_FragCoord.xy - 0.5) / vec2(255.0, 63.0);
+          float rho = uv.y * AIR_WIDE, r = sqrt(rho * rho + RG * RG), h = rho * rho / (r + RG), near = RT - r;
+          float far = near + uv.x * (rho + AIR_WIDE - near);
+          float c = clamp((AIR_WIDE * AIR_WIDE - rho * rho - far * far) / (2.0 * r * far), -1.0, 1.0), s = sqrt(1.0 - c * c);
+          vec3 sum = vec3(0.0), ray, ext; float mie, was = 0.0;
+          for (int i = 1; i <= 128; i++) {
+            float x = float(i) / 128.0, end = far * x * x, t = 0.5 * (was + end);
+            // How high that is, without taking one huge number from another.
+            float up = h + (t * t + 2.0 * r * c * t) / (sqrt(r * r + t * t + 2.0 * r * c * t) + r);
+            airAt(max(up, 0.0), ray, mie, ext);
+            sum += ext * (end - was);
+            was = end;
           }
-          o = vec4(exp(-sum), 1.0);
+          o = vec4(exp(-sum) * SUN_COLOUR, 1.0);
         }`,
         uniforms,
       ),
@@ -77,7 +144,7 @@ export class Sky {
         'air: light scattered many times',
         `${air} out vec4 o;
         void main() {
-          float c = vUv.x * 2.0 - 1.0, h = max(vUv.y * (RT - RG), 0.001);
+          float x = vUv.x * 2.0 - 1.0, c = x * abs(x), h = max(vUv.y * vUv.y * (RT - RG), 0.001);
           vec3 p = vec3(0.0, RG + h, 0.0), sun = vec3(sqrt(max(0.0, 1.0 - c * c)), c, 0.0);
           vec3 light = vec3(0.0), again = vec3(0.0), ray, ext; float mie;
           for (int i = 0; i < 64; i++) {
@@ -106,12 +173,15 @@ export class Sky {
       sky: new Pass(
         'air: sky',
         `${air} out vec4 o;
+        uniform vec4 uDay;
+        uniform vec3 uMoon;
         void main() {
           float u = vUv.x * vUv.x, v = vUv.y * 2.0 - 1.0, el = sign(v) * v * v * 0.5 * PI, az = u * PI;
           vec3 d = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
-          vec3 p = vec3(0.0, RG + 0.12, 0.0), sun = vec3(sqrt(1.0 - uSun.y * uSun.y), uSun.y, 0.0);
+          vec3 p = vec3(0.0, RG + 0.12, 0.0), sun = vec3(sqrt(1.0 - uDay.x * uDay.x), uDay.x, 0.0);
           float ground = hitSphere(p, d, RG), far = ground > 0.0 ? ground : hitSphere(p, d, RT);
           float c = dot(d, sun), pr = phaseRay(c), pm = phaseMie(c);
+          bool night = uMoon.b > 0.0;
           vec3 L = vec3(0.0), T = vec3(1.0), ray, ext; float mie, prev = 0.0;
           for (int i = 0; i < 40; i++) {
             float x = (float(i) + 1.0) / 40.0, t = far * x * x, ds = t - prev;
@@ -119,13 +189,26 @@ export class Sky {
             float l = length(q), sc = dot(q / l, sun);
             airAt(l - RG, ray, mie, ext);
             vec3 st = exp(-ext * ds);
-            vec3 s = (ray * pr + mie * pm) * sunThrough(l - RG, sc) + (ray + mie) * manyScatter(l - RG, sc);
+            vec3 s = ((ray * pr + mie * pm) * sunThrough(l - RG, sc) + (ray + mie) * manyScatter(l - RG, sc)) * uDay.y;
+            // The picture goes by the way to the sun, so the moon can only make the sky lighter all round.
+            if (night) s += (ray + mie) * (sunThrough(l - RG, uDay.z) / (4.0 * PI) + manyScatter(l - RG, uDay.z)) * uMoon;
             L += T * s * (1.0 - st) / ext;
             T *= st;
             prev = t;
           }
-          if (ground > 0.0) L += T * GROUND_ALBEDO / PI * sunThrough(0.0, sun.y) * sun.y;
+          if (ground > 0.0) L += T * GROUND_ALBEDO / PI * castAt(0.0) * max(uSun.y, 0.0);
           o = vec4(L * PI, 1.0);
+        }`,
+        uniforms,
+      ),
+      by: new Pass(
+        'air: light by height',
+        `${air} out vec4 o;
+        uniform vec4 uDay;
+        uniform vec3 uMoon, uCast;
+        void main() {
+          float h = vUv.y * vUv.y * (RT - RG);
+          o = vec4(vUv.x < 0.5 ? sunThrough(h, uSun.y) * uCast : manyScatter(h, uDay.x) * uDay.y + manyScatter(h, uDay.z) * uMoon, 1.0);
         }`,
         uniforms,
       ),
@@ -136,18 +219,19 @@ export class Sky {
           int k = int(gl_FragCoord.x);
           vec3 n = k == 0 ? vec3(1, 0, 0) : k == 1 ? vec3(-1, 0, 0) : k == 2 ? vec3(0, 1, 0) : k == 3 ? vec3(0, -1, 0) : k == 4 ? vec3(0, 0, 1) : vec3(0, 0, -1);
           vec3 t = abs(n.y) > 0.5 ? vec3(1, 0, 0) : vec3(0, 1, 0), b = cross(n, t), sum = vec3(0.0);
-          vec3 bounce = GROUND_ALBEDO * (uSunLight * uSun.y * 0.7 + skyAt(vec3(0, 1, 0)) * 0.8);
+          vec3 bounce = GROUND_ALBEDO * (uSunLight * max(uSun.y, 0.0) * 0.7 + skyAt(vec3(0, 1, 0)) * 0.8);
           for (int i = 0; i < ${AMBIENT_SAMPLES}; i++) {
             float a = 2.0 * PI * fract(float(i) * 0.61803399), r2 = (float(i) + 0.5) / ${AMBIENT_SAMPLES}.0, r = sqrt(r2);
             vec3 d = normalize(t * r * cos(a) + b * r * sin(a) + n * sqrt(1.0 - r2));
             vec4 cl = cloudsAt(d);
             vec3 up = skyAt(d) * (1.0 - cl.a) + cl.rgb;
-            // Hills stand all round, so light from near the horizon comes off them.
-            sum += mix(bounce * 1.2, up, smoothstep(0.02, 0.2, d.y));
+            // Hills stand all round, so light from near the horizon comes off them. This sky is darker than a real one is
+            // next to its sun: shade would be half as light as you know it.
+            sum += mix(bounce * 1.2, up * 1.8, smoothstep(0.02, 0.2, d.y));
           }
           sum /= ${AMBIENT_SAMPLES}.0;
           // The eye gets used to the blue of the shade. A camera does not, and grey stone would come out violet.
-          o = vec4(mix(sum, vec3(dot(sum, vec3(0.2126, 0.7152, 0.0722))), 0.3), 1.0);
+          o = vec4(mix(sum, vec3(dot(sum, vec3(0.2126, 0.7152, 0.0722))), 0.45), 1.0);
         }`,
         uniforms,
       ),
@@ -158,7 +242,7 @@ export class Sky {
         vec3 around(vec3 d) {
           vec4 cl = cloudsAt(d);
           vec3 up = min(skyAt(d), vec3(6.0)) * (1.0 - cl.a) + cl.rgb;
-          vec3 land = GROUND_ALBEDO * (uSunLight * uSun.y + uAmbient[2]);
+          vec3 land = GROUND_ALBEDO * (uSunLight * max(uSun.y, 0.0) + uAmbient[2]);
           return mix(mix(land, skyAt(vec3(d.x, 0.03, d.z)) * 0.5, 0.25 + 0.4 * smoothstep(-0.3, 0.0, d.y)), up, smoothstep(0.0, 0.12, d.y));
         }
         void main() {
@@ -206,7 +290,7 @@ export class Sky {
               float fog = p.y < 420.0 ? mistAt(p) : 0.0;
               float sun = p.y < 1500.0 ? farLight(p) : 1.0;
               vec3 e = ext * 1e-3 + fog, st = exp(-e * ds);
-              vec3 s = ((ray * pr + mie * pm) * 1e-3 + fog * pf) * sunThrough(h, uSun.y) * PI * sun + (ray + mie) * 1e-3 * manyScatter(h, uSun.y) * PI + fog * amb;
+              vec3 s = ((ray * pr + mie * pm) * 1e-3 + fog * pf) * castAt(h) * PI * sun + (ray + mie) * 1e-3 * glowAt(h) * PI + fog * amb;
               L += T * s * (1.0 - st) / e;
               T *= st;
             }
@@ -235,16 +319,23 @@ export class Sky {
         in vec2 vQ; out vec4 o;
         uniform vec3 uRayX, uRayY, uRayZ;
         uniform sampler2D uCloudsBefore;
+        uniform vec3 uCloudsTintBefore;
         uniform float uCloudsNew;
+        uniform vec3 uMoon, uMoonWay;
+        uniform vec4 uDay;
+        uniform mat3 uStars;
+        ${NIGHT}
         void main() {
           vec3 d = normalize(uRayZ + uRayX * vQ.x + uRayY * vQ.y);
           vec3 L = skyAt(d);
-          float c = dot(d, uSun);
-          float disc = smoothstep(0.99996, 0.999985, c);
           vec4 cl = cloudsAt(d);
-          if (uCloudsNew < 1.0) cl = mix(cloudDisc(uCloudsBefore, d, uCloudsGone.zw), cl, uCloudsNew);
-          // Only thin cloud lets the disc itself be seen.
-          L += uSunLight * disc * 260.0 * smoothstep(-0.01, 0.01, d.y) * smoothstep(0.05, 0.5, 1.0 - cl.a);
+          if (uCloudsNew < 1.0) cl = mix(cloudDisc(uCloudsBefore, d, uCloudsGone.zw) * vec4(uCloudsTintBefore, 1.0), cl, uCloudsNew);
+          float bare = smoothstep(-0.01, 0.01, d.y);
+          float px = 2.0 * length(uRayY) / uScreen.y;
+          if (uMoonWay.y > -0.02) L += moonIn(d, px) * bare;
+          if (uDay.w > 0.0) L += starsIn(d, px) * uDay.w * bare;
+          // Only thin cloud lets the disc of the sun itself be seen. At night uSun is the moon, which is a disc already.
+          else L += uSunLight * smoothstep(0.99996, 0.999985, dot(d, uSun)) * 260.0 * bare * smoothstep(0.05, 0.5, 1.0 - cl.a);
           L = L * (1.0 - cl.a) + cl.rgb;
           // The far end of the haze volume, for its mist only: the sky picture already has the clear air.
           float low = smoothstep(0.14, 0.0, d.y);
@@ -260,15 +351,24 @@ export class Sky {
     this.mesh.renderOrder = 900;
   }
 
-  /** Redraws the sky for a new sun or new haze. Rare, so it can take its time. */
-  setSun(renderer: WebGLRenderer, sun: Vector3): void {
-    const u = this.#uniforms;
-    (u.uSun!.value as Vector3).copy(sun);
-    (u.uSunLight!.value as Vector3).copy(this.#sunlight(sun.y, u.uHaze!.value as number));
-    this.#passes.through.draw(renderer, this.#lut.through);
-    this.#passes.scatter.draw(renderer, this.#lut.scatter);
-    this.#passes.sky.draw(renderer, this.#lut.sky);
-    this.clouds.renew();
+  /** Takes over where sun and moon stand. Costs next to nothing, so call it before every picture. */
+  set(h: Heavens): void {
+    this.light.set(h, this.#uniforms.uHaze!.value as number);
+  }
+
+  /** The light is not at all what it was in the last picture: a game was loaded, or a night went by. */
+  get jumped(): boolean {
+    return this.#drawn.angleTo(this.light.sun) > JUMP || this.#haze !== this.#uniforms.uHaze!.value;
+  }
+
+  /** Draws the sky and works out its light anew, all at once. */
+  renew(renderer: WebGLRenderer): void {
+    if (this.#haze !== this.#uniforms.uHaze!.value) {
+      this.#haze = this.#uniforms.uHaze!.value as number;
+      this.#passes.through.draw(renderer, this.#lut.through);
+      this.#passes.scatter.draw(renderer, this.#lut.scatter);
+    }
+    this.#paint(renderer);
     this.#bounce(renderer);
   }
 
@@ -281,12 +381,20 @@ export class Sky {
     return this.clouds.done;
   }
 
-  /** What has to be drawn up there between two frames. */
-  work(renderer: WebGLRenderer): void {
+  /** What has to be drawn up there between two frames, `dt` seconds apart. */
+  work(renderer: WebGLRenderer, dt: number): void {
     const waiting = this.clouds.done < 1;
     this.clouds.work(renderer);
     // Clouds are part of the light, so the first picture of them changes it.
     if (waiting && this.clouds.done >= 1) this.#bounce(renderer);
+
+    const turn = this.#turn++ % ROUND;
+    if (turn === 0 && this.#drawn.angleTo(this.light.sun) > LEAST) this.#paint(renderer);
+    if (turn === 2) this.#ask(renderer);
+    if (turn === 4) this.#passes.env.draw(renderer, this.#env);
+    const soon = 1 - Math.exp(-dt / EASE);
+    const now = this.#uniforms.uAmbient!.value as Vector3[];
+    this.#coming.forEach((v, i) => now[i]!.lerp(v, soon));
   }
 
   /** Fills the haze volume for this frame's camera. */
@@ -294,40 +402,51 @@ export class Sky {
     this.#passes.air.draw(renderer, this.#air);
   }
 
+  /** The colour of the clear sky, and the light in the air by height. */
+  #paint(renderer: WebGLRenderer): void {
+    this.#drawn.copy(this.light.sun);
+    this.#passes.by.draw(renderer, this.#lut.by);
+    this.#passes.sky.draw(renderer, this.#lut.sky);
+  }
+
+  /** Works out the light from the sky and waits for it. */
   #bounce(renderer: WebGLRenderer): void {
     this.#passes.ambient.draw(renderer, this.#ambient);
     const raw = new Uint16Array(6 * 4);
     renderer.readRenderTargetPixels(this.#ambient, 0, 0, 6, 1, raw);
-    const out = this.#uniforms.uAmbient!.value as Vector3[];
-    for (let i = 0; i < 6; i++)
-      out[i]!.set(
-        DataUtils.fromHalfFloat(raw[i * 4]!),
-        DataUtils.fromHalfFloat(raw[i * 4 + 1]!),
-        DataUtils.fromHalfFloat(raw[i * 4 + 2]!),
-      );
+    this.#asked++;
+    this.#take(raw);
+    (this.#uniforms.uAmbient!.value as Vector3[]).forEach((v, i) => v.copy(this.#coming[i]!));
     this.#passes.env.draw(renderer, this.#env);
   }
 
-  /** What is left of the sunlight at ground level, by the same sums as the shader. */
-  #sunlight(sunY: number, haze: number): Vector3 {
-    const RG = 6360;
-    const y0 = RG + 0.1;
-    const c = sunY;
-    const s = Math.sqrt(1 - c * c);
-    const far = -y0 * c + Math.sqrt(y0 * y0 * c * c + 6460 ** 2 - y0 * y0);
-    const sum = [0, 0, 0];
-    const n = 400;
-    for (let i = 0; i < n; i++) {
-      const t = ((i + 0.5) / n) * far;
-      const h = Math.hypot(s * t, y0 + c * t) - RG;
-      const dm = Math.exp(-h / 1.05) * haze;
-      const dr = Math.exp(-h / 8);
-      const oz = Math.max(0, 1 - Math.abs(h - 25) / 15);
-      [5.802, 13.558, 33.1].forEach((r, k) => {
-        sum[k]! += ((r * dr + 4.496 * dm + [0.65, 1.881, 0.085][k]! * oz) * 1e-3 * far) / n;
+  /** The same without waiting: the answer comes a few pictures later. */
+  #ask(renderer: WebGLRenderer): void {
+    if (this.#waiting) return;
+    this.#waiting = true;
+    this.#passes.ambient.draw(renderer, this.#ambient);
+    const raw = new Uint16Array(6 * 4);
+    const ticket = ++this.#asked;
+    renderer
+      .readRenderTargetPixelsAsync(this.#ambient, 0, 0, 6, 1, raw)
+      .then(() => {
+        if (ticket === this.#asked) this.#take(raw);
+      })
+      // The graphics card was taken away. Whoever brings it back starts over anyway.
+      .catch(() => undefined)
+      .finally(() => {
+        this.#waiting = false;
       });
-    }
-    return new Vector3(Math.exp(-sum[0]!), Math.exp(-sum[1]!), Math.exp(-sum[2]!));
+  }
+
+  #take(raw: Uint16Array): void {
+    this.#coming.forEach((v, i) =>
+      v.set(
+        DataUtils.fromHalfFloat(raw[i * 4]!),
+        DataUtils.fromHalfFloat(raw[i * 4 + 1]!),
+        DataUtils.fromHalfFloat(raw[i * 4 + 2]!),
+      ),
+    );
   }
 
   get quality(): Quality {

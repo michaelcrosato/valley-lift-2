@@ -3,6 +3,19 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 23 December 2026, late (under way)
+
+- **The hours pass.** An hour takes three minutes of play. Sun and moon follow from the hour (`src/world/heavens.ts`), and
+  all light from them: sky, clouds, haze, shade of the hills, shadows (`src/view/daylight.ts`). It moves on a little in
+  every picture, with no jump. The first morning looks as it did.
+- **Dawn, dusk and a moonlit night with stars.** Numbers in the shaders stay in the same range day and night, because eyes
+  get used to the dark: see `gain` in `daylight.ts`. Mist and rough air follow the hour too (`weather/api.ts`), and once
+  Sorrel's clock is mended it shows the time.
+- An old mistake is out: the first look at the light from the sky saw the clouds in the wrong place and found it twice too
+  bright. The look was tuned to that, so it is kept on purpose now (`sky.ts`, the factor 1.8).
+- Tools: `shots --hour 6,12,18` and `film --hour 17.6`.
+- Still to do: lamps that light what is around them, a landing light, what the hour means for jobs and people.
+
 ## 23 December 2026, night
 
 - **The picture costs well under half of what it did, by estimate, and looks the same.** On an Iris Xe about 5 ms instead

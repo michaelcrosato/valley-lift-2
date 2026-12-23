@@ -136,7 +136,7 @@ void main() {
   // Snow melt: clear at the edge, green where it is deep.
   float path = depth / max(nv, 0.25);
   float clear = exp(-path * 0.85);
-  vec3 body = vec3(0.020, 0.072, 0.062) * (uSunLight * sun * 0.75 * uSun.y * 2.0 + ambientAt(vec3(0, 1, 0)));
+  vec3 body = vec3(0.020, 0.072, 0.062) * (uSunLight * sun * 1.5 * max(uSun.y, 0.0) + ambientAt(vec3(0, 1, 0)));
   L += body * (1.0 - clear) * (1.0 - F);
   float alpha = 1.0 - clear * (1.0 - F);
 

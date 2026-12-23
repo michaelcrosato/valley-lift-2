@@ -47,6 +47,8 @@ export class Shadows {
   /** Where each map was last drawn from. */
   readonly #drawn = REACH.map(() => new Vector3(Infinity, Infinity, Infinity));
   #turn = 0;
+  /** Somewhere near the eye that stays where it is for a while. See draw. */
+  readonly #anchor = new Vector3(Infinity, Infinity, Infinity);
   readonly #right = new Vector3();
   readonly #up = new Vector3();
 
@@ -91,6 +93,8 @@ export class Shadows {
     const matrices = this.#uniforms.uShadowMatrix!.value as Matrix4[];
     this.#right.set(sun.z, 0, -sun.x).normalize();
     this.#up.crossVectors(sun, this.#right);
+    if (this.#anchor.distanceTo(eye) > 400) this.#anchor.copy(eye);
+    const a = this.#anchor;
     for (const [caster, of] of this.#of) caster.visible = shown(of);
     this.casters.updateMatrixWorld();
     this.#turn++;
@@ -103,10 +107,13 @@ export class Shadows {
       const due = this.#turn % EVERY[k]! === TURN[k]! % EVERY[k]!;
       if (!due && drawn.distanceTo(c) < reach * 0.06) return;
       drawn.copy(c);
-      // Move in whole texels, or edges crawl as the camera moves.
+      // Move in whole texels, or edges crawl as the camera moves. Count them from nearby: the grid turns with the sun,
+      // and far from where it is held it would run away under what it shows.
       const texel = (reach * 2) / s;
-      const x = Math.round(c.dot(this.#right) / texel) * texel;
-      const y = Math.round(c.dot(this.#up) / texel) * texel;
+      const whole = (way: Vector3): number =>
+        a.dot(way) + Math.round((c.dot(way) - a.dot(way)) / texel) * texel;
+      const x = whole(this.#right);
+      const y = whole(this.#up);
       const z = c.dot(sun);
       const back = 700 + reach;
       cam.position

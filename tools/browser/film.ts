@@ -11,6 +11,7 @@
  *            --view close    or nose, for the other two places to watch from
  *            --break 1.5,tree   when its blades hit something, and what: tree, wire, rotor, building, ground or water
  *            --rate 60       frames a second the game runs at between the pictures
+ *            --hour 17.6     what time it is: 6 is sunrise, 18 is sunset
  *            --hud  --clear  --condition 0.4  --quality low  --size 640x360  --columns 4  --out out/film  --name film
  *
  * Beside the sheet it writes a .json with where the helicopter was in the picture at every single frame.
@@ -23,7 +24,7 @@ import type * as Hover from '#app/debug/hover.ts';
 import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
-import { folder, open, planOf } from './lib.ts';
+import { folder, open, passTo, planOf } from './lib.ts';
 
 /** One frame: seconds, across and up in the picture from -1 to 1, metres from the eye, knots, feet, shake. */
 type Seen = readonly [number, number, number, number, number, number, number];
@@ -38,6 +39,7 @@ const { values: o } = parseArgs({
     from: { type: 'string', default: '0' },
     break: { type: 'string', default: '' },
     rate: { type: 'string', default: '60' },
+    hour: { type: 'string' },
     view: { type: 'string', default: 'chase' },
     condition: { type: 'string', default: '1' },
     hud: { type: 'boolean', default: false },
@@ -60,6 +62,7 @@ await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.
   timeout: 100_000,
 });
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
+if (o.hour) await passTo(g.page, Number(o.hour));
 
 await g.page.evaluate(
   async ({ job, hover, condition, view, clouds }) => {

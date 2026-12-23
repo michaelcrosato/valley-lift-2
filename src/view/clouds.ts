@@ -1,4 +1,3 @@
-import type { WebGLRenderTarget } from 'three';
 import {
   LinearFilter,
   MirroredRepeatWrapping,
@@ -11,8 +10,11 @@ import {
   Vector4,
   WebGL3DRenderTarget,
   type RenderTargetOptions,
+  type Texture,
   type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
+import { through, type Daylight } from './daylight.ts';
 import { AIR, FRAME, NOISE, SKY } from './glsl/common.ts';
 import { Pass, picture, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
@@ -100,6 +102,8 @@ float cloudIn(vec3 p, vec2 heap, int steps) {
 const CLOUDS = /* glsl */ `
 out vec4 o;
 uniform vec3 uAmbient[6];
+// What arrives of the light in the middle of the clouds, and far above them.
+uniform vec3 uCloudCast, uIceCast;
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
   float r = length(q);
@@ -115,7 +119,7 @@ void main() {
   vec3 L = vec3(0.0); float T = 1.0, seen = 0.0, seenW = 0.0;
   float c = dot(d, uSun);
   float ph = mix(phaseMie(c) * 0.55, 1.0 / (4.0 * PI), 0.45) + 0.05 * pow(sat(c), 24.0);
-  vec3 sunIn = sunThrough(2.2, uSun.y) * PI;
+  vec3 sunIn = uCloudCast * PI;
   for (int i = 0; i < STEPS && t < end; i++) {
     vec3 w = eye + d * t;
     vec3 p = vec3(w.x + uCloudsEye.x, length(w) - RG * 1000.0, w.z + uCloudsEye.y);
@@ -160,7 +164,7 @@ void main() {
   float where = smoothstep(0.4, 0.9, textureLod(uNoise, hi / vec2(118000.0, 66000.0) + 0.21, 0.0).r);
   float thread = textureLod(uNoise, hi / vec2(94000.0, 21000.0), 1.0).g * 0.55 + textureLod(uNoise, hi / vec2(151000.0, 17000.0) + 0.4, 1.0).b * 0.45;
   float ice = where * smoothstep(0.3, 1.0, thread) * 0.42 * smoothstep(0.02, 0.3, d.y);
-  vec3 iceL = sunThrough(9.0, uSun.y) * PI * (0.07 + 0.4 * phaseMie(c)) + uAmbient[2] * 0.2;
+  vec3 iceL = uIceCast * PI * (0.07 + 0.4 * phaseMie(c)) + uAmbient[2] * 0.2;
   L += iceL * ice * (1.0 - a);
   a += ice * (1.0 - a);
   o = vec4(L, a);
@@ -185,6 +189,14 @@ void main() {
 }
 `;
 
+/** Lets one map of shadows turn into the next. Each has its own middle. */
+const SHADE_FADE = /* glsl */ `
+out vec4 o;
+uniform sampler2D uFrom, uTo;
+uniform vec3 uShift; // from one middle to the other, as a share of the map, and how far along
+void main() { o = vec4(mix(texture(uFrom, vUv + uShift.xy).r, texture(uTo, vUv).r, uShift.z)); }
+`;
+
 /** Metres along one side of the map of cloud shadows. The land is half as wide, and the light falls at a slant. */
 const SHADE_SIZE = 16384;
 /** Pixels along one side of that map, and how many rows of it are drawn in one go. All of it at once would be felt. */
@@ -195,20 +207,29 @@ const RUSH = 32;
 const LEISURE = 4;
 /** How far the wind had carried the clouds when the game began: the camp and the way to Sorrel lie in the sun. */
 const START = new Vector2(-17200, -4400);
-/** Seconds in which one picture gives way to the next. */
+/** Seconds in which one picture gives way to the next, and one map of shadows. */
 const FADE = 1.5;
+const SHADE_FADES = 2.5;
+/** How high the middle of the clouds and the ice above them are, km. */
+const MIDDLE = 2.2;
+const ICE = 9;
+/** Radians the sun goes on before the shadows of the clouds are worked out again. They get another outline then. */
+const TURNED = 0.01;
 
 interface Drawn {
   readonly picture: WebGLRenderTarget;
   /** Where the eye was, among the clouds, in metres east and south. */
   readonly at: Vector2;
+  /** The way to the sun or the moon, and how much light there was up there. */
+  readonly sun: Vector3;
+  readonly light: Vector3;
 }
 
 /** A picture that is drawn a few rows at a time. */
 const slowly = (n: number, o: RenderTargetOptions = {}): Drawn => {
   const t = picture(n, n, o);
   t.scissorTest = true;
-  return { picture: t, at: new Vector2() };
+  return { picture: t, at: new Vector2(), sun: new Vector3(0, 1, 0), light: new Vector3(1, 1, 1) };
 };
 const shadeMap = (): Drawn =>
   slowly(SHADE_PIXELS, {
@@ -221,12 +242,22 @@ const shadeMap = (): Drawn =>
 /**
  * The clouds, as pictures of the whole sky. There are two: while one is up, the other is drawn a few rows a frame from
  * where the eye is by then, and takes over when it is done. So clouds pass overhead, drift with the wind and follow the
- * sun without ever costing much in one frame.
+ * sun without ever costing much in one frame. A picture is drawn in the light there was when it was begun. By the time it
+ * is up that has changed a little, so all of it is made lighter or darker as the light goes on.
  */
 export class Clouds {
   /** The wind up there, m/s east and south. */
   readonly wind = new Vector2();
   readonly #uniforms: Uniforms;
+  readonly #daylight: Daylight;
+  /** The light the picture that is being drawn is drawn in. */
+  readonly #sun = new Vector3();
+  readonly #ambient = Array.from({ length: 6 }, () => new Vector3());
+  readonly #cast = new Vector3();
+  readonly #ice = new Vector3();
+  /** The way to the light for the map of shadows that is being drawn. */
+  readonly #slope = new Vector3();
+  readonly #now = new Vector3();
   readonly #block = new WebGL3DRenderTarget(BLOCK, BLOCK, BLOCK, {
     type: UnsignedByteType,
     format: RGBAFormat,
@@ -244,10 +275,17 @@ export class Clouds {
   /** The picture that is up, and the one before it, which is also the one being drawn. */
   #up: Drawn;
   #next: Drawn;
-  /** The same for the map of shadows: the one that is used, and the one that is being drawn. */
+  /** The same for the map of shadows: the latest one, and the one before it, which is also the one being drawn. */
   #shade = shadeMap();
   #shadeNext = shadeMap();
-  /** The next row of that one to draw, or -1 while there is nothing to do. */
+  /** The one that is used: halfway between those two for a while. */
+  readonly #shadeUsed = shadeMap();
+  readonly #shadeFrom: { value: Texture | null } = { value: null };
+  readonly #shadeTo: { value: Texture | null } = { value: null };
+  readonly #shadeShift = { value: new Vector3(0, 0, 1) };
+  readonly #shadeFade: Pass;
+  #shadeSeconds = 0;
+  /** The next row to draw, or -1 while there is nothing to do. */
   #shadeRow = -1;
   /** The map in use is of no use: the light changed, or there is none yet. */
   #stale = true;
@@ -260,8 +298,9 @@ export class Clouds {
   #fade = 1;
   #made = false;
 
-  constructor(quality: Quality, uniforms: Uniforms) {
+  constructor(quality: Quality, uniforms: Uniforms, daylight: Daylight) {
     this.#uniforms = uniforms;
+    this.#daylight = daylight;
     this.#size = quality.cloudSize;
     this.#up = slowly(this.#size);
     this.#next = slowly(this.#size);
@@ -273,16 +312,32 @@ export class Clouds {
       uCloudsBefore: { value: this.#next.picture.texture },
       uCloudsGone: { value: new Vector4() },
       uCloudsNew: { value: 1 },
+      uCloudsTint: { value: new Vector3(1, 1, 1) },
+      uCloudsTintBefore: { value: new Vector3(1, 1, 1) },
       uCloudsEye: { value: this.#eye },
       uCloudNoise: { value: this.#block.texture },
-      uCloudShade: { value: this.#shade.picture.texture },
+      uCloudShade: { value: this.#shadeUsed.picture.texture },
       uCloudShadeAt: { value: new Vector3(0, 0, 1 / SHADE_SIZE) },
     } satisfies Uniforms);
     this.#noise = new Pass('noise for clouds', NOISE_BLOCK, { uSlice: this.#slice });
     const shape = FRAME + NOISE + AIR + SKY + CLOUD_SHAPE;
-    this.#pass = new Pass('clouds', shape + CLOUDS, uniforms, { STEPS: quality.cloudSteps });
-    this.#shadePass = new Pass('shadows of clouds', shape + CLOUD_SHADE, uniforms, {
-      SHADE_SIZE: `${SHADE_SIZE}.0`,
+    const light: Uniforms = {
+      uSun: { value: this.#sun },
+      uAmbient: { value: this.#ambient },
+      uCloudCast: { value: this.#cast },
+      uIceCast: { value: this.#ice },
+    };
+    this.#pass = new Pass('clouds', shape + CLOUDS, { ...uniforms, ...light }, { STEPS: quality.cloudSteps });
+    this.#shadePass = new Pass(
+      'shadows of clouds',
+      shape + CLOUD_SHADE,
+      { ...uniforms, uSun: { value: this.#slope } },
+      { SHADE_SIZE: `${SHADE_SIZE}.0` },
+    );
+    this.#shadeFade = new Pass('shadows of clouds, from one map to the next', SHADE_FADE, {
+      uFrom: this.#shadeFrom,
+      uTo: this.#shadeTo,
+      uShift: this.#shadeShift,
     });
   }
 
@@ -304,15 +359,29 @@ export class Clouds {
     return Math.hypot(gone.x, gone.y);
   }
 
+  /** How far the sun or the moon has gone on since that picture was drawn, in radians. */
+  get aged(): number {
+    return this.#up.sun.angleTo(this.#daylight.caster);
+  }
+
   /** Shows the latest picture alone, without fading over from the one before. */
   cut(): void {
     this.#fade = 1;
+    this.#place();
   }
 
   /** Lets the clouds drift, and puts them where they stand as seen from the eye. */
   move(dt: number): void {
     this.#drift.addScaledVector(this.wind, dt);
     this.#fade = Math.min(1, this.#fade + dt / FADE);
+    this.#shadeSeconds += dt;
+    this.#light(this.#now);
+    this.#place();
+    this.#placeShade();
+  }
+
+  /** Where both pictures belong now, and how much lighter or darker they have to be. */
+  #place(): void {
     const u = this.#uniforms;
     const eye = u.uEye!.value as Vector3;
     const { x, y } = this.#drift;
@@ -323,13 +392,28 @@ export class Clouds {
       eye.z - y - this.#next.at.y,
     );
     u.uCloudsNew!.value = this.#fade;
-    this.#placeShade();
+    this.#age(u.uCloudsTint!.value as Vector3, this.#up);
+    this.#age(u.uCloudsTintBefore!.value as Vector3, this.#next);
+  }
+
+  /** How much light there is up there: some of it straight, some of it from the sky. */
+  #light(out: Vector3): void {
+    const { caster, cast } = this.#daylight;
+    const haze = this.#uniforms.uHaze!.value as number;
+    through(out, caster.y, MIDDLE, haze).multiply(cast).multiplyScalar(0.8);
+    out.addScaledVector((this.#uniforms.uAmbient!.value as Vector3[])[2]!, 0.5);
+  }
+
+  #age(out: Vector3, { light }: Drawn): void {
+    const { x, y, z } = this.#now;
+    const by = (now: number, then: number): number => Math.min(4, Math.max(0.2, now / Math.max(then, 1e-5)));
+    out.set(by(x, light.x), by(y, light.y), by(z, light.z));
   }
 
   #placeShade(): void {
     const at = this.#uniforms.uCloudShadeAt!.value as Vector3;
-    at.x = this.#shade.at.x + this.#drift.x;
-    at.y = this.#shade.at.y + this.#drift.y;
+    at.x = this.#shadeUsed.at.x + this.#drift.x;
+    at.y = this.#shadeUsed.at.y + this.#drift.y;
   }
 
   /** What there is to draw in one frame. */
@@ -340,18 +424,26 @@ export class Clouds {
     this.#shadow(renderer);
   }
 
-  /** Draws the map of shadows again when it has drifted too far. It is wide enough to drift a good way before that. */
+  /**
+   * Draws the map of shadows again when it has drifted too far, or the sun has. It is wide enough to drift a good way
+   * before that.
+   */
   #shadow(renderer: WebGLRenderer): void {
-    const sun = this.#uniforms.uSun!.value as Vector3;
+    const sun = this.#daylight.caster;
     const slant = 1400 / Math.max(sun.y, 0.05);
     const now = this.#uniforms.uCloudShadeAt!.value as Vector3;
+    const shift = this.#shadeShift.value;
     if (this.#stale) this.#shadeRow = 0;
-    else if (this.#shadeRow < 0 && Math.hypot(now.x - sun.x * slant, now.y - sun.z * slant) > 1200)
-      this.#shadeRow = 0;
+    else if (shift.z < 1) this.#mixShade(renderer, Math.min(1, this.#shadeSeconds / SHADE_FADES));
+    else if (this.#shadeRow < 0) {
+      const off = Math.hypot(now.x - sun.x * slant, now.y - sun.z * slant);
+      if (off > 1200 || this.#shade.sun.angleTo(sun) > TURNED) this.#shadeRow = 0;
+    }
     if (this.#shadeRow < 0) return;
     const { at, picture } = this.#shadeNext;
     if (this.#shadeRow === 0) {
       this.#prepare(renderer);
+      this.#slope.copy(this.#shadeNext.sun.copy(sun));
       at.set(sun.x * slant - this.#drift.x, sun.z * slant - this.#drift.y);
     }
     const rows = this.#stale ? SHADE_PIXELS : SHADE_ROWS;
@@ -361,9 +453,22 @@ export class Clouds {
     this.#shadeRow += rows;
     if (this.#shadeRow < SHADE_PIXELS) return;
     [this.#shade, this.#shadeNext] = [this.#shadeNext, this.#shade];
-    this.#uniforms.uCloudShade!.value = this.#shade.picture.texture;
     this.#shadeRow = -1;
+    this.#shadeSeconds = 0;
+    this.#mixShade(renderer, this.#stale ? 1 : 0);
     this.#stale = false;
+  }
+
+  /** Brings the map that is used up to date: the one before the latest at 0, the latest at 1. */
+  #mixShade(renderer: WebGLRenderer, along: number): void {
+    const [from, to, used] = [this.#shadeNext, this.#shade, this.#shadeUsed];
+    this.#shadeFrom.value = from.picture.texture;
+    this.#shadeTo.value = to.picture.texture;
+    this.#shadeShift.value.set(to.at.x - from.at.x, to.at.y - from.at.y, along);
+    this.#shadeShift.value.x /= SHADE_SIZE;
+    this.#shadeShift.value.y /= SHADE_SIZE;
+    used.at.copy(to.at);
+    this.#shadeFade.draw(renderer, used.picture);
     this.#placeShade();
   }
 
@@ -374,6 +479,14 @@ export class Clouds {
       this.#prepare(renderer);
       const eye = this.#uniforms.uEye!.value as Vector3;
       at.set(eye.x - this.#drift.x, eye.z - this.#drift.y);
+      const { caster, cast } = this.#daylight;
+      const haze = this.#uniforms.uHaze!.value as number;
+      this.#sun.copy(this.#next.sun.copy(caster));
+      through(this.#cast, caster.y, MIDDLE, haze).multiply(cast);
+      through(this.#ice, caster.y, ICE, haze).multiply(cast);
+      const from = this.#uniforms.uAmbient!.value as Vector3[];
+      this.#ambient.forEach((v, i) => v.copy(from[i]!));
+      this.#light(this.#next.light);
     }
     this.#eye.copy(at);
     picture.scissor.set(0, this.#row, this.#size, rows);
@@ -385,6 +498,7 @@ export class Clouds {
     this.#uniforms.uCloudsBefore!.value = this.#next.picture.texture;
     this.#row = 0;
     this.#fade = 0;
+    this.#place();
     const waited = this.#rush;
     this.#rush = false;
     return waited;

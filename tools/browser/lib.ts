@@ -2,6 +2,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { createServer, preview } from 'vite';
+import type { Game } from '#app/game.ts';
 
 export interface Opened {
   readonly page: Page;
@@ -50,6 +51,17 @@ const start = async (built: boolean): Promise<Server> => {
   await s.listen();
   return { url: s.resolvedUrls!.local[0]!, close: () => s.close() };
 };
+
+/** Lets the hours go by in the game, without a picture, until it is this time of the day: 17.5 is half past five. */
+export const passTo = (page: Page, hour: number): Promise<void> =>
+  page.evaluate((until) => {
+    const { lift } = window as unknown as { lift: Game };
+    lift.sim.send('clock:pass', { until });
+    const { drawing } = lift.stage;
+    lift.stage.drawing = false;
+    lift.frame(50);
+    lift.stage.drawing = drawing;
+  }, hour);
 
 /** Browsers opened side by side share one server, which goes away with the last of them. */
 const running = new Map<boolean, { users: number; readonly server: Promise<Server> }>();

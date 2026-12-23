@@ -13,6 +13,7 @@
  *            --condition 0.4    this much of the helicopter is in order, the rest is broken
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
+ *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --wait 2           seconds of play before the picture. Several, as in 0.5,0.7,1.2, make a picture at each
  *            --set uMist=0,uBalance=1/1/1.1   try other numbers in the shaders before writing them down
  *            --clear            no clouds, which saves half a minute when they do not matter
@@ -26,8 +27,7 @@ import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
-import type { Vector3 } from 'three';
-import { folder, open } from './lib.ts';
+import { folder, open, passTo } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -65,6 +65,7 @@ const { values: o, positionals } = parseArgs({
     craft: { type: 'boolean', default: false },
     hover: { type: 'string' },
     condition: { type: 'string' },
+    hour: { type: 'string' },
     set: { type: 'string', default: '' },
     clear: { type: 'boolean', default: false },
     sky: { type: 'boolean', default: false },
@@ -119,7 +120,10 @@ await g.page.evaluate(
       u.value = value!.includes('/') ? value!.split('/').map(Number) : Number(value);
     }
     // Light and air are worked out ahead of time, from these numbers.
-    if (set.length > 0) stage.setSun((stage.uniforms.uSun!.value as { clone(): Vector3 }).clone());
+    if (set.length > 0) {
+      stage.relight();
+      stage.sky.clouds.renew();
+    }
   },
   o.set
     .split(',')
@@ -167,11 +171,17 @@ if (o.hover)
 
 const times = o.job.split(',').map(Number);
 const waits = o.wait.split(',').map(Number);
+const hours = o.hour?.split(',').map(Number) ?? [];
 /** Seconds that go by while a picture is taken. */
 const TAKES = 0.067;
-for (const [time, wait, from] of times.flatMap((t) =>
-  waits.map((w, i) => [t, w, i > 0 ? waits[i - 1]! + TAKES : 0] as const),
+for (const [time, wait, from, hour] of times.flatMap((t) =>
+  waits.flatMap((w, i) =>
+    (hours.length > 0 ? hours : [undefined]).map(
+      (h) => [t, w, i > 0 ? waits[i - 1]! + TAKES : 0, h] as const,
+    ),
+  ),
 )) {
+  if (hour !== undefined) await passTo(g.page, hour);
   if (from === 0) {
     await playTo(time);
     if (o.condition)
@@ -223,7 +233,12 @@ for (const [time, wait, from] of times.flatMap((t) =>
       },
       { view, fov: Number(o.fov), wait: Math.max(0, wait - from), clouds: !o.clear, craft: o.craft },
     );
-    const file = [name, ...(times.length > 1 ? [time] : []), ...(waits.length > 1 ? [wait] : [])].join('-');
+    const file = [
+      name,
+      ...(times.length > 1 ? [time] : []),
+      ...(waits.length > 1 ? [wait] : []),
+      ...(hours.length > 1 ? [`${hour}h`] : []),
+    ].join('-');
     await writeFile(`${out}/${file}.jpg`, await g.page.screenshot({ type: 'jpeg', quality: 90 }));
     say(
       `${file}: ${r.calls} draws, ${(r.triangles / 1000).toFixed(0)}k triangles, ` +

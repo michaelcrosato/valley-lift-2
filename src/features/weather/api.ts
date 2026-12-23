@@ -1,4 +1,5 @@
 import { clamp, defineState, lerp, noise1, set3, smoothstep, type Vec3, type World } from '#kernel/index.ts';
+import { daily } from '#features/clock/api.ts';
 import { Ground, type GroundService } from '#features/ground/api.ts';
 import { channelAt, type Channel } from './channel.ts';
 
@@ -11,12 +12,7 @@ export interface WeatherData {
   rough: number;
   /** How far the air had moved east and south, in metres, when the wind last changed, and when that was. */
   drift: { x: number; z: number; since: number };
-  /** Direction to the sun: compass heading, and height above the horizon. */
-  sun: { heading: number; elevation: number };
 }
-
-/** Where the sun stands on the first morning. */
-const MORNING = { heading: 2.02, elevation: 0.36 };
 
 export const Weather = defineState<WeatherData>(
   'weather',
@@ -25,14 +21,29 @@ export const Weather = defineState<WeatherData>(
     wind: 4.2,
     rough: 0.35,
     drift: { x: 0, z: 0, since: 0 },
-    sun: { ...MORNING },
   }),
   {
-    version: 2,
-    // The first version worked out where the gusts are from the time alone.
-    migrate: (old) => ({ ...(old as WeatherData), drift: { x: 0, z: 0, since: 0 } }),
+    version: 3,
+    // The first version worked out where the gusts are from the time alone. In the first two the sun stood still.
+    migrate: (old) => {
+      const { toward, wind, rough, drift } = old as Omit<WeatherData, 'drift'> & Partial<WeatherData>;
+      return { toward, wind, rough, drift: drift ?? { x: 0, z: 0, since: 0 } };
+    },
   },
 );
+
+/** How rough the air is at an hour. The sun stirs it: it is worst in the early afternoon, and at dawn it lies still. */
+export const roughAt = daily(
+  [4, 0.12],
+  [7, 0.25],
+  [8.687, 0.35],
+  [13.5, 0.6],
+  [16, 0.5],
+  [18.5, 0.22],
+  [21, 0.14],
+);
+/** How much mist lies in the valley at an hour: 1 at dawn, and none once the sun has had a few hours at it. */
+export const mistAt = daily([5.5, 1], [7, 0.85], [8.687, 0.5], [10.5, 0.12], [12, 0], [19, 0], [23, 0.4]);
 
 /** How far the air has moved since the beginning. Gusts, leaves and clouds go with it. */
 export const driftOf = (s: WeatherData, time: number): { x: number; z: number } => {

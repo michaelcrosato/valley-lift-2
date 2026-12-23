@@ -19,6 +19,7 @@ import {
   type RenderItem,
 } from 'three';
 import { smoothstep } from '#kernel/index.ts';
+import { heavensAt, MORNING, type Heavens } from '#world/heavens.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { GUSTS } from './glsl/common.ts';
 import { Land } from './land.ts';
@@ -119,6 +120,7 @@ export class Stage {
     if (quality.smear > 0) this.#motion = new Motion();
     this.post = new Post(quality.bloom, this.uniforms, this.#motion, quality.smear);
     this.scene.add(this.sky.mesh);
+    this.setHeavens(heavensAt(MORNING));
   }
 
   /**
@@ -163,9 +165,18 @@ export class Stage {
     return this.uniforms.uSubject!.value as Vector4;
   }
 
-  setSun(direction: Vector3): void {
-    this.land.shade(direction);
-    this.sky.setSun(this.renderer, direction);
+  /** Where sun and moon stand. Tell it before every picture: light, shade and sky follow by themselves. */
+  setHeavens(h: Heavens): void {
+    this.sky.set(h);
+  }
+
+  /**
+   * Works out all the light anew at once. Only tools need to ask for it: after running ahead without a picture, or after
+   * changing the numbers it is made from. Clouds take a while longer, see Clouds.renew.
+   */
+  relight(): void {
+    this.land.shade(this.renderer, this.sky.light.caster);
+    this.sky.renew(this.renderer);
   }
 
   material(o: WorldMaterialOptions): RawShaderMaterial {
@@ -277,8 +288,15 @@ export class Stage {
       .addScaledVector(uniforms.uRayX!.value as Vector3, -2 * this.aside);
     this.#forward.set(-e[8], -e[9], -e[10]);
 
-    this.sky.work(renderer);
-    this.shadows.draw(renderer, this.focus, eye, this.#forward, uniforms.uSun!.value as Vector3);
+    const { light } = this.sky;
+    if (this.sky.jumped) {
+      this.relight();
+      this.sky.clouds.renew();
+    }
+    this.sky.work(renderer, dt);
+    this.land.work(renderer, light.caster);
+    // By twilight nothing throws a shadow, and nobody misses the maps.
+    if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.focus, eye, this.#forward, light.caster);
     this.sky.haze(renderer);
 
     renderer.setRenderTarget(this.#target!);
@@ -289,7 +307,7 @@ export class Stage {
       this.#motion.shutter = this.shutter;
       this.#motion.work(renderer, this.#target!.depthTexture!, camera, this.aside, this.riding);
     }
-    this.post.draw(renderer, this.#target!, this.scale < 0.98 ? 0.5 : 0.18);
+    this.post.draw(renderer, this.#target!, this.scale < 0.98 ? 0.5 : 0.18, light.day.w);
   }
 
   dispose(): void {

@@ -4,8 +4,11 @@ import { SMEAR, type Motion } from './motion.ts';
 import { Pass, picture, type Uniforms } from './pass.ts';
 
 const LEVELS = 6;
-/** Brightness that needs no help: the sunlit valley floor in the morning. Shade is brightened from here. */
-const NORMAL = '0.053';
+/**
+ * Brightness that needs no help: the sunlit valley floor in the morning. Shade is brightened from here. At night the
+ * valley floor in the moonlight has to do, or a night would look like a day.
+ */
+const NORMAL = 'mix(0.053, 0.009, uNight)';
 
 /** What a camera does to light: glare, exposure, film response, a little grain. */
 export class Post {
@@ -39,6 +42,7 @@ export class Post {
       uDim: { value: 0 },
       uPupil: { value: null },
       uEase: { value: 1 },
+      uNight: { value: 0 },
     };
     this.#down = new Pass(
       'glare: shrink',
@@ -63,7 +67,7 @@ export class Post {
     );
     this.#meter = new Pass(
       'pupil',
-      `uniform sampler2D uFrom, uPupil; uniform float uEase; out vec4 o;
+      `uniform sampler2D uFrom, uPupil; uniform float uEase, uNight; out vec4 o;
       void main() {
         // Eyes settle on what is ahead and below, and care less about the sky.
         float sum = 0.0, all = 0.0;
@@ -72,7 +76,7 @@ export class Post {
           float w = exp(-dot(d, d) * 1.6), l = dot(min(textureLod(uFrom, q, 0.0).rgb, vec3(4.0)), vec3(0.2126, 0.7152, 0.0722));
           sum += w * log2(max(l, 1e-4)); all += w;
         }
-        float seen = exp2(sum / all), want = clamp(pow(${NORMAL} / seen, 0.5), 0.85, 1.9);
+        float seen = exp2(sum / all), want = clamp(pow(${NORMAL} / seen, 0.5), 0.85, mix(1.9, 1.35, uNight));
         float was = texelFetch(uPupil, ivec2(0), 0).r;
         o = vec4(uEase >= 1.0 ? want : mix(was, want, uEase), seen, 0.0, 1.0);
       }`,
@@ -81,7 +85,7 @@ export class Post {
     this.#final = new Pass(
       'film',
       `${NOISE}
-      uniform sampler2D uFrom, uGlow, uPupil; uniform vec2 uTexel, uScreen; uniform float uExposure, uBloom, uFade, uTime, uSharp, uDim; uniform vec3 uBalance;
+      uniform sampler2D uFrom, uGlow, uPupil; uniform vec2 uTexel, uScreen; uniform float uExposure, uBloom, uFade, uTime, uSharp, uDim, uNight; uniform vec3 uBalance;
       out vec4 o;
       // AgX by Troy Sobotka, in the fitted form by Benjamin Wrensch.
       vec3 agx(vec3 c) {
@@ -112,6 +116,11 @@ export class Post {
         if (uBloom > 0.0) c = mix(c, texture(uGlow, vUv).rgb, uBloom);
         vec2 q = vUv - 0.5;
         c *= uBalance * uExposure * texelFetch(uPupil, ivec2(0), 0).r * mix(1.0, 0.62, smoothstep(0.12, 0.62, dot(q, q) * 1.25));
+        if (uNight > 0.0) {
+          // In the dark eyes go by blue and green, and lose most of the colour. Lamps are bright enough to keep theirs.
+          float dim = dot(c, vec3(0.08, 0.52, 0.40));
+          c = mix(c, dim * vec3(0.60, 0.88, 1.30), uNight * 0.8 * exp(-3.0 * dim));
+        }
         c = look(agx(c));
         c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
         c = sat(c);
@@ -150,8 +159,10 @@ export class Post {
     return { pupil: DataUtils.fromHalfFloat(px[0]!), seen: DataUtils.fromHalfFloat(px[1]!) };
   }
 
-  draw(renderer: WebGLRenderer, from: WebGLRenderTarget, sharpen: number): void {
+  /** `night` says how far eyes have got used to the dark, 0 to 1. */
+  draw(renderer: WebGLRenderer, from: WebGLRenderTarget, sharpen: number, night: number): void {
     const u = this.uniforms;
+    u.uNight!.value = night;
     const texel = u.uTexel!.value as Vector2;
     if (this.#bloom) {
       let source = from;
