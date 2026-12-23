@@ -1,4 +1,5 @@
 import { approach, clamp, defineSim, smoothstep, type Entity, type World } from '#kernel/index.ts';
+import { SIGHTS } from '#features/camera/api.ts';
 import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
 import { engage, findPerson, halt, HURRY, letGo, Person, walkTo } from '#features/people/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
@@ -194,6 +195,16 @@ export default defineSim({
   requires: ['flight', 'places', 'people'],
   components: [Hold],
   states: [Depot, Carts],
+  content: [
+    // Between the door and the cart, so both are in the picture.
+    SIGHTS.entry('cargo', (world, craft) => {
+      const cart = Object.values(world.state(Carts)).find((c) => c.task?.craft === craft);
+      if (!cart?.round) return undefined;
+      const { door } = cart.round;
+      const at = along(cart.round, cart.u);
+      return { x: (at.x + door.x) / 2, z: (at.z + door.z) / 2 };
+    }),
+  ],
   systems: [{ id: 'cargo.hands', phase: 'react', after: ['flight.readings', 'people.walk'], run: hands }],
   on: {
     'flight:touchdown'({ craft, speed, drift }, world) {

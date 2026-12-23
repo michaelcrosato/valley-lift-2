@@ -1,12 +1,13 @@
 import { add3, defineSim, quatToHeading, rotate3, vec3, wrapAngle, type World } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
+import { SIGHTS } from '#features/camera/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { book } from '#features/outfit/api.ts';
 import { engage, findPerson, halt, HURRY, letGo, walkTo } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt, playerAt, PLACES } from '#features/places/api.ts';
-import { FINE, Mend, PRICE } from './api.ts';
+import { FINE, Mend, PRICE, type Job } from './api.ts';
 
 const BY = 'mend';
 /** How much better each blow makes it. The swearing helps too. */
@@ -53,6 +54,17 @@ const look = (world: World): void => {
   world.emit('mend:begin', { craft: entity, who, condition: craft.condition });
 };
 
+/** Where somebody stands to get at the panel that is next. */
+const standing = (world: World, job: Job): { x: number; z: number } | undefined => {
+  const craft = world.get(job.craft, Craft);
+  const body = world.get(job.craft, Body);
+  const { panels = [] } = craft ? world.define(AIRFRAMES, craft.airframe) : {};
+  const panel = panels[job.panel % panels.length];
+  return body && panel
+    ? fromSite({ x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) }, panel.from.x, panel.from.z)
+    : undefined;
+};
+
 const work = (world: World): void => {
   const { job } = world.state(Mend);
   if (!job) {
@@ -68,8 +80,7 @@ const work = (world: World): void => {
   }
   const { panels = [] } = world.define(AIRFRAMES, craft.airframe);
   const panel = panels[job.panel % panels.length]!;
-  const site = { x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) };
-  const stand = fromSite(site, panel.from.x, panel.from.z);
+  const stand = standing(world, job)!;
   if (Math.hypot(p.x - stand.x, p.z - stand.z) > 0.15) {
     p.hammer = 'carried';
     const end = p.way.at(-1);
@@ -109,5 +120,11 @@ export default defineSim({
   id: 'mend',
   requires: ['flight', 'people', 'places', 'outfit', 'ground'],
   states: [Mend],
+  content: [
+    SIGHTS.entry('mend', (world, craft) => {
+      const { job } = world.state(Mend);
+      return job?.craft === craft ? standing(world, job) : undefined;
+    }),
+  ],
   systems: [{ id: 'mend.work', phase: 'story', every: 0.05, run: work }],
 });

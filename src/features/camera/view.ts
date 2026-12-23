@@ -17,6 +17,7 @@ import { aside } from '#ui/aside.ts';
 import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
+import { Parked } from './parked.ts';
 
 /** Where you can watch from. The button goes round them. */
 const VIEWS = ['chase', 'close', 'nose'] as const;
@@ -60,6 +61,7 @@ export default defineView({
     let shown = 0;
     /** The last knock: metres sideways and up, and how long ago. */
     const knock = { x: 0, y: 0, ago: 9 };
+    const beside = new Parked();
     const hit = (x: number, y: number): void => {
       const left = Math.exp(-DIES * knock.ago);
       if (Math.hypot(x, y) > Math.hypot(knock.x, knock.y) * left) Object.assign(knock, { x, y, ago: 0 });
@@ -89,6 +91,7 @@ export default defineView({
         view = 'chase';
         orbitX = orbitY = dragX = dragY = 0;
         knock.ago = 9;
+        beside.reset();
       },
       event(e) {
         if (e.type !== 'flight:touchdown' && e.type !== 'flight:damage') return;
@@ -123,6 +126,7 @@ export default defineView({
           stage.focus.set(p.x, p.y, p.z);
           camera.updateProjectionMatrix();
           fresh = true;
+          beside.reset();
           return;
         }
 
@@ -150,7 +154,8 @@ export default defineView({
         }
         orbitX = damp(orbitX, stickX * 2.5, 6.5, dt);
         orbitY = damp(orbitY, stickY * 0.85, 6.5, dt);
-        const lookX = orbitX + dragX;
+        beside.step(world, craft, dt, Math.abs(dragX) + Math.abs(dragY) > 0.03);
+        const lookX = orbitX + dragX + (view === 'nose' ? 0 : beside.swing);
         const lookY = orbitY + dragY;
 
         // ---- following
@@ -201,8 +206,9 @@ export default defineView({
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
         } else {
           const c = CHASE[view];
-          const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy);
-          const up = c.up * lerp(1, 2.05, near) * lerp(1, 0.72, parked);
+          const flank = Math.abs(beside.swing);
+          const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy) * lerp(1, 0.86, flank);
+          const up = c.up * lerp(1, 2.05, near) * lerp(1, 0.72, parked) * lerp(1, 0.6, flank);
           const tip = Math.atan2(up, back) - slope * 0.4 + lookY;
           const round = yaw + lookX;
           const reach = Math.hypot(back, up);
@@ -221,9 +227,15 @@ export default defineView({
           camera.up.set(0, 1, 0);
           // Aim ahead of the nose. The machine sits just below the middle: there is room to see where it is going, and
           // the tail and the skids stay clear of what is written along the bottom.
-          const lead = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
+          // From the side the whole of it is wanted, tail and all.
+          const front = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
+          const lead = lerp(front, -0.9, Math.min(1, flank));
           const over = lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy);
-          camera.lookAt(p.x + Math.sin(yaw) * lead, p.y + over, p.z - Math.cos(yaw) * lead);
+          camera.lookAt(
+            p.x + Math.sin(yaw) * lead + beside.gaze.x,
+            p.y + over,
+            p.z - Math.cos(yaw) * lead + beside.gaze.z,
+          );
           camera.rotateZ(-lean * Math.cos(lookX) + kx * 0.06);
           camera.fov = lerp(c.fov, c.fov + 9, speedy) * wide(camera.aspect);
         }

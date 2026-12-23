@@ -1,6 +1,9 @@
 import { computed, signal } from '@preact/signals';
 import { device } from './device.ts';
 
+/** One rem in pixels, for the few things that are placed by hand. */
+export const room = { rem: 10 };
+
 /** The window's width in rem, which is how much text fits beside each other, whatever the screen. */
 const across = signal(120);
 
@@ -12,5 +15,6 @@ export const narrow = computed(() => across.value < (device.value === 'touch' ? 
 
 /** After anything that changes the window or the size of the text. */
 export const measureRoom = (): void => {
-  across.value = innerWidth / parseFloat(getComputedStyle(document.documentElement).fontSize);
+  room.rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  across.value = innerWidth / room.rem;
 };

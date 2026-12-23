@@ -1,4 +1,5 @@
 import { clamp, dampAngle, defineSim, type Entity, type World } from '#kernel/index.ts';
+import { SIGHTS } from '#features/camera/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
@@ -226,10 +227,25 @@ const doors = (world: World): void => {
   for (const [, craft] of crafts) craft.doors.people = wanted.get(craft) ?? 0;
 };
 
+/** Somebody on their way into a craft, or halfway through its door. */
+const climbing = (world: World, craft: Entity): Point | undefined => {
+  const body = world.get(craft, Body);
+  const airframe = world.get(craft, Craft)?.airframe;
+  const cabin = airframe === undefined ? undefined : world.define(AIRFRAMES, airframe).cabin;
+  if (!body || !cabin) return undefined;
+  for (const [, p] of world.query(Person)) {
+    if (p.aboard?.craft === craft && p.aboard.inside < 1) return stepOf(body, cabin, p.aboard.side);
+    if (p.order?.to === 'board' && p.order.craft === craft && !p.aboard && between(p, body.p) < 16)
+      return p.way.at(-1) ?? p;
+  }
+  return undefined;
+};
+
 export default defineSim({
   id: 'people',
   requires: ['flight', 'places', 'ground'],
   components: [Person],
+  content: [SIGHTS.entry('people', climbing)],
   start: settle,
   resume: settle,
   systems: [

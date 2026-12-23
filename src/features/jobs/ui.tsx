@@ -12,7 +12,8 @@ import { number, say, t } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
 import { Item } from '#ui/menu.tsx';
-import { narrow } from '#ui/room.ts';
+import { isFree } from '#ui/free.ts';
+import { narrow, room } from '#ui/room.ts';
 import { closeDialog } from '#ui/screens.ts';
 import { distance } from '#ui/units.ts';
 import { waypoint } from '#ui/waypoint.ts';
@@ -257,9 +258,12 @@ export default defineUi({
         const { innerWidth: w1, innerHeight: h1 } = window;
         const px = (at.x * 0.5 + 0.5) * w1;
         const py = (0.5 - at.y * 0.5) * h1;
-        const seenNow = !behind && px > w1 * 0.05 && px < w1 * 0.95 && py > h1 * 0.14 && py < h1 * 0.8;
-        // Off to the side, the compass shows where it is. A mark stuck to the edge would only be in the way.
-        pin.current.style.opacity = seenNow && far > CLOSE ? '1' : '0';
+        const seenNow = !behind && px > w1 * 0.05 && px < w1 * 0.95 && py > h1 * 0.08 && py < h1 * 0.8;
+        // Off to the side or behind the dials, the compass shows where it is. A mark stuck to the edge would only be in
+        // the way.
+        const { rem } = room;
+        const free = seenNow && isFree(px - 4 * rem, py - 5 * rem, px + 4 * rem, py);
+        pin.current.style.opacity = free && far > CLOSE ? '1' : '0';
         if (seenNow)
           pin.current.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translateY(-100%)`;
       },
