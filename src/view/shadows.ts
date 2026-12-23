@@ -47,6 +47,7 @@ export class Shadows {
   /** Where each map was last drawn from. */
   readonly #drawn = REACH.map(() => new Vector3(Infinity, Infinity, Infinity));
   #turn = 0;
+  #blank = false;
   /** Somewhere near the eye that stays where it is for a while. See draw. */
   readonly #anchor = new Vector3(Infinity, Infinity, Infinity);
   readonly #right = new Vector3();
@@ -87,8 +88,24 @@ export class Shadows {
     });
   }
 
+  /**
+   * Nothing throws a shadow. The maps have to be there all the same: a graphics card draws nothing at all of whatever
+   * asks for a map that was never drawn, and a game can be loaded at dusk.
+   */
+  empty(renderer: WebGLRenderer): void {
+    if (this.#blank) return;
+    this.#blank = true;
+    for (const drawn of this.#drawn) drawn.setScalar(Infinity);
+    this.#target.viewport.set(0, 0, this.#size * 2, this.#size * 2);
+    this.#target.scissor.copy(this.#target.viewport);
+    renderer.setRenderTarget(this.#target);
+    renderer.setClearColor(this.#clear, 1);
+    renderer.clear();
+  }
+
   /** Points the maps at `focus`, a little ahead of the camera for the wide ones. */
   draw(renderer: WebGLRenderer, focus: Vector3, eye: Vector3, forward: Vector3, sun: Vector3): void {
+    this.#blank = false;
     const s = this.#size;
     const matrices = this.#uniforms.uShadowMatrix!.value as Matrix4[];
     this.#right.set(sun.z, 0, -sun.x).normalize();

@@ -118,7 +118,8 @@ void main() {
   #endif
   vec3 c = toned(texture(uSheetColour, vUv).rgb, vTone);
   #ifdef CORNERS
-    o = vec4(min(c * vLight.rgb, vec3(60.0)) * vAir.a + vAir.rgb, a);
+    // Where a twig is far thinner than a pixel, what lies between its corners can overshoot by any amount.
+    o = vec4(clamp(c * vLight.rgb, 0.0, 4.0) * sat(vAir.a) + clamp(vAir.rgb, 0.0, 4.0), a);
   #else
     c *= vAo.y;
     float dist = distance(vP, uEye);
@@ -199,8 +200,7 @@ void main() {
   float point = VIEWS / float(textureSize(uFarShape, 0).x);
   vec2 cell, at;
   vec3 p = picture(toEye, kind, 0.75 * max(pixel, point), cell, at);
-  // Distant ground is drawn coarsely and sits lower on the ridges. Trees sink with it.
-  float sink = smoothstep(1500.0, 5000.0, d) * 7.0;
+  float sink = landHeight(aPlace.xz) - landDrawn(aPlace.xz, d);
   mid.y -= sink; p.y -= sink;
   // Where only some of the trees are drawn, those that are stand in for their neighbours.
   p = mix(mid, p, uThin.y);

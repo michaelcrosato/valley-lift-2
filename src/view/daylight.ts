@@ -64,13 +64,13 @@ export const through = (out: Vector3, sine: number, height: number, haze: number
     const dust = 4.496 * Math.exp(-h / 1.05) * haze;
     const air = Math.exp(-h / 8);
     const ozone = Math.max(0, 1 - Math.abs(h - 25) / 15);
-    red += (5.802 * air + dust + 2.1 * ozone) * step;
+    red += (5.802 * air + dust + 2.6 * ozone) * step;
     green += (13.558 * air + dust + 1.881 * ozone) * step;
     blue += (33.1 * air + dust + 0.085 * ozone) * step;
   }
   // The earth covers the disc of the sun bit by bit.
   const seen = smoothstep(-0.005, 0.005, sine - rim);
-  return out.set(1.06 * Math.exp(-red), Math.exp(-green), Math.exp(-blue)).multiplyScalar(seen);
+  return out.set(1.083 * Math.exp(-red), Math.exp(-green), Math.exp(-blue)).multiplyScalar(seen);
 };
 
 const toward = (out: Vector3, { heading, elevation }: Aim): Vector3 => {

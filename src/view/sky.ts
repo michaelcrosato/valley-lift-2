@@ -342,7 +342,8 @@ export class Sky {
           float px = 2.0 * length(uRayY) / uScreen.y;
           past *= smoothstep(-0.01, 0.01, d.y);
           if (uMoonWay.y > -0.02) L += moonIn(d, px) * past;
-          if (uDay.w > 0.0) L += starsIn(d, px) * uDay.w * past;
+          // The first ones come out when the sky is nearly dark.
+          if (uDay.w > 0.0) L += starsIn(d, px) * uDay.w * uDay.w * past;
           // Only thin cloud lets the disc of the sun itself be seen. At night uSun is the moon, which is a disc already.
           else L += uSunLight * smoothstep(0.99996, 0.999985, dot(d, uSun)) * 260.0 * past * smoothstep(0.05, 0.5, past);
           // The far end of the haze volume, for its mist only: the sky picture already has the clear air.

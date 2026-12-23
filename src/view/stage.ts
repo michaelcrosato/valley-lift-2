@@ -116,7 +116,7 @@ export class Stage {
       uHullA: { value: new Vector4(0, -1e5, 0, 1) },
       uHullB: { value: new Vector4(0, -1e5, 1, 0) },
     };
-    this.land = new Land(terrain, renderer, this.uniforms);
+    this.land = new Land(terrain, renderer, this.uniforms, quality.terrainReach);
     this.sky = new Sky(quality, this.uniforms);
     this.shadows = new Shadows(quality.shadowSize, this.uniforms);
     const { light } = this.sky;
@@ -314,9 +314,10 @@ export class Stage {
     }
     this.#hurried = this.hurry;
     this.sky.work(renderer, dt, this.hurry);
-    this.land.work(renderer, light.caster, this.hurry);
+    this.land.work(renderer, light.caster, dt, this.hurry);
     // By twilight nothing throws a shadow, and nobody misses the maps.
     if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.focus, eye, this.#forward, light.caster);
+    else this.shadows.empty(renderer);
     this.sky.haze(renderer);
 
     renderer.setRenderTarget(this.#target!);

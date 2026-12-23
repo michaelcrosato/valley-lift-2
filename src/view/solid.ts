@@ -222,6 +222,8 @@ void main() {
   vec3 v = (uEye - vP) / dist, n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   int layer = int(vSurf.x * 255.0 + 0.5);
+  // Where a part is far thinner than a pixel, what lies between its corners can overshoot by any amount.
+  vec4 tint = clamp(vTint, 0.0, 1.5);
   vec3 albedo;
   float rough;
   vec2 s;
@@ -236,7 +238,7 @@ void main() {
   {
     layer = min(layer, ${SURFACES.length - 1});
     vec3 at = vec3(vUv / uSurfSize[layer], float(layer)), q = texture(uSurfShape, at).rgb;
-    albedo = texture(uSurfColour, at).rgb * vTint.rgb;
+    albedo = texture(uSurfColour, at).rgb * tint.rgb;
     rough = vRough + q.b - 0.5;
     s = q.rg * 2.0 - 1.0;
   }
@@ -267,8 +269,8 @@ void main() {
 
   bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9;
   float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
-  vec3 c = lit(Surface(albedo, rough, metal, n, vTint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
-  if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + vTint.rgb * uGlow * 5.0;
+  vec3 c = lit(Surface(albedo, rough, metal, n, tint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
+  if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + tint.rgb * uGlow * 5.0;
   if (pane && uAwake > vSurf.z) {
     // A lamp somewhere in the room, seen through a curtain.
     vec3 warm = mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.66, 0.36), fract(vSurf.z * 37.0));

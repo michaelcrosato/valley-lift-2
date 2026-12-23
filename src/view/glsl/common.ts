@@ -73,6 +73,22 @@ float landHeight(vec2 xz) {
   return mix(mix(landTexel(i), landTexel(i + ivec2(1, 0)), f.x), mix(landTexel(i + ivec2(0, 1)), landTexel(i + ivec2(1, 1)), f.x), f.y);
 }
 vec2 landUv(vec2 xz) { return xz / LAND_SIZE + 0.5; }
+// Far away the land is drawn in larger and larger triangles, and lower on its ridges than it is. This is how high it is
+// drawn, so that whatever stands there does not float. The same rule as in the shader of the ground.
+uniform vec2 uTiles; // side of its smallest squares, and how far the tiles with those reach
+float landIn(vec2 xz, float q) {
+  float cell = LAND_SIZE / float(LAND_N);
+  vec2 p = (xz + LAND_SIZE * 0.5 - cell * 0.5) / q, f = fract(p);
+  ivec2 i = ivec2(floor(p) * q / cell + 0.5), n = ivec2(int(q / cell + 0.5), 0);
+  float a = landTexel(i + n.xy), b = landTexel(i + n.yx);
+  if (f.x + f.y < 1.0) { float c = landTexel(i); return c + f.x * (a - c) + f.y * (b - c); }
+  float c = landTexel(i + n.xx);
+  return c + (1.0 - f.x) * (b - c) + (1.0 - f.y) * (a - c);
+}
+float landDrawn(vec2 xz, float dist) {
+  float size = max(floor(log2(dist / uTiles.y)) + 1.0, 0.0), q = uTiles.x * exp2(size);
+  return mix(landIn(xz, q), landIn(xz, q * 2.0), smoothstep(0.7, 0.97, dist / uTiles.y * exp2(-size)));
+}
 vec2 landFlip(vec2 uv) { return 1.0 - 2.0 * mod(floor(uv), 2.0); }
 vec2 landSlope(vec2 xz) { vec2 uv = landUv(xz); return texture(uSlope, uv).rg * landFlip(uv); }
 float riverLevel(vec2 xz) { return texture(uLevel, landUv(xz)).r; }
@@ -87,12 +103,12 @@ const vec3 GROUND_ALBEDO = vec3(0.105, 0.10, 0.065);
 // Ozone takes the red out of light that comes a long way through the upper air, and that is what makes dusk blue. Its
 // first number is for all of the red a screen shows, which is more than for the one wavelength the others go by. So the
 // sun starts with a little more red, to have the colour it should by the time it arrives.
-#define SUN_COLOUR vec3(1.06, 1.0, 1.0)
+#define SUN_COLOUR vec3(1.083, 1.0, 1.0)
 void airAt(float h, out vec3 ray, out float mie, out vec3 ext) {
   float dm = exp(-h / 1.05) * uHaze;
   ray = vec3(5.802, 13.558, 33.1) * 1e-3 * exp(-h / 8.0);
   mie = 3.996e-3 * dm;
-  ext = ray + mie + 0.5e-3 * dm + vec3(2.1, 1.881, 0.085) * 1e-3 * max(0.0, 1.0 - abs(h - 25.0) / 15.0);
+  ext = ray + mie + 0.5e-3 * dm + vec3(2.6, 1.881, 0.085) * 1e-3 * max(0.0, 1.0 - abs(h - 25.0) / 15.0);
 }
 float hitSphere(vec3 o, vec3 d, float r) {
   float b = dot(o, d), c = dot(o, o) - r * r, q = b * b - c;

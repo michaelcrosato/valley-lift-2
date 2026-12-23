@@ -43,6 +43,7 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 uniform sampler2D uRipple;
+uniform sampler2D uTops; // how high the land is with what grows on it, here and at the highest close by
 uniform vec4 uFell;  // where something fell in, seconds ago, how hard
 uniform vec3 uLies;  // where something lies in the stream, and how much froth it makes
 in vec3 vP;
@@ -97,7 +98,8 @@ void main() {
   float nv = max(dot(n, v), 0.02);
   float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0) * mix(1.0, 0.75, rough);
 
-  // What the water mirrors: march over the land until the ray meets a bank, a wood or the sky.
+  // What the water mirrors: march over the land until the ray meets a bank, a wood or the sky. Waves too small to see
+  // each mirror something a little higher or lower, so the edge of the land is soft, and softer further away.
   vec3 r = reflect(-v, normalize(vec3(-wave.x * 0.6, 1.0, -wave.y * 0.6)));
   r.y = abs(r.y) + 0.012;
   r = normalize(r);
@@ -105,26 +107,32 @@ void main() {
   vec4 cl = cloudsAt(r);
   vec3 mirror = sky * (1.0 - cl.a) + cl.rgb;
   #if STEPS > 0
-  float t = 5.0 + 6.0 * dither(gl_FragCoord.xy), before = 0.0;
-  for (int i = 0; i < STEPS; i++) {
+  float t = 5.0 + 2.0 * dither(gl_FragCoord.xy), before = 0.0, soft = mix(0.012, 0.075, smoothstep(20.0, 420.0, dist));
+  // How steeply the land sticks up over the ray, at most, and where it does. The strides get longer and longer, and each
+  // sees the average of what it passes over. Seeing single spots, some would miss a strip of wood and others hit it.
+  float over = -1.0, m = 0.0, level = log2(t * (GROW - 1.0) / LAND_SIZE * float(textureSize(uTops, 0).x));
+  for (int i = 0; i < STEPS && over < soft; i++) {
     vec3 q = vP + r * t;
     if (q.y > 520.0) break;
-    float wood = textureLod(uMasks, landUv(q.xz), 1.0).r;
-    float top = landHeight(q.xz) + smoothstep(0.25, 0.7, wood) * 15.0;
-    if (q.y < top) {
-      float m = 0.5 * (before + t);
-      q = vP + r * m;
-      vec2 s = landSlope(q.xz);
-      vec3 bn = normalize(vec3(-s.x, 1.0, -s.y));
-      vec3 bank = mix(vec3(0.17, 0.145, 0.07), mix(vec3(0.022, 0.032, 0.014), vec3(0.16, 0.1, 0.02), smoothstep(0.55, 0.85, textureLod(uNoise, q.xz / 43.0, 0.0).g)), smoothstep(0.2, 0.6, wood));
-      bank = mix(bank, vec3(0.16, 0.15, 0.13), smoothstep(0.75, 1.0, length(s)));
-      vec3 L = bank * (uSunLight * sat(dot(bn, uSun) * 0.8 + 0.1) * farLight(q + vec3(0, 6, 0)) + ambientAt(bn) * 0.8);
-      float haze = 1.0 - exp(-m / 9000.0);
-      mirror = mix(L, sky, haze);
-      break;
+    vec2 tops = textureLod(uTops, landUv(q.xz), level).rg;
+    float up = (mix(tops.x, tops.y, sat(level)) - q.y) / t;
+    if (up > over) {
+      if (over < 0.0) m = up > 0.0 ? 0.5 * (before + t) : t;
+      over = up;
     }
     before = t;
     t *= GROW;
+    level += log2(GROW);
+  }
+  if (over > -soft) {
+    vec3 q = vP + r * m;
+    vec2 s = landSlope(q.xz);
+    float wood = textureLod(uMasks, landUv(q.xz), 1.0).r;
+    vec3 bn = normalize(vec3(-s.x, 1.0, -s.y));
+    vec3 bank = mix(vec3(0.17, 0.145, 0.07), mix(vec3(0.022, 0.032, 0.014), vec3(0.16, 0.1, 0.02), smoothstep(0.55, 0.85, textureLod(uNoise, q.xz / 43.0, 0.0).g)), smoothstep(0.2, 0.6, wood));
+    bank = mix(bank, vec3(0.16, 0.15, 0.13), smoothstep(0.75, 1.0, length(s)));
+    vec3 L = bank * (uSunLight * sat(dot(bn, uSun) * 0.8 + 0.1) * farLight(q + vec3(0, 6, 0)) + ambientAt(bn) * 0.8);
+    mirror = mix(mirror, mix(L, sky, 1.0 - exp(-m / 9000.0)), smoothstep(-soft, soft, over));
   }
   #endif
 

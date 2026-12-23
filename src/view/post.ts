@@ -47,7 +47,7 @@ export class Post {
     this.#down = new Pass(
       'glare: shrink',
       `uniform sampler2D uFrom; uniform vec2 uTexel; out vec4 o;
-      vec3 s(float x, float y) { return min(texture(uFrom, vUv + vec2(x, y) * uTexel).rgb, vec3(60.0)); }
+      vec3 s(float x, float y) { return clamp(texture(uFrom, vUv + vec2(x, y) * uTexel).rgb, 0.0, 60.0); }
       void main() {
         vec3 a = s(-2., 2.), b = s(0., 2.), c = s(2., 2.), d = s(-2., 0.), e = s(0., 0.), f = s(2., 0.), g = s(-2., -2.), h = s(0., -2.), i = s(2., -2.);
         vec3 j = s(-1., 1.), k = s(1., 1.), l = s(-1., -1.), m = s(1., -1.);

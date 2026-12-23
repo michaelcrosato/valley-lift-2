@@ -90,13 +90,19 @@ void main() {
   #endif
 }
 `;
+/** The land is drawn in tiles of this many squares a side. */
+export const QUADS = 32;
+/** Side of the smallest tile in metres. Its squares match the height map. */
+export const LEAF = 128;
+/** How high a wood stands, for whatever sees the land from afar. */
+const WOOD = 15;
 /** Steps that look on. More would see past the other end of the map. */
 const STEPS = 10;
 /** Pictures between two of these steps, and the least the light has to turn before it is worth starting over, radians. */
 const PAUSE = 3;
 const TURNED = 2e-4;
-/** How many of these steps go into one picture while hours go by like seconds. */
-const HURRY = 4;
+/** Seconds a round may take while hours go by like seconds, however few pictures there are in one. */
+const HURRY = 0.05;
 /** How many metres light falls on a metre of its way. Lower than this, and shade would be longer than the map is wide. */
 const steepness = ({ x, y, z }: Vector3): number => Math.max(-0.06, y / Math.hypot(x, z));
 
@@ -124,7 +130,8 @@ export class Land {
   /** The place being painted, and how many of its marks are done. */
   #yard: { site: Site; done: number; pixels: Uint8Array<ArrayBuffer> } | undefined;
 
-  constructor(terrain: Terrain, renderer: WebGLRenderer, uniforms: Uniforms) {
+  /** `reach` is how far a tile is good for, in lengths of its side. Then one twice as big takes over. */
+  constructor(terrain: Terrain, renderer: WebGLRenderer, uniforms: Uniforms, reach: number) {
     this.terrain = terrain;
     this.#uniforms = uniforms;
     const { n, m } = terrain;
@@ -133,6 +140,7 @@ export class Land {
     height.magFilter = height.minFilter = NearestFilter;
     height.needsUpdate = true;
     uniforms.uHeight = { value: height };
+    uniforms.uTiles = { value: new Vector2(LEAF / QUADS, LEAF * reach) };
     uniforms.uNoise = { value: noiseTexture() };
     uniforms.uMasks = { value: maskTexture(terrain.masks, m) };
     uniforms.uTint = { value: maskTexture(terrain.tint, m) };
@@ -181,6 +189,32 @@ export class Land {
     pass.draw(renderer, slope);
     pass.dispose();
     uniforms.uSlope.value = slope.texture;
+
+    // How high everything stands, and the highest close around it. Averaged alone, a strip of trees would sink into its
+    // fields in the smaller copies.
+    const tops = picture(n >> 1, n >> 1, {
+      format: RGFormat,
+      generateMipmaps: true,
+      minFilter: LinearMipmapLinearFilter,
+      wrapS: MirroredRepeatWrapping,
+      wrapT: MirroredRepeatWrapping,
+    });
+    uniforms.uTops = { value: null };
+    const stand = new Pass(
+      'tops',
+      `${LAND}
+      out vec4 o;
+      float top(vec2 uv) { return landHeight((uv - 0.5) * LAND_SIZE) + smoothstep(0.25, 0.7, texture(uMasks, uv).r) * WOOD; }
+      void main() {
+        o = vec4(vec2(top(vUv)), 0.0, 1.0);
+        for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) o.g = max(o.g, top(vUv + vec2(x, y) * CELL));
+      }`,
+      uniforms,
+      { WOOD: WOOD.toFixed(1), CELL: (2 / n).toFixed(8) },
+    );
+    stand.draw(renderer, tops);
+    stand.dispose();
+    uniforms.uTops.value = tops.texture;
 
     const shade = (): WebGLRenderTarget =>
       picture(m, m, { format: RGFormat, wrapS: MirroredRepeatWrapping, wrapT: MirroredRepeatWrapping });
@@ -259,9 +293,10 @@ export class Land {
     this.#lower(sun);
   }
 
-  /** The same a step at a time, as the light turns. Call it once a picture. */
-  work(renderer: WebGLRenderer, sun: Vector3, hurry = false): void {
-    if (hurry) for (let i = 0; i < HURRY; i++) this.#follow(renderer, sun);
+  /** The same a step at a time, as the light turns. Call it once a picture, `dt` seconds after the last one. */
+  work(renderer: WebGLRenderer, sun: Vector3, dt: number, hurry = false): void {
+    if (hurry)
+      for (let left = Math.min(1, dt / HURRY); left > 0; left -= 1 / (STEPS + 1)) this.#follow(renderer, sun);
     else if (++this.#pause >= PAUSE) {
       this.#pause = 0;
       this.#follow(renderer, sun);

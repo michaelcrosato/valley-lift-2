@@ -15,14 +15,11 @@ import { WORLD_SIZE } from '#world/layout.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { defineView } from '#view/feature.ts';
 import { GROUNDS } from '#view/glsl/ground.ts';
+import { LEAF, QUADS } from '#view/land.ts';
 import { ORDER } from '#view/order.ts';
 import { Pass, picture } from '#view/pass.ts';
 import { GROUND_FRAGMENT, GROUND_VERTEX } from './view/ground.glsl.ts';
 
-/** Squares along one side of a tile. */
-const QUADS = 32;
-/** Side of the smallest tile in metres. Its squares match the height map. */
-const LEAF = 128;
 const MAX_TILES = 900;
 /** The land is mirrored beyond its edge, so there are always more mountains. */
 const SPAN = WORLD_SIZE * 3;
