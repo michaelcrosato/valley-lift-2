@@ -3,10 +3,8 @@ import {
   DataTexture,
   DoubleSide,
   DynamicDrawUsage,
-  Frustum,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  Matrix4,
   Mesh,
   Sphere,
   Vector2,
@@ -43,13 +41,20 @@ interface Block {
   readonly thin: Vector2;
 }
 
-/** A growing list of trees to draw as models this frame. */
+/** The most trees of one kind and level that are looked through to find the nearest. */
+const FOUND = 4096;
+
+/** The trees of one kind to draw as models in this picture. */
 class Batch {
   readonly mesh: Mesh<InstancedBufferGeometry>;
   readonly #place: InstancedBufferAttribute;
   readonly #look: InstancedBufferAttribute;
   readonly #most: number;
-  count = 0;
+  readonly #tiles: Float32Array[] = [];
+  readonly #at = new Uint32Array(FOUND);
+  /** For each its distance and its number in one, so that they can be put in order by the one and found by the other. */
+  readonly #order = new Uint32Array(FOUND);
+  #count = 0;
 
   constructor(model: BufferGeometry, material: Mesh['material'], most: number) {
     this.#most = most;
@@ -65,22 +70,34 @@ class Batch {
     this.mesh.renderOrder = 60;
   }
 
-  add(t: Float32Array, o: number): void {
-    if (this.count >= this.#most) return;
-    const i = this.count++;
-    this.#place.setXYZW(i, t[o]!, t[o + 1]!, t[o + 2]!, t[o + 3]!);
-    this.#look.setXYZW(i, t[o + 4]!, t[o + 5]!, t[o + 6]!, 0);
+  /** The tree at `o` of a tile, `d` metres away. */
+  add(t: Float32Array, o: number, d: number): void {
+    if (this.#count >= FOUND) return;
+    const i = this.#count++;
+    this.#tiles[i] = t;
+    this.#at[i] = o;
+    this.#order[i] = Math.floor(d * 16) * FOUND + i;
   }
 
   send(): void {
+    // The nearest first: they hide those behind them before any work goes into those.
+    const order = this.#order.subarray(0, this.#count).sort();
+    const n = Math.min(this.#count, this.#most);
+    for (let k = 0; k < n; k++) {
+      const i = order[k]! % FOUND;
+      const t = this.#tiles[i]!;
+      const o = this.#at[i]!;
+      this.#place.setXYZW(k, t[o]!, t[o + 1]!, t[o + 2]!, t[o + 3]!);
+      this.#look.setXYZW(k, t[o + 4]!, t[o + 5]!, t[o + 6]!, 0);
+    }
     for (const a of [this.#place, this.#look]) {
       a.clearUpdateRanges();
-      a.addUpdateRange(0, this.count * 4);
-      a.needsUpdate = this.count > 0;
+      a.addUpdateRange(0, n * 4);
+      a.needsUpdate = n > 0;
     }
-    this.mesh.geometry.instanceCount = this.count;
-    this.mesh.visible = this.count > 0;
-    this.count = 0;
+    this.mesh.geometry.instanceCount = n;
+    this.mesh.visible = n > 0;
+    this.#count = 0;
   }
 }
 
@@ -238,58 +255,49 @@ export default defineView({
       await new Promise((r) => setTimeout(r));
     }
 
-    const frustum = new Frustum();
-    const matrix = new Matrix4();
     const ball = new Sphere(new Vector3(), 0);
-
-    return {
-      frame() {
-        const cam = stage.camera;
-        const eye = cam.position;
-        frustum.setFromProjectionMatrix(
-          matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-        );
-
-        const reach = quality.treeMid;
-        const lo = (v: number): number => Math.max(0, Math.floor((v - reach + WORLD_SIZE / 2) / TREE_TILE));
-        const hi = (v: number): number =>
-          Math.min(perSide - 1, Math.floor((v + reach + WORLD_SIZE / 2) / TREE_TILE));
-        for (let tz = lo(eye.z); tz <= hi(eye.z); tz++)
-          for (let tx = lo(eye.x); tx <= hi(eye.x); tx++) {
-            const t = tiles.get(tz * perSide + tx);
-            if (!t) continue;
-            for (let o = 0; o < t.length; o += TREE_STRIDE) {
-              const dx = t[o]! - eye.x;
-              const dy = t[o + 1]! - eye.y;
-              const dz = t[o + 2]! - eye.z;
-              const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-              const kind = t[o + 5]!;
-              const near = share[kind]!;
-              if (d > reach * near) continue;
-              const s = t[o + 3]!;
-              const { size, middle } = info[KINDS[kind]!];
-              ball.center.set(t[o]!, t[o + 1]! + middle * s, t[o + 2]);
-              ball.radius = size * 0.55 * s;
-              if (!frustum.intersectsSphere(ball)) continue;
-              // Each level is all there before the one closer to the eye starts to go.
-              levels.forEach((l, i) => {
-                if (d < l.to * near && d > l.from * near * 0.86) batches[i]![kind]!.add(t, o);
-              });
-            }
+    stage.choose.add(() => {
+      const eye = stage.camera.position;
+      const reach = quality.treeMid;
+      const lo = (v: number): number => Math.max(0, Math.floor((v - reach + WORLD_SIZE / 2) / TREE_TILE));
+      const hi = (v: number): number =>
+        Math.min(perSide - 1, Math.floor((v + reach + WORLD_SIZE / 2) / TREE_TILE));
+      for (let tz = lo(eye.z); tz <= hi(eye.z); tz++)
+        for (let tx = lo(eye.x); tx <= hi(eye.x); tx++) {
+          const t = tiles.get(tz * perSide + tx);
+          if (!t) continue;
+          for (let o = 0; o < t.length; o += TREE_STRIDE) {
+            const dx = t[o]! - eye.x;
+            const dy = t[o + 1]! - eye.y;
+            const dz = t[o + 2]! - eye.z;
+            const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            const kind = t[o + 5]!;
+            const near = share[kind]!;
+            if (d > reach * near) continue;
+            const s = t[o + 3]!;
+            const { size, middle } = info[KINDS[kind]!];
+            ball.center.set(t[o]!, t[o + 1]! + middle * s, t[o + 2]);
+            ball.radius = size * 0.55 * s;
+            if (!stage.sight.intersectsSphere(ball)) continue;
+            // Each level is all there before the one closer to the eye starts to go.
+            levels.forEach((l, i) => {
+              if (d < l.to * near && d > l.from * near * 0.86) batches[i]![kind]!.add(t, o, d);
+            });
           }
-        for (const level of batches) for (const b of level) b.send();
-
-        for (const b of blocks) {
-          const s = b.mesh.geometry.boundingSphere!;
-          const d = Math.max(0, s.center.distanceTo(eye) - s.radius);
-          // Fewer, larger trees far away. The ground takes on their colour to match.
-          const keep = d < 900 ? 1 : d < 1800 ? 0.6 : d < 3400 ? 0.34 : d < 6000 ? 0.18 : 0;
-          b.mesh.visible = keep > 0;
-          b.shade.visible = d < 700;
-          b.thin.y = Math.min(1.75, 1 / Math.sqrt(Math.max(keep, 0.05)));
-          b.mesh.geometry.instanceCount = b.shade.visible ? b.count : Math.ceil(b.count * keep);
         }
-      },
-    };
+      for (const level of batches) for (const b of level) b.send();
+
+      for (const b of blocks) {
+        const s = b.mesh.geometry.boundingSphere!;
+        const d = Math.max(0, s.center.distanceTo(eye) - s.radius);
+        // Fewer, larger trees far away. The ground takes on their colour to match.
+        const keep = d < 900 ? 1 : d < 1800 ? 0.6 : d < 3400 ? 0.34 : d < 6000 ? 0.18 : 0;
+        b.mesh.visible = keep > 0;
+        b.shade.visible = d < 700;
+        b.thin.y = Math.min(1.75, 1 / Math.sqrt(Math.max(keep, 0.05)));
+        b.mesh.geometry.instanceCount = b.shade.visible ? b.count : Math.ceil(b.count * keep);
+      }
+    });
+    return {};
   },
 });

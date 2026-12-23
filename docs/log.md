@@ -3,6 +3,18 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 23 December 2026, night
+
+- **The picture costs well under half of what it did, by estimate, and looks the same.** On an Iris Xe about 5 ms instead
+  of 13 at 1280×720, high; on the older UHD 620 about 20 instead of 50. Estimated from what the driver makes of our
+  shaders, not measured. Trees, grass, flowers and the ground were each taken apart. What costs how much and what was
+  learned is in the new `frame-time.md`.
+- **Wild flowers grow in swathes** and colour the meadow from the air: violet around the camp, red around Sorrel.
+- Tiles of land and trees are chosen with the camera of the same picture. Before, some could be missing at the edge for a
+  moment in a fast turn. The shadows of the clouds are drawn a little at a time instead of all at once.
+- Tools: `browser:chips` estimates the cost on laptop chips, `browser:compare` puts two sets of pictures side by side.
+- Without a graphics card, 1280×720, high, a picture of the camp takes 2.8 s here instead of 5.7 s.
+
 ## 23 December 2026, evening
 
 - **The air can be felt through the help.** The help notices a second late what the air does, as a co-pilot would. So the

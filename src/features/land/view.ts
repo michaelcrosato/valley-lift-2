@@ -1,9 +1,7 @@
 import {
   BufferAttribute,
-  Frustum,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  Matrix4,
   Mesh,
   Box3,
   DataUtils,
@@ -162,8 +160,6 @@ export default defineView({
     stage.scene.add(mesh);
 
     const heights = bounds(land.terrain);
-    const frustum = new Frustum();
-    const matrix = new Matrix4();
     const box = new Box3();
     let count = 0;
 
@@ -184,7 +180,7 @@ export default defineView({
       }
       box.min.set(x, lo - size * 0.02, z);
       box.max.set(x + size, hi, z + size);
-      if (!frustum.intersectsBox(box)) return;
+      if (!stage.sight.intersectsBox(box)) return;
       if (size > LEAF && box.distanceToPoint(eye) < (size / 2) * quality.terrainReach) {
         const h = size / 2;
         visit(x, z, h, eye);
@@ -197,22 +193,16 @@ export default defineView({
       }
     };
 
-    return {
-      frame() {
-        const cam = stage.camera;
-        cam.updateMatrixWorld();
-        frustum.setFromProjectionMatrix(
-          matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-        );
-        count = 0;
-        for (let j = 0; j < 3; j++)
-          for (let i = 0; i < 3; i++)
-            visit(i * WORLD_SIZE - SPAN / 2, j * WORLD_SIZE - SPAN / 2, WORLD_SIZE, cam.position);
-        nodes.clearUpdateRanges();
-        nodes.addUpdateRange(0, count * 4);
-        nodes.needsUpdate = true;
-        geometry.instanceCount = count;
-      },
-    };
+    stage.choose.add(() => {
+      count = 0;
+      for (let j = 0; j < 3; j++)
+        for (let i = 0; i < 3; i++)
+          visit(i * WORLD_SIZE - SPAN / 2, j * WORLD_SIZE - SPAN / 2, WORLD_SIZE, stage.camera.position);
+      nodes.clearUpdateRanges();
+      nodes.addUpdateRange(0, count * 4);
+      nodes.needsUpdate = true;
+      geometry.instanceCount = count;
+    });
+    return {};
   },
 });

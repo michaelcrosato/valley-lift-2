@@ -8,7 +8,8 @@
  *            --keep out/chips     leaves the shaders and what the driver said about them there
  *
  * An estimate: good for finding what is dear and whether a change helped, and no more. It takes every branch to be run
- * once, and it knows nothing about waiting for memory. The first run builds the stand-in chips (tools/chips/setup.sh).
+ * once, and it knows nothing about waiting for memory. What the driver leaves as a loop is counted once too, so the real
+ * cost of those is higher: they are marked. The first run builds the stand-in chips (tools/chips/setup.sh).
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
@@ -64,10 +65,11 @@ interface Made {
   readonly wide: number;
   readonly steps: number;
   readonly reads: number;
+  readonly loops: number;
 }
 
 const ran = promisify(execFile);
-const LINE = /^SIMD(\d+) shader: (\d+) instructions\..*? (\d+) sends/;
+const LINE = /^SIMD(\d+) shader: (\d+) instructions\. (\d+) loops\..*? (\d+) sends/;
 
 const compile = async (chip: string, file: string): Promise<{ vertex: Made; fragment: Made }> => {
   const { stdout, stderr } = await ran(join(tools, 'compile'), [file], {
@@ -84,8 +86,8 @@ const compile = async (chip: string, file: string): Promise<{ vertex: Made; frag
   const bad = /^FAILED: .*$/m.exec(stdout);
   if (bad) throw new Error(bad[0]);
   const made: Record<'vertex' | 'fragment', Made> = {
-    vertex: { wide: 8, steps: 0, reads: 0 },
-    fragment: { wide: 0, steps: 0, reads: 0 },
+    vertex: { wide: 8, steps: 0, reads: 0, loops: 0 },
+    fragment: { wide: 0, steps: 0, reads: 0, loops: 0 },
   };
   let part: 'vertex' | 'fragment' = 'vertex';
   for (const line of stderr.split('\n')) {
@@ -93,7 +95,12 @@ const compile = async (chip: string, file: string): Promise<{ vertex: Made; frag
     const m = LINE.exec(line);
     // 32 at once is for the simplest shaders and changes little.
     if (m && Number(m[1]) <= 16)
-      made[part] = { wide: Number(m[1]), steps: Number(m[2]), reads: Number(m[3]) - 1 };
+      made[part] = {
+        wide: Number(m[1]),
+        steps: Number(m[2]),
+        reads: Number(m[4]) - 1,
+        loops: Number(m[3]),
+      };
   }
   return made;
 };
@@ -298,6 +305,7 @@ for (const quality of o.quality.split(',')) {
           row['steps, reads a corner'] = `${made.vertex.steps}, ${made.vertex.reads}`;
           row['steps, reads a pixel'] = `${made.fragment.steps}, ${made.fragment.reads}`;
           row['at once'] = made.fragment.wide;
+          row.loops = made.fragment.loops || '';
         }
         row[`${c.name} ms`] = Number(ms.toFixed(2));
         total[chip] = (total[chip] ?? 0) + ms;

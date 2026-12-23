@@ -10,6 +10,7 @@ import {
   Vector3,
   Vector4,
   WebGL3DRenderTarget,
+  type RenderTargetOptions,
   type WebGLRenderer,
 } from 'three';
 import { AIR, FRAME, NOISE, SKY } from './glsl/common.ts';
@@ -186,7 +187,10 @@ void main() {
 
 /** Metres along one side of the map of cloud shadows. The land is half as wide, and the light falls at a slant. */
 const SHADE_SIZE = 16384;
-/** Rows of pixels drawn in one go: while everything is waiting for it, and at leisure. */
+/** Pixels along one side of that map, and how many rows of it are drawn in one go. All of it at once would be felt. */
+const SHADE_PIXELS = 512;
+const SHADE_ROWS = 8;
+/** Rows of the sky drawn in one go: while everything is waiting for it, and at leisure. */
 const RUSH = 32;
 const LEISURE = 4;
 /** How far the wind had carried the clouds when the game began: the camp and the way to Sorrel lie in the sun. */
@@ -194,11 +198,25 @@ const START = new Vector2(-17200, -4400);
 /** Seconds in which one picture gives way to the next. */
 const FADE = 1.5;
 
-const whole = (n: number): WebGLRenderTarget => {
-  const t = picture(n, n);
+interface Drawn {
+  readonly picture: WebGLRenderTarget;
+  /** Where the eye was, among the clouds, in metres east and south. */
+  readonly at: Vector2;
+}
+
+/** A picture that is drawn a few rows at a time. */
+const slowly = (n: number, o: RenderTargetOptions = {}): Drawn => {
+  const t = picture(n, n, o);
   t.scissorTest = true;
-  return t;
+  return { picture: t, at: new Vector2() };
 };
+const shadeMap = (): Drawn =>
+  slowly(SHADE_PIXELS, {
+    type: UnsignedByteType,
+    format: RedFormat,
+    wrapS: MirroredRepeatWrapping,
+    wrapT: MirroredRepeatWrapping,
+  });
 
 /**
  * The clouds, as pictures of the whole sky. There are two: while one is up, the other is drawn a few rows a frame from
@@ -218,12 +236,6 @@ export class Clouds {
     wrapS: RepeatWrapping,
     wrapT: RepeatWrapping,
   });
-  readonly #shade = picture(512, 512, {
-    type: UnsignedByteType,
-    format: RedFormat,
-    wrapS: MirroredRepeatWrapping,
-    wrapT: MirroredRepeatWrapping,
-  });
   readonly #slice = { value: 0 };
   readonly #noise: Pass;
   readonly #pass: Pass;
@@ -232,9 +244,15 @@ export class Clouds {
   /** The picture that is up, and the one before it, which is also the one being drawn. */
   #up: Drawn;
   #next: Drawn;
-  /** Where the drawn pictures and the map were centred, among the clouds. */
+  /** The same for the map of shadows: the one that is used, and the one that is being drawn. */
+  #shade = shadeMap();
+  #shadeNext = shadeMap();
+  /** The next row of that one to draw, or -1 while there is nothing to do. */
+  #shadeRow = -1;
+  /** The map in use is of no use: the light changed, or there is none yet. */
+  #stale = true;
+  /** Where the picture or map that is being drawn has its middle, among the clouds. */
   readonly #eye = new Vector2();
-  readonly #shadeAt = new Vector2(NaN, NaN);
   /** How far the wind has carried the clouds. */
   readonly #drift = START.clone();
   #row = 0;
@@ -245,8 +263,8 @@ export class Clouds {
   constructor(quality: Quality, uniforms: Uniforms) {
     this.#uniforms = uniforms;
     this.#size = quality.cloudSize;
-    this.#up = { at: new Vector2(), picture: whole(this.#size) };
-    this.#next = { at: new Vector2(), picture: whole(this.#size) };
+    this.#up = slowly(this.#size);
+    this.#next = slowly(this.#size);
     this.#block.texture.wrapR = RepeatWrapping;
     Object.assign(uniforms, {
       uCover: { value: 0.46 },
@@ -257,7 +275,7 @@ export class Clouds {
       uCloudsNew: { value: 1 },
       uCloudsEye: { value: this.#eye },
       uCloudNoise: { value: this.#block.texture },
-      uCloudShade: { value: this.#shade.texture },
+      uCloudShade: { value: this.#shade.picture.texture },
       uCloudShadeAt: { value: new Vector3(0, 0, 1 / SHADE_SIZE) },
     } satisfies Uniforms);
     this.#noise = new Pass('noise for clouds', NOISE_BLOCK, { uSlice: this.#slice });
@@ -272,7 +290,7 @@ export class Clouds {
   renew(): void {
     this.#row = 0;
     this.#rush = true;
-    this.#shadeAt.x = NaN;
+    this.#stale = true;
   }
 
   /** How much of a picture that is wanted soon is done. 1 when there is no hurry. */
@@ -305,9 +323,13 @@ export class Clouds {
       eye.z - y - this.#next.at.y,
     );
     u.uCloudsNew!.value = this.#fade;
-    const at = u.uCloudShadeAt!.value as Vector3;
-    at.x = this.#shadeAt.x + x;
-    at.y = this.#shadeAt.y + y;
+    this.#placeShade();
+  }
+
+  #placeShade(): void {
+    const at = this.#uniforms.uCloudShadeAt!.value as Vector3;
+    at.x = this.#shade.at.x + this.#drift.x;
+    at.y = this.#shade.at.y + this.#drift.y;
   }
 
   /** What there is to draw in one frame. */
@@ -315,18 +337,34 @@ export class Clouds {
     // Somewhere else all at once, as when a game is loaded.
     if (!this.#rush && this.astray > 2500) this.renew();
     if (this.#rush || this.#fade >= 1) this.draw(renderer, this.#rush ? RUSH : LEISURE);
+    this.#shadow(renderer);
+  }
 
-    // The map of shadows is wide enough to drift a good way before it has to be drawn again.
+  /** Draws the map of shadows again when it has drifted too far. It is wide enough to drift a good way before that. */
+  #shadow(renderer: WebGLRenderer): void {
     const sun = this.#uniforms.uSun!.value as Vector3;
     const slant = 1400 / Math.max(sun.y, 0.05);
-    const at = this.#uniforms.uCloudShadeAt!.value as Vector3;
-    if (Math.hypot(at.x - sun.x * slant, at.y - sun.z * slant) < 1200) return;
-    this.#prepare(renderer);
-    at.x = sun.x * slant;
-    at.y = sun.z * slant;
-    this.#shadeAt.set(at.x - this.#drift.x, at.y - this.#drift.y);
-    this.#eye.copy(this.#shadeAt);
-    this.#shadePass.draw(renderer, this.#shade);
+    const now = this.#uniforms.uCloudShadeAt!.value as Vector3;
+    if (this.#stale) this.#shadeRow = 0;
+    else if (this.#shadeRow < 0 && Math.hypot(now.x - sun.x * slant, now.y - sun.z * slant) > 1200)
+      this.#shadeRow = 0;
+    if (this.#shadeRow < 0) return;
+    const { at, picture } = this.#shadeNext;
+    if (this.#shadeRow === 0) {
+      this.#prepare(renderer);
+      at.set(sun.x * slant - this.#drift.x, sun.z * slant - this.#drift.y);
+    }
+    const rows = this.#stale ? SHADE_PIXELS : SHADE_ROWS;
+    this.#eye.copy(at);
+    picture.scissor.set(0, this.#shadeRow, SHADE_PIXELS, rows);
+    this.#shadePass.draw(renderer, picture);
+    this.#shadeRow += rows;
+    if (this.#shadeRow < SHADE_PIXELS) return;
+    [this.#shade, this.#shadeNext] = [this.#shadeNext, this.#shade];
+    this.#uniforms.uCloudShade!.value = this.#shade.picture.texture;
+    this.#shadeRow = -1;
+    this.#stale = false;
+    this.#placeShade();
   }
 
   /** Draws the next rows of the next picture. True when that finished one everything was waiting for. */
@@ -367,10 +405,4 @@ export class Clouds {
       renderer.clear();
     }
   }
-}
-
-interface Drawn {
-  readonly picture: WebGLRenderTarget;
-  /** Where the eye was, among the clouds, in metres east and south. */
-  readonly at: Vector2;
 }

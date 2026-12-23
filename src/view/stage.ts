@@ -1,7 +1,9 @@
 import {
   DepthTexture,
+  Frustum,
   HalfFloatType,
   LinearFilter,
+  Matrix4,
   PerspectiveCamera,
   RGBAFormat,
   Scene,
@@ -58,6 +60,11 @@ export class Stage {
   readonly #size = new Vector2();
   /** Called just before every picture, when everything else has moved. */
   readonly before = new Set<(dt: number) => void>();
+  /** What the camera sees. Up to date in `choose`. */
+  readonly sight = new Frustum();
+  readonly #seen = new Matrix4();
+  /** Called last, to choose what is worth drawing. Chosen any earlier, it would fit the picture before. */
+  readonly choose = new Set<() => void>();
   readonly #forward = new Vector3();
   /** Where the camera was in the last picture. */
   readonly #was = new Vector3();
@@ -256,6 +263,10 @@ export class Stage {
     this.sky.clouds.move(dt);
     this.#motion?.follow(eye, dt);
     if (!this.drawing) return;
+    this.sight.setFromProjectionMatrix(
+      this.#seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    for (const f of this.choose) f();
     scene.updateMatrixWorld();
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     const e = camera.matrixWorld.elements;

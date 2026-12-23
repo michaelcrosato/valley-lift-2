@@ -1,12 +1,10 @@
-import type { Vector3 } from 'three';
+import type { Frustum, Vector3 } from 'three';
 import {
   BufferAttribute,
   DoubleSide,
   DynamicDrawUsage,
-  Frustum,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  Matrix4,
   Mesh,
   Sphere,
   Vector2,
@@ -210,15 +208,9 @@ export default defineView({
     let known = new Map<string, readonly number[]>();
     let beds: (readonly number[])[] = [];
 
-    const sight = new Frustum();
-    const matrix = new Matrix4();
-    // Just before the picture is drawn, because it depends on where the camera ends up.
-    stage.before.add(() => {
-      if (!stage.drawing) return;
-      const cam = stage.camera;
-      const eye = cam.position;
-      cam.updateMatrixWorld();
-      sight.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const { sight } = stage;
+    stage.choose.add(() => {
+      const eye = stage.camera.position;
       const above = eye.y - height(eye.x, eye.z);
 
       for (const k of grasses) {

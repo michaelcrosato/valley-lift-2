@@ -210,7 +210,10 @@ right light and the right distance without knowing how.
   blades change places with stumps, and what flew off is in `assets/places/wreck.py`.
 - **`stage.drawing = false`** lets the game run ahead without drawing. The tools use it to get to minute three quickly.
 - **`quality.ts`** is the one table that trades looks for speed. `governor.ts` measures frames while you play and draws
-  fewer pixels when they take too long.
+  fewer pixels when they take too long. What costs how much, and how to find out, is in `frame-time.md`.
+- **What is worth drawing** is chosen in `stage.choose`, just before the picture and with its own camera (`stage.sight`).
+- **Grass and flowers** stand on a bed: a small picture around the eye that knows for every spot how high the ground is and
+  what grows there (`src/features/grass/view/bed.ts`). Each tuft is worked out from it, and nothing is stored.
 
 ### The land
 
@@ -219,7 +222,10 @@ right light and the right distance without knowing how.
 
 - **Fields, hedges and trees are not stored.** They follow from the position alone (`plots.ts`, `scatter.ts`), worked out
   the same way every time. Fields are worked out twice, in TypeScript and in the shader, and `npm run browser:agree`
-  compares the two. So a border is sharp from any height, and what you see is what you land on.
+  compares the two. So a border is sharp from any height, and what you see is what you land on. What is left to chance in
+  them is drawn once, into three tiny pictures the shader reads (`plotMaps`).
+- **Wild flowers** (`drifts.ts`) grow in swathes around a settlement. The same sum places the stalks close by and colours the
+  meadow far off.
 - **A place** is a folder with a `site.json`: where it is, what it flattens, its paths and roads, which flower grows
   there. The generator reads all of them, so a new place is a new folder and a rebuilt map.
 - **What stands in a place** is in its `layout.json`, read by the Blender script that models it and by the simulation that

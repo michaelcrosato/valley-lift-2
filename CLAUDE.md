@@ -38,6 +38,7 @@ anything structural.
 | `npm run browser:sound`         | Records the game's sound to a file and measures it. `--fly`, `--break` as for `film`  |
 | `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`    |
 | `npm run browser:speed`         | That speed blurs the ground close by and nothing else. Also for before and after      |
+| `npm run browser:compare`       | `-- before after`: two folders of pictures side by side, and what differs             |
 | `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one  |
 | `npm run page`                  | The finished build in `out/page/`, for the page the owner plays (see the end)         |
 
@@ -48,7 +49,8 @@ those seconds. `--clear` leaves out the clouds and is twice as fast, but colder 
 (write `=` before a value that begins with a minus).
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
-quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
+quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was found so
+far is in `docs/frame-time.md`. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
 
 ## How the code is laid out
 
@@ -105,6 +107,7 @@ Nothing that grows is stored. Fields, crops, hedges, bushes and trees follow fro
 picture, the collisions and the tests, so no two can disagree:
 
 - `src/world/plots.ts`: fields and what is sown. Also written as GLSL, because the ground shader draws them.
+- `src/world/drifts.ts`: where the wild flower of a place grows. Also written as GLSL.
 - `src/world/scatter.ts`: every tree and bush. The kinds are numbered like the rows in `assets/trees/trees.py`.
 - `src/world/farm.ts`: walls, fences, barns, hay, boulders. The kinds are numbered like the models in
   `assets/places/countryside.py`. A place adds its own under `farm` in its `site.json`, and needs no rebuilt map for it.
@@ -124,6 +127,7 @@ Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view
 - Imports use `#kernel/`, `#world/`, `#features/`, `#view/`, `#ui/`, `#input/`, `#audio/`, `#text/`, with the file ending.
 - World shaders end in `finish(colour, distance)`, and get light, shadow, wind and rotor wash from
   `src/view/glsl/common.ts`.
+- Choose what to draw in `stage.choose` with `stage.sight`, not in `frame()`: there the camera has not moved yet.
 - Text uses curly quotes, no contractions of names, no straight quotes. Radio lines stay under 150 characters: the
   listener is flying.
 - The screen has two layouts. Where dials and words do not fit beside each other, as on an upright phone, the page has

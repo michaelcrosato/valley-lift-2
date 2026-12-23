@@ -13,20 +13,19 @@ list below.
 
 ## Next: make it good before making it big
 
-1. **Frame time.** Measure on a real graphics chip as soon as anyone can. Until then: a cheaper ground shader (two layers
-   instead of three far away, averages instead of reads), fewer triangles in the forest, and less memory for the distant
-   trees (about 140 MB at high).
-2. **Time of day.** A sun that moves, and jobs at dawn and dusk. The low light is the game's best look. `sky.setSun` is
+1. **Time of day.** A sun that moves, and jobs at dawn and dusk. The low light is the game's best look. `sky.setSun` is
    cheap except for the clouds and the shade on the land, which can be spread over many frames.
-3. **Weather as a flying problem.** A wall of fog, rain on the glass, a crosswind on the pad.
-4. **More kinds of flying in the same small area.** A sling load; a patient who must not be shaken; one skid on the
+2. **Weather as a flying problem.** A wall of fog, rain on the glass, a crosswind on the pad.
+3. **More kinds of flying in the same small area.** A sling load; a patient who must not be shaken; one skid on the
    bridge; a drum of cable for the telegraph.
-5. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.
-6. **The second silent place**, found from the air before it is heard.
+4. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.
+5. **The second silent place**, found from the air before it is heard.
+
+Whenever somebody can: measure on a real graphics chip. By estimate the picture now fits (`frame-time.md`).
 
 Small and still open: it is very dark inside dense woods · mist over the camp a little thick · wheels of the cart and
 footsteps make no sound · nobody shoves the crates, they glide off the cart · sheets on the pad should tear loose if you
-land too hard · sheep that run from the noise · a tool that puts two pictures side by side · wheel ruts that begin
+land too hard · sheep that run from the noise · wheel ruts that begin
 abruptly beside the road near (−1560, 600) · the beacon is a flat blob up close · barns and walls can still stand between
 the eye and the helicopter, only trees give way · skids sound the same on gravel, steel matting and grass · canvas makes no
 sound under the rotor · broadleaved trees look like stacks of plates from close by.
