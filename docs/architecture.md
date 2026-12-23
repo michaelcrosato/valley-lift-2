@@ -107,19 +107,24 @@ The step is fixed at 1/120 s. The picture blends between the last two steps, so 
 
 ### How a feature plugs in
 
-```
-src/features/cargo/
-  api.ts      what other features may import: component types, helpers, event names
-  sim.ts      what happens. No browser. Default export: defineSim({ id, systems, on, commands, ... })
-  view.ts     what it looks like. Default export: defineView({ id, create })
-  ui.tsx      what it puts on screen, into named slots. Default export: defineUi({ id, slots })
-  text.ts     its English text, with notes for translators
-  *.test.ts
-```
+A feature is a folder in `src/features`. It has only the files it needs, and they are found by name, so there is no list
+to edit. The table in `CLAUDE.md` says what each file is for. What it can do without touching anybody else's code:
 
-Only the files a feature needs. They are found by name, so there is no list to edit. ESLint stops a feature from reaching
-into another one's insides, and stops `sim.ts` from importing anything visual. A test switches each optional feature off
-in turn and checks that the rest still runs.
+- **In the simulation**, `defineSim`: components and states, systems in a phase, handlers for events (`on`, or `any` to
+  hear all of them), commands, services for others, entries in other features' registries, and `milestones`, the events
+  after which the game is saved.
+- **On screen**: `defineView` with an `order`, so clouds move before things cast shadows and the camera comes last.
+  `defineUi` with parts for named slots (`job`, `radio`, `hints`, …), dialogs, and lines in the pause menu.
+- **In your hands**: `defineControls` reads buttons and sends commands. It cannot change the world any other way, so a
+  game played on a controller, on keys, by touch or by the autopilot runs through the same door.
+- **In your ears**: `defineAudio`.
+
+What other features may import is in `api.ts`. ESLint stops anything else, and stops `sim.ts` from importing anything
+visual (`eslint.layers.js`, which has a test of its own). Another test switches each optional feature off in turn and
+checks that the rest still runs.
+
+When a feature needs something another one does not offer, that one gets a registry, an event or a condition. Nothing is
+ever wrapped.
 
 ### Art: Blender scripts
 
@@ -165,8 +170,64 @@ no recordings we would have to license, and costs nothing to download. Recorded 
 
 ### Tests
 
-- **Vitest** runs the kernel, the flight model and whole jobs in Node, faster than real time.
-- **Playwright** drives a real Chromium for a smoke test, a full job, screenshots from fixed viewpoints, and frame times.
+- **Vitest** runs the kernel, the flight model, every feature and whole jobs in Node, faster than real time.
+- **Playwright** drives a real Chromium. We use it as a library and not as a test runner, because what we want from a
+  browser is pictures and measurements more than passes and fails. `npm run browser:play` plays the first job with a
+  pretend controller, keyboard or finger and fails if it is not paid. The others take pictures from fixed viewpoints and
+  of every screen, record the sound, measure frames, and check that the shaders and the simulation agree about the fields.
 
 A frame time is always reported with the name of the graphics driver. Cloud machines have no graphics card, so numbers
 from them say how much work a frame is, not how the game will run for a player.
+
+## How it is put together
+
+What a new session cannot easily see from the file names. The details are in comments where the code is.
+
+### The picture
+
+Everything is lit by one sky. `src/view/sky.ts` works out how sunlight scatters through the air and keeps the answer in
+small tables: the colour of the sky, the light from each side, and a block of air in front of the camera that holds haze
+and mist, with the shade of hills and clouds in it. Every world shader is put together from the same pieces
+(`src/view/glsl/common.ts`) and ends in `finish(colour, distance)`, which lays that air over it. So a new thing is in the
+right light and the right distance without knowing how.
+
+- **Clouds** are shapes in metres, cut from a block of noise (`clouds.ts`). They drift with the same wind the helicopter
+  flies in and throw their shade on the land. Two pictures of the sky take turns: one is shown while the next is drawn a
+  few rows at a time.
+- **Shadows** come in three maps: the helicopter, the landing site, the neighbourhood. The first is drawn for every
+  picture. The others take turns, because what is in them hardly moves. The shade of the hills is worked out once for the
+  whole valley (`Land.shade`).
+- **The film** (`post.ts`): glare, an eye that gets used to the dark, a film curve, a little grain.
+- **Wind and rotor wash** are in the common pieces too, so grass, trees, canvas, water and dust all move in the same air.
+- **`stage.drawing = false`** lets the game run ahead without drawing. The tools use it to get to minute three quickly.
+- **`quality.ts`** is the one table that trades looks for speed. `governor.ts` measures frames while you play and draws
+  fewer pixels when they take too long.
+
+### The land
+
+`assets/terrain/build.ts` makes four files: height, what covers the ground, its colour, and how far it is to a road.
+`src/world` reads them, for the simulation and for the picture.
+
+- **Fields, hedges and trees are not stored.** They follow from the position alone (`plots.ts`, `scatter.ts`), worked out
+  the same way every time. Fields are worked out twice, in TypeScript and in the shader, and `npm run browser:agree`
+  compares the two. So a border is sharp from any height, and what you see is what you land on.
+- **A place** is a folder with a `site.json`: where it is, what it flattens, its paths and roads, which flower grows
+  there. The generator reads all of them, so a new place is a new folder and a rebuilt map.
+- **What stands in a place** is in its `layout.json`, read by the Blender script that models it and by the simulation that
+  makes it solid. A wall cannot be in one and not in the other.
+
+### People, talk and jobs
+
+- **People** (`people`) live somewhere, walk round what is in the way, climb aboard, weigh something and get out. Views
+  draw them, and nothing else about them is visual.
+- **What people say** is data: `remark(id, { on, who, when })`. When several fit, the one that knows the most about the
+  moment is said. That is how the game gets wordy without a tree of dialogue. A remark can be a question.
+- **The net** (`net`) is who has a radio. Only places on it can call, and calls are where work comes from.
+- **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where
+  to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`.
+
+### The sound
+
+Loops for the rotor, the engine and the wind are computed when the game loads (`src/audio`), then sped up, filtered and
+mixed from what the flight model says: rotor speed, load on the blades, how close it is to its own wake, distance,
+direction. Voices are not recorded. A murmur with the right length and rhythm stands in for them, in any language.

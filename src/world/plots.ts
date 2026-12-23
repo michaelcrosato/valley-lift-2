@@ -88,6 +88,16 @@ export const blockAt = (u: number, v: number): { b: number; r: number } => {
   return { b, r };
 };
 
+/** Whether the line above row r is a farm track here. */
+export const laneAt = (u: number, r: number): boolean => hash2(r, Math.floor(u / LANE), 307) < LANES;
+
+/** How a block is shared out: how many strips, and whether they run across the rows. */
+export const stripsIn = (b: number, r: number): { strips: number; turned: boolean } => {
+  const turned = hash2(b, r, 304) > 0.6;
+  const span = turned ? blockEdge(b + 1, r) - blockEdge(b, r) : rowEdge(r + 1) - rowEdge(r);
+  return { strips: Math.max(1, Math.round(span / (34 + 62 * hash2(b, r, 305)))), turned };
+};
+
 export const plotAt = (x: number, z: number): Plot => {
   const { u, v } = toPlots(x, z);
   const { b, r } = blockAt(u, v);
@@ -95,16 +105,15 @@ export const plotAt = (x: number, z: number): Plot => {
   const v0 = rowEdge(r);
   const du = blockEdge(b + 1, r) - u0;
   const dv = rowEdge(r + 1) - v0;
-  const turned = hash2(b, r, 304) > 0.6;
+  const { strips, turned } = stripsIn(b, r);
   const span = turned ? du : dv;
-  const strips = Math.max(1, Math.round(span / (34 + 62 * hash2(b, r, 305))));
   const across = turned ? u - u0 : v - v0;
   const k = Math.min(strips - 1, Math.floor((across / span) * strips));
   const luck = hash2(b * 16 + k, r, 306);
   let use = PASTURE;
   while (use < SHARE.length && luck > SHARE[use]!) use++;
   const line = v - v0 < dv / 2 ? r : r + 1;
-  const lane = hash2(line, Math.floor(u / LANE), 307) < LANES ? Math.min(v - v0, v0 + dv - v) : Infinity;
+  const lane = laneAt(u, line) ? Math.min(v - v0, v0 + dv - v) : Infinity;
   return {
     along: turned ? v - v0 : u - u0,
     across: across - (k * span) / strips,

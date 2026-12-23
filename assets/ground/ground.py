@@ -285,17 +285,18 @@ def dry():
 
 def forest():
     p = Patch(2.6, 9)
-    broad = soil(p, srgb(44, 32, 22), srgb(84, 62, 42), 0.09, 10)
+    broad = soil(p, srgb(44, 35, 27), srgb(82, 66, 49), 0.09, 10)
     rng = p.rng
-    brown = [srgb(112, 76, 46), srgb(134, 92, 54), srgb(92, 62, 40), srgb(150, 110, 66)]
+    # Old needles are grey as much as brown. In low sun anything redder glows like rust.
+    brown = [srgb(106, 85, 62), srgb(124, 101, 73), srgb(88, 71, 54), srgb(142, 119, 86)]
     n = 90000
     xy = p.spots(n)
     c = pick(rng, brown, n, 0.24)
     p.blades("needles", n, xy, 0.022 + 0.03 * rng.random(n), np.full(n, 0.0026), np.full(n, 1.38) + rng.normal(0, 0.12, n), c, c * 1.1, 0.1, base=rng.random(n) * 0.012)
     # Moss grows on the high spots.
-    q = p.spots(60000)
+    q = p.spots(90000)
     i = np.floor((q / p.size + 0.5) * p.detail).astype(int) % p.detail
-    q = q[broad[i[:, 1], i[:, 0]] + rng.normal(0, 0.1, len(q)) > 0.22]
+    q = q[broad[i[:, 1], i[:, 0]] + rng.normal(0, 0.1, len(q)) > 0.12]
     m = len(q)
     moss = pick(rng, [srgb(82, 92, 34), srgb(100, 108, 42), srgb(66, 78, 32)], m, 0.2)
     p.blades("moss", m, q, 0.014 + 0.02 * rng.random(m), np.full(m, 0.0055), np.abs(rng.normal(0.45, 0.35, m)), moss * 0.6, moss * 1.25, 0.4, base=np.full(m, 0.006))

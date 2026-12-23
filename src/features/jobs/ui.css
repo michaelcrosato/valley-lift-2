@@ -45,7 +45,7 @@
 .paper {
   pointer-events: auto;
   position: relative;
-  width: min(33rem, 40vw);
+  width: min(40rem, 40vw);
   margin-top: 0.8rem;
   padding: 1.7rem 2rem 1.5rem;
   color: var(--paper-ink);
@@ -92,6 +92,7 @@
   opacity: 0.72;
 }
 .paper dd {
+  text-wrap: pretty;
   grid-column: 2;
   font-weight: 700;
 }

@@ -102,7 +102,9 @@
   position: absolute;
   bottom: var(--edge-y);
   left: 50%;
-  translate: -50% 0;
+  /* Between a paper and the dials, when one is up. */
+  translate: calc(-50% + var(--aside, 0vw) * 0.5) 0;
+  transition: translate 0.3s;
   /* What the dials on both sides leave free. */
   width: min(54rem, 100vw - 2 * (var(--edge-x) + 28rem));
   display: flex;

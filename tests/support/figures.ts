@@ -7,7 +7,7 @@ const pct = (v: number): string => `${(v * 100).toFixed(0)}%`;
 
 for (const [name, load] of [
   ['light', 0],
-  ['with the medicine', 660],
+  ['with the first job aboard', 660],
   ['as heavy as allowed', 4200 - 2440 - 400],
 ] as const) {
   const o: LabOptions = { load, height: 30 };

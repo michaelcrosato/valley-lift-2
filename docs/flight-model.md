@@ -1,0 +1,89 @@
+# How the helicopter flies
+
+The code is in `src/features/flight/sim`, the Heron's numbers are in `src/features/heron/numbers.ts`, and the tests that
+hold the feel in place are in `tests/flight.test.ts`. `node tests/support/figures.ts` measures everything on this page.
+
+The rule: **the help only ever moves the levers.** Everything else is weight, air and the ground. So a heavy load, wind,
+a hot descent or a soft field matter in every mode, and a new helicopter is a new set of numbers, not new code.
+
+## What pushes on it
+
+| Part       | File       | What it does                                                                                                                                                                                                                                   |
+| ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main rotor | `rotor.ts` | Momentum theory for the air it moves, blade element theory for the push it gets, a disc that flaps and lags behind the stick. Ground cushion, translational lift, blade stall and sinking into its own downwash come out of this by themselves |
+| Tail rotor | `sim.ts`   | Pushes sideways to hold the nose against the engine's torque, and costs power                                                                                                                                                                  |
+| Body, fins | `sim.ts`   | Drag from three sides, a fin that steadies the nose, a stabiliser that lifts the tail at speed                                                                                                                                                 |
+| Skids      | `skids.ts` | Six springs with grip, so weight settles onto them. A point is held where it touched until it is pushed harder than friction can resist                                                                                                        |
+| Engine     | `sim.ts`   | Keeps the rotor at speed up to what the gearbox carries, burns fuel for what it gives                                                                                                                                                          |
+| Loads      | `api.ts`   | `carry(craft, name, kg, z)`: weight, and where it sits. It moves the balance and the inertia                                                                                                                                                   |
+| Hard parts | Rapier     | Whatever is not a skid: the hull, the tail, trees, walls, the bridge                                                                                                                                                                           |
+
+Rapier moves the body 120 times a second. The rotor equations follow J. G. Leishman, _Principles of Helicopter
+Aerodynamics_; the ground cushion is Cheeseman and Bennett's.
+
+## The Heron
+
+An invented 1971 machine that weighs and lifts what a real light utility helicopter of its day did.
+
+|              |                                                                  |
+| ------------ | ---------------------------------------------------------------- |
+| Weight       | 2,350 kg empty, 90 kg of pilot, 620 kg of fuel, 4,200 kg at most |
+| Rotor        | four blades, 13.8 m across, 300 turns a minute                   |
+| Gearbox      | 820 kW, which reads as 100% on the dial                          |
+| Engine start | 11 seconds                                                       |
+
+Measured by the tests and the autopilot, full help, standard day, valley floor:
+
+|                                        | light, 2,840 kg | first job, 3,500 kg | full, 4,200 kg  |
+| -------------------------------------- | --------------- | ------------------- | --------------- |
+| Power to hover                         | 64%             | 77%                 | 92%             |
+| Power to hover with the skids at 0.8 m | 58%             | 69%                 | 81%             |
+| Air blown down                         | 8.9 m/s         | 9.9 m/s             | 10.8 m/s        |
+| Climb with the control right up        | 7.3 m/s at 78%  | 7.3 m/s at 94%      | 2.5 m/s at 100% |
+| Top speed                              | 119 knots       | 102 to 112 knots    | 102 knots       |
+
+That is why the difference between a light and a full Heron is felt first in the climb: there is no power left for it.
+
+## The three kinds of help
+
+- **Full** (the default). The stick sets how far it leans. Let go and it brakes, stops and hovers over the spot, in
+  wind too. The climb control sets how fast it climbs; let go and it holds its height. Going down, it slows by itself
+  before the ground and will not sink into its own downwash. It never leans further than the engine can hold up, so
+  full forward is always safe. Trees, rock and water are not its business.
+- **Light**. The same stick, and nothing stops it, holds its height or slows it before the ground.
+- **Raw**. The stick tilts the rotor and the climb control moves the lever.
+
+What the stick does at 3,500 kg with full help, in m/s after 3, 12 and 40 seconds. A light touch is a walking pace, for
+lining up with a pad. More than a quarter of the way is flying somewhere.
+
+| Stick | 3 s  | 12 s | 40 s |
+| ----- | ---- | ---- | ---- |
+| 0.1   | 0.9  | 1.1  | 1.1  |
+| 0.2   | 2.0  | 3.4  | 3.5  |
+| 0.25  | 2.5  | 7.1  | 17.5 |
+| 0.3   | 3.1  | 12   | 34   |
+| 0.5   | 5.2  | 22   | 56   |
+| 1     | 10.8 | 40   | 58   |
+
+Let go at 59 knots and it stands still after 14 seconds and 230 metres, 0.7 m higher than before.
+
+## What can go wrong
+
+- **Sinking into its own downwash.** Straight down at more than about 5 m/s with little forward speed. The craft shakes,
+  drops faster and pulling up makes it worse. The way out is forward. Full help stays clear of it; light help reaches
+  6.7 m/s and is deep in it.
+- **Engine out.** Lower the lever and the falling air keeps the blades turning: about 13.5 m/s down at 42 knots. A flare
+  at about 32 m gets every weight down in one piece. Much earlier or later does not.
+- **A hard landing.** Below 3 m/s the ground forgives it. From there to 6.2 m/s it breaks something, and above that it
+  breaks everything, as does landing at more than 14 m/s across the ground. Full help held right down is always soft.
+- **Wind.** It comes from `src/features/weather` and pushes on everything, less near the ground.
+
+## Changing the feel
+
+1. `node tests/support/figures.ts` measures it, and `node tests/support/play.ts` flies the first job and prints speeds and
+   heights. Run both before and after.
+2. `npx vitest run tests/flight.test.ts` checks the ranges above. If a number has to change, change the test and this page
+   in the same commit, and say why.
+3. Then fly it: `npm run dev`, on a controller and on keys. The numbers only stop it from getting worse by accident.
+
+Nobody but the autopilot has flown it so far. Whatever a real hand says wins over this page.

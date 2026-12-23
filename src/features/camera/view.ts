@@ -13,6 +13,7 @@ import {
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body } from '#features/physics/api.ts';
+import { aside } from '#ui/aside.ts';
 import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
@@ -81,6 +82,7 @@ export default defineView({
       frame({ dt, time, alpha, world }) {
         const craft = playerCraft(world);
         if (!craft) return;
+        stage.aside = fresh ? aside.value : damp(stage.aside, aside.value, 5, dt);
         const ground = world.use(Ground);
         const b = world.need(craft.entity, Body);
         const { read, wrecked } = craft.craft;

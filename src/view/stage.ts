@@ -160,9 +160,11 @@ export class Stage {
       this.post.resize(tw, th);
       (this.uniforms.uScreen!.value as Vector2).set(tw, th);
     }
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.camera.setViewOffset(w, h, -this.aside * w, 0, w, h);
   }
+
+  /** How far the middle of the picture is moved to the right, as a share of its width. Makes room for a paper. */
+  aside = 0;
 
   /**
    * Tools that run ahead without a picture turn this off. Everything that moves still moves, smoke and dust included.
@@ -184,7 +186,9 @@ export class Stage {
     const e = camera.matrixWorld.elements;
     (uniforms.uRayX!.value as Vector3).set(e[0], e[1], e[2]).multiplyScalar(tan * camera.aspect);
     (uniforms.uRayY!.value as Vector3).set(e[4], e[5], e[6]).multiplyScalar(tan);
-    (uniforms.uRayZ!.value as Vector3).set(-e[8], -e[9], -e[10]);
+    (uniforms.uRayZ!.value as Vector3)
+      .set(-e[8], -e[9], -e[10])
+      .addScaledVector(uniforms.uRayX!.value as Vector3, -2 * this.aside);
     this.#forward.set(-e[8], -e[9], -e[10]);
 
     this.sky.work(renderer);

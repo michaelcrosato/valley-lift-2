@@ -3,8 +3,12 @@
     blender -b -P assets/trees/trees.py -- <out folder> <built folder>
 
 1. Branches are modelled needle by needle and leaf by leaf, then photographed onto one sheet: sheet-colour, sheet-shape.
-2. Trees are built from a trunk and a few hundred bent cards that show those branches: trees.glb, two sizes of each.
-3. Each tree is photographed from 64 directions, for forests in the distance: far-<kind>-colour, far-<kind>-shape.
+   Three branches and the bark in a row, a row for each kind.
+2. Trees and bushes are built from a trunk and bent cards that show those branches: trees.glb, two sizes of each.
+3. Each is photographed from 64 directions, for forests in the distance: far-<kind>-colour, far-<kind>-shape.
+
+What keeps a card from looking like one big leaf is its outline. Branches are narrow and ragged, with gaps that still
+show when the whole branch is ten pixels long, and no two grow at the same height.
 
 In the shape pictures, red and green hold the direction of the surface and blue holds how solid it is.
 """
@@ -21,9 +25,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 import kit  # noqa: E402
 from kit import fbm, mix, smooth, srgb  # noqa: E402
 
-CELL = 512
-GRID = 4
-KINDS = ["spruce", "larch", "birch", "snag"]
+WIDE, TALL = 512, 256
+COLUMNS = 4
+# The order is the one in src/world/scatter.ts.
+KINDS = ["spruce", "spire", "larch", "birch", "poplar", "snag", "hazel", "thorn"]
 VIEWS = 8
 VIEW_PX = 160
 rng = np.random.default_rng(1971)
@@ -76,33 +81,38 @@ def leaves(pos, along, length, width, colour, lift=0.25, fold=0.0, rounder=False
     kit.mesh("leaves", v, f, shade.reshape(-1, 3))
 
 
-def spray(length, twigs, angle, side_len, wobble, droop, forks=0.55):
-    """The skeleton of a branch lying flat, root at x=0, growing toward +x. Returns lines from thick to thin."""
+def bough(pairs, angle, reach, wobble, droop, gap, forks, full=0.25):
+    """The skeleton of a branch lying flat, root at x=0, tip at x=1. Returns lines from thick to thin.
+
+    pairs: twigs on each side. reach: how far the longest get from the stem. gap: how many are missing. full: how far
+    along it is widest."""
     t = np.linspace(0, 1, 24)
-    stem = np.stack([t * length, np.cumsum(rng.normal(0, wobble, 24)) * length * 0.02, -droop * t**2 * length], 1)
+    stem = np.stack([t, np.cumsum(rng.normal(0, wobble, 24)) * 0.012, -droop * t**2], 1)
+    stem[:, 1] -= stem[-1, 1] * t
     lines = [(stem, 0)]
-    for k in range(twigs):
-        f = 0.06 + 0.92 * (k + rng.random() * 0.7) / twigs
-        side = 1 if k % 2 else -1
-        base = np.array([np.interp(f, t, stem[:, i]) for i in range(3)])
-        reach = side_len * length * (math.sin(math.pi * min(1, f * 0.9 + 0.14)) ** 0.7) * (0.75 + 0.45 * rng.random())
-        a = angle * (0.82 + 0.35 * rng.random())
-        m = 12
-        s = np.linspace(0, 1, m)
-        bend = a - 0.5 * s * a * 0.6
-        dx = np.cumsum(np.cos(bend)) / m * reach
-        dy = np.cumsum(np.sin(bend)) / m * reach * side
-        dz = -droop * 0.7 * s**2 * reach + rng.normal(0, 0.02) * s * reach
-        line = base + np.stack([dx, dy, dz], 1)
-        lines.append((line, 1))
-        if rng.random() < forks:
-            for _ in range(rng.integers(1, 4)):
-                g = rng.random() * 0.6 + 0.2
-                b2 = np.array([np.interp(g, s, line[:, i]) for i in range(3)])
-                r2 = reach * (1 - g) * (0.5 + 0.4 * rng.random())
-                a2 = math.atan2(side * math.sin(a * 0.5), math.cos(a * 0.5)) + rng.choice([-1, 1]) * (0.5 + 0.3 * rng.random())
+    for side in (-1, 1):
+        for k in range(pairs):
+            if rng.random() < gap:
+                continue
+            f = 0.05 + 0.93 * (k + 0.5 + rng.uniform(-0.42, 0.42)) / pairs
+            base = np.array([np.interp(f, t, stem[:, i]) for i in range(3)])
+            long = reach * (min(1.0, f / full) ** 0.6 * ((1 - f) / (1 - full)) ** 0.7 if f > full else min(1.0, f / full) ** 0.6)
+            long = long * rng.uniform(0.5, 1.18) + 0.02
+            a = angle * rng.uniform(0.8, 1.2)
+            long /= math.sin(min(a, 1.4)) * 0.85
+            m = 12
+            s = np.linspace(0, 1, m)
+            bend = a * (1 - 0.35 * s) + rng.normal(0, 0.06) * s
+            line = base + np.stack([np.cumsum(np.cos(bend)) / m * long, np.cumsum(np.sin(bend)) / m * long * side, -droop * s**2 * long + rng.normal(0, 0.03) * s * long], 1)
+            line[:, 0] = np.minimum(line[:, 0], 1.0)
+            lines.append((line, 1))
+            for _ in range(rng.poisson(forks * long / reach)):
+                g = rng.uniform(0.25, 0.85)
+                from_ = np.array([np.interp(g, s, line[:, i]) for i in range(3)])
+                r2 = long * (1 - g) * rng.uniform(0.35, 0.8) + 0.015
+                a2 = np.interp(g, s, bend) + rng.choice([-1, 1]) * rng.uniform(0.5, 0.85)
                 q = np.linspace(0, 1, 7)
-                lines.append((b2 + np.stack([q * r2 * math.cos(a2), q * r2 * math.sin(a2), -droop * 0.6 * q**2 * r2], 1), 2))
+                lines.append((from_ + np.stack([q * r2 * math.cos(a2), q * r2 * math.sin(a2) * side, -droop * q**2 * r2], 1), 2))
     return lines
 
 
@@ -139,42 +149,72 @@ def tone(colours, n, spread=0.16):
 
 BARKS = {
     "spruce": (srgb(84, 66, 52), srgb(128, 104, 84)),
+    "spire": (srgb(88, 74, 62), srgb(132, 114, 96)),
     "larch": (srgb(98, 74, 58), srgb(146, 116, 94)),
     "birch": (srgb(196, 192, 184), srgb(226, 222, 214)),
+    "poplar": (srgb(92, 86, 74), srgb(150, 144, 128)),
     "snag": (srgb(118, 112, 104), srgb(166, 160, 150)),
+    "hazel": (srgb(92, 76, 60), srgb(134, 114, 92)),
+    "thorn": (srgb(70, 60, 52), srgb(112, 98, 84)),
 }
+
+
+def twigs(lines, thick, colours):
+    tubes([p for p, _ in lines], [thick[i] for _, i in lines], tone([srgb(*c) for c in colours], len(lines)))
+
+
+def foliage(lines, dense, bare, length, width, colours, spread=1.0, loose=0.35, lift=0.3):
+    """Leaves along the twigs, in little bunches so that light gets through between them."""
+    p, w = along_lines(lines, dense, bare)
+    n = len(p)
+    way = around(w, spread) + rng.normal(0, loose, (n, 3))
+    c = tone([srgb(*c) for c in colours], n, 0.14)
+    leaves(p, way, length * rng.uniform(0.6, 1.25, n), width * rng.uniform(0.7, 1.2, n), c, lift, 0.12, True)
 
 
 def branch(kind, k):
     """One picture's worth of branch, 1 metre long in its own units, whatever the tree does with it."""
-    if kind == "spruce":
-        lines = spray(1.0, 46, 0.95, 0.42, 0.5, 0.06, 0.95)
-        tubes([p for p, _ in lines], [[0.011, 0.0042, 0.003][i] for _, i in lines], tone([srgb(92, 68, 48)], len(lines)))
-        p, w = along_lines(lines, 620, 0.02)
+    if kind in ("spruce", "spire"):
+        lines = bough(13, 0.92, 0.235, 0.6, 0.06, 0.12, 2.4) if kind == "spruce" else bough(14, 0.8, 0.2, 0.5, 0.05, 0.1, 1.8, 0.2)
+        twigs(lines, (0.010, 0.0044, 0.003), [(92, 68, 48)])
+        p, w = along_lines(lines, 760, 0.02)
         n = len(p)
-        tip = smooth(0.35, 1.0, np.abs(p[:, 1]) / 0.3 + rng.random(n) * 0.5 - 0.2)[:, None]
-        c = mix(tone([srgb(40, 58, 34), srgb(50, 68, 38), srgb(34, 52, 34)], n), tone([srgb(78, 98, 48), srgb(92, 108, 56)], n), tip * 0.7)
-        leaves(p, around(w, 0.85), np.full(n, 0.026) * (0.7 + 0.5 * rng.random(n)), np.full(n, 0.0036), c)
+        tip = smooth(0.45, 1.05, np.abs(p[:, 1]) / 0.2 + p[:, 0] * 0.35 + rng.random(n) * 0.5 - 0.25)[:, None]
+        dark = [srgb(38, 55, 33), srgb(48, 65, 37), srgb(32, 49, 33)] if kind == "spruce" else [srgb(42, 58, 42), srgb(52, 68, 46), srgb(36, 52, 40)]
+        c = mix(tone(dark, n), tone([srgb(80, 98, 48), srgb(94, 108, 56)], n), tip * 0.65)
+        leaves(p, around(w, 0.85), np.full(n, 0.0235) * (0.7 + 0.5 * rng.random(n)), np.full(n, 0.0040), c)
     elif kind == "larch":
-        lines = spray(1.0, 34, 1.0, 0.44, 0.7, 0.1, 0.8)
-        tubes([p for p, _ in lines], [[0.012, 0.0048, 0.0034][i] for _, i in lines], tone([srgb(112, 84, 60)], len(lines)))
-        p, w = along_lines(lines, 52, 0.05)
+        lines = bough(11, 0.95, 0.235, 0.9, 0.1, 0.16, 1.6)
+        twigs(lines, (0.012, 0.0048, 0.0034), [(112, 84, 60)])
+        p, w = along_lines(lines, 62, 0.05)
         m = 15
         n = len(p) * m
         way = rng.normal(size=(n, 3)) * np.array([1, 1, 0.8]) + np.repeat(w, m, 0) * 0.5
         c = np.repeat(tone([srgb(206, 158, 54), srgb(190, 136, 42), srgb(216, 176, 74), srgb(168, 140, 58)], len(p), 0.14), m, 0)
-        leaves(np.repeat(p, m, 0), way, np.full(n, 0.034) * (0.7 + 0.5 * rng.random(n)), np.full(n, 0.0036), c * np.exp(rng.normal(0, 0.1, (n, 1))))
+        leaves(np.repeat(p, m, 0), way, np.full(n, 0.028) * (0.7 + 0.5 * rng.random(n)), np.full(n, 0.0040), c * np.exp(rng.normal(0, 0.1, (n, 1))))
     elif kind == "birch":
-        lines = spray(1.0, 26, 0.75, 0.42, 1.1, 0.16, 1.0)
-        tubes([p for p, _ in lines], [[0.01, 0.0036, 0.0026][i] for _, i in lines], tone([srgb(70, 50, 42)], len(lines)))
-        p, w = along_lines(lines, 72, 0.12)
+        lines = bough(9, 0.7, 0.21, 1.3, 0.16, 0.2, 2.2, 0.4)
+        twigs(lines, (0.010, 0.0036, 0.0026), [(70, 50, 42)])
+        foliage(lines, 104, 0.08, 0.044, 0.031, [(212, 164, 48), (226, 184, 70), (196, 134, 40), (158, 148, 58), (126, 130, 52)])
+    elif kind == "poplar":
+        lines = bough(10, 0.55, 0.19, 0.9, 0.05, 0.14, 2.0, 0.45)
+        twigs(lines, (0.011, 0.0042, 0.003), [(112, 100, 80)])
+        foliage(lines, 74, 0.08, 0.050, 0.042, [(196, 168, 62), (166, 156, 62), (128, 138, 58), (212, 176, 70), (108, 122, 54)])
+    elif kind == "hazel":
+        lines = bough(7, 0.75, 0.2, 1.4, 0.1, 0.12, 1.8, 0.45)
+        twigs(lines, (0.013, 0.006, 0.004), [(104, 84, 64)])
+        foliage(lines, 46, 0.06, 0.074, 0.062, [(150, 146, 60), (124, 130, 54), (186, 156, 62), (104, 116, 50), (160, 118, 52)])
+    elif kind == "thorn":
+        lines = bough(10, 0.95, 0.21, 1.6, 0.04, 0.12, 2.4, 0.4)
+        twigs(lines, (0.012, 0.0055, 0.004), [(86, 72, 62), (104, 90, 78)])
+        foliage(lines, 104, 0.04, 0.036, 0.029, [(92, 98, 46), (106, 92, 48), (76, 90, 44), (128, 92, 48), (112, 108, 54)])
+        # Berries.
+        p, _ = along_lines(lines, 13)
         n = len(p)
-        way = around(w, 1.0) + rng.normal(0, 0.35, (n, 3))
-        c = tone([srgb(212, 164, 48), srgb(226, 184, 70), srgb(196, 134, 40), srgb(158, 148, 58), srgb(126, 130, 52)], n, 0.12)
-        leaves(p, way, np.full(n, 0.05) * (0.65 + 0.6 * rng.random(n)), np.full(n, 0.034) * (0.7 + 0.5 * rng.random(n)), c, 0.3, 0.12, True)
+        leaves(p + rng.normal(0, 0.008, (n, 3)) + [0, 0, 0.012], rng.normal(size=(n, 3)) * [1, 1, 0.2], np.full(n, 0.015), np.full(n, 0.014), tone([srgb(168, 38, 28), srgb(146, 30, 26)], n), 0.6, 0.0, True)
     else:
-        lines = spray(1.0, 13, 0.8, 0.4, 1.8, 0.12, 0.8)
-        tubes([p for p, _ in lines], [[0.012, 0.005, 0.0032][i] for _, i in lines], tone([srgb(136, 128, 118), srgb(110, 102, 94)], len(lines)))
+        lines = bough(7, 0.85, 0.21, 2.0, 0.12, 0.25, 1.4, 0.3)
+        twigs(lines, (0.017, 0.0085, 0.006), [(136, 128, 118), (110, 102, 94)])
 
 
 def fill(rgb, a):
@@ -192,8 +232,7 @@ def fill(rgb, a):
 
 
 def bark(kind):
-    t = (np.arange(CELL) + 0.5) / CELL
-    u, v = np.meshgrid(t, t)
+    u, v = np.meshgrid((np.arange(WIDE) + 0.5) / WIDE, (np.arange(TALL) + 0.5) / TALL)
     dark, light = BARKS[kind]
     warp = fbm(u, v, 4, 4, 91) * 0.05
     if kind == "birch":
@@ -208,33 +247,33 @@ def bark(kind):
     dy, dx = np.gradient(h * 14)
     n = np.dstack([-dx, dy, np.ones_like(dx)])
     n /= np.linalg.norm(n, axis=2)[..., None]
-    return np.clip(c, 0.003, 0.95), n, np.ones((CELL, CELL))
+    return np.clip(c, 0.003, 0.95), n, np.ones((TALL, WIDE))
 
 
 def sheet(out):
-    size = CELL * GRID
-    colour, shape = np.zeros((size, size, 3)), np.zeros((size, size, 3))
+    h, w = TALL * len(KINDS), WIDE * COLUMNS
+    colour, shape = np.zeros((h, w, 3)), np.zeros((h, w, 3))
     for row, kind in enumerate(KINDS):
-        for k in range(GRID):
-            if k == GRID - 1:
+        for k in range(COLUMNS):
+            if k == COLUMNS - 1:
                 c, n, a = bark(kind)
             else:
                 kit.reset()
                 branch(kind, k)
                 cam = kit.top_camera(1.04)
                 cam.location.x = 0.5
-                r = kit.render(kit.material("c", kit.show_colour), CELL, CELL, 32)
-                m = kit.render(kit.material("n", kit.show_normal), CELL, CELL, 16)
-                d = kit.render(kit.material("d", kit.show_height_and_shade(0.05, 3)), CELL, CELL, 24)
+                r = kit.render(kit.material("c", kit.show_colour), WIDE, TALL, 32)
+                m = kit.render(kit.material("n", kit.show_normal), WIDE, TALL, 16)
+                d = kit.render(kit.material("d", kit.show_height_and_shade(0.05, 3)), WIDE, TALL, 24)
                 a = np.clip(r[..., 3], 0, 1)
                 safe = np.maximum(a, 1e-3)[..., None]
                 shade = np.clip(d[..., 1] / safe[..., 0], 0, 1)
                 c = r[..., :3] / safe * mix(1.0, shade, 0.6)[..., None]
                 n = m[..., :3] / safe * 2 - 1
                 c, n = fill(np.clip(c, 0, 1), a), fill(n, a)
-            y, x = row * CELL, k * CELL
-            colour[y : y + CELL, x : x + CELL] = kit.to_srgb(c)
-            shape[y : y + CELL, x : x + CELL] = np.dstack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, a])
+            y, x = row * TALL, k * WIDE
+            colour[y : y + TALL, x : x + WIDE] = kit.to_srgb(c)
+            shape[y : y + TALL, x : x + WIDE] = np.dstack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, a])
         print(f"tree sheet: {kind}", flush=True)
     kit.write_png(os.path.join(out, "sheet-colour.png"), colour)
     kit.write_png(os.path.join(out, "sheet-shape.png"), shape)
@@ -260,10 +299,15 @@ class Tree:
     def region(self, k, u, v):
         """Places u, v (0-1) inside one cell of the sheet, a hair in from its edges."""
         e = 0.004
-        return np.stack([(k + e + u * (1 - 2 * e)) / GRID, (self.row + e + v * (1 - 2 * e)) / GRID], -1)
+        return np.stack([(k + e + u * (1 - 2 * e)) / COLUMNS, (self.row + e + v * (1 - 2 * e)) / len(KINDS)], -1)
 
-    def trunk(self, path, radii, sides, metres=2.2):
-        """path (n,3). Bark repeats, so every stretch gets its own corners."""
+    # Pictures for the distance are drawn with thicker trunks, or the crowns of thin trees would float in the air.
+    stout = 1.0
+
+    def trunk(self, path, radii, sides, metres=2.2, shade=None):
+        """path (n,3). Bark repeats, so every stretch gets its own corners. shade: how much light reaches each point."""
+        shade = np.full(len(path), 0.62) if shade is None else shade
+        radii = radii * Tree.stout
         for i in range(len(path) - 1):
             a = np.arange(sides + 1) / sides * 2 * np.pi
             ring = np.stack([np.cos(a), np.sin(a), np.zeros(sides + 1)], 1)
@@ -273,41 +317,57 @@ class Tree:
             n = np.concatenate([ring, ring])
             u = np.concatenate([np.arange(sides + 1) / sides] * 2)
             w = np.concatenate([np.zeros(sides + 1), np.full(sides + 1, top)])
-            c = np.tile([0.62, 0.0, 0.5], (len(v), 1))
+            c = np.tile([0.0, 0.0, 0.5], (len(v), 1))
+            c[:, 0] = np.repeat(shade[i : i + 2], sides + 1)
             q = np.arange(sides)
             f = np.concatenate([np.stack([q, q + 1, q + sides + 2], 1), np.stack([q, q + sides + 2, q + sides + 1], 1)])
             self.add(v, n, self.region(3, u, w), c, f)
 
-    def card(self, root, yaw, pitch, length, width, roll, bend, cell, shade, centre, segs=3, flat=0.45, flip=False):
-        """A bent strip with a branch on it, growing out of `root`. `centre` is what its light falls away from."""
+    def card(self, root, yaw, pitch, length, shade, centre, droop=0.3, lift=0.0, roll=0.0, roof=None, segs=2, flat=0.45, wide=0.5):
+        """A bent strip with a branch on it, growing out of `root`. It hangs by `droop` and its tip turns up by `lift`.
+        `roof` folds it along the stem, so both sides hang. `centre` is what its light falls away from."""
         t = np.linspace(0, 1, segs + 1)
-        ang = pitch - bend * t
+        ang = pitch - droop * t + lift * t**2
         step = length / segs
         x = np.concatenate([[0], np.cumsum(np.cos(ang[:-1]) * step)])
         z = np.concatenate([[0], np.cumsum(np.sin(ang[:-1]) * step)])
         d = np.array([math.cos(yaw), math.sin(yaw), 0])
         s = np.array([-math.sin(yaw), math.cos(yaw), 0])
-        up = np.stack([-np.sin(ang)[:, None] * d + np.cos(ang)[:, None] * np.array([0, 0, 1.0])], 0)[0]
-        side = s * math.cos(roll) + up * math.sin(roll)
+        ahead = np.cos(ang)[:, None] * d + np.sin(ang)[:, None] * np.array([0, 0, 1.0])
+        up = -np.sin(ang)[:, None] * d + np.cos(ang)[:, None] * np.array([0, 0, 1.0])
         mid = root + x[:, None] * d + z[:, None] * np.array([0, 0, 1.0])
-        v = np.concatenate([mid - side * width / 2, mid + side * width / 2])
-        face = np.cross(d, side)
-        face *= np.sign(face[:, 2:3]) + (face[:, 2:3] == 0)
-        face = np.concatenate([face, face])
-        ball = v - centre
-        ball /= np.linalg.norm(ball, axis=1)[:, None] + 1e-9
-        n = face * flat + ball * (1 - flat)
-        n /= np.linalg.norm(n, axis=1)[:, None]
-        uu = np.concatenate([t, t])
-        vv = np.concatenate([np.ones(segs + 1), np.zeros(segs + 1)])
-        if flip:
-            vv = 1 - vv
-        sway = np.concatenate([t, t]) ** 1.5 * min(1.0, length / 2.2)
-        c = np.stack([np.concatenate([shade * (0.55 + 0.45 * t)] * 2), sway, np.full(len(v), rng.random())], 1)
-        m = segs + 1
-        q = np.arange(segs)
-        f = np.concatenate([np.stack([q, q + 1, q + m + 1], 1), np.stack([q, q + m + 1, q + m], 1)])
-        self.add(v, n, self.region(cell, uu, vv), c, f)
+        half = length * wide / 2
+        cell = int(rng.integers(0, 3))
+        flip = rng.random() < 0.5
+        own = rng.random()
+        sway = t**1.5 * min(1.0, length / 2.2)
+        for sgn in (-1, 1) if roof is not None else (0,):
+            if sgn:
+                out = s * sgn * math.cos(roof) - up * math.sin(roof)
+                out = out * math.cos(roll) + np.cross(ahead, out) * math.sin(roll)
+                edge = mid + out * half
+                v = np.concatenate([mid, edge])
+                vv = np.concatenate([np.full(segs + 1, 0.5), np.full(segs + 1, 0.5 - 0.5 * sgn)])
+                face = np.cross(ahead, out) * sgn
+            else:
+                side = s * math.cos(roll) + up * math.sin(roll)
+                v = np.concatenate([mid - side * half, mid + side * half])
+                vv = np.concatenate([np.ones(segs + 1), np.zeros(segs + 1)])
+                face = np.cross(ahead, side)
+                face *= np.sign(face[:, 2:3]) + (face[:, 2:3] == 0)
+            if flip:
+                vv = 1 - vv
+            face = np.concatenate([face, face])
+            ball = v - centre
+            ball /= np.linalg.norm(ball, axis=1)[:, None] + 1e-9
+            n = face * flat + ball * (1 - flat)
+            n /= np.linalg.norm(n, axis=1)[:, None]
+            uu = np.concatenate([t, t])
+            c = np.stack([np.clip(np.concatenate([shade * (0.42 + 0.58 * t**0.8)] * 2), 0, 1), np.concatenate([sway, sway]), np.full(len(v), own)], 1)
+            m = segs + 1
+            q = np.arange(segs)
+            f = np.concatenate([np.stack([q, q + 1, q + m + 1], 1), np.stack([q, q + m + 1, q + m], 1)])
+            self.add(v, n, self.region(cell, uu, vv), c, f)
 
     def object(self, name):
         v, n, uv, c, f = (np.concatenate(a) for a in (self.v, self.n, self.uv, self.c, self.f))
@@ -331,81 +391,114 @@ def trunk_path(h, bend, n):
     return np.stack([x, y, t * h], 1), t
 
 
+# Height, reach of the lowest branches, height of the first, how fast the crown narrows, trunk, number of branches as a
+# full and as a simple model, and how much they hang.
+CONIFERS = {
+    "spruce": dict(h=20.0, crown=3.6, first=0.04, taper=0.84, trunk=0.27, count=(225, 112), hang=0.62, bend=0.12),
+    "spire": dict(h=21.0, crown=2.45, first=0.03, taper=0.7, trunk=0.22, count=(235, 112), hang=0.8, bend=0.1),
+    "larch": dict(h=18.0, crown=3.5, first=0.14, taper=0.8, trunk=0.24, count=(185, 90), hang=0.4, bend=0.3),
+}
+
+
 def conifer(kind, near):
-    larch = kind == "larch"
-    h = 17.0 if larch else 19.0
-    crown = 3.3 if larch else 3.1
-    first = 0.16 if larch else 0.055
+    """Branches wind around the trunk, each at its own height. Tiers would show as steps from the air."""
+    s = CONIFERS[kind]
+    h, first = s["h"], s["first"]
     tree = Tree(kind)
-    path, t = trunk_path(h, 0.25 if larch else 0.12, 9 if near else 4)
-    radii = (0.24 if larch else 0.27) * (1 - t) ** 0.85 + 0.012
+    path, t = trunk_path(h, s["bend"], 9 if near else 4)
+    radii = s["trunk"] * (1 - t) ** 0.85 + 0.012
     radii[0] *= 1.45
-    tree.trunk(path - np.array([0, 0, 0.4]), radii, 9 if near else 5)
-    rows = (27 if larch else 33) if near else (12 if larch else 13)
-    turn = 0.0
-    for k in range(rows):
-        f = first + (1 - first) * ((k + 0.15) / rows) ** 0.93
-        reach = crown * (1 - f) ** 0.8 * (0.86 + 0.3 * rng.random()) + 0.18
-        if f < first + 0.12:
-            reach *= 0.72 + 0.28 * (f - first) / 0.12
-        n = (6 if f < 0.72 else 5) if near else (5 if f < 0.7 else 4)
-        if larch:
-            n -= 1
-        turn += 2.4
-        root = np.array([np.interp(f, t, path[:, i]) for i in range(3)]) - np.array([0, 0, 0.4])
-        centre = np.array([0, 0, root[2] - reach * 0.55])
-        for b in range(n):
-            yaw = turn + b / n * 2 * math.pi + rng.normal(0, 0.16)
-            length = reach * (0.82 + 0.34 * rng.random())
-            pitch = mix(-0.32, 0.62, f**1.3) + rng.normal(0, 0.08) + (0.16 if larch else 0)
-            shade = mix(0.62, 1.0, f) * (0.86 + 0.14 * rng.random())
-            at = root + np.array([0, 0, rng.normal(0, 0.12)])
-            wide = length * (0.86 if near else 1.15) + 0.12
-            # A pair of cards leaning into a roof shape: hanging twigs, seen from every side.
-            lean = 0.5 + 0.12 * rng.random()
-            if near:
-                for s in (-1, 1):
-                    tree.card(at, yaw + s * 0.06, pitch, length, wide, s * lean, 0.34, int(rng.integers(0, 3)), shade, centre, 2, flip=rng.random() < 0.5)
-            else:
-                tree.card(at, yaw, pitch, length * 1.05, wide, (lean if b % 2 else -lean), 0.34, int(rng.integers(0, 3)), shade, centre, 1)
+    foot = np.array([0, 0, 0.4])
+    # Inside the crown it is dark. Lit from top to bottom, the trunk shows through the branches as a bright line.
+    tree.trunk(path - foot, radii, 8 if near else 5, 2.2, mix(0.6, 0.3 if kind == "larch" else 0.14, smooth(first * 0.6, first + 0.1, t)))
+    count = s["count"][0 if near else 1]
+    for k in range(count):
+        f = first + (0.985 - first) * ((k + rng.uniform(0.1, 0.9)) / count) ** 0.94
+        low = min(1.0, (f - first) / 0.13)
+        reach = s["crown"] * (1 - f) ** s["taper"] * (0.66 + 0.34 * low) + 0.22
+        # Some are young, some have been broken by snow, and now and then one sticks out.
+        length = reach * np.clip(rng.normal(1.0, 0.17), 0.5, 1.4) * (0.55 if rng.random() < 0.07 else 1.0)
+        root = np.array([np.interp(f, t, path[:, i]) for i in range(3)]) - foot
+        yaw = k * 2.39996 + rng.normal(0, 0.28)
+        pitch = mix(-0.12, 0.85, f**1.5) + rng.normal(0, 0.11)
+        hang = s["hang"] * (1 - 0.75 * f)
+        shade = mix(0.58, 1.0, f**0.8) * rng.uniform(0.74, 1.08)
+        centre = np.array([0, 0, root[2] - length * 0.75])
+        if near:
+            tree.card(root, yaw, pitch, length, shade, centre, hang, hang * 0.55, rng.normal(0, 0.22), rng.uniform(0.5, 1.0), 2, 0.45, 0.62)
+        else:
+            tree.card(root, yaw, pitch - hang * 0.35, length * 1.04, shade, centre, 0.0, 0.0, (1 if k % 2 else -1) * rng.uniform(0.5, 1.1), None, 1, 0.4, 0.7)
+    # Older twigs hang around the trunk, in the dark. Without them you see right through.
+    inner = 22 if near and kind == "larch" else 8 if kind == "larch" else 72 if near else 26
+    for k in range(inner):
+        f = first + (0.93 - first) * (k + rng.random()) / inner
+        a = k * 2.39996 + 1.0
+        length = (s["crown"] * (1 - f) ** s["taper"] * 0.6 + 0.35) * rng.uniform(0.8, 1.2)
+        # Across the front of the trunk as seen from outside, a little off it.
+        way = a + rng.choice([-1, 1]) * rng.uniform(1.0, 1.7)
+        root = np.array([np.interp(f, t, path[:, i]) for i in range(3)]) - foot
+        root = root + (np.array([math.cos(a), math.sin(a), 0]) * (0.12 + length * 0.2)) - np.array([math.cos(way), math.sin(way), 0]) * length * 0.42
+        root[2] += length * 0.2
+        tree.card(root, way, rng.uniform(-0.75, -0.1), length, 0.46 + 0.3 * f, root - np.array([math.cos(a), math.sin(a), 0]) * length, 0.3, 0.0, rng.choice([-1, 1]) * rng.uniform(1.0, 1.5), None, 1, 0.3, 0.7)
     # The leading shoot.
-    top = np.array([path[-1][0], path[-1][1], h - 1.5])
+    top = np.array([path[-1][0], path[-1][1], h - 1.9])
     for yaw in (0.4, 2.0):
-        tree.card(top, yaw, 1.52, 1.75, 0.62, 0.0, -0.02, 0, 1.0, top - np.array([0, 0, 1.0]), 1)
+        tree.card(top, yaw, 1.53, 1.75, 1.0, top - np.array([0, 0, 1.0]), 0.0, 0.0, 0.0, None, 1, 0.45, 0.27)
     return tree
 
 
-def birch(near):
-    tree = Tree("birch")
-    h = 13.0
-    path, t = trunk_path(h, 0.55, 9 if near else 4)
-    radii = 0.165 * (1 - t) ** 0.8 + 0.012
-    radii[0] *= 1.35
-    tree.trunk(path - np.array([0, 0, 0.3]), radii, 8 if near else 5, 1.8)
-    centre = np.array([path[5 if near else 2][0], path[5 if near else 2][1], h * 0.6])
-    limbs = 15 if near else 0
-    for k in range(limbs):
-        f = 0.26 + 0.6 * k / limbs
-        root = np.array([np.interp(f, t, path[:, i]) for i in range(3)]) - np.array([0, 0, 0.3])
-        yaw = k * 2.4 + rng.normal(0, 0.2)
-        length = 3.0 * (1 - f) ** 0.6 * (0.8 + 0.4 * rng.random())
-        s = np.linspace(0, 1, 4)
-        p = root + np.stack([np.cos(yaw) * s * length * 0.75, np.sin(yaw) * s * length * 0.75, s * length * 0.8 - 0.25 * s**2 * length], 1)
-        tree.trunk(p, 0.05 * (1 - f) ** 0.5 * (1 - s * 0.8) + 0.008, 4, 1.8)
-    n = 230 if near else 62
-    for k in range(n):
-        # Evenly spread through an egg-shaped crown, mostly near its surface.
-        z = 1 - 2 * (k + 0.5) / n
-        a = k * 2.39996
-        r = (0.55 + 0.45 * rng.random() ** 0.6)
-        q = np.array([math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z]) * r
-        taper = 1.0 - 0.42 * max(0, q[2])
-        at = centre + q * np.array([2.7 * taper, 2.7 * taper, 4.7]) + rng.normal(0, 0.12, 3)
-        size = (1.25 if near else 2.1) * (0.8 + 0.4 * rng.random())
-        yaw = math.atan2(q[1], q[0]) + rng.normal(0, 0.7)
-        shade = mix(0.42, 1.0, r) * mix(0.72, 1.0, (z + 1) / 2)
-        root = at - np.array([math.cos(yaw), math.sin(yaw), 0]) * size * 0.45
-        tree.card(root, yaw, rng.normal(-0.25, 0.4), size, size * 0.95, rng.normal(0, 0.9), 0.7, int(rng.integers(0, 3)), shade, centre - np.array([0, 0, 1.2]), 2 if near else 1, 0.35, rng.random() < 0.5)
+# Height, trunk, the crown's middle and its half height and width, then clumps of leaves, cards in each and their size as
+# a full and as a simple model. aim: how steeply branches rise. hang: how much their ends droop.
+BROAD = {
+    "birch": dict(h=14.0, trunk=0.165, mid=8.6, tall=5.0, wide=2.5, clumps=(24, 17), cards=(12, 5), size=1.3, aim=0.35, hang=0.9, bend=0.55),
+    "poplar": dict(h=22.0, trunk=0.32, mid=11.4, tall=10.2, wide=1.4, clumps=(34, 24), cards=(10, 4), size=1.55, aim=1.1, hang=0.1, bend=0.1),
+    "hazel": dict(h=3.3, trunk=0.05, mid=1.5, tall=1.5, wide=1.45, clumps=(15, 9), cards=(9, 4), size=0.85, aim=0.6, hang=0.5, bend=1.2),
+    "thorn": dict(h=2.4, trunk=0.045, mid=1.0, tall=1.05, wide=1.2, clumps=(14, 8), cards=(9, 4), size=0.72, aim=0.35, hang=0.2, bend=1.4),
+}
+
+
+def broadleaf(kind, near):
+    """Leaves grow in clumps at the ends of the limbs, with sky and shade between them."""
+    s = BROAD[kind]
+    bush = s["h"] < 5
+    tree = Tree(kind)
+    path, t = trunk_path(s["h"] * 0.96, s["bend"], (5 if bush else 9) if near else 3)
+    radii = s["trunk"] * (1 - t) ** 0.8 + 0.01
+    radii[0] *= 1.3
+    foot = np.array([0, 0, 0.12 if bush else 0.3])
+    if not bush:
+        tree.trunk(path - foot, radii, 8 if near else 4, 1.8, mix(0.62, 0.42, smooth(0.25, 0.5, t)))
+    clumps = s["clumps"][0 if near else 1]
+    cards = s["cards"][0 if near else 1]
+    middle = np.array([np.interp(s["mid"], path[:, 2], path[:, i]) for i in range(2)] + [s["mid"]])
+    for k in range(clumps):
+        z = 1 - 2 * (k + 0.5) / clumps
+        a = k * 2.39996 + rng.normal(0, 0.35)
+        r = rng.uniform(0.62, 1.0)
+        # Egg shaped: fuller below the middle than above.
+        round_ = math.sqrt(max(0.0, 1 - z * z)) * (1.0 - 0.3 * max(0, z)) + 0.08
+        at = middle + np.array([math.cos(a) * round_ * r * s["wide"], math.sin(a) * round_ * r * s["wide"], z * r * s["tall"]])
+        size = s["size"] * rng.uniform(0.75, 1.25) * (1.0 if near else 1.3)
+        if near:
+            # The limb that carries it.
+            low = max(0.12 * s["h"], at[2] - (0.9 if s["aim"] < 1 else 2.6) * math.hypot(at[0], at[1]) - 0.3)
+            root = np.array([np.interp(low, path[:, 2], path[:, i]) for i in range(2)] + [low]) - foot
+            if bush:
+                # A bush has no trunk. Every stem comes out of the ground.
+                root = np.array([at[0] * 0.12 + rng.normal(0, 0.08), at[1] * 0.12 + rng.normal(0, 0.08), -foot[2]])
+            q = np.linspace(0, 1, 3)[:, None]
+            limb = root * (1 - q) + (at - foot) * q
+            limb[1, 2] += 0.12 * np.linalg.norm(at - root)
+            thick = s["trunk"] * 0.34 * (1 - at[2] / s["h"] * 0.5)
+            tree.trunk(limb, np.array([thick, thick * 0.6, 0.008]), 3, 1.8)
+        for j in range(cards):
+            y = 1 - 2 * (j + 0.5) / cards
+            b = j * 2.39996 + rng.random() * 6.283 / cards + k
+            way = np.array([math.cos(b) * math.sqrt(1 - y * y), math.sin(b) * math.sqrt(1 - y * y), y])
+            length = size * rng.uniform(0.8, 1.25)
+            pitch = math.asin(np.clip(y, -1, 1)) * 0.55 + s["aim"] * 0.55 + rng.normal(0, 0.18)
+            shade = mix(0.42, 1.0, y * 0.5 + 0.5) * mix(0.62, 1.0, r) * mix(0.74, 1.0, z * 0.5 + 0.5) * rng.uniform(0.82, 1.1)
+            tree.card(at - foot + way * size * 0.06, b, pitch, length, shade, at - foot - np.array([0, 0, size * 0.5]), s["hang"], 0.0, rng.normal(0, 0.7), None, 2 if near else 1, 0.35, 0.56 if near else 0.75)
     return tree
 
 
@@ -416,19 +509,19 @@ def snag(near):
     radii = 0.2 * (1 - t) ** 0.55 + 0.05
     radii[0] *= 1.4
     tree.trunk(path - np.array([0, 0, 0.3]), radii, 7 if near else 5)
-    n = 15 if near else 7
+    n = 17 if near else 8
     for k in range(n):
         f = 0.3 + 0.66 * k / n
         root = np.array([np.interp(f, t, path[:, i]) for i in range(3)])
         length = 2.3 * (1.15 - f) * (0.5 + 0.8 * rng.random())
-        tree.card(root, k * 2.4, 0.25 + rng.normal(0, 0.3), length, length * 0.85, rng.normal(0, 0.8), 0.2, int(rng.integers(0, 3)), 0.9, root - np.array([0, 0, 1.0]), 1)
+        tree.card(root, k * 2.4, 0.25 + rng.normal(0, 0.3), length, 0.9, root - np.array([0, 0, 1.0]), 0.2, 0.0, rng.normal(0, 0.8), None, 1)
     return tree
 
 
 def build(kind, near):
     global rng
     rng = np.random.default_rng(KINDS.index(kind) * 10 + near)
-    return birch(near) if kind == "birch" else snag(near) if kind == "snag" else conifer(kind, near)
+    return conifer(kind, near) if kind in CONIFERS else broadleaf(kind, near) if kind in BROAD else snag(near)
 
 
 # ---- 3. seen from far away
@@ -564,9 +657,11 @@ def main():
         sheet(out)
     info = {}
     for kind in KINDS:
+        Tree.stout = 1.8 if kind == "birch" else 1.0 if kind == "snag" else 1.3
         info[kind] = far(kind, build(kind, True), out)
         print(f"tree far: {kind} {info[kind]}", flush=True)
     kit.reset()
+    Tree.stout = 1.0
     for kind in KINDS:
         for near in (True, False):
             ob = build(kind, near).object(f"{kind}-{'near' if near else 'mid'}")

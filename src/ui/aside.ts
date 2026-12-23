@@ -1,0 +1,16 @@
+import { signal } from '@preact/signals';
+
+/**
+ * How far the middle of the picture steps aside to make room for a paper, as a share of the screen's width. More than 0
+ * is to the right. Whoever holds up a paper sets it, the camera follows, and so does what stands in the middle.
+ */
+export const aside = signal(0);
+
+/** Where the middle of the free part is when `el` covers one side. */
+export const besides = (el: HTMLElement): number => {
+  const { left, right } = el.getBoundingClientRect();
+  const w = window.innerWidth;
+  const covered = left < w - right ? right / w : -(w - left) / w;
+  // On a small screen the paper needs most of the room. The helicopter should still be there.
+  return Math.sign(covered) * Math.min(0.2, Math.abs(covered) / 2);
+};

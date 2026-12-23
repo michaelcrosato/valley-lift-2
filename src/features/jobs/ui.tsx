@@ -6,6 +6,7 @@ import { Ground } from '#features/ground/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 import type { MessageId } from '#text/messages.ts';
+import { aside, besides } from '#ui/aside.ts';
 import { number, say, t } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
@@ -19,9 +20,10 @@ import './ui.css';
 
 /** Closer than this the pad speaks for itself. */
 const CLOSE = 70;
-/** Lays a paper out in two columns when it would not fit on the screen in one. */
+/** Lays a paper out in two columns when it would not fit on the screen in one, and moves the picture out from under it. */
 const fit = (el: HTMLElement | null): void => {
   if (el && el.offsetHeight > innerHeight * 0.92) el.classList.add('wide');
+  aside.value = el ? besides(el) : 0;
 };
 
 /** Seconds the pay slip stays up by itself once you are flying. */

@@ -1,6 +1,5 @@
 import {
   BufferAttribute,
-  Color,
   DoubleSide,
   DynamicDrawUsage,
   Frustum,
@@ -25,7 +24,8 @@ import {
   TREE_VERTEX,
 } from './view/tree.glsl.ts';
 
-const KINDS = ['spruce', 'larch', 'birch', 'snag'] as const;
+/** The order is the one in src/world/scatter.ts. */
+const KINDS = ['spruce', 'spire', 'larch', 'birch', 'poplar', 'snag', 'hazel', 'thorn'] as const;
 type Info = Record<(typeof KINDS)[number], { size: number; middle: number }>;
 
 /** Tiles on one side of a block. Distant trees are drawn a block at a time. */
@@ -33,7 +33,7 @@ const PER_BLOCK = 4;
 const BLOCK = TREE_TILE * PER_BLOCK;
 const BLOCKS = WORLD_SIZE / BLOCK;
 /** The most models of one kind drawn at once. */
-const MOST = { near: 700, mid: 4000 };
+const MOST = { near: 500, mid: 3000 };
 
 interface Block {
   readonly mesh: Mesh<InstancedBufferGeometry>;
@@ -109,23 +109,24 @@ export default defineView({
         1,
       ),
     ]);
+    /** Small things turn into simpler ones sooner, because they take up fewer pixels. */
+    const share = KINDS.map((k) => Math.min(1, Math.max(0.36, info[k].size / 19)));
     const uniforms = {
       uSheetColour: { value: sheetColour },
       uSheetShape: { value: sheetShape },
       uFarColour: { value: farColour },
       uFarShape: { value: farShape },
       uSize: { value: KINDS.map((k) => new Vector2(info[k].size, info[k].middle)) },
-      uNear: { value: quality.treeMid },
-      uTintless: { value: new Color(1, 1, 1) },
+      uNear: { value: share.map((k) => quality.treeMid * k) },
     };
 
     // ---- models, near the camera
     const batches = (['near', 'mid'] as const).map((level) =>
-      KINDS.map((kind) => {
+      KINDS.map((kind, i) => {
         const range =
           level === 'near'
-            ? new Vector2(0, quality.treeNear)
-            : new Vector2(quality.treeNear, quality.treeMid);
+            ? new Vector2(0, quality.treeNear * share[i]!)
+            : new Vector2(quality.treeNear * share[i]!, quality.treeMid * share[i]!);
         const material = stage.material({
           name: `tree ${level}`,
           vertex: TREE_VERTEX,
@@ -133,6 +134,7 @@ export default defineView({
           uniforms: { ...uniforms, uRange: { value: range } },
           side: DoubleSide,
           coverage: quality.samples > 0,
+          defines: quality.samples > 0 ? { SAMPLES: quality.samples } : {},
         });
         const model = models.scene.getObjectByName(`${kind}-${level}`) as Mesh;
         const b = new Batch(model.geometry, material, MOST[level]);
@@ -247,14 +249,16 @@ export default defineView({
               const dy = t[o + 1]! - eye.y;
               const dz = t[o + 2]! - eye.z;
               const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-              if (d > reach) continue;
-              const s = t[o + 3]!;
-              ball.center.set(t[o]!, t[o + 1]! + 9 * s, t[o + 2]);
-              ball.radius = 11 * s;
-              if (!frustum.intersectsSphere(ball)) continue;
               const kind = t[o + 5]!;
-              if (d < quality.treeNear) batches[0]![kind]!.add(t, o);
-              if (d > quality.treeNear * 0.86) batches[1]![kind]!.add(t, o);
+              const near = share[kind]!;
+              if (d > reach * near) continue;
+              const s = t[o + 3]!;
+              const { size, middle } = info[KINDS[kind]!];
+              ball.center.set(t[o]!, t[o + 1]! + middle * s, t[o + 2]);
+              ball.radius = size * 0.55 * s;
+              if (!frustum.intersectsSphere(ball)) continue;
+              if (d < quality.treeNear * near) batches[0]![kind]!.add(t, o);
+              if (d > quality.treeNear * near * 0.86) batches[1]![kind]!.add(t, o);
             }
           }
         for (const level of batches) for (const b of level) b.send();

@@ -4,6 +4,7 @@ import type { Input } from '#input/input.ts';
 import type { GameEvent } from '#kernel/index.ts';
 import { direction, language } from '#text/text.ts';
 import type { Frame } from '#view/feature.ts';
+import { aside } from './aside.ts';
 import { device, watchDevice } from './device.ts';
 import { SLOTS, type Slot, type UiContext, type UiFeature, type UiPart } from './feature.ts';
 import type { UiHost } from './host.ts';
@@ -96,6 +97,7 @@ export class Root implements UiHost {
       page.style.setProperty('--text', String(settings.text.value));
       page.dataset.device = device.value;
     });
+    effect(() => page.style.setProperty('--aside', `${(aside.value * 100).toFixed(2)}vw`));
   }
 
   add(features: readonly UiFeature[], ctx: UiContext): void {

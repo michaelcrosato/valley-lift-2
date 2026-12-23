@@ -37,6 +37,8 @@ const makeGround = (terrain: Terrain): GroundService => {
         for (let o = 0; o < t.length; o += TREE_STRIDE) {
           const shape = TREE_SHAPES[t[o + 5]!]!;
           const s = t[o + 3]!;
+          // Bushes and saplings give way.
+          if (shape.trunk * s < 0.06) continue;
           list.push({
             x: t[o]!,
             y: t[o + 1]!,

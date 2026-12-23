@@ -30,6 +30,8 @@ export interface Terrain {
   mask(channel: 0 | 1 | 2 | 3, x: number, z: number): number;
   /** How much of the ground around here is split into fields, 0 to 1. Which field it is: see plots.ts. */
   farmed(x: number, z: number): number;
+  /** How near the woods are, 0 to 1. 0 where people live. */
+  wooded(x: number, z: number): number;
   /** Metres to the middle of the nearest gravel road and of the nearest track, if they are close. */
   way(x: number, z: number): { road: number; track: number };
 }
@@ -104,6 +106,7 @@ export const makeTerrain = (
     },
     mask: (channel, x, z) => read(masks, channel, x, z) / 255,
     farmed: (x, z) => read(tint, 2, x, z) / 255,
+    wooded: (x, z) => read(tint, 3, x, z) / 255,
     way(x, z) {
       if (read(ways, ANY, x, z) < 128) return { road: Infinity, track: Infinity };
       const off = (c: number): number => Math.abs(unpackWay(read(ways, c, x, z)));
