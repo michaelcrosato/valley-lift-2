@@ -1,7 +1,16 @@
 import { defineSim, type World } from '#kernel/index.ts';
+import { isDark } from '#features/clock/api.ts';
 import { addCrate, depot, Hold, release, removeCrates, underway } from '#features/cargo/api.ts';
 import { standing } from '#features/factions/api.ts';
-import { clientName, JOB_TYPES, Jobs, type Fact, type Job, type JobType } from '#features/jobs/api.ts';
+import {
+  clientName,
+  JOB_TYPES,
+  Jobs,
+  type Fact,
+  type Job,
+  type JobType,
+  type SlipLine,
+} from '#features/jobs/api.ts';
 import { isAt, LANDMARKS } from '#features/landmarks/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import {
@@ -16,7 +25,7 @@ import {
   type PersonData,
 } from '#features/people/api.ts';
 import { playerAt, PLACES } from '#features/places/api.ts';
-import { HAULS, type Haul } from './api.ts';
+import { HAULS, NIGHT, type Haul } from './api.ts';
 
 interface HaulData {
   readonly from: string;
@@ -34,17 +43,27 @@ interface HaulData {
 const data = (job: Job): HaulData => job.data as unknown as HaulData;
 const by = (job: Job): string => `haul:${job.id}`;
 
-/** Something that has not been done, or not lately. */
-const choose = (world: World): readonly [id: string, haul: Haul] | undefined => {
+type Choice = readonly [id: string, haul: Haul];
+
+const times = (world: World, id: string): number =>
+  world.state(Jobs).done.filter((d) => d.about === id).length;
+
+/** Everything that could be done now. */
+const open = (world: World): Choice[] =>
+  [...world.content(HAULS)].filter(
+    ([id, h]) => !(h.once && times(world, id) > 0) && (h.when?.(world) ?? true),
+  );
+
+/** What cannot wait, or what went wrong, or something that has not been done, or not lately. */
+const choose = (world: World): Choice | undefined => {
   const { again, done } = world.state(Jobs);
-  const all = [...world.content(HAULS)];
-  const same = all.find(([id]) => id === again?.about);
-  if (same) return same;
-  const times = (id: string): number => done.filter((d) => d.about === id).length;
   const last = (id: string): number => done.findLastIndex((d) => d.about === id);
-  return all
-    .filter(([id, h]) => !(h.once && times(id) > 0) && (h.when?.(world) ?? true))
-    .sort(([a], [b]) => times(a) - times(b) || last(a) - last(b))[0];
+  const all = open(world);
+  return (
+    all.find(([, h]) => h.urgent) ??
+    all.find(([id]) => id === again?.about) ??
+    all.sort(([a], [b]) => times(world, a) - times(world, b) || last(a) - last(b))[0]
+  );
 };
 
 const facts = (world: World, h: Haul): Fact[] =>
@@ -97,6 +116,8 @@ const haul: JobType = {
       data: { from, count: crates.length, passed: 0, crates: [], handed: [], there: [] },
     };
   },
+
+  presses: (world, but) => open(world).some(([id, h]) => h.urgent === true && id !== but?.about),
 
   prepare(world, job) {
     const d = data(job);
@@ -214,11 +235,14 @@ const haul: JobType = {
     const { handed } = data(job);
     // One broken thing is not made good by the rest.
     const state = handed.reduce((n, c) => Math.min(n, c), 1);
-    const lines = [{ text: h.fee ?? 'haul.slip.fee', amount: job.pay }];
-    if (state >= 0.97) lines.push({ text: 'haul.slip.care', amount: job.bonus });
-    else if (state < 0.8)
-      lines.push({ text: 'haul.slip.broken', amount: -Math.round(job.pay * (0.85 - state) * 0.5) });
-    return [...lines, ...(h.extras ?? [])];
+    const lines: SlipLine[] = [
+      { text: h.fee ?? 'haul.slip.fee', amount: job.pay },
+      { text: 'haul.slip.night', amount: isDark(world) ? Math.round((job.pay * NIGHT) / 5) * 5 : 0 },
+      state >= 0.97
+        ? { text: 'haul.slip.care', amount: job.bonus }
+        : { text: 'haul.slip.broken', amount: state < 0.8 ? -Math.round(job.pay * (0.85 - state) * 0.5) : 0 },
+    ];
+    return [...lines.filter((l) => l.amount !== 0), ...(h.extras ?? [])];
   },
 
   end(world, job) {
@@ -244,6 +268,6 @@ const pass = (world: World, job: Job, at: { readonly x: number; readonly z: numb
 
 export default defineSim({
   id: 'haul',
-  requires: ['jobs', 'cargo', 'people', 'landmarks'],
+  requires: ['jobs', 'cargo', 'people', 'landmarks', 'clock'],
   content: [JOB_TYPES.entry('haul', haul)],
 });

@@ -11,7 +11,18 @@
     "pad-left": { "x": -12.2, "z": 8.8, "turn": 66 },
     "pad-back": { "x": -10.2, "z": 9.9, "turn": 46 },
     "pad-near": { "x": -10.8, "z": 3.6, "turn": 95 },
-    "pad-far": { "x": -11.4, "z": 5.8, "turn": 86 }
+    "pad-far": { "x": -11.4, "z": 5.8, "turn": 86 },
+    "shop-in": { "x": -19.5, "z": 15, "turn": 38, "door": { "x": -17.7, "z": 12.6 } },
+    "hedda-in": { "x": -8.9, "z": 30.6, "turn": -8, "door": { "x": -9.3, "z": 28 } },
+    "oleg-in": { "x": 22.5, "z": 21.5, "turn": 28, "door": { "x": 24.7, "z": 19.7 } },
+    "yara-in": { "x": 34.4, "z": 31.2, "turn": 34, "door": { "x": 36.6, "z": 29.6 } }
+  },
+  "beds": {
+    "emil": "shop-in",
+    "tilda": "shop-in",
+    "hedda": "hedda-in",
+    "oleg": "oleg-in",
+    "yara": "yara-in"
   },
   "things": [
     { "what": "shop", "x": -21.5, "z": 17.5, "turn": 128, "size": [9.4, 7.2, 13] },

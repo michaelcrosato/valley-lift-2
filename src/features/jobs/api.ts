@@ -58,6 +58,11 @@ export type NewJob = Omit<Job, 'id' | 'type' | 'since'>;
 export interface JobType {
   /** A new job of this kind that would make sense now, or nothing. */
   make(world: World): NewJob | undefined;
+  /**
+   * Whether something of this kind has come up that cannot wait, other than the job given. What was on offer is put aside
+   * for it, and comes up again afterwards.
+   */
+  presses?(world: World, but: Job | null): boolean;
   /** It will be offered next time you are at home. Put things where you will find them, while nobody is looking. */
   prepare?(world: World, job: Job): void;
   /** Somebody has told you about it. */
@@ -101,19 +106,26 @@ export interface JobsData {
   }[];
   /** A job that went wrong and still needs doing. */
   again: Job | null;
+  /** One that was on offer when something more urgent came up. Its crates still stand where they stood. */
+  aside: Job | null;
   /** When Dagny may offer the next one. */
   quietUntil: number;
 }
-export const Jobs = defineState<JobsData>('jobs', () => ({
-  next: 1,
-  coming: null,
-  offer: null,
-  active: null,
-  slip: null,
-  done: [],
-  again: null,
-  quietUntil: 17,
-}));
+export const Jobs = defineState<JobsData>(
+  'jobs',
+  () => ({
+    next: 1,
+    coming: null,
+    offer: null,
+    active: null,
+    slip: null,
+    done: [],
+    again: null,
+    aside: null,
+    quietUntil: 17,
+  }),
+  { version: 2, migrate: (old) => ({ ...(old as JobsData), aside: null }) },
+);
 
 /** Conditions for things that are said about work. */
 export const firstJob = (world: World): boolean => world.state(Jobs).done.length === 0;
@@ -141,6 +153,11 @@ export const waited =
     return active?.stage === stage && world.time - active.since >= seconds;
   };
 export const idle = (world: World): boolean => world.state(Jobs).active === null;
+/** This one of its list is ready, and waits for you to come home. */
+export const comingUp =
+  (about: string) =>
+  (world: World): boolean =>
+    world.state(Jobs).coming?.about === about;
 /** For things said once in every job. */
 export const perJob = (world: World): number => world.state(Jobs).active?.id ?? 0;
 

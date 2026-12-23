@@ -1,9 +1,12 @@
-import { clamp, dampAngle, defineSim, type Entity, type World } from '#kernel/index.ts';
+import { clamp, dampAngle, defineSim, lerp, type Entity, type World } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
+import '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 import {
+  asleep,
+  habit,
   halt,
   homeOf,
   HURRY,
@@ -21,8 +24,9 @@ import {
 } from './api.ts';
 import type { Point } from './route.ts';
 
-/** How far off people hear a helicopter and come to meet it, metres. */
+/** How far off people hear a helicopter and come to meet it, metres. In bed, some hear it sooner than others. */
 const HEARD = 550;
+const WAKES = [230, 480] as const;
 /** Nearer than this under a rotor in the air, everybody runs. */
 const BLOWN = 9.5;
 /** Whoever keeps watch sees one come from as far as this. */
@@ -40,7 +44,7 @@ const settled = (c: CraftData): boolean => c.read.landed && c.read.landedFor > 1
 
 const arrive = (world: World, who: string, someone: Someone): void => {
   const { lives, holds, ...rest } = someone;
-  const at = homeOf(world, { lives });
+  const at = homeOf(world, { who, lives }, asleep(world, who) ? 'bed' : 'home');
   if (!at) throw new Error(`There is no such spot for "${who}": ${JSON.stringify(lives)}`);
   const { x, y, z, heading } = at;
   world.add(world.spawn(), Person, {
@@ -91,8 +95,11 @@ const think = (world: World): void => {
       continue;
     }
     const place = world.content(PLACES).get(p.lives.place);
-    const comes = near !== undefined && place !== undefined && between(near, place) < HEARD;
-    const goal = homeOf(world, p, comes ? 'meet' : 'home');
+    const late = asleep(world, p.who);
+    const heard = late ? lerp(...WAKES, habit(p.who)) : HEARD;
+    const comes = near !== undefined && place !== undefined && between(near, place) < heard;
+    // Where they come to, unless they would rather not be seen.
+    const goal = homeOf(world, p, comes && p.lives.meet !== undefined ? 'meet' : late ? 'bed' : 'home');
     const low = near && !near.craft.read.landed && near.craft.read.height < 16 ? near : undefined;
     if (low && away < BLOWN) {
       const off = away > 0.5 ? toward(low, p) : 0;
@@ -243,7 +250,7 @@ const climbing = (world: World, craft: Entity): Point | undefined => {
 
 export default defineSim({
   id: 'people',
-  requires: ['flight', 'places', 'ground'],
+  requires: ['flight', 'places', 'ground', 'clock'],
   components: [Person],
   content: [SIGHTS.entry('people', climbing)],
   start: settle,
@@ -257,6 +264,12 @@ export default defineSim({
     'player:ready'({ craft }, world) {
       // Whoever was aboard when it went down has walked home by the time it is hammered straight.
       for (const [, p] of world.query(Person)) if (p.aboard?.craft === craft) sendHome(world, p);
+    },
+    'clock:passed'(_, world) {
+      // Hours went by, and everybody has done what they do. Not where you would see them jump.
+      const crafts = [...world.query(Craft, Body)].map(([, , { p }]) => p);
+      for (const [, p] of world.query(Person))
+        if (p.busy === null && !p.aboard && !crafts.some((c) => between(c, p) < HEARD)) sendHome(world, p);
     },
   },
 });

@@ -10,7 +10,7 @@ import { onSite, PLACES } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { remark } from '#features/talk/api.ts';
 import { mended } from './clock.ts';
-import { freight, solids, spots } from './layout.ts';
+import { beds, freight, solids, spots } from './layout.ts';
 import site from './site.json' with { type: 'json' };
 
 const calls = onNet('sorrel');
@@ -30,7 +30,7 @@ export default defineSim({
   id: 'sorrel',
   requires: ['clock', 'people', 'haul', 'net', 'talk', 'landmarks'],
   content: [
-    PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, spots }),
+    PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, spots, beds }),
     LANDMARKS.entry('sorrel', { name: 'places.sorrel', x: site.x, z: site.z, radius: 1150 }),
 
     SPEAKERS.entry('tilda', {

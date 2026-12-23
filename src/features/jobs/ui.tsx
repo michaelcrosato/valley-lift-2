@@ -88,9 +88,15 @@ export default defineUi({
         </dl>
         <div class="deal">
           <div class="sum">
-            {t('jobs.pay')} {t('outfit.money', { amount: job.pay })}
+            {job.pay > 0 ? (
+              <>
+                {t('jobs.pay')} {t('outfit.money', { amount: job.pay })}
+              </>
+            ) : (
+              t('jobs.unpaid')
+            )}
           </div>
-          <div class="more">{t('jobs.bonus', { amount: job.bonus })}</div>
+          {job.bonus > 0 && <div class="more">{t('jobs.bonus', { amount: job.bonus })}</div>}
           <div class="choices">
             {offered ? (
               <>

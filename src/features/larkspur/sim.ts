@@ -1,6 +1,6 @@
 import { defineSim } from '#kernel/index.ts';
 import { onSite, PLACES } from '#features/places/api.ts';
-import { freight, solids, spots } from './layout.ts';
+import { beds, freight, solids, spots } from './layout.ts';
 import site from './site.json' with { type: 'json' };
 
 export default defineSim({
@@ -14,6 +14,7 @@ export default defineSim({
       freight,
       solids,
       spots,
+      beds,
     }),
   ],
 });

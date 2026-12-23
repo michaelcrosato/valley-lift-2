@@ -6,6 +6,7 @@ const text = defineText({
 
   'jobs.for': ['For {client}', 'client is who asks: a person, a town or a faction.'],
   'jobs.pay': ['Pay'],
+  'jobs.unpaid': ['No pay this time', 'On the job slip, where the pay stands otherwise.'],
   'jobs.bonus': ['and {amount, number} more if nothing breaks', 'Follows the pay on the job slip.'],
   'jobs.take': ['Take it'],
   'jobs.later': ['Not now'],

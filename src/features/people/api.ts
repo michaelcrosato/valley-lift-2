@@ -1,12 +1,15 @@
 import {
   defineComponent,
   defineRegistry,
+  hashString,
+  lerp,
   quatToHeading,
   wrapAngle,
   type Entity,
   type World,
 } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
+import { hourOf } from '#features/clock/api.ts';
 import { AIRFRAMES, carry, Craft, Pilot, type Cabin } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place } from '#features/places/api.ts';
@@ -128,14 +131,20 @@ export const halt = (p: PersonData, face: number | null = null): void => {
   p.face = face;
 };
 
-/** Sends somebody somewhere on foot, round whatever is in the way. */
+/** Sends somebody somewhere on foot, round whatever is in the way, and in and out by the door. */
 export const walkTo = (
   world: World,
   p: PersonData,
   to: Point & { readonly heading?: number },
   pace = WALK,
 ): void => {
-  p.way = route(p, to, walls(world, p));
+  const out = doorOf(world, p, p);
+  const into = doorOf(world, p, to);
+  p.way = [
+    ...(out ? [out] : []),
+    ...route(out ?? p, into ?? to, walls(world, p)),
+    ...(into ? [{ x: to.x, z: to.z }] : []),
+  ];
   p.face = to.heading ?? null;
   p.pace = pace;
 };
@@ -161,17 +170,46 @@ export const beside =
     return craft !== null && p !== undefined && seated(p, craft);
   };
 
-/** Where they are when they are at home, or where they come to meet a helicopter. */
+/** Where they are when they are at home, where they come to meet a helicopter, or where they sleep. */
 export const homeOf = (
   world: World,
-  { lives }: Pick<PersonData, 'lives'>,
-  spot: 'home' | 'meet' = 'home',
+  { who, lives }: Pick<PersonData, 'who' | 'lives'>,
+  spot: 'home' | 'meet' | 'bed' = 'home',
 ): { x: number; y: number | null; z: number; heading: number } | undefined => {
   if ('y' in lives) return lives;
   const place = world.content(PLACES).get(lives.place);
-  const at = place?.spots?.[lives[spot] ?? lives.home];
+  const at = place?.spots?.[(spot === 'bed' ? place.beds?.[who] : lives[spot]) ?? lives.home];
   return place && at ? { ...standAt(place, at), y: null } : undefined;
 };
+
+/** People go to bed between these hours and get up between those, some sooner than others. */
+const BED = [20.3, 21] as const;
+const UP = [5.6, 6.3] as const;
+/** Between 0 and 1, always the same for the same person. */
+export const habit = (who: string): number => (hashString(who) % 97) / 96;
+
+/** It is late, and they have gone to bed. */
+export const asleep = (world: World, who: string): boolean => {
+  const h = hourOf(world);
+  const k = habit(who);
+  return h > lerp(...BED, k) || h < lerp(...UP, k);
+};
+
+/** The step outside a door, when somewhere is indoors in the place where they live. */
+export const doorOf = (world: World, { lives }: Pick<PersonData, 'lives'>, at: Point): Point | undefined => {
+  if ('y' in lives) return undefined;
+  const place = world.content(PLACES).get(lives.place);
+  if (!place || Math.hypot(place.x - at.x, place.z - at.z) > 200) return undefined;
+  for (const s of Object.values(place.spots ?? {})) {
+    if (!s.door) continue;
+    const q = standAt(place, s);
+    if (Math.hypot(q.x - at.x, q.z - at.z) < 0.6) return fromSite(place, s.door.x, s.door.z);
+  }
+  return undefined;
+};
+/** They are inside, and nobody can see them. */
+export const indoors = (world: World, p: PersonData): boolean =>
+  p.aboard === null && p.y === null && doorOf(world, p, p) !== undefined;
 
 /** They wave for so many seconds, if they have a hand free. */
 export const wave = (world: World, who: string, seconds: number): void => {
@@ -179,9 +217,9 @@ export const wave = (world: World, who: string, seconds: number): void => {
   if (p) p.waves = world.time + seconds;
 };
 
-/** Puts somebody back home at once, as if they had walked there while nobody was looking. */
+/** Puts somebody back home at once, or to bed, as if they had walked there while nobody was looking. */
 export const sendHome = (world: World, p: PersonData): void => {
-  const at = homeOf(world, p);
+  const at = homeOf(world, p, asleep(world, p.who) ? 'bed' : 'home');
   if (!at) return;
   const { x, y, z, heading } = at;
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });

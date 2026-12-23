@@ -30,6 +30,7 @@ export interface Haul {
   readonly riders?: readonly Rider[];
   /** Landmarks on the way round, for a pilot who does not know the way. */
   readonly via?: readonly string[];
+  /** 0 if they have nothing to pay with. What the slip says then is up to `extras`. */
   readonly pay: number;
   /** On top, if nothing breaks. */
   readonly bonus: number;
@@ -42,7 +43,12 @@ export interface Haul {
   readonly early?: true;
   /** Offered only once. */
   readonly once?: true;
+  /** It cannot wait: as soon as it can be done, it goes before everything else. */
+  readonly urgent?: true;
   /** Offered only while this holds. */
   readonly when?: (world: World) => boolean;
 }
 export const HAULS = defineRegistry<Haul>('hauls');
+
+/** What it is worth to people when something comes in the dark, as a share of the pay. */
+export const NIGHT = 0.2;

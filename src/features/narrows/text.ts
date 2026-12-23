@@ -19,6 +19,37 @@ const text = defineText({
   'narrows.hello.1': ['Six Arch to the helicopter. We know you. Go on through.'],
   'narrows.hello.2': ['You again. Mind the wind in the gap.'],
   'narrows.hello.3': ['Go on through. And slow down, you’re blowing the soup about.'],
+
+  'narrows.night.1': [
+    'Six Arch. I can see your lights from here. So can everybody else. Go on through.',
+    'At night. The helicopter has its lights on.',
+  ],
+  'narrows.night.2': ['Who flies at this hour? Never mind. You do. Go on.', 'At night.'],
+  'narrows.night.3': [
+    'It was dark and quiet up here, and now it’s neither. Go on through.',
+    'At night, about the helicopter.',
+  ],
+  'narrows.goose': [
+    'Something big just went over. No lights. I’m writing down goose.',
+    'At night. She stands guard on the bridge and keeps a list. It was the helicopter, with its lights off, and she half knows.',
+  ],
+  'narrows.goose.under': [
+    'Something big just went under the bridge. No lights. I’m writing down goose.',
+    'At night. She stands guard on the bridge and keeps a list. It was the helicopter, with its lights off, and she half knows.',
+  ],
+  'narrows.goose.again.1': [
+    'Another goose. They’re big, this year.',
+    'The helicopter again, with its lights off.',
+  ],
+  'narrows.goose.again.2': [
+    'That goose needs its gearbox looked at.',
+    'The helicopter again, with its lights off. She calls it a goose, and knows better.',
+  ],
+  'narrows.goose.again.3': ['Goose. Same goose.', 'The helicopter again, with its lights off.'],
+  'narrows.goose.lit': [
+    'That goose has just switched its lights on. I’ll cross it out, then.',
+    'The helicopter had passed with its lights off, and put them on while she could still see it.',
+  ],
 });
 export default text;
 

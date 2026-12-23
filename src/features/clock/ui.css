@@ -1,0 +1,9 @@
+.clock {
+  font-size: 2.3rem;
+  line-height: 1.1;
+  color: var(--ink-2);
+}
+/* On a phone the round buttons are right below, so it goes beside the money, and makes way for what is paid. */
+[data-device='touch'] .slot.money:has(.money-change, .money-note) > .clock {
+  display: none;
+}

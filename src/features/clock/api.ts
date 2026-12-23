@@ -1,4 +1,4 @@
-import { defineState, lerp, type World } from '#kernel/index.ts';
+import { defineState, lerp, smoothstep, type World } from '#kernel/index.ts';
 import { MORNING } from '#world/heavens.ts';
 
 /** Seconds of play an hour in the valley takes. A day of light is a good half hour. */
@@ -8,14 +8,17 @@ export interface ClockData {
   /** Hours since the midnight before the first morning, and the world's time when that was right. */
   hours: number;
   since: number;
+  /** While everybody sleeps: the hour it will be then, and how many seconds of play it takes to get there. */
+  rush: { readonly to: number; readonly lasts: number } | null;
 }
 
-export const Clock = defineState<ClockData>('clock', () => ({ hours: MORNING, since: 0 }));
+export const Clock = defineState<ClockData>('clock', () => ({ hours: MORNING, since: 0, rush: null }));
 
 /** Hours since the midnight before the first morning. */
 export const hoursAt = (world: World): number => {
-  const s = world.state(Clock);
-  return s.hours + (world.time - s.since) / HOUR;
+  const { hours, since, rush } = world.state(Clock);
+  const gone = world.time - since;
+  return rush ? lerp(hours, rush.to, smoothstep(0, rush.lasts, gone)) : hours + gone / HOUR;
 };
 
 /** The time of day, 0 to 24. */
@@ -23,6 +26,44 @@ export const hourOf = (world: World): number => hoursAt(world) % 24;
 
 /** The first day is 1. */
 export const dayOf = (world: World): number => Math.floor(hoursAt(world) / 24) + 1;
+
+/** Condition: it is later than the one hour of the day and not yet the other. Through midnight too. */
+export const between =
+  (from: number, to: number) =>
+  (world: World): boolean => {
+    const h = hourOf(world);
+    return from <= to ? h >= from && h < to : h >= from || h < to;
+  };
+
+/** Hours are going by like seconds. */
+export const rushing = (world: World): boolean => world.state(Clock).rush !== null;
+
+/**
+ * Lets time go by until the next time it is this hour of the day. It takes so many seconds of play, and everything that
+ * goes by the hour goes along: the light, the mist, what people do. When it is over, `clock:passed` says so.
+ */
+export const passTo = (world: World, until: number, seconds = 0): void => {
+  const now = hoursAt(world);
+  const wait = (((until - now) % 24) + 24) % 24;
+  if (wait === 0) return;
+  const s = world.state(Clock);
+  s.hours = now;
+  s.since = world.time;
+  s.rush = { to: now + wait, lasts: seconds };
+  if (seconds <= 0) arrive(world);
+};
+
+/** The hours have gone by. */
+export const arrive = (world: World): void => {
+  const s = world.state(Clock);
+  if (!s.rush) return;
+  const { to } = s.rush;
+  const from = s.hours;
+  s.hours = to;
+  s.since = world.time;
+  s.rush = null;
+  world.emit('clock:passed', { hours: to - from, hour: to % 24 });
+};
 
 /**
  * Something that goes by the hour, such as how rough the air is: give it a few hours of the day and what it is by then,
@@ -41,10 +82,7 @@ export const daily =
   };
 
 /** Lamps go on a little after the sun has set, and off a little before it comes up. */
-export const isDark = (world: World): boolean => {
-  const hour = hourOf(world);
-  return hour > 18.15 || hour < 5.85;
-};
+export const isDark = between(18.15, 5.85);
 
 /** Share of the rooms people live in that have a light on. */
 export const lightsOn = daily(
@@ -64,11 +102,11 @@ export const lightsOn = daily(
 
 declare module '#kernel/events.ts' {
   interface GameEvents {
-    /** Hours went by at once, because everybody slept or waited. */
+    /** Hours went by like seconds, because everybody slept or waited. */
     'clock:passed': { hours: number; hour: number };
   }
   interface GameCommands {
-    /** Lets time go by until the next time it is this hour of the day. */
+    /** Lets time go by at once until the next time it is this hour of the day. For tools and tests. */
     'clock:pass': { until: number };
   }
 }

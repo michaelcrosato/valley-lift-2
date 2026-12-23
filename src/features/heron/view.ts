@@ -15,6 +15,7 @@ import {
 import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, Pilot, type CraftData, doorOpen } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
+import { unlit } from '#features/lights/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
@@ -175,7 +176,7 @@ export default defineView({
       return m;
     };
 
-    const make = (): Shown => {
+    const make = (e: Entity): Shown => {
       const broken = new Broken(
         (own) =>
           solids.build(file, {
@@ -203,8 +204,8 @@ export default defineView({
       const tailBlur = new Mesh(small, blur(new Vector4(0.14, 1.3, 0.2, 1), tailBlade, { value: 0 }));
       rotorBlur.renderOrder = 7;
       tailBlur.renderOrder = 6;
-      // They go out with it.
-      const when = (): boolean => broken.lit > 0;
+      // They go out with it, and when the pilot would rather not be seen.
+      const when = (): boolean => broken.lit > 0 && !unlit(ctx.sim.world, e);
       for (const [x, y, z, ...light] of MARKS)
         stage.lamps.hang(model.root, [x, y, z], {
           colour: new Vector3(...light),
@@ -225,7 +226,7 @@ export default defineView({
         level: 0,
         reach: 5,
         glow: 0,
-        when,
+        when: () => broken.lit > 0,
       });
       model.root.add(rotorBlur, tailBlur);
       stage.scene.add(model.root);
@@ -403,7 +404,7 @@ export default defineView({
           if (c.airframe !== 'heron') continue;
           seen.add(e);
           let s = shown.get(e);
-          if (!s) shown.set(e, (s = make()));
+          if (!s) shown.set(e, (s = make(e)));
           pose(s, c, b, f);
           if (s.broken.frame(c, ground, f.dt)) pieces.clear();
           exhaust(s, c, b, f);

@@ -1,4 +1,4 @@
-import { number, t } from '#text/text.ts';
+import { language, number, t, TEST_LANGUAGE } from '#text/text.ts';
 import { settings } from './settings.ts';
 
 /** Metres and metres a second in the units the player likes, rounded so the last digit does not flicker. */
@@ -11,6 +11,15 @@ export const heightIn = (m: number): number => {
   const step = settings.units.value === 'metric' ? (v < 20 ? 1 : 5) : v < 50 ? 1 : v < 400 ? 5 : 10;
   return Math.round(v / step) * step;
 };
+
+/** Hours since midnight as a clock on a wall shows them, 0 to 24. */
+export const timeOfDay = (hours: number): string =>
+  new Intl.DateTimeFormat(language.value === TEST_LANGUAGE ? 'en' : language.value, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'UTC',
+  }).format(hours * 3_600_000);
 
 /** The way to somewhere is in kilometres for everyone. Pilots who want miles know the sum. */
 export const distance = (m: number): string =>

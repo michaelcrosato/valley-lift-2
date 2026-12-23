@@ -1,4 +1,5 @@
 import { defineSim, vec3, type GameEvents, type World } from '#kernel/index.ts';
+import { between, isDark } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { workedBefore } from '#features/jobs/api.ts';
@@ -10,7 +11,9 @@ import { playerAt } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { remark, said } from '#features/talk/api.ts';
 import { windAt } from '#features/weather/api.ts';
+import { Guard } from './api.ts';
 import { BRIDGE, inBridge, PIECES, POST } from './bridge.ts';
+import { watch } from './guard.ts';
 
 const at =
   (id: string) =>
@@ -27,6 +30,12 @@ const homeward = (world: World): boolean => {
   windAt(air, world, p);
   return (air.x * v.x + air.z * v.z) / speed < -4;
 };
+/** Anybody can see who that is. Between day and night it takes both of these. */
+const light = (world: World): boolean => between(6.2, 17.9)(world);
+/** You have been this way before, and they have a radio in Sorrel to gossip with. */
+const known = (world: World): boolean => said('narrows.sign')(world) && onNet('sorrel')(world);
+/** Something big and dark has gone past her before. */
+const goose = (world: World): boolean => said('narrows.goose')(world) || said('narrows.goose.under')(world);
 /** Seconds from when her mother says it to when the hat is on. */
 const HAT = 75;
 
@@ -41,12 +50,19 @@ const dress = (world: World): void => {
 /** The gorge, the bridge across it, and the rebels who hold what is left of that. */
 export default defineSim({
   id: 'narrows',
-  requires: ['physics', 'flight', 'weather', 'landmarks', 'talk', 'jobs', 'net', 'people', 'factions'],
-  systems: [{ id: 'narrows.dress', phase: 'story', every: 2, run: dress }],
+  requires: [
+    ...['physics', 'flight', 'weather', 'landmarks', 'talk', 'jobs', 'net', 'people', 'factions'],
+    ...['clock', 'lights', 'ground'],
+  ],
+  states: [Guard],
+  systems: [
+    { id: 'narrows.dress', phase: 'story', every: 2, run: dress },
+    { id: 'narrows.guard', phase: 'react', every: 0.25, run: watch },
+  ],
   on: {
     // She waves to people she likes.
     'landmark:in'({ id }, world) {
-      if (id === 'six-arch' && standing(world, 'front') > 0) wave(world, 'ylva', 9);
+      if (id === 'six-arch' && standing(world, 'front') > 0 && !isDark(world)) wave(world, 'ylva', 9);
     },
   },
   content: [
@@ -77,7 +93,7 @@ export default defineSim({
     remark('narrows.sign', {
       on: 'landmark:in',
       who: 'dagny',
-      when: [at('gorge'), workedBefore],
+      when: [at('gorge'), workedBefore, light],
       once: true,
       urgency: 'chat',
     }),
@@ -85,13 +101,13 @@ export default defineSim({
     remark('narrows.mother', {
       on: 'landmark:in',
       who: ['ylva', 'tilda'],
-      when: [at('six-arch'), onNet('sorrel')],
+      when: [at('six-arch'), onNet('sorrel'), light],
       once: true,
     }),
     remark('narrows.hat', {
       on: 'landmark:in',
       who: 'ylva',
-      when: [at('gorge'), said('narrows.mother', HAT + 30)],
+      when: [at('gorge'), said('narrows.mother', HAT + 30), light],
       once: true,
     }),
     // On the way out it pushed, and nobody thanks a tailwind.
@@ -106,9 +122,48 @@ export default defineSim({
       on: 'landmark:in',
       who: 'ylva',
       ways: 3,
-      when: [at('gorge'), said('narrows.sign'), onNet('sorrel')],
+      when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light],
       every: 100,
       urgency: 'chat',
+    }),
+    // In the dark she knows you by your lights, and without them she does not know you at all.
+    remark('narrows.night', {
+      on: 'narrows:seen',
+      who: 'ylva',
+      ways: 3,
+      when: [(_, e) => e.dark, known],
+      every: 100,
+      urgency: 'chat',
+    }),
+    remark('narrows.goose', {
+      on: 'narrows:slipped',
+      who: 'ylva',
+      when: [known],
+      once: true,
+      after: 1.6,
+    }),
+    remark('narrows.goose.under', {
+      on: 'narrows:slipped',
+      who: 'ylva',
+      when: [known, (_, e) => e.under],
+      once: true,
+      after: 1.6,
+    }),
+    remark('narrows.goose.again', {
+      on: 'narrows:slipped',
+      who: 'ylva',
+      ways: 3,
+      when: [goose],
+      every: 100,
+      after: 1.6,
+    }),
+    // The light goes on too early.
+    remark('narrows.goose.lit', {
+      on: 'narrows:seen',
+      who: 'ylva',
+      when: [(_, e) => e.dark, known, goose, (world) => world.state(Guard).passing?.past === true],
+      every: 100,
+      after: 0.6,
     }),
   ],
   setup(world) {

@@ -61,6 +61,12 @@ const run = (world: World): void => {
     else if (end === 'failed') over(world, 'crash');
     return;
   }
+  const open = s.offer ?? s.coming;
+  if (open && !s.aside && presses(world, open)) {
+    s.aside = open;
+    s.offer = null;
+    s.coming = null;
+  }
   if (!s.offer && !s.coming && playerCraft(world)?.craft.wrecked === false) s.coming = makeNext(world, s);
   if (!s.coming || s.slip || world.time < s.quietUntil || !free(world)) return;
   s.offer = s.coming;
@@ -69,8 +75,16 @@ const run = (world: World): void => {
   world.emit('jobs:offered', { job: s.offer });
 };
 
+const presses = (world: World, but: Job | null): boolean =>
+  [...world.content(JOB_TYPES).values()].some((t) => t.presses?.(world, but) === true);
+
 /** The next job there is, with everything it needs in its place. */
 const makeNext = (world: World, s: JobsData): Job | null => {
+  if (s.aside && !presses(world, null)) {
+    const job = s.aside;
+    s.aside = null;
+    return job;
+  }
   for (const [type, t] of world.content(JOB_TYPES)) {
     if (s.again && s.again.type !== type) continue;
     const made = t.make(world);

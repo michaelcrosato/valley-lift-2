@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation } from '#kernel/index.ts';
 import { MORNING } from '#world/heavens.ts';
-import { daily, dayOf, HOUR, hourOf } from './api.ts';
+import { between, daily, dayOf, HOUR, hourOf, passTo, rushing } from './api.ts';
 import clock from './sim.ts';
 
 const start = (save?: ReturnType<Simulation['save']>): Promise<Simulation> =>
@@ -35,6 +35,49 @@ describe('the clock', () => {
     expect(hourOf(sim.world)).toBeCloseTo(6.5, 2);
     expect(dayOf(sim.world)).toBe(2);
     expect(passed.map((h) => Math.round(h * 10) / 10)).toEqual([8.3, 13.5]);
+  });
+
+  it('lets hours rush by, faster and slower again, and never jumps', async () => {
+    const sim = await start();
+    const { world } = sim;
+    let passed = 0;
+    sim.listen((e) => {
+      if (e.type === 'clock:passed') passed++;
+    });
+    passTo(world, 17.3, 6);
+    let last = hourOf(world);
+    let most = 0;
+    for (let i = 0; i < 60; i++) {
+      expect(rushing(world)).toBe(true);
+      sim.advance(0.1);
+      const step = hourOf(world) - last;
+      expect(step).toBeGreaterThanOrEqual(0);
+      most = Math.max(most, step);
+      last += step;
+    }
+    // Half as fast again in the middle as on average, and no more.
+    expect(most).toBeLessThan(((17.3 - MORNING) / 60) * 1.6);
+    sim.advance(0.1);
+    expect([rushing(world), passed]).toEqual([false, 1]);
+    expect(hourOf(world)).toBeCloseTo(17.3, 2);
+    // And then it is an ordinary clock again.
+    sim.advance(HOUR);
+    expect(hourOf(world)).toBeCloseTo(18.3, 2);
+  });
+
+  it('knows whether it is between two hours, through midnight too', async () => {
+    const sim = await start();
+    const at = (hour: number): boolean[] => {
+      sim.send('clock:pass', { until: hour });
+      sim.advance(0.1);
+      return [between(20, 6)(sim.world), between(6, 20)(sim.world)];
+    };
+    expect([19, 21, 3, 7].map(at)).toEqual([
+      [false, true],
+      [true, false],
+      [true, false],
+      [false, true],
+    ]);
   });
 
   it('has things go by the hour, through midnight too', () => {

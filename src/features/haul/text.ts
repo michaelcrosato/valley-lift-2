@@ -16,6 +16,7 @@ const text = defineText({
   'haul.goal.out': ['{who} is getting out', 'who is a name.'],
 
   'haul.slip.fee': ['Delivery', 'A line on the pay slip.'],
+  'haul.slip.night': ['After dark', 'A line on the pay slip: they pay more when it comes at night.'],
   'haul.slip.care': ['Nothing broken', 'A bonus on the pay slip.'],
   'haul.slip.broken': ['Broken on the way', 'Taken off the pay.'],
 });

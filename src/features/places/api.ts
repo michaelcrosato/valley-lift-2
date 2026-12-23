@@ -25,6 +25,8 @@ export interface Place {
   readonly freight?: Spot & { readonly raise: number; readonly hands: readonly string[] };
   /** Spots with a name, where people of the place stand: by the stove, at the edge of the pad. */
   readonly spots?: Readonly<Record<string, Spot>>;
+  /** Which of these spots people sleep at, by who. Whoever has none stays up all night. */
+  readonly beds?: Readonly<Record<string, string>>;
   /** Walls and other fixed things: to bump into, and to walk round. */
   readonly solids?: readonly Block[];
 }
@@ -34,6 +36,8 @@ export interface Spot {
   readonly x: number;
   readonly z: number;
   readonly turn: number;
+  /** For a spot indoors: the step outside the door people come and go by. Nobody sees who is in there. */
+  readonly door?: { readonly x: number; readonly z: number };
 }
 
 /** A box that stands on the ground, in the pad's own axes: -z is ahead. `turn` is degrees clockwise from above. */
