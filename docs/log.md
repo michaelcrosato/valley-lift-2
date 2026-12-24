@@ -3,8 +3,24 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
-## 24 December 2026 (under way)
+## 24 December 2026 (under way): weather
 
+- **The wind turns in the evening.** The valley breathes: by day the air goes up it, about seven it stands still, and at
+  night it runs back down, twice as fast through the gorge. The wind above the hills, which carries the clouds, is one of
+  its own (`weather/api.ts`).
+- **Showers** (`src/features/showers`), only in the simulation so far. A day's showers are planned from the day and the game,
+  so nothing has to be saved. Air comes down in them and blows outward over the ground; they hide what is behind them and
+  leave the ground wet. The first day has three, the first morning none.
+- **Fog** (`src/features/fog`), also only in the simulation. It lies over the river at dawn, mostly after a wet evening, and
+  burns off by nine. A rotor that stands over it blows a hole in it.
+- Other features can now move the air (`AIR`) and take the view (`HAZE`), and anybody can ask how far one sees (`sightAt`).
+
+## 24 December 2026, after midnight
+
+- The whole first job was played in the finished build with a controller, keys and touch, and paid each time. The owner's
+  page has this version, and three games saved by it are in `tests/saves`.
+- The night costs a picture one to three milliseconds more than the day at the very most, by estimate. Lamps that are out of
+  reach are skipped now, and hardly any pixel is in reach of one, so it should be less (`frame-time.md`).
 - **Dusk is blue.** It had been lavender: ozone took too little red out of the low light. Stars come out later.
 - A game loaded at dusk showed no ground, houses or helicopter at first. The shadow maps had never been drawn, and a graphics
   card draws nothing of whatever asks for such a map.

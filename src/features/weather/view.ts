@@ -24,8 +24,8 @@ export default defineView({
       },
       frame({ world, dt }) {
         const s = world.state(Weather);
-        open.x = Math.sin(s.toward) * s.wind;
-        open.z = -Math.cos(s.toward) * s.wind;
+        open.x = Math.sin(s.high.toward) * s.high.wind;
+        open.z = -Math.cos(s.high.toward) * s.high.wind;
         // What leans and waves near you does so in the wind you are in, not in that of the whole valley.
         const ground = world.use(Ground);
         const { x, z } = stage.focus;

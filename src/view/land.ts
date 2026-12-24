@@ -23,7 +23,7 @@ import {
 import { WORLD_SIZE } from '#world/layout.ts';
 import { NOISE_SIZE, noisePicture } from '#world/noise.ts';
 import { plotMaps, type PlotMap } from '#world/plots.ts';
-import { RIVER_LINE } from '#world/river.ts';
+import { riverOver } from '#world/river.ts';
 import type { Site } from '#world/site.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { paintMark, YARD } from '#world/yard.ts';
@@ -270,16 +270,7 @@ export class Land {
       for (let i = 0; i < n; i++) {
         const x = ((i + 0.5) / n - 0.5) * WORLD_SIZE;
         const z = ((j + 0.5) / n - 0.5) * WORLD_SIZE;
-        let sum = 0;
-        let weight = 0;
-        // A soft average over the nearest stretch, so the level has no creases far from the water.
-        for (let k = 0; k < RIVER_LINE.length; k += 4) {
-          const p = RIVER_LINE[k]!;
-          const w = 1 / ((p.x - x) ** 2 + (p.z - z) ** 2 + 400) ** 2;
-          sum += p.level * w;
-          weight += w;
-        }
-        out[j * n + i] = sum / weight;
+        out[j * n + i] = riverOver(x, z);
       }
     return halfTexture(out, n);
   }

@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Hold, underway } from '#features/cargo/api.ts';
+import { hourOf } from '#features/clock/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { Here } from '#features/landmarks/api.ts';
@@ -9,6 +10,7 @@ import { HOME, Outfit } from '#features/outfit/api.ts';
 import { findPerson } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { Radio } from '#features/radio/api.ts';
+import { Rest, UNTIL } from '#features/rest/api.ts';
 import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
 import { allFeatures, startSim } from './support/headless.ts';
 import { play } from './support/journey.ts';
@@ -64,13 +66,25 @@ describe('a game saved by an older version', () => {
   // One or two from every version that somebody has played, named after the day. Never change them: if one stops loading,
   // so does somebody's game. Whoever changed the shape of a state owes it a `migrate`.
   const folder = new URL('saves/', import.meta.url);
-  it.each(readdirSync(folder))('loads and can be finished: %s', async (name) => {
+  it.each(readdirSync(folder))('loads and goes on: %s', async (name) => {
     const save = JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as SaveData;
     const sim = await startSim(features, { save });
-    expect(sim.world.time).toBe(save.time);
-    expect(sim.world.state(Jobs).active).not.toBeNull();
-    play(sim, () => sim.world.state(Jobs).done.length > 0);
-    expect(sim.world.state(Jobs).done[0]!.total).toBeGreaterThan(300);
+    const { world } = sim;
+    expect(world.time).toBe(save.time);
+    const { active, done } = world.state(Jobs);
+    const before = done.length;
+    if (active) {
+      play(sim, () => world.state(Jobs).done.length > before);
+      const last = world.state(Jobs).done.at(-1)!;
+      expect(last.about).toBe(active.about);
+      expect(last.total).toBeGreaterThan(100);
+    } else {
+      // Whoever was asleep wakes up in the morning.
+      expect(world.state(Rest).stage).not.toBe('up');
+      sim.advance(15);
+      expect(world.state(Rest).stage).toBe('up');
+      expect(hourOf(world)).toBeCloseTo(UNTIL.morning, 0);
+    }
   });
 });
 

@@ -7,7 +7,7 @@ import { Body } from '#features/physics/api.ts';
 import { vec3, type SimFeature, type Simulation, type Vec3 } from '#kernel/index.ts';
 import { RIVER_LINE } from '#world/river.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
-import { flowAt, Weather, windAt } from './api.ts';
+import { flowAt, UP, valleyWind, Weather, windAt, type Wind } from './api.ts';
 
 let features: SimFeature[];
 let sim: Simulation;
@@ -49,6 +49,35 @@ describe('wind in the valley', () => {
     expect(mean(inside.map((f) => f.along))).toBeGreaterThan(0.9);
     const outside = FIELDS.map(([x, z]) => flowAt(s, ground, over(x, z, 30)).gain);
     expect(mean(inside.map((f) => f.gain))).toBeGreaterThan(1.6 * mean(outside));
+  });
+
+  it('blows up the valley by day, dies in the evening and runs back down at night', () => {
+    const at = (hour: number): { up: number; wind: number } => {
+      const w: Wind = valleyWind({ toward: 0, wind: 0 }, { toward: UP, wind: 4.2 }, hour);
+      return { up: w.wind * Math.cos(w.toward - UP), wind: w.wind };
+    };
+    expect(at(13).up).toBeGreaterThan(4);
+    expect(at(22).up).toBeLessThan(-1.5);
+    expect(at(4).up).toBeLessThan(-1.5);
+    let calm = Infinity;
+    for (let h = 17; h < 20; h += 0.02) calm = Math.min(calm, at(h).wind);
+    expect(calm).toBeLessThan(0.1);
+    // The first morning is as it has always been.
+    expect(at(8.687).up).toBeCloseTo(4.2, 5);
+  });
+
+  it('is another wind above the hills, and there is no edge between the two', () => {
+    const s = sim.world.state(Weather);
+    const was = { toward: s.toward, wind: s.wind };
+    Object.assign(s, { toward: UP + Math.PI, wind: 3 });
+    const at = (up: number): number => {
+      const w = windAt(vec3(), sim.world, over(-980, 1600, up));
+      return w.x * Math.sin(UP) - w.z * Math.cos(UP);
+    };
+    expect(at(40)).toBeLessThan(-1);
+    expect(at(450)).toBeGreaterThan(2);
+    for (let up = 40; up < 450; up += 2) expect(Math.abs(at(up + 2) - at(up))).toBeLessThan(0.3);
+    Object.assign(s, was);
   });
 
   it('is the same air a step further on, also after hours of play', () => {

@@ -98,7 +98,8 @@ export const startLab = async (o: LabOptions = {}): Promise<Lab> => {
         c.read.airborneFor = 10;
       }
       Object.assign(world.state(Pilot), { craft: e, assist: o.assist ?? 'full' });
-      Object.assign(world.state(Weather), { wind: o.wind ?? 0, rough: 0, toward: Math.PI / 2 });
+      const air = { wind: o.wind ?? 0, toward: Math.PI / 2 };
+      Object.assign(world.state(Weather), { ...air, high: air, rough: 0 });
     },
   });
   const sim = await startSim([physics, plain(o.slope ?? 0), still, flight, heron, place]);

@@ -43,6 +43,22 @@ export const nearestRiver = (x: number, z: number): { sample: RiverSample; dista
   return { sample: best, distance: Math.sqrt(d2) };
 };
 
+/**
+ * The level of the river anywhere, also over the hills beside it: a soft average of the nearest stretch, so that it has no
+ * creases far from the water. Mist and fog lie by it.
+ */
+export const riverOver = (x: number, z: number): number => {
+  let sum = 0;
+  let weight = 0;
+  for (let k = 0; k < RIVER_LINE.length; k += 4) {
+    const p = RIVER_LINE[k]!;
+    const w = 1 / ((p.x - x) ** 2 + (p.z - z) ** 2 + 400) ** 2;
+    sum += p.level * w;
+    weight += w;
+  }
+  return sum / weight;
+};
+
 /** Height of the water at a spot, or undefined on dry land. */
 export const waterLevel = (x: number, z: number, ground: number): number | undefined => {
   const { sample, distance } = nearestRiver(x, z);
