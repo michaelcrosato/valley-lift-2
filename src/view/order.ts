@@ -18,4 +18,5 @@ export const ORDER = {
   lights: 9,
   leaves: 11,
   puffs: 12,
+  rain: 13,
 } as const;

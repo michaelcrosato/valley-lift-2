@@ -10,7 +10,7 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import type { Heavens } from '#world/heavens.ts';
-import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, SKY } from './glsl/common.ts';
+import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, RAIN, SKY } from './glsl/common.ts';
 import { Clouds } from './clouds.ts';
 import { Daylight } from './daylight.ts';
 import { ORDER } from './order.ts';
@@ -242,11 +242,14 @@ export class Sky {
       ),
       env: new Pass(
         'blurred sky for reflections',
-        `${FRAME + NOISE + AIR + SKY} out vec4 o;
+        `${FRAME + NOISE + AIR + RAIN + SKY} out vec4 o;
         uniform vec3 uAmbient[6];
+        float rains;
         vec3 around(vec3 d) {
           vec4 cl = cloudsAt(d);
           vec3 up = min(skyAt(d), vec3(6.0)) * (1.0 - cl.a) + cl.rgb;
+          // Whoever stands in the rain sees rain in every puddle, not the sky behind it.
+          if (rains > 0.0) up = mix(up, 0.17 * (uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]), 1.0 - exp(-rains * RAIN_TAKES * 700.0 / max(d.y, 0.1)));
           vec3 land = GROUND_ALBEDO * (uSunLight * max(uSun.y, 0.0) + uAmbient[2]);
           return mix(mix(land, skyAt(vec3(d.x, 0.03, d.z)) * 0.5, 0.25 + 0.4 * smoothstep(-0.3, 0.0, d.y)), up, smoothstep(0.0, 0.12, d.y));
         }
@@ -254,6 +257,7 @@ export class Sky {
           float k = floor(vUv.x * 4.0);
           vec3 r = octDir(vec2(fract(vUv.x * 4.0), vUv.y));
           float rough = (k + 0.6) / 4.0, a = rough * rough;
+          rains = rainAt(uEye.xz);
           vec3 t = normalize(abs(r.y) < 0.9 ? cross(vec3(0, 1, 0), r) : cross(vec3(1, 0, 0), r)), b = cross(r, t), sum = vec3(0.0);
           float weight = 0.0;
           for (int i = 0; i < 64; i++) {
@@ -269,7 +273,7 @@ export class Sky {
       ),
       air: new Pass(
         'haze between things',
-        `${FRAME + NOISE + LAND + AIR + MIST + LIGHT + HAZE}
+        `${FRAME + NOISE + LAND + AIR + MIST + RAIN + LIGHT + HAZE}
         out vec4 o;
         uniform vec3 uRayX, uRayY, uRayZ;
         float hazePhase(float g, float c) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
@@ -347,10 +351,15 @@ export class Sky {
           // Only thin cloud lets the disc of the sun itself be seen. At night uSun is the moon, which is a disc already.
           else L += uSunLight * smoothstep(0.99996, 0.999985, dot(d, uSun)) * 260.0 * past * smoothstep(0.05, 0.5, past);
           // The far end of the haze volume, for its mist only: the sky picture already has the clear air.
+          vec2 uv = gl_FragCoord.xy / uScreen;
           float low = smoothstep(0.14, 0.0, d.y);
           if (low > 0.0) {
-            vec4 a = airBetween(gl_FragCoord.xy / uScreen, AIR_FAR);
+            vec4 a = hazeBetween(uv, AIR_FAR);
             L = mix(L, L * a.a + a.rgb, low * 0.85);
+          }
+          if (uVeils > 0) {
+            vec4 v = textureLod(uVeil, uv, 0.0), a = hazeBetween(uv, v.x + 0.6 / v.y);
+            L = mix(textureLod(uVeilLight, uv, 0.0).rgb * a.a + a.rgb, L, exp(-v.z));
           }
           o = vec4(L, 1.0);
         }`,

@@ -66,6 +66,7 @@ void main() {
   float sun = farLight(aPlace.xyz + vec3(0.0, 6.0, 0.0));
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   vTone = toneOf(aLook.z, aLook.y, color.b);
+  vTone.rgb *= 1.0 - 0.26 * wetAt(aPlace.xz).x;
   #ifdef CORNERS
     float dist = distance(world, uEye);
     vec3 v = (uEye - world) / dist;
@@ -212,7 +213,7 @@ void main() {
   float inset = 0.5 * exp2(clamp(ceil(log2(pixel / point) + 0.1), 0.0, 4.0)) * point / VIEWS;
   vBox = vec4(cell / VIEWS + inset, (cell + 1.0) / VIEWS - inset);
   vTone = toneOf(aLook.z, aLook.y, 0.5);
-  vTone.rgb *= paleness(aLook.z, 0.5);
+  vTone.rgb *= paleness(aLook.z, 0.5) * (1.0 - 0.26 * wetAt(aPlace.xz).x);
   vTurn = vec4(sin(aLook.x), cos(aLook.x), backlight(toEye, through(aLook.y)), aLook.y);
   vSun.rgb = uSunLight * farLight(mid);
   vLamp = lampsOn(mid, toEye, 0.7) * 0.7;

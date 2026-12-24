@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { createServer, preview } from 'vite';
 import type { Game } from '#app/game.ts';
+import type { Clock } from '#features/clock/api.ts';
 
 export interface Opened {
   readonly page: Page;
@@ -62,6 +63,44 @@ export const passTo = (page: Page, hour: number): Promise<void> =>
     lift.frame(50);
     lift.stage.drawing = drawing;
   }, hour);
+
+/** The weather somebody wants to see, as they typed it. */
+export interface Weather {
+  /** `none` for a dry day, or how hard, 0 to 1, and perhaps where: `0.9,-880,1080`. */
+  readonly rain?: string | undefined;
+  /** Where it rains otherwise. Without that it is where the camera looks. */
+  readonly spot?: readonly unknown[] | undefined;
+  /** How many metres of fog lie over the river, 0 for none. */
+  readonly fog?: string | undefined;
+}
+
+/** Makes that weather, at the hour it is now. The land is as wet as it would be by then. */
+export const makeWeather = async (page: Page, { rain, fog, spot }: Weather): Promise<void> => {
+  if ((rain ?? fog) === undefined) return;
+  await page.evaluate(
+    ({ rain, fog }) => {
+      const { lift } = window as unknown as { lift: Game };
+      const { sim, stage } = lift;
+      if (rain !== undefined) sim.send('showers:none', { none: true });
+      if (rain !== undefined && rain !== 'none') {
+        const [hard = 0.9, x = stage.focus.x, z = stage.focus.z] = rain.split(',').map(Number);
+        // The finished build has no files to ask for the state by its name.
+        const { hours, since } = sim.world.state({ id: 'clock' } as unknown as typeof Clock);
+        const now = hours + (sim.world.time - since) / 180;
+        const [vx, vz, before] = [4.1, -2.9, 0.35];
+        const gone = before * 180;
+        const at = { x: x - vx * gone, z: z - vz * gone, vx, vz };
+        sim.send('showers:add', { from: now - before, lasts: 1.2, ...at, wide: 1000, hard });
+      }
+      if (fog !== undefined) sim.send('fog:hold', { deep: Number(fog) });
+      const { drawing } = stage;
+      stage.drawing = false;
+      for (let i = 0; i < 24; i++) lift.frame(17);
+      stage.drawing = drawing;
+    },
+    { rain: spot && rain && /^[\d.]+$/.test(rain) ? [rain, ...spot].join(',') : rain, fog },
+  );
+};
 
 /** Browsers opened side by side share one server, which goes away with the last of them. */
 const running = new Map<boolean, { users: number; readonly server: Promise<Server> }>();

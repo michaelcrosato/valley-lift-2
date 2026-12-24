@@ -16,7 +16,7 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import { through, type Daylight } from './daylight.ts';
-import { AIR, FRAME, NOISE, SKY } from './glsl/common.ts';
+import { AIR, FRAME, NOISE, RAIN, RAINS, SKY } from './glsl/common.ts';
 import { Pass, picture, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
 
@@ -56,16 +56,20 @@ export const CLOUD_SHAPE = /* glsl */ `
 uniform sampler3D uCloudNoise;
 uniform float uCover, uDense;
 uniform vec2 uCloudsEye;
+// The clouds that showers fall from: where, how wide, and how heavy.
+uniform vec4 uStorm[RAINS];
 const float TOP = 3150.0;
 // The furthest a billow stands out from its dome.
 const float BULGE = 210.0;
+// How much the last place asked about belongs to the cloud of a shower, 0 to 1.
+float storm;
 // One size of dome. Gives metres inside in x, and how high the nearest dome is in y.
 void domes(vec3 p, float cell, float crowd, float seed, inout vec2 best) {
   vec2 g = p.xz / cell, i = floor(g);
   for (int k = 0; k < 9; k++) {
     vec2 c = i + vec2(k % 3 - 1, k / 3 - 1);
     vec3 h = hash32(c + seed);
-    float wide = cell * crowd * mix(0.25, 1.0, h.z * h.z), high = wide * mix(0.5, 1.15, crowd * fract(h.z * 7.31));
+    float wide = cell * crowd * mix(0.25, 1.0, max(h.z * h.z, storm * 0.75)), high = wide * mix(0.5, 1.15, crowd * fract(h.z * 7.31));
     vec3 q = vec3((c + 0.1 + 0.8 * h.xy - g) * cell, 0.0).xzy;
     q.y = p.y - CLOUD_BASE;
     vec3 r = vec3(wide, high, wide), e = q / r;
@@ -76,6 +80,10 @@ void domes(vec3 p, float cell, float crowd, float seed, inout vec2 best) {
 vec2 cloudHeap(vec3 p) {
   float a = textureLod(uNoise, p.xz / 27000.0 + 0.37, 0.0).r, b = textureLod(uNoise, p.xz / 8300.0 + 0.11, 0.0).g;
   float crowd = a * 0.6 + b * 0.4 - (1.0 - uCover);
+  storm = 0.0;
+  for (int i = 0; i < RAINS; i++) if (uStorm[i].w > 0.0)
+    storm = max(storm, uStorm[i].w * smoothstep(1.9, 0.9, length(p.xz - uStorm[i].xy) / uStorm[i].z));
+  crowd = mix(crowd, 0.46 + 0.16 * (b - 0.5), storm);
   vec2 best = vec2(-400.0, 1.0);
   if (crowd > -0.05) domes(p, 1900.0, sat(crowd * 2.0 + 0.1) * 0.85, 3.7, best);
   if (crowd > -0.1) domes(p, 640.0, sat(crowd * 2.2 + 0.22) * 0.75, 91.3, best);
@@ -127,7 +135,7 @@ void main() {
     if (heap.x < -BULGE - 40.0) { t += max(-heap.x - BULGE, ds); continue; }
     float in0 = cloudIn(p, heap, 2);
     if (in0 <= 0.0) { t += max(-in0 * 0.55, ds * 0.6); continue; }
-    float fold = crease;
+    float fold = crease, heavy = storm;
     float dens = min(1.0, in0 / mix(110.0, 34.0, sat(heap.y / 520.0)));
     float od = 0.0, s = 20.0;
     vec3 l = p + uSun * s * (dither(gl_FragCoord.yx + float(i) * 5.588) - 0.5);
@@ -142,7 +150,9 @@ void main() {
     float glow = 0.13 * exp(-od * 0.2) + 0.035 * exp(-od * 0.03);
     float h = sat((p.y - CLOUD_BASE) / 900.0), top = 0.3 + 0.7 * h, open = 0.26 + 0.5 * h;
     float st = exp(-dens * uDense * ds);
-    caught += vec3(ph * exp(-od) + glow, top * open, (1.0 - top) * 0.8 * open) * ((1.1 - 0.62 * fold) * T * (1.0 - st));
+    // Under a shower there is no light left to come from below, and hardly any from the sides.
+    open *= 1.0 - 0.55 * heavy * (1.0 - 0.6 * h);
+    caught += vec3(ph * exp(-od) + glow * (1.0 - 0.5 * heavy * (1.0 - h)), top * open, (1.0 - top) * 0.8 * open) * ((1.1 - 0.62 * fold) * T * (1.0 - st));
     seen += t * T * (1.0 - st); seenW += T * (1.0 - st);
     T *= st;
     if (T < 0.01) { T = 0.0; break; }
@@ -279,6 +289,8 @@ export class Clouds {
   #rush = true;
   #fade = 1;
   #made = false;
+  /** The clouds that showers fall from, among the other clouds. */
+  readonly #storms = Array.from({ length: RAINS }, () => new Vector4());
 
   constructor(quality: Quality, uniforms: Uniforms, daylight: Daylight) {
     this.#uniforms = uniforms;
@@ -301,9 +313,10 @@ export class Clouds {
       uCloudNoise: { value: this.#block.texture },
       uCloudShade: { value: this.#shadeUsed.picture.texture },
       uCloudShadeAt: { value: new Vector3(0, 0, 1 / SHADE_SIZE) },
+      uStorm: { value: this.#storms },
     } satisfies Uniforms);
     this.#noise = new Pass('noise for clouds', NOISE_BLOCK, { uSlice: this.#slice });
-    const shape = FRAME + NOISE + AIR + SKY + CLOUD_SHAPE;
+    const shape = FRAME + NOISE + AIR + RAIN + SKY + CLOUD_SHAPE;
     this.#pass = new Pass(
       'clouds',
       shape + CLOUDS,
@@ -357,9 +370,23 @@ export class Clouds {
     this.#drift.addScaledVector(this.wind, hurry ? (dt * RACES) / Math.max(1, this.wind.length()) : dt);
     this.#fade = Math.min(1, this.#fade + dt / (hurry ? QUICK : FADE));
     this.#shadeSeconds += dt;
+    this.#gather();
     this.light();
     this.#place();
     this.#placeShade();
+  }
+
+  /** Puts a heavy cloud over every shower, a little ahead of its rain. */
+  #gather(): void {
+    const u = this.#uniforms;
+    const rains = u.uRain!.value as Vector4[];
+    const leans = u.uRainLean!.value as Vector2[];
+    this.#storms.forEach((storm, i) => {
+      const r = rains[i]!;
+      const lean = leans[i]!;
+      const heavy = i < (u.uRains!.value as number) ? Math.min(1, r.w * 1.6) : 0;
+      storm.set(r.x + lean.x - this.#drift.x, r.y + lean.y - this.#drift.y, Math.max(r.z, 1), heavy);
+    });
   }
 
   /** What light there is up there now. Call it when the light from the sky has changed. */

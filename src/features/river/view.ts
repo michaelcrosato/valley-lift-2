@@ -93,6 +93,12 @@ void main() {
     froth = max(froth, uLies.z * smoothstep(6.5, 2.2, length(vec2(along * (along > 0.0 ? 0.42 : 1.0), aside))));
   }
   wave += texture(uRipple, vP.xz / 0.7 + uTime * 0.5).rg * froth * 0.7;
+  // Rain breaks up the surface. From close by every ring can be seen, from further away it turns dull.
+  float rain = wetAt(vP.xz).y;
+  if (rain > 0.0) {
+    wave += texture(uRipple, vP.xz / 0.55 - uTime * 0.9).rg * rain * 0.5;
+    if (dist < 50.0) wave += pelt(vP.xz * 0.6, rain).xy * smoothstep(50.0, 25.0, dist);
+  }
   vec3 n = normalize(vec3(-wave.x, 1.0, -wave.y));
 
   float nv = max(dot(n, v), 0.02);
@@ -106,6 +112,8 @@ void main() {
   vec3 sky = skyAt(r);
   vec4 cl = cloudsAt(r);
   vec3 mirror = sky * (1.0 - cl.a) + cl.rgb;
+  // Whoever is in the rain sees nothing but rain in the water.
+  if (rain > 0.0) mirror = mix(mirror, 0.8 * (uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]) * 0.25, 0.85 * smoothstep(0.0, 0.5, rain));
   #if STEPS > 0
   float t = 5.0 + 2.0 * dither(gl_FragCoord.xy), before = 0.0, soft = mix(0.012, 0.075, smoothstep(20.0, 420.0, dist));
   // How steeply the land sticks up over the ray, at most, and where it does. The strides get longer and longer, and each
@@ -138,7 +146,7 @@ void main() {
 
   float sun = farLight(vP) * nearShadow(vP + vec3(0.0, 0.1, 0.0), vec3(0.0, 1.0, 0.0));
   vec3 h = normalize(v + uSun);
-  float a2 = pow(mix(0.10, 0.26, rough) + blast * 0.12, 4.0), nh = sat(dot(n, h)), dd = nh * nh * (a2 - 1.0) + 1.0;
+  float a2 = pow(mix(0.10, 0.26, rough) + blast * 0.12 + rain * 0.2, 4.0), nh = sat(dot(n, h)), dd = nh * nh * (a2 - 1.0) + 1.0;
   float glint = min(a2 / (PI * dd * dd), 900.0) * 0.25 / max(sat(dot(n, uSun)) * nv, 0.08) * (0.02 + 0.98 * pow(1.0 - sat(dot(v, h)), 5.0));
   vec3 L = mirror * F + min(uSunLight * PI * glint * sat(dot(n, uSun)) * sun, vec3(30.0));
 

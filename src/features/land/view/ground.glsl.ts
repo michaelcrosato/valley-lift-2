@@ -129,6 +129,14 @@ void main() {
     float lap = noiseOver(vP.xz / 7.0, metres / 7.0).g - 0.5;
     wet = max(wet, smoothstep(0.9, 0.05, above + 0.5 * lap) * smoothstep(0.02, 0.2, g.mask.b + step(above, 0.0)));
   }
+  // Rain soaks into bare earth and runs off everything else, and stays where it is flat and low.
+  vec2 rained = wetAt(vP.xz);
+  float bare = sat(g.w[DIRT] + g.w[GRAVEL] + g.w[SCREE] * 0.6), flat_ = smoothstep(0.16, 0.04, length(slope));
+  if (rained.x > 0.0) {
+    float low = noiseOver(vP.xz / 9.0 + 0.61, metres / 9.0).b * 0.6 + 0.4 * noiseOver(vP.xz / 27.0, metres / 27.0).g;
+    g.wet = max(g.wet, rained.x * bare * flat_ * (0.35 + 0.75 * smoothstep(0.42, 0.62, low + 0.12 * g.pressed)));
+    wet = max(wet, max(g.wet * 0.85, rained.x * mix(0.35, 0.85, max(bare, max(g.w[ROCK], g.w[FOREST])))));
+  }
   // Wheels press the stones flat, and water stands where they went.
   tilt *= 1.0 - 0.55 * g.pressed;
   colour *= mix(1.0, 1.12, g.pressed * (1.0 - g.wet)) * mix(1.0, 0.5, wet);
@@ -137,6 +145,13 @@ void main() {
   tilt *= 1.0 - pool;
   colour *= 1.0 - 0.45 * pool;
   rough = mix(mix(rough, 0.32, wet), 0.06, pool);
+  float burst_ = 0.0;
+  if (rained.y > 0.0 && dist < 45.0) {
+    // Every drop leaves a ring on a puddle and a glint on everything.
+    vec3 hits = pelt(vP.xz, rained.y) * smoothstep(45.0, 22.0, dist);
+    tilt.xz += hits.xy * pool * 0.5;
+    burst_ = hits.z * (0.25 + 0.75 * max(bare, pool));
+  }
   n = normalize(n + tilt * mix(1.0, mix(0.35, 1.25, g.w[ROCK]), smoothstep(60.0, 700.0, dist)) + vec3(hummock.x, 0.0, hummock.y) * 0.9);
 
   // Far off the trees thin out, and the ground takes on the colour of the wood.
@@ -152,6 +167,8 @@ void main() {
   sun *= mix(1.0, 0.42, wood * smoothstep(260.0, 600.0, dist) * (1.0 - away * 0.5));
 
   Surface f = Surface(colour, rough, 0.0, n, ao, 0.0, mix(0.6, 1.0, wet));
-  o = finish(lit(f, vP, v, sun), dist);
+  vec3 c = lit(f, vP, v, sun);
+  if (burst_ > 0.0) c = mix(c, vec3(0.75) * (ambientAt(vec3(0.0, 1.0, 0.0)) + uSunLight * sun * 0.5 + lampsOn(vP, n, 0.5)), 0.6 * burst_);
+  o = finish(c, dist);
 }
 `;

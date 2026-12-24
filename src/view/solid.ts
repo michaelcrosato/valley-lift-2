@@ -263,6 +263,21 @@ void main() {
   #endif
   s *= 1.0 - smoothstep(60.0, 260.0, dist);
   n = bend(n, vUv, s);
+  // Rain falls from above, and does not get far under a roof. What is dull soaks it up and turns dark, and on everything
+  // else it stands in drops.
+  vec2 rained = wetAt(vP.xz);
+  float burst_ = 0.0;
+  if (rained.x > 0.0) {
+    float up = normalize(vN).y * (gl_FrontFacing ? 1.0 : -1.0);
+    float w = rained.x * smoothstep(-0.55, 0.35, up) * smoothstep(0.2, 0.6, tint.a), soaks = (1.0 - metal) * smoothstep(0.35, 0.75, rough);
+    albedo *= mix(1.0, mix(0.9, 0.52, soaks), w);
+    rough = mix(rough, mix(0.09, 0.34, soaks), w * mix(0.9, 0.75, soaks));
+    if (rained.y > 0.0 && dist < 45.0 && up > 0.75) {
+      vec3 hits = pelt(vP.xz, rained.y) * (w * smoothstep(45.0, 22.0, dist));
+      n = normalize(n + vec3(hits.x, 0.0, hits.y) * 0.4);
+      burst_ = hits.z;
+    }
+  }
   // Shine flickers where the surface is finer than a pixel, so roughen it there.
   vec3 dn = fwidth(n);
   rough = sqrt(sqrt(clamp(pow(clamp(rough, 0.05, 1.0), 4.0) + min(dot(dn, dn) * 0.25, 0.18), 0.0, 1.0)));
@@ -270,6 +285,7 @@ void main() {
   bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9;
   float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
   vec3 c = lit(Surface(albedo, rough, metal, n, tint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
+  if (burst_ > 0.0) c = mix(c, vec3(0.75) * (ambientAt(vec3(0.0, 1.0, 0.0)) + uSunLight * sun * 0.5 + lampsOn(vP, n, 0.5)), 0.6 * burst_);
   if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + tint.rgb * uGlow * 5.0;
   if (pane && uAwake > vSurf.z) {
     // A lamp somewhere in the room, seen through a curtain.

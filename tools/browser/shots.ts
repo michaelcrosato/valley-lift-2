@@ -14,6 +14,9 @@
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
+ *            --rain 0.9         a shower where the camera looks, and how hard it rains, 0 to 1. --rain=0.9,x,z puts it there,
+ *                               and --rain none is a dry day
+ *            --fog 40           so many metres of fog over the river
  *            --wait 2           seconds of play before the picture. Several, as in 0.5,0.7,1.2, make a picture at each
  *            --set uMist=0,uBalance=1/1/1.1   try other numbers in the shaders before writing them down
  *            --clear            no clouds, which saves half a minute when they do not matter
@@ -27,7 +30,7 @@ import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
-import { folder, open, passTo } from './lib.ts';
+import { folder, makeWeather, open, passTo } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -66,6 +69,8 @@ const { values: o, positionals } = parseArgs({
     hover: { type: 'string' },
     condition: { type: 'string' },
     hour: { type: 'string' },
+    rain: { type: 'string' },
+    fog: { type: 'string' },
     set: { type: 'string', default: '' },
     clear: { type: 'boolean', default: false },
     sky: { type: 'boolean', default: false },
@@ -167,6 +172,11 @@ const hours = o.hour?.split(',').map(Number) ?? [];
 let was = hours[0];
 if (was !== undefined) await passTo(g.page, was);
 
+/** Rain falls where the pictures are taken, unless it says where. */
+const view0 = wanted[0]?.[1];
+const spot = view0 ? [view0[0], view0[2]] : o.hover?.split(',').slice(0, 2);
+const weather = (): Promise<void> => makeWeather(g.page, { rain: o.rain, fog: o.fog, spot });
+
 if (o.hover)
   await g.page.evaluate(async ([x = 0, z = 0, height = 3, heading = 0, speed = 0]) => {
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -176,6 +186,7 @@ if (o.hover)
 
 const times = o.job.split(',').map(Number);
 const waits = o.wait.split(',').map(Number);
+let made = 0;
 /** Seconds that go by while a picture is taken. */
 const TAKES = 0.067;
 for (const [time, wait, from, hour] of times.flatMap((t) =>
@@ -185,8 +196,10 @@ for (const [time, wait, from, hour] of times.flatMap((t) =>
     ),
   ),
 )) {
-  if (hour !== undefined && hour !== was) await passTo(g.page, hour);
+  const later = hour !== undefined && hour !== was;
+  if (later) await passTo(g.page, hour);
   was = hour;
+  if (later || made++ === 0) await weather();
   if (from === 0) {
     await playTo(time);
     if (o.condition)

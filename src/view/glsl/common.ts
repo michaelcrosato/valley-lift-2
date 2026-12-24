@@ -166,6 +166,57 @@ float mistAt(vec3 p) {
 }
 `;
 
+/** How many showers the shaders know at once. */
+export const RAINS = 3;
+/** Metres that a cloud is ahead of the rain that falls from it, by the time that is down. */
+export const LEAN = 460;
+/** The share of light that the hardest rain takes with every metre. As in src/features/showers/sim.ts. */
+const RAIN_TAKES = 0.0055;
+
+/** Showers: where they are and how hard it rains. The same sum as `rainOf` in src/features/showers/shower.ts. */
+export const RAIN = /* glsl */ `
+#define RAINS ${RAINS}
+#define RAIN_TAKES ${RAIN_TAKES}
+uniform int uRains;
+// Where the middle of each is on the ground, how wide it is, and how hard it rains there.
+uniform vec4 uRain[RAINS];
+// How far ahead of that its cloud is.
+uniform vec2 uRainLean[RAINS];
+float rainOf(vec4 r, vec2 xz) {
+  vec2 d = (xz - r.xy) / r.z, e = d + 0.14 * sin(d.yx * vec2(3.1, 2.7) + vec2(1.3, 0.4));
+  return r.w * (1.0 - smoothstep(0.5, 1.0, length(e)));
+}
+float rainAt(vec2 xz) {
+  float most = 0.0;
+  for (int i = 0; i < RAINS; i++) if (i < uRains) most = max(most, rainOf(uRain[i], xz));
+  return most;
+}
+`;
+
+/** What rain has left on the land, and what it does where it lands. Needs NOISE and LAND before it. */
+export const WET = /* glsl */ `
+uniform sampler2D uWet;
+uniform int uRained;
+// How wet it is at a spot, and how hard it rains there now.
+vec2 wetAt(vec2 xz) { return uRained == 0 ? vec2(0.0) : textureLod(uWet, xz / LAND_SIZE + 0.5, 0.0).rg; }
+// Drops that burst on something flat just now: the slope of their rings, and in z a glint where one landed.
+vec3 pelt(vec2 xz, float hard) {
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    float cell = k == 0 ? 0.19 : 0.31;
+    vec2 q = xz / cell + float(k) * 17.3, i = floor(q);
+    float own = hash12(i), beat = uTime * (1.7 + own) + own * 9.0, n = floor(beat), age = beat - n;
+    vec3 luck = hash32(i + n * 5.31);
+    float on = step(luck.z, hard);
+    vec2 d = (q - i - mix(vec2(0.28), vec2(0.72), luck.xy)) * cell;
+    float r = length(d), run = (r - age * cell * 0.3) / 0.012;
+    sum.xy += d / (r + 1e-4) * (on * sin(run) * exp(-0.12 * run * run) * (1.0 - age) * (1.0 - age));
+    sum.z += on * smoothstep(0.02, 0.0, r) * smoothstep(0.16, 0.0, age);
+  }
+  return sum;
+}
+`;
+
 /** The sky as seen from the valley, from pictures that are redrawn as the sun moves. Needs NOISE and AIR before it. */
 export const SKY = /* glsl */ `
 uniform sampler2D uSky;
@@ -327,7 +378,25 @@ float cloudShadow(vec3 p) {
   float light = textureLod(uCloudShade, (q - uCloudShadeAt.xy) * uCloudShadeAt.z + 0.5, 0.0).r;
   return mix(max(light, 0.2), 1.0, smoothstep(CLOUD_BASE, CLOUD_BASE + 900.0, p.y));
 }
-float farLight(vec3 p) { return hillShadow(p) * cloudShadow(p); }
+// Rain takes most of the sun on its slanted way down through it. Pushed upright, a shower is a circle, and the way to the
+// sun is still a straight line.
+float rainShadow(vec3 p) {
+  float lost = 0.0;
+  for (int i = 0; i < RAINS; i++) {
+    if (i >= uRains) break;
+    vec4 r = uRain[i];
+    vec2 lean = uRainLean[i] / CLOUD_BASE, o = p.xz - lean * p.y - r.xy, v = uSun.xz - lean * uSun.y;
+    float R = r.z * 0.85, a = max(dot(v, v), 1e-4), b = dot(o, v), c = dot(o, o) - R * R, q = b * b - a * c;
+    if (q <= 0.0) continue;
+    q = sqrt(q);
+    lost += r.w * max(min((q - b) / a, (CLOUD_BASE - p.y) / max(uSun.y, 0.05)) - max(-(b + q) / a, 0.0), 0.0);
+  }
+  return exp(-0.8 * RAIN_TAKES * lost);
+}
+float farLight(vec3 p) {
+  float light = hillShadow(p) * cloudShadow(p);
+  return uRains > 0 ? light * rainShadow(p) : light;
+}
 `;
 
 /** What light does on something solid. */
@@ -418,11 +487,27 @@ vec4 airSlice(vec2 uv, float k) {
   vec2 tile = vec2(mod(k, 8.0), floor(k / 8.0));
   return texture(uAir, (tile + clamp(uv, uAirSize.zw, 1.0 - uAirSize.zw)) * vec2(0.125, 0.25));
 }
-vec4 airBetween(vec2 uv, float dist) {
+vec4 hazeBetween(vec2 uv, float dist) {
   float s = sqrt(sat(dist / AIR_FAR)) * AIR_SLICES - 1.0;
   float i = floor(s);
   vec4 a = i < 0.0 ? vec4(0.0, 0.0, 0.0, 1.0) : airSlice(uv, i);
   return mix(a, airSlice(uv, min(i + 1.0, AIR_SLICES - 1.0)), s - i);
+}
+// Rain and fog, see src/view/veil.ts: how far away they begin that way, how much of the light they take with every metre
+// from there on, and how often they take it by a third in all. And the light that comes from them.
+uniform int uVeils;
+uniform sampler2D uVeil;
+uniform sampler2D uVeilLight;
+// How much is left of what is that far away.
+float pastVeil(vec4 v, float dist) { return exp(-min(max(dist - v.x, 0.0) * v.y, v.z)); }
+// The air between the eye and something: its own light, and how much is left of what is behind it.
+vec4 airBetween(vec2 uv, float dist) {
+  if (uVeils == 0) return hazeBetween(uv, dist);
+  vec4 v = textureLod(uVeil, uv, 0.0);
+  float left = pastVeil(v, dist);
+  // Where the view ends in rain, there is only the haze in front of that.
+  vec4 a = hazeBetween(uv, mix(min(dist, v.x + 0.6 / max(v.y, 1e-5)), dist, left));
+  return vec4(a.rgb + a.a * (1.0 - left) * textureLod(uVeilLight, uv, 0.0).rgb, a.a * left);
 }
 `;
 

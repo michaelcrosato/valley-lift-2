@@ -3,6 +3,7 @@ import { hoursAt } from '#features/clock/api.ts';
 import { showersOn } from './plan.ts';
 import { rainFrom, rainOf, type Rain, type Shower } from './shower.ts';
 
+export { rainOf } from './shower.ts';
 export type { Rain, Shower } from './shower.ts';
 export { showersOn, spotIn } from './plan.ts';
 
@@ -44,16 +45,28 @@ export const rainAt = (world: World, x: number, z: number): number => {
 const DRIES = 0.55;
 export const BACK = 1.5;
 const LOOKS = 12;
-/** How wet the ground is at a spot, 0 to 1: from what has rained there lately. */
-export const wetAt = (world: World, x: number, z: number, now = hoursAt(world)): number => {
-  let wet = 0;
+/** What has rained lately, and how much of it is still there. */
+export interface Fallen {
+  readonly rain: Rain;
+  readonly left: number;
+}
+export const lately = (world: World, now = hoursAt(world)): Fallen[] => {
+  const list: Fallen[] = [];
   for (let i = 0; i <= LOOKS; i++) {
     const ago = (BACK * i) / LOOKS;
-    const left = Math.exp(-ago / DRIES);
-    for (const r of rainsAt(world, now - ago)) wet = Math.max(wet, Math.min(1, 1.8 * rainOf(r, x, z)) * left);
+    for (const rain of rainsAt(world, now - ago)) list.push({ rain, left: Math.exp(-ago / DRIES) });
   }
+  return list;
+};
+/** How wet that has left a spot, 0 to 1. */
+export const wetBy = (fallen: readonly Fallen[], x: number, z: number): number => {
+  let wet = 0;
+  for (const { rain, left } of fallen) wet = Math.max(wet, Math.min(1, 1.8 * rainOf(rain, x, z)) * left);
   return wet;
 };
+/** How wet the ground is at a spot, 0 to 1. For many spots at once, ask `lately` only once. */
+export const wetAt = (world: World, x: number, z: number, now = hoursAt(world)): number =>
+  wetBy(lately(world, now), x, z);
 
 declare module '#kernel/events.ts' {
   interface GameCommands {

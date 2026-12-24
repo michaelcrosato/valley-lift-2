@@ -69,10 +69,11 @@ void show(vec3 p, vec3 n, vec3 colour, float ao, float through, float open_, flo
   float dist = distance(p, uEye);
   vec3 v = (uEye - p) / dist;
   float sun = farLight(p) * shadeAt(p, 0);
-  float nl = sat(dot(n, uSun) * 0.75 + 0.25);
+  float nl = sat(dot(n, uSun) * 0.75 + 0.25), wet = wetAt(p.xz).x;
+  colour *= 1.0 - 0.24 * wet;
   float back = 0.35 + 1.5 * pow(sat(dot(-v, uSun)), 4.0);
   vec3 L = colour * (uSunLight * sun * (nl * mix(0.5, 1.0, ao) + back * through * 0.34 * ao) + ambientAt(n) * ao * mix(0.4, 1.0, open_));
-  L += uSunLight * sun * 0.05 * pow(sat(dot(reflect(-uSun, n), v)), 8.0) * up;
+  L += uSunLight * sun * (0.05 + 0.2 * wet) * pow(sat(dot(reflect(-uSun, n), v)), 8.0) * up;
   L += colour * lampsOn(p, n, 0.8) * mix(0.5, 1.0, ao);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   vec4 air = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);

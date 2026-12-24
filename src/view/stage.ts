@@ -31,6 +31,8 @@ import { Post } from './post.ts';
 import type { Quality } from './quality.ts';
 import { Shadows } from './shadows.ts';
 import { Sky } from './sky.ts';
+import { Veil } from './veil.ts';
+import { Wet } from './wet.ts';
 
 /** Which shadow maps a thing is drawn into: the closest, the middle one, the widest. */
 export interface Reach {
@@ -50,6 +52,10 @@ export class Stage {
   readonly sky: Sky;
   readonly shadows: Shadows;
   readonly lamps: Lamps;
+  /** Rain and fog. */
+  readonly veil: Veil;
+  /** What rain has left on the land. */
+  readonly wet: Wet;
   readonly post: Post;
   readonly #motion: Motion | undefined;
   /** What the player looks at. Shadows are sharpest here. */
@@ -116,6 +122,8 @@ export class Stage {
       uHullA: { value: new Vector4(0, -1e5, 0, 1) },
       uHullB: { value: new Vector4(0, -1e5, 1, 0) },
     };
+    this.veil = new Veil(this.uniforms);
+    this.wet = new Wet(this.uniforms);
     this.land = new Land(terrain, renderer, this.uniforms, quality.terrainReach);
     this.sky = new Sky(quality, this.uniforms);
     this.shadows = new Shadows(quality.shadowSize, this.uniforms);
@@ -319,6 +327,7 @@ export class Stage {
     if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.focus, eye, this.#forward, light.caster);
     else this.shadows.empty(renderer);
     this.sky.haze(renderer);
+    this.veil.draw(renderer, this.#target!.width, this.#target!.height);
 
     renderer.setRenderTarget(this.#target!);
     renderer.setClearColor(0, 1);
@@ -334,6 +343,8 @@ export class Stage {
   dispose(): void {
     this.#target?.dispose();
     this.#motion?.dispose();
+    this.veil.dispose();
+    this.wet.dispose();
     this.shadows.dispose();
     this.renderer.dispose();
   }

@@ -30,9 +30,9 @@ const passing = (
  * is low, for whoever looks out of the tent then.
  */
 const FIRST: readonly Shower[] = [
-  passing(10.9, 2.4, [-2750, 420], { speed: 7.6, turn: -0.08, wide: 720, hard: 0.95 }),
-  passing(14, 2.1, [-500, -520], { speed: 7, turn: 0.1, wide: 620, hard: 0.8 }),
-  passing(16.2, 1.8, [-250, 150], { speed: 6.2, turn: -0.12, wide: 680, hard: 0.7 }),
+  passing(10.9, 2.4, [-2750, 420], { speed: 7.6, turn: -0.08, wide: 1050, hard: 0.95 }),
+  passing(14, 2.1, [-500, -520], { speed: 7, turn: 0.1, wide: 900, hard: 0.8 }),
+  passing(16.2, 1.8, [-250, 150], { speed: 6.2, turn: -0.12, wide: 960, hard: 0.7 }),
 ];
 
 /** Days without a drop, and nights with a shower, in a hundred. */
@@ -52,7 +52,7 @@ export const showersOn = (day: number, seed: number): readonly Shower[] => {
       passing(midnight + from, r.range(1.6, 2.6), [r.range(-3000, -300), r.range(-900, 900)], {
         speed: r.range(6, 8.5),
         turn: r.range(-0.3, 0.3),
-        wide: r.range(480, 820),
+        wide: r.range(700, 1200),
         hard: r.range(0.45, 1),
       });
     const made: Shower[] = [];
