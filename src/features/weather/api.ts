@@ -68,12 +68,21 @@ export const HAZE = defineRegistry<(world: World, at: Vec3) => number>('weather.
 
 /** The share of light that clear air takes with every metre. */
 const CLEAR = 0.00015;
-/** How far one can see from a place, in metres, if it is everywhere as it is there. */
-export const sightAt = (world: World, at: Vec3): number => {
+const lossAt = (world: World, at: Vec3): number => {
   let lost = CLEAR;
   for (const haze of world.content(HAZE).values()) lost += haze(world, at);
-  // By then a dark thing is as pale as the air in front of it, but for one part in fifty.
-  return 3.9 / lost;
+  return lost;
+};
+/** Where so much of the light is lost with every metre, a dark thing this far off is as pale as the air, but for a 50th. */
+const sight = (lost: number): number => 3.9 / lost;
+/** How far one can see from a place, in metres, if it is everywhere as it is there. */
+export const sightAt = (world: World, at: Vec3): number => sight(lossAt(world, at));
+/** How far one can see from one place towards another, with what lies between the two. */
+export const sightBetween = (world: World, from: Vec3, to: Vec3): number => {
+  let lost = 0;
+  for (const t of [0.1, 0.3, 0.5, 0.7, 0.9])
+    lost += lossAt(world, vec3(lerp(from.x, to.x, t), lerp(from.y, to.y, t), lerp(from.z, to.z, t))) / 5;
+  return sight(lost);
 };
 
 /**

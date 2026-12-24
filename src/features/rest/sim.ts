@@ -8,7 +8,18 @@ import '#features/mend/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { PLACES } from '#features/places/api.ts';
 import { remark, SILENCES } from '#features/talk/api.ts';
-import { CLOSES, mayRest, nextRest, OPENS, Rest, resting, UNTIL, watched, type RestData } from './api.ts';
+import {
+  CLOSES,
+  mayRest,
+  nextRest,
+  OPENS,
+  REASONS,
+  Rest,
+  resting,
+  UNTIL,
+  watched,
+  type RestData,
+} from './api.ts';
 
 /**
  * Where the day is watched from while it goes by, in the camp's own axes with y above the pad: over the tents, with the
@@ -39,11 +50,11 @@ const run = (world: World): void => {
   const gone = world.time - s.since;
   if (s.stage === 'nods' && gone >= CLOSES) {
     dark(world);
-    const { until, hours } = nextRest(world);
+    const { until, hour, hours } = nextRest(world);
     s.until = until;
     go(world, 'sleeps');
     quiet(world, 60);
-    passTo(world, UNTIL[until], watched(hours));
+    passTo(world, hour, watched(hours));
   } else if (s.stage === 'stirs' && gone >= CLOSES) {
     go(world, 'wakes');
     // Coffee first.
@@ -84,6 +95,8 @@ export default defineSim({
     },
   },
   content: [
+    REASONS.entry('evening', { hour: UNTIL.evening, hint: 'rest.hint.evening' }),
+    REASONS.entry('morning', { hour: UNTIL.morning, hint: 'rest.hint.morning' }),
     SHOTS.entry('rest', (world) => {
       const { stage } = world.state(Rest);
       if (stage !== 'sleeps' && stage !== 'stirs') return undefined;

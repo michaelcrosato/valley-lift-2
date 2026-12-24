@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { Until } from '../api.ts';
+import type { MessageId } from '#text/messages.ts';
 
-/** What is on offer on the screen, if anything. What cannot be seen cannot be pressed. */
-export const offered = signal<Until | undefined>(undefined);
+/** The words of what is on offer on the screen, if anything. What cannot be seen cannot be pressed. */
+export const offered = signal<MessageId | undefined>(undefined);

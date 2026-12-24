@@ -14,6 +14,7 @@
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
+ *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
  *            --rain 0.9         a shower where the camera looks, and how hard it rains, 0 to 1. --rain=0.9,x,z puts it there,
  *                               and --rain none is a dry day
  *            --fog 40           so many metres of fog over the river
@@ -30,7 +31,7 @@ import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
-import { folder, makeWeather, open, passTo } from './lib.ts';
+import { folder, makeWeather, open, passTo, tellStory } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -69,6 +70,7 @@ const { values: o, positionals } = parseArgs({
     hover: { type: 'string' },
     condition: { type: 'string' },
     hour: { type: 'string' },
+    story: { type: 'string' },
     rain: { type: 'string' },
     fog: { type: 'string' },
     set: { type: 'string', default: '' },
@@ -170,7 +172,7 @@ for (let n = ['chase', 'close', 'nose'].indexOf(o.view); n > 0; n--)
 const hours = o.hour?.split(',').map(Number) ?? [];
 /** The hour it was last. Before the helicopter hangs in the air, so that people have gone to bed or to work by then. */
 let was = hours[0];
-if (was !== undefined) await passTo(g.page, was);
+if (was !== undefined) await (o.story ? tellStory(g.page, was, Number(o.story)) : passTo(g.page, was));
 
 /** Rain falls where the pictures are taken, unless it says where. */
 const view0 = wanted[0]?.[1];

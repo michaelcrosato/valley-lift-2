@@ -4,6 +4,7 @@ import { isDark } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { unlit } from '#features/lights/api.ts';
 import { playerAt } from '#features/places/api.ts';
+import { sightBetween } from '#features/weather/api.ts';
 import { Guard } from './api.ts';
 import { BRIDGE, POST } from './bridge.ts';
 
@@ -49,7 +50,10 @@ export const watch = (world: World): void => {
   const { entity: craft } = you;
   const far = Math.hypot(away, you.y - POST.y);
   const under = you.y < BRIDGE.deck;
-  if (!p.seen && far < (unlit(world, craft) ? (under ? BELOW : SHAPE) : LIT) && clear(world, you)) {
+  // In fog and rain she sees no further than anybody else, and a shape is lost long before a light is.
+  const sight = sightBetween(world, { ...POST, y: POST.y + EYES }, you);
+  const most = unlit(world, craft) ? Math.min(under ? BELOW : SHAPE, 0.35 * sight) : Math.min(LIT, sight);
+  if (!p.seen && far < most && clear(world, you)) {
     p.seen = true;
     world.emit('narrows:seen', { craft, dark: isDark(world) });
   }

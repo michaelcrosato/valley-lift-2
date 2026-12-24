@@ -2,6 +2,7 @@ import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
 import '#features/cargo/api.ts';
 import { between, dayOf, hoursAt, isDark, strikes } from '#features/clock/api.ts';
 import '#features/countryside/api.ts';
+import { CALLERS } from '#features/earshot/api.ts';
 import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
 import { unlit } from '#features/lights/api.ts';
@@ -91,6 +92,7 @@ export default defineSim({
       manner: 'hips',
       lives: { place: 'larkspur', home: 'radio' },
     }),
+    CALLERS.entry('dagny', { place: 'larkspur', who: 'dagny', spot: 'radio', strikes: 'pan' }),
 
     remark('dagny.warn.vortex', {
       on: 'watch',

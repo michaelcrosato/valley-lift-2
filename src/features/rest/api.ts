@@ -1,4 +1,4 @@
-import { clamp, defineState, smoothstep, type World } from '#kernel/index.ts';
+import { clamp, defineRegistry, defineState, smoothstep, type World } from '#kernel/index.ts';
 import { hourOf, rushing } from '#features/clock/api.ts';
 import { idle, workedBefore } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
@@ -6,9 +6,19 @@ import { Person } from '#features/people/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { Radio } from '#features/radio/api.ts';
 
-/** What is worth lying down until: the best light of the day, and the first. */
+/** What is always worth lying down until: the best light of the day, and the first. */
 export const UNTIL = { evening: 17.3, morning: 6.2 } as const;
-export type Until = keyof typeof UNTIL;
+
+/** Something worth lying down until. */
+export interface Reason {
+  /** The hour of the day at which they get up for it. */
+  readonly hour: number;
+  /** The words on the button: a text with {rest} in it. */
+  readonly hint: string;
+  readonly when?: (world: World) => boolean;
+}
+export const REASONS = defineRegistry<Reason>('rest.until');
+
 /** Nobody lies down for less than this many hours. */
 const LEAST = 1;
 
@@ -21,7 +31,8 @@ export interface RestData {
   stage: 'up' | 'nods' | 'sleeps' | 'stirs' | 'wakes';
   /** World time when that began. */
   since: number;
-  until: Until;
+  /** Which of the REASONS it is. */
+  until: string;
   /** What the mending cost that was done meanwhile. */
   mended: number;
 }
@@ -34,15 +45,15 @@ export const Rest = defineState<RestData>('rest', () => ({
 
 export const resting = (world: World): boolean => world.state(Rest).stage !== 'up';
 
-const wait = (world: World, what: Until): number => (UNTIL[what] - hourOf(world) + 24) % 24;
-
-/** What they would lie down until now, and how many hours that is. */
-export const nextRest = (world: World): { readonly until: Until; readonly hours: number } => {
-  const [evening, morning] = [wait(world, 'evening'), wait(world, 'morning')];
-  return evening >= LEAST && (evening < morning || morning < LEAST)
-    ? { until: 'evening', hours: evening }
-    : { until: 'morning', hours: morning };
-};
+/** What they would lie down until now, which is whatever comes first, and how many hours that is. */
+export const nextRest = (
+  world: World,
+): { readonly until: string; readonly hint: string; readonly hour: number; readonly hours: number } =>
+  [...world.content(REASONS)]
+    .filter(([, r]) => r.when?.(world) ?? true)
+    .map(([until, { hour, hint }]) => ({ until, hint, hour, hours: (hour - hourOf(world) + 24) % 24 }))
+    .filter((r) => r.hours >= LEAST)
+    .reduce((a, b) => (b.hours < a.hours ? b : a));
 
 /** At home with the engine off, nobody aboard, and nothing left to do. */
 export const mayRest = (world: World): boolean => {
@@ -74,7 +85,7 @@ export const shut = (world: World): number => {
 declare module '#kernel/events.ts' {
   interface GameEvents {
     /** They are up again. `mended` is what it cost to mend the helicopter meanwhile. */
-    'rest:over': { until: Until; hour: number; mended: number };
+    'rest:over': { until: string; hour: number; mended: number };
   }
   interface GameCommands {
     /** Lies down for as long as `nextRest` says. */

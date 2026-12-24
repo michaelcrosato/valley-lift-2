@@ -1,11 +1,15 @@
 import { clamp01, defineSim, smoothstep, type World } from '#kernel/index.ts';
-import { hoursAt } from '#features/clock/api.ts';
+import { between, dayOf, hoursAt } from '#features/clock/api.ts';
 import { Craft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
+import { HOME } from '#features/outfit/api.ts';
+import { playerAt } from '#features/places/api.ts';
+import { REASONS } from '#features/rest/api.ts';
+import { remark, unsaid } from '#features/talk/api.ts';
 import { HAZE } from '#features/weather/api.ts';
 import { FOG_TAKES, fogLevel, HOLE, HOLES } from '#world/weather.ts';
-import { Fog, fogAt, fogDepth, type Opening } from './api.ts';
+import { blind, Fog, fogAt, fogDepth, foggy, fogTop, type Opening } from './api.ts';
 
 const EVERY = 0.25;
 /** Seconds in which a rotor in a hover opens a hole all the way, and in which it closes when left alone. */
@@ -44,11 +48,49 @@ const stirred = (world: World, holes: Opening[], deep: number): Opening[] => {
     .slice(0, HOLES);
 };
 
+/** The hour at which the camp has come out of it, and it lies along the river like a second one. */
+const LIFTS = 8.7;
+/** On the pad at home in the thick of it, some time after getting up. */
+const waking = between(5, 8.2);
+const atCamp = (world: World): boolean => playerAt(world)?.place === HOME && blind(world, HOME);
+const down = (world: World): boolean => playerAt(world)?.craft.read.landed === true;
+const gone = (world: World): boolean => !foggy(world);
+/** In the air over the thick of it, close enough to want to touch it. */
+const over = (world: World): boolean => {
+  const you = playerAt(world);
+  if (!you || you.craft.wrecked || you.craft.read.landed || !foggy(world)) return false;
+  const top = fogTop(world, you.x, you.z) ?? -Infinity;
+  return you.y > top + 4 && you.y < top + 90 && top > world.use(Ground).height(you.x, you.z) + 14;
+};
+
 export default defineSim({
   id: 'fog',
   requires: ['weather', 'clock', 'showers', 'ground', 'physics', 'flight'],
   states: [Fog],
-  content: [HAZE.entry('fog', (world, at) => FOG_TAKES * fogAt(world, at))],
+  content: [
+    HAZE.entry('fog', (world, at) => FOG_TAKES * fogAt(world, at)),
+    REASONS.entry('fog', { hour: LIFTS, hint: 'fog.rest', when: foggy }),
+    remark('fog.gone', { on: 'rest:over', who: 'dagny', ways: 2, when: [(_, e) => e.until === 'fog', gone] }),
+
+    remark('fog.camp', {
+      on: 'watch',
+      who: 'dagny',
+      when: [atCamp, down, waking, unsaid('fog.camp')],
+      once: true,
+      after: 2.5,
+      urgency: 'chat',
+    }),
+    remark('fog.camp.again', {
+      on: 'watch',
+      who: 'dagny',
+      ways: 2,
+      when: [atCamp, down, waking],
+      once: dayOf,
+      after: 2.5,
+      urgency: 'chat',
+    }),
+    remark('fog.above', { on: 'watch', who: 'dagny', when: [over], once: true, after: 1.5 }),
+  ],
   systems: [
     {
       id: 'fog.lie',

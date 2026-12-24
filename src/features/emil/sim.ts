@@ -1,5 +1,6 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
 import { depot, removeCrates } from '#features/cargo/api.ts';
+import { CALLERS } from '#features/earshot/api.ts';
 import { remember } from '#features/factions/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
 import { HAULS } from '#features/haul/api.ts';
@@ -73,6 +74,15 @@ export default defineSim({
       mass: 71,
       lives: { place: HOME, home: 'guest' },
       holds: { kind: 'radio', mass: 19, fragile: 0.8 },
+    }),
+    // Whoever mends a tower clock may ring the bell. The tower stands behind the pad, and its bell hangs over the roofs.
+    CALLERS.entry('emil', {
+      place: 'sorrel',
+      who: 'emil',
+      spot: 'tower-in',
+      strikes: 'bell',
+      from: { x: 4.5, y: 15, z: 47 },
+      when: finished('sorrel.pump'),
     }),
     HAULS.entry(RADIO, {
       client: 'sorrel',

@@ -17,7 +17,7 @@ import { isFree } from '#ui/free.ts';
 import { narrow, room } from '#ui/room.ts';
 import { closeDialog } from '#ui/screens.ts';
 import { distance } from '#ui/units.ts';
-import { waypoint } from '#ui/waypoint.ts';
+import { heard, waypoint } from '#ui/waypoint.ts';
 import { clientName, Jobs, objective, type Job, type Objective, type Slip } from './api.ts';
 import { paper } from './ui/card.ts';
 import './ui.css';
@@ -271,7 +271,7 @@ export default defineUi({
         // the way.
         const { rem } = room;
         const free = seenNow && isFree(px - 4 * rem, py - 5 * rem, px + 4 * rem, py);
-        pin.current.style.opacity = free && far > CLOSE ? '1' : '0';
+        pin.current.style.opacity = free && far > CLOSE && !heard.value ? '1' : '0';
         if (seenNow)
           pin.current.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translateY(-100%)`;
       },

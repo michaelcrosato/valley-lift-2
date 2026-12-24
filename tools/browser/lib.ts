@@ -2,6 +2,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { createServer, preview } from 'vite';
+import type * as Story from '#app/debug/story.ts';
 import type { Game } from '#app/game.ts';
 import type { Clock } from '#features/clock/api.ts';
 
@@ -63,6 +64,27 @@ export const passTo = (page: Page, hour: number): Promise<void> =>
     lift.frame(50);
     lift.stage.drawing = drawing;
   }, hour);
+
+/** The first jobs, in the order they are done in. */
+const TOLD = ['emil.radio', 'sorrel.flour', 'sorrel.pump'];
+/**
+ * Puts a new game where the story has got to after so many jobs, at this hour. After three Sorrel has its radio, its pump
+ * and its clock. Not in the finished build: that has no files to ask.
+ */
+export const tellStory = (page: Page, hour: number, jobs = TOLD.length): Promise<void> =>
+  page.evaluate(
+    async ({ hour, done }) => {
+      const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+      const { storySoFar } = (await load('/src/app/debug/story.ts')) as typeof Story;
+      const { sim, stage } = (window as unknown as { lift: Game }).lift;
+      storySoFar(sim, hour, done);
+      const { drawing } = stage;
+      stage.drawing = false;
+      (window as unknown as { lift: Game }).lift.frame(50);
+      stage.drawing = drawing;
+    },
+    { hour, done: TOLD.slice(0, jobs) },
+  );
 
 /** The weather somebody wants to see, as they typed it. */
 export interface Weather {

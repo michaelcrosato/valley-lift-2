@@ -1,5 +1,7 @@
-import { clamp01, defineState, hashString, Rng, type Vec3, type World } from '#kernel/index.ts';
+import { clamp01, defineState, hashString, Rng, vec3, type Vec3, type World } from '#kernel/index.ts';
 import { daily, hourOf } from '#features/clock/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { PLACES } from '#features/places/api.ts';
 import { showersOn } from '#features/showers/api.ts';
 import { FOG_SOFT, fogLevel, type Hole } from '#world/weather.ts';
 
@@ -72,7 +74,14 @@ export const fogAt = (world: World, at: Vec3): number => {
 };
 
 /** Condition: a morning with fog that has not lifted yet. */
-export const foggy = (world: World): boolean => world.state(Fog).deep > 12 && hourOf(world) < 10;
+export const foggy = (world: World): boolean =>
+  world.hasState(Fog) && world.state(Fog).deep > 12 && hourOf(world) < 10;
+
+/** The pad of a place lies in fog, so nobody there can see what they hear. */
+export const blind = (world: World, place: string): boolean => {
+  const p = world.hasState(Fog) ? world.content(PLACES).get(place) : undefined;
+  return p !== undefined && fogAt(world, vec3(p.x, world.use(Ground).height(p.x, p.z) + 3, p.z)) > 0.5;
+};
 
 declare module '#kernel/events.ts' {
   interface GameCommands {

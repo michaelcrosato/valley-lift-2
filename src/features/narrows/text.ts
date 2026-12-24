@@ -20,6 +20,11 @@ const text = defineText({
   'narrows.hello.2': ['You again. Mind the wind in the gap.'],
   'narrows.hello.3': ['Go on through. And slow down, you’re blowing the soup about.'],
 
+  'narrows.hello.fog': [
+    'The gorge is full of fog, right up to my boots. Go over me today, not under.',
+    'She stands guard on the bridge.',
+  ],
+
   'narrows.goodnight.1': [
     'Goodnight Larkspur. Goodnight Six Arch. Goodnight whoever’s listening. Over.',
     'Tilda, eleven, says goodnight to everybody on the radio.',

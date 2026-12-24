@@ -8,3 +8,6 @@ export interface Waypoint {
   readonly z: number;
 }
 export const waypoint = signal<Waypoint | undefined>(undefined);
+
+/** That spot is heard and not seen: something else on the screen says where it is, and a mark on it would say it twice. */
+export const heard = signal(false);

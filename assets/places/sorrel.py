@@ -296,7 +296,8 @@ def arch(m, w, h, z, colour, dark="#15140f", n=9, frame="#c4b79c"):
     """A tall round-headed opening set on a wall that faces -z."""
     r = w / 2
     p = [(-r, 0), (r, 0)] + [(r * math.cos(a), h - r + r * math.sin(a)) for a in np.linspace(0, math.pi, n)]
-    m.add([(x, y, z - 0.012) for x, y in p], [tuple(range(len(p)))[::-1]], colour=dark, surf=PAINT, rough=0.1 if dark != "#15140f" else 0.95)
+    if dark:
+        m.add([(x, y, z - 0.012) for x, y in p], [tuple(range(len(p)))[::-1]], colour=dark, surf=PAINT, rough=0.1 if dark != "#15140f" else 0.95)
     for (x0, y0), (x1, y1) in zip(p[1:], p[2:]):
         d = math.hypot(x1 - x0, y1 - y0)
         k = max(1, round(d / 0.45))
@@ -316,6 +317,10 @@ def tower_top():
     return next(t["size"][1] for t in LAYOUT["things"] if t["what"] == "tower") - 4.6
 
 
+# Between the two leaves of the tower's door, in the wall it is in: a grown man in a hat fits through.
+ENTRY = (-0.76, 0.48, 0.76, 2.62)
+
+
 def tower(m, w, h, l):
     """The clock stopped at ten to eight, four years ago."""
     stone = "#c2b49a"
@@ -325,8 +330,8 @@ def tower(m, w, h, l):
         a = math.radians(turn)
         d = w / 2
         with m.put(d * math.sin(a), 0, -d * math.cos(a), turn):
-            wall(m, w, body, [], step=1.4, colour=stone, surf=STONE, rough=0.95, tint=stains(m, body, [(0.6, body - 3.4, 0)] if turn == 90 else (), 14))
-            for y, hh in ((3.2, 1.5), (7.0, 1.5)):
+            wall(m, w, body, [ENTRY] if turn == 0 else [], step=1.4, colour=stone, surf=STONE, rough=0.95, tint=stains(m, body, [(0.6, body - 3.4, 0)] if turn == 90 else (), 14))
+            for y, hh in ((4.1 if turn == 0 else 3.2, 1.5), (7.0, 1.5)):
                 with m.put(0, y, 0):
                     arch(m, 0.62, hh, 0, "#b3a487")
             # Belfry openings with slats.
@@ -363,10 +368,13 @@ def tower(m, w, h, l):
     m.tube([(0, body + 4.4, 0), (0, h + 1.6, 0)], [0.05, 0.02], 7, colour="#3a3a36", surf=METAL, metal=0.6)
     m.ball(0.13, (0, body + 4.75, 0), None, 6, 10, colour="#b08a3a", surf=METAL, metal=0.8, rough=0.4)
     m.slab([(-0.7, 0), (0.1, 0.05), (0.55, 0), (0.1, -0.05)], 0.02, (0, h + 1.15, 0), rot(y=30), colour="#3a3a36", surf=METAL, metal=0.6)
-    with m.put(0, 0, -w / 2):
-        arch(m, 1.5, 2.9, 0, "#b3a487", "#3b2c20")
-    for i in range(3):
-        m.box((2.4 + i * 0.5, 0.16, 0.36), (0, 0.4 - i * 0.16, -w / 2 - 0.2 - i * 0.34), None, 0.02, colour="#b9ab90", surf=CONCRETE, rough=0.95)
+    # The way in to the bell rope: two leaves that open, under a round head of old boards.
+    x, y0, y1 = ENTRY[2], ENTRY[1], ENTRY[3]
+    with m.put(0, y0, -w / 2):
+        door(m, -x, x, y1 - y0, "#4a3526", np.random.default_rng(141), sill=y0, name="tower-in")
+        arch(m, 2 * x, y1 - y0 + x, 0, "#b3a487", None)
+        head = [(x * math.cos(a), y1 - y0 + 0.19 + (x - 0.02) * math.sin(a) * 0.86) for a in np.linspace(0, math.pi, 13)]
+        m.add([(px, py, -0.014) for px, py in head], [tuple(range(len(head)))[::-1]], colour="#3f2e22", surf=PLANKS, rough=0.8, along=1)
 
 
 def hall(m, w, h, l):

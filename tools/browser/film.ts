@@ -12,6 +12,7 @@
  *            --break 1.5,tree   when its blades hit something, and what: tree, wire, rotor, building, ground or water
  *            --rate 60       frames a second the game runs at between the pictures
  *            --hour 17.6     what time it is: 6 is sunrise, 18 is sunset
+ *            --story 3       after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
  *            --rain 0.9 --fog 40   as in shots.ts
  *            --hud  --clear  --condition 0.4  --quality low  --size 640x360  --columns 4  --out out/film  --name film
  *
@@ -25,7 +26,7 @@ import type * as Hover from '#app/debug/hover.ts';
 import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
-import { folder, makeWeather, open, passTo, planOf } from './lib.ts';
+import { folder, makeWeather, open, passTo, planOf, tellStory } from './lib.ts';
 
 /** One frame: seconds, across and up in the picture from -1 to 1, metres from the eye, knots, feet, shake. */
 type Seen = readonly [number, number, number, number, number, number, number];
@@ -41,6 +42,7 @@ const { values: o } = parseArgs({
     break: { type: 'string', default: '' },
     rate: { type: 'string', default: '60' },
     hour: { type: 'string' },
+    story: { type: 'string' },
     rain: { type: 'string' },
     fog: { type: 'string' },
     view: { type: 'string', default: 'chase' },
@@ -65,7 +67,8 @@ await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.
   timeout: 100_000,
 });
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
-if (o.hour) await passTo(g.page, Number(o.hour));
+if (o.hour)
+  await (o.story ? tellStory(g.page, Number(o.hour), Number(o.story)) : passTo(g.page, Number(o.hour)));
 await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
 
 await g.page.evaluate(

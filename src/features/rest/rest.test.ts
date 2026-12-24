@@ -77,7 +77,12 @@ describe('resting at the camp', () => {
   });
 
   it('is until the evening by day, and until the morning after that', async () => {
-    const at = async (hour: number): Promise<string> => nextRest((await campAt(hour)).world).until;
+    const at = async (hour: number): Promise<string> => {
+      const { sim, world } = await campAt(hour);
+      sim.send('fog:hold', { deep: 0 });
+      sim.advance(0.1);
+      return nextRest(world).until;
+    };
     expect(await at(7)).toBe('evening');
     expect(await at(15.5)).toBe('evening');
     // It is as good as evening by then.

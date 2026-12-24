@@ -81,6 +81,8 @@ export interface Doing {
   hold: number;
   /** One hand flat on what is being mended, the other with a hammer. Where, and the blows, are in `job`. */
   mend: number;
+  /** Something held up by its handle in the left hand, and struck with what is in the right. `job` has the blows. */
+  bang: number;
   /** A light in the left hand: carried beside the leg, or held up to see by and be seen. It goes into `light`. */
   lantern: number;
   aloft: number;
@@ -97,6 +99,7 @@ const nothing = (): Doing => ({
   sit: 0,
   hold: 0,
   mend: 0,
+  bang: 0,
   lantern: 0,
   aloft: 0,
   hug: 0,
@@ -124,6 +127,11 @@ const held = (handle: Vector3, strikes: Vector3): Quaternion => {
 /** Laid back over the shoulder, and at the moment it hits: its handle up and a little inwards, its face ahead. */
 const RAISED = held(new Vector3(0.3, 0.72, 0.62), new Vector3(0, 0.6, -0.8));
 const HITS = held(new Vector3(-0.34, 0.94, 0), new Vector3(0, 0, -1));
+/** The same for a ladle on a pan that is held up on the left: it comes from the right and a little from the front. */
+const SWUNG = held(new Vector3(0.12, 0.86, -0.42), new Vector3(-0.9, -0.3, 0.1));
+const CLANGS = held(new Vector3(-0.84, 0.44, -0.3), new Vector3(-0.8, -0.2, 0.55));
+/** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
+const PAN = 0.62;
 
 /** One person. Tell them where to be and what to do; they work out their own steps. */
 export class Figure {
@@ -132,10 +140,10 @@ export class Figure {
   readonly arms = new Object3D();
   /** In the right hand. Its handle lies along -z, and it strikes towards -y. */
   readonly tool = new Object3D();
-  /** Hangs from the left hand, always upright. */
+  /** Hangs from the left hand, or stands up in it, always upright. */
   readonly light = new Object3D();
   readonly doing: Doing = nothing();
-  /** For `doing.mend`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. */
+  /** For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. */
   readonly job = { high: 1.3, blow: 0 };
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
@@ -328,19 +336,34 @@ export class Figure {
       lerp(-0.2, -0.46, blow),
       0.7,
     );
+    // The pan gives way a little under every blow.
+    this.#hand('l', now.bang, -0.15 - 0.02 * blow, high - 0.27, -0.37, 0.75);
+    this.#hand(
+      'r',
+      now.bang,
+      lerp(0.31, 0.16, blow),
+      high - lerp(0.03, 0.12, blow),
+      lerp(-0.24, -0.34, blow),
+      0.8,
+    );
 
     this.#body.updateMatrixWorld(true);
     JOINTS.forEach((k, i) => this.#bones[i]!.copy(j[k].matrixWorld));
     // It swings a little with every step, and turns round when somebody lifts it.
     this.light.position.set(0, -LOWER - 0.03, 0).applyMatrix4(j['fore-l'].matrixWorld);
-    this.light.rotation.set(0.13 * Math.sin(phase - 0.9) * walk, 0.5 * now.aloft, 0.03 * Math.sin(t * 1.3));
+    this.light.rotation.set(
+      0.13 * Math.sin(phase - 0.9) * walk,
+      0.5 * now.aloft + PAN * now.bang,
+      lerp(0.03 * Math.sin(t * 1.3), 0.1 + 0.09 * blow, now.bang),
+    );
     // Carried, a tool points where the fist points. At work the wrist lays it back and brings it down.
     const fore = j['fore-r'].matrixWorld;
     this.tool.position.set(0, -LOWER, 0).applyMatrix4(fore);
-    q2.copy(RAISED).slerp(HITS, blow);
+    if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
+    else q2.copy(RAISED).slerp(HITS, blow);
     this.tool.quaternion
       .setFromRotationMatrix(m1.extractRotation(fore))
-      .slerp(q2, smoothstep(0, 1, now.mend));
+      .slerp(q2, smoothstep(0, 1, Math.max(now.mend, now.bang)));
   }
 
   /** A box in both arms: against the belly when standing, on the thighs when sitting. */

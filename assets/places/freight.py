@@ -164,6 +164,26 @@ def spoon(m):
     m.ball((0.021, 0.004, 0.030), (0, 0.0075, -0.258), None, 5, 10, **{**wood, "colour": "#7d5a33"})
 
 
+def pan(m):
+    """Dagny's and Hedda's, held up by its handle in the left hand: the handle upright, the black bottom towards +x."""
+    iron = {"colour": "#2c2b29", "surf": IRON, "metal": 0.45, "rough": 0.62}
+    # What it has been hit on for years is bright.
+    worn = lambda v: 1 + 1.5 * smooth(0.075, 0.02, np.hypot(v[:, 1] - 0.272, v[:, 2]) + 0.03 * noise3(v * 70, 3))
+    prof = [(0, 0), (0.05, 0), (0.088, 0.0005), (0.102, 0.003), (0.112, 0.010), (0.139, 0.046), (0.141, 0.0485), (0.138, 0.049), (0.109, 0.0135), (0.100, 0.0065), (0, 0.0045)]
+    m.lathe(prof, (0.012, 0.275, 0), rot(z=90), 40, tint=worn, **iron)
+    m.tube([(-0.026, 0.143, 0), (-0.016, 0.115, 0), (0, 0.075, 0), (0, -0.035, 0)], [0.0115, 0.0095, 0.0105, 0.0125], 9, **iron)
+    m.lathe([(0.0175, -0.0035), (0.0205, 0), (0.0175, 0.0035), (0.0115, 0.0035), (0.0115, -0.0035), (0.0175, -0.0035)], (0, -0.053, 0), rot(z=90), 16, **iron)
+
+
+def ladle(m):
+    """Held like the hammer: the handle along -z, the round of its bowl towards -y."""
+    tin = {"colour": "#a6a9a6", "surf": METAL, "metal": 0.85, "rough": 0.38}
+    m.tube([(0, 0.004, 0.075), (0, 0, 0.03), (0, 0, -0.12), (0, 0.006, -0.212), (0, 0.022, -0.236)], [0.0062, 0.0058, 0.0046, 0.0046, 0.0052], 8, **tin)
+    bowl = [(0.043 * math.sin(a), -0.036 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 8)]
+    inner = [(0.0405 * math.sin(a), -0.0335 * math.cos(a)) for a in np.linspace(math.pi / 2, 0, 8)]
+    m.lathe([(max(r, 0), y) for r, y in bowl + inner], (0, 0.018, -0.272), None, 20, **tin)
+
+
 def basket(m):
     """Corporal's. A wicker basket for somebody's arms, one half of its lid open, and a cat who wants to see."""
     rng = np.random.default_rng(31)
@@ -231,6 +251,10 @@ def build():
     basket(m)
     m.node("spoon")
     spoon(m)
+    m.node("pan")
+    pan(m)
+    m.node("ladle")
+    ladle(m)
     # To carry: it hangs down from the hand.
     m.node("lantern")
     lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)

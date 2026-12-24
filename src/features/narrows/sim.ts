@@ -2,6 +2,7 @@ import { defineSim, vec3, type GameEvents, type World } from '#kernel/index.ts';
 import { between, isDark, strikes } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
+import { foggy } from '#features/fog/api.ts';
 import { workedBefore } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
 import { onNet } from '#features/net/api.ts';
@@ -109,6 +110,14 @@ export default defineSim({
       who: 'ylva',
       when: [at('gorge'), said('narrows.mother', HAT + 30), light],
       once: true,
+    }),
+    // The gorge fills up to about the road, and she stands on that.
+    remark('narrows.hello.fog', {
+      on: 'landmark:in',
+      who: 'ylva',
+      when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, foggy],
+      every: 100,
+      urgency: 'chat',
     }),
     // On the way out it pushed, and nobody thanks a tailwind.
     remark('narrows.wind', {

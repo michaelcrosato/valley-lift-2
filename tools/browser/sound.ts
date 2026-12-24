@@ -10,6 +10,7 @@
  *            --condition 0.4      this much of the helicopter is in order. With --still nobody starts it, so at the camp it
  *                                 gets mended
  *            --break 1.5,tree     when its blades hit something, and what, as in film.ts
+ *            --hour 6.5  --story 3  --rain 0.9  --fog 40   the hour and the weather, as in shots.ts
  *            --every 1            seconds in each line of the table
  *
  * Writes flight.wav to listen to, and flight.png to look at: time runs right, pitch runs up from 20 Hz to 20 kHz.
@@ -24,7 +25,7 @@ import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as Settings from '#ui/settings.ts';
 import type { Sound } from '#audio/host.ts';
-import { folder, open, planOf } from './lib.ts';
+import { folder, makeWeather, open, passTo, planOf, tellStory } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -46,6 +47,10 @@ const { values: o } = parseArgs({
     still: { type: 'boolean', default: false },
     break: { type: 'string', default: '' },
     every: { type: 'string', default: '4' },
+    hour: { type: 'string' },
+    story: { type: 'string' },
+    rain: { type: 'string' },
+    fog: { type: 'string' },
   },
 });
 const plan = planOf(o.fly);
@@ -64,6 +69,8 @@ await page.waitForFunction(() => document.body.dataset.ready ?? document.body.da
   timeout: 100_000,
 });
 print('ready');
+if (o.hour) await (o.story ? tellStory(page, Number(o.hour), Number(o.story)) : passTo(page, Number(o.hour)));
+await makeWeather(page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
 
 const RATE = 48000;
 const notes = await page.evaluate(
@@ -107,7 +114,7 @@ const notes = await page.evaluate(
     const start = lift.sim.world.time;
     lift.sim.listen((e) => {
       if (
-        /^(flight:(engine|liftoff|touchdown|landed|crash|impact)|cargo:(loaded|unloaded)|narrows|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
+        /^(flight:(engine|liftoff|touchdown|landed|crash|impact)|cargo:(loaded|unloaded)|narrows|earshot|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
           e.type,
         )
       )

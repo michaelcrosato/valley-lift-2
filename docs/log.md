@@ -19,6 +19,12 @@ commits.
   everything in the valley is laid under. How they lie comes from `src/world/weather.ts`, the same sums for the picture and
   the simulation; `browser:agree` compares the two.
 - **In a hover the camera looks down** on what the machine stands over, so that one sees the pad, or the hole in the fog.
+- **In fog a place is found by ear** (`src/features/earshot`). Dagny strikes a pan, and so does Hedda in Sorrel until the
+  tower clock goes: from then on Emil walks into the tower and rings the bell. The closer one comes, the quicker the
+  blows. Each is also a ring on the screen, at its edge if it comes from the side. A place gets a voice with an entry in
+  `CALLERS`. By measurement a blow stands 9 to 18 dB out of the rotor's noise from 600 m in.
+- **A foggy morning can be slept away**: the offer at the camp is to wait until it lifts. What is worth lying down for is a
+  list any feature can add to (`REASONS` in `rest/api.ts`). The guard on the bridge sees no further into fog than anybody.
 - Other features can now move the air (`AIR`) and take the view (`HAZE`), and anybody can ask how far one sees (`sightAt`).
 
 ## 24 December 2026, after midnight

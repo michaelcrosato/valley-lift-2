@@ -40,7 +40,7 @@ export default defineUi({
     const Offer = (): JSX.Element | null =>
       offered.value ? (
         <button type="button" class="hint lie-down" onClick={() => input.tap('rest', false)}>
-          <Words id={`rest.hint.${offered.value}`} name="rest" />
+          <Words id={offered.value} name="rest" />
         </button>
       ) : null;
 
@@ -73,7 +73,7 @@ export default defineUi({
       },
       frame({ dt, world }) {
         still = talking.value ? 0 : still + dt;
-        offered.value = still > PAUSE && mayRest(world) ? nextRest(world).until : undefined;
+        offered.value = still > PAUSE && mayRest(world) ? (nextRest(world).hint as MessageId) : undefined;
         const { stage } = world.state(Rest);
         drowsy.value = resting(world);
         watching.value = stage === 'sleeps' || stage === 'stirs';

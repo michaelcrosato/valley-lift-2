@@ -59,6 +59,50 @@ const text = defineText({
     'I can hear you but I can’t see you. Are you a secret? Over.',
     'At night. The helicopter comes with its lights off.',
   ],
+  'sorrel.near.fog': [
+    'I can hear you! I can’t see you! Oleg just said good morning to the well. Over.',
+    'The town lies in thick fog. Oleg took the well for a person.',
+  ],
+  'sorrel.near.fog.again.1': [
+    'It’s like being inside a pillow. Follow the noise. That’s us. Over.',
+    'The town lies in thick fog. Somebody there makes a noise so that the pilot can find it.',
+  ],
+  'sorrel.near.fog.again.2': [
+    'Hedda says nobody goes past the well until it lifts. I went to the well. Over.',
+    'It is the fog that lifts.',
+  ],
+  'sorrel.fog.call.1': [
+    'Sorrel, this is Larkspur. Can you see your tower?',
+    'Dagny asks because of the fog.',
+  ],
+  'sorrel.fog.call.2': [
+    'No. But I know where it is. Over.',
+    'Tilda takes the question literally: there is thick fog, and she cannot see the tower.',
+  ],
+  'sorrel.pan': [
+    'Hedda is hitting a pan. She isn’t angry. It’s so you can find us. Over.',
+    'Hedda strikes a frying pan in the fog so that the pilot can find the town by ear.',
+  ],
+  'sorrel.bell': [
+    'That’s the real bell! Emil is pulling the rope. He says fly to it, not into it. Over.',
+    'The bell in the tower rings so that the pilot can find the town in the fog.',
+  ],
+  'sorrel.bell.again.1': [
+    'The bell’s going, and Oleg took his hat off. I told him it’s only for you. Over.',
+    'Oleg thought that it rang for something solemn. It rings so that the pilot can find the town in the fog.',
+  ],
+  'sorrel.bell.again.2': [
+    'Emil says slow is far and fast is near. My arms would fall off. Over.',
+    'Emil pulls the rope of the bell faster the closer the helicopter comes.',
+  ],
+  'sorrel.fog.seen': [
+    'You made a hole! I can see the sky, and you’re in it! Over!',
+    'The wind from the rotor has blown a hole into the fog over the town.',
+  ],
+  'sorrel.fog.down': [
+    'You came out of nothing! First there was nothing, and then there was you! Over!',
+    'The helicopter has landed in thick fog.',
+  ],
   'sorrel.late.1': [
     'You woke everybody up. Now they’re all in the street in their socks. It’s the best night. Over.',
     'The helicopter landed beside the town in the middle of the night.',

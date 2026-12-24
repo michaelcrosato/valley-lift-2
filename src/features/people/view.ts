@@ -1,4 +1,4 @@
-import type { Group } from 'three';
+import type { Group, Object3D } from 'three';
 import {
   clamp,
   clamp01,
@@ -33,6 +33,8 @@ const HALF = 0.125;
 const BESIDE = [-0.62, 0.36, -0.2] as const;
 /** Where nobody would stumble over it. */
 type Down = readonly [x: number, y: number, z: number];
+/** What is in their left hand while they are at work with something in their right. Such a pair is there to make a noise. */
+const PAIR: Readonly<Record<string, string>> = { ladle: 'pan' };
 /** So close, they hold it up for whoever comes. */
 const ALOFT = 110;
 /** Seconds a hand stays at the headset for one line on the radio. */
@@ -46,6 +48,8 @@ interface Shown {
   load: Group | undefined;
   /** What is in their right hand, and which it is. */
   tool: { readonly kind: string; readonly model: Group } | undefined;
+  /** What goes with it in the left. */
+  pair: { readonly kind: string; readonly model: Group } | undefined;
   lantern: Group | undefined;
   /** Seconds left of talking, and of waving, which starts a moment late. */
   talking: number;
@@ -80,6 +84,7 @@ export default defineView({
         holds: undefined,
         load: undefined,
         tool: undefined,
+        pair: undefined,
         lantern: undefined,
         talking: 0,
         waving: 0,
@@ -106,18 +111,27 @@ export default defineView({
       s.figure.arms.add(s.load);
     };
 
+    /** Puts a small thing into a hand, unless it is there already. */
+    const grip = (was: Shown['tool'], kind: string, into: Object3D): Shown['tool'] => {
+      if (was?.kind === kind) return was;
+      if (was) stage.drop(was.model);
+      const model = solids.build(freight, { reach: { near: true }, only: [kind] }).root;
+      into.add(model);
+      return { kind, model };
+    };
+
     /** A hammer comes down in the last moment before the blow, and goes up again slower. */
     const work = (s: Shown, { hammer, tool }: PersonData, time: number, dt: number): void => {
-      const { doing, job, tool: grip } = s.figure;
+      const { doing, job, tool: right, light: left } = s.figure;
       const kind = tool ?? 'hammer';
-      if (hammer && s.tool?.kind !== kind) {
-        if (s.tool) stage.drop(s.tool.model);
-        s.tool = { kind, model: solids.build(freight, { reach: { near: true }, only: [kind] }).root };
-        grip.add(s.tool.model);
-      }
+      const other = hammer ? PAIR[kind] : undefined;
+      if (hammer) s.tool = grip(s.tool, kind, right);
       if (s.tool) s.tool.model.visible = hammer !== null;
+      if (other !== undefined) s.pair = grip(s.pair, other, left);
+      if (s.pair) s.pair.model.visible = other !== undefined;
       const works = typeof hammer === 'object' ? hammer : null;
-      doing.mend = works ? 1 : 0;
+      doing.mend = works && other === undefined ? 1 : 0;
+      doing.bang = works && other !== undefined ? 1 : 0;
       if (!works) return;
       job.high = works.high;
       job.blow = Math.max(damp(job.blow, 0, 9, dt), 1 - smoothstep(0, 0.12, Math.max(0, works.next - time)));
@@ -198,7 +212,7 @@ export default defineView({
           doing.wave = waves ? 1 : 0;
           // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart.
           const lit = dark && !who.push && !who.holds && !litUp(world, who);
-          const both = doing.mend > 0 || doing.hug > 0 || who.lamp !== null;
+          const both = doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || who.lamp !== null;
           carry(s, !lit ? undefined : both ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
           doing.lantern = lit && !both ? 1 : 0;
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;

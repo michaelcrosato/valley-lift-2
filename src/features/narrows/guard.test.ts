@@ -74,6 +74,27 @@ describe('the guard on Six Arch', () => {
     expect(await past({ hour: 22, high: 14, lit: false })).toEqual(['slipped under']);
   });
 
+  it('sees no further into fog than anybody else', async () => {
+    const seen = async (metres: number, fog: number): Promise<boolean> => {
+      const sim = await startSim(features);
+      sim.send('clock:pass', { until: 6.5 });
+      sim.send('fog:hold', { deep: fog });
+      sim.advance(1);
+      const log = follow(sim);
+      const p = RIVER_LINE.filter((q) => q.x < BRIDGE.x).reduce((a, q) => {
+        const off = (r: typeof q): number => Math.abs(Math.hypot(r.x - BRIDGE.x, r.z - BRIDGE.z) - metres);
+        return off(q) < off(a) ? q : a;
+      });
+      // As high as she stands, down the gorge.
+      const { entity } = playerCraft(sim.world)!;
+      hoverAt(sim, p.x, p.z, 60);
+      placeBody(sim.world.need(entity, Body), vec3(p.x, BRIDGE.deck + 8, p.z), headingToQuat(1));
+      sim.advance(0.6);
+      return log.some((e) => e.type === 'narrows:seen');
+    };
+    expect([await seen(300, 0), await seen(300, 70), await seen(90, 70)]).toEqual([true, false, true]);
+  });
+
   it('sees a light that goes on too early', async () => {
     expect(await past({ hour: 22, high: 130, lit: false, lights: 150 })).toEqual([
       'slipped over',

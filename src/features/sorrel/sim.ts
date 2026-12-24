@@ -1,7 +1,9 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
 import { between, isDark, strikes } from '#features/clock/api.ts';
 import '#features/countryside/api.ts';
+import { calledFrom, CALLERS } from '#features/earshot/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
+import { blind } from '#features/fog/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { Jobs, perJob, working } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
@@ -10,7 +12,7 @@ import { onNet } from '#features/net/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
 import { onSite, playerAt, PLACES } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
-import { remark, said } from '#features/talk/api.ts';
+import { remark, said, unsaid } from '#features/talk/api.ts';
 import { mended } from './clock.ts';
 import { beds, freight, solids, spots } from './layout.ts';
 import site from './site.json' with { type: 'json' };
@@ -32,6 +34,15 @@ const hidden = (world: World): boolean => {
   const you = playerCraft(world);
   return you !== undefined && unlit(world, you.entity);
 };
+/** The town lies in fog. */
+const white = (world: World): boolean => blind(world, 'sorrel');
+const clear = (world: World): boolean => !white(world);
+type Call = GameEvents['earshot:begin'];
+const struck =
+  (strikes: Call['strikes']) =>
+  (_: World, e: Call): boolean =>
+    e.place === 'sorrel' && e.strikes === strikes;
+
 /** Past the bedtime of an eleven-year-old, and of nearly everybody else. */
 const late = between(21.4, 4.8);
 
@@ -79,6 +90,15 @@ export default defineSim({
       mass: 61,
       manner: 'folded',
       lives: { place: 'sorrel', home: 'well-side', meet: 'pad-far' },
+    }),
+
+    // Until somebody can ring the bell again.
+    CALLERS.entry('hedda', {
+      place: 'sorrel',
+      who: 'hedda',
+      spot: 'stall-front',
+      strikes: 'pan',
+      when: (world) => !mended(world),
     }),
 
     HAULS.entry('sorrel.flour', {
@@ -154,8 +174,21 @@ export default defineSim({
     remark('sorrel.near.dark', {
       on: 'landmark:in',
       who: 'tilda',
-      when: [here, working('fly'), bound, calls, (world) => isDark(world) && !hidden(world)],
+      when: [here, working('fly'), bound, calls, (world) => isDark(world) && !hidden(world), clear],
       once: true,
+    }),
+    remark('sorrel.near.fog', {
+      on: 'landmark:in',
+      who: 'tilda',
+      when: [here, working('fly'), bound, calls, white, unsaid('sorrel.near.fog')],
+      once: true,
+    }),
+    remark('sorrel.near.fog.again', {
+      on: 'landmark:in',
+      who: 'tilda',
+      ways: 2,
+      when: [here, working('fly'), bound, calls, white],
+      once: perJob,
     }),
     remark('sorrel.near.hidden', {
       on: 'landmark:in',
@@ -178,6 +211,52 @@ export default defineSim({
       ways: 4,
       when: [strikes(20), calls, said('narrows.goodnight')],
       urgency: 'chat',
+    }),
+    // Whoever takes a job wants to know where it goes, and whoever sits there has only to look out of the window.
+    remark('sorrel.fog.call', {
+      on: 'jobs:accepted',
+      who: ['dagny', 'tilda'],
+      when: [(_, e) => e.job.to === 'sorrel', calls, white],
+      once: true,
+    }),
+    remark('sorrel.pan', {
+      on: 'earshot:begin',
+      who: 'tilda',
+      when: [struck('pan'), calls],
+      once: true,
+    }),
+    remark('sorrel.bell', {
+      on: 'earshot:begin',
+      who: 'tilda',
+      when: [struck('bell'), calls, unsaid('sorrel.bell')],
+      once: true,
+    }),
+    remark('sorrel.bell.again', {
+      on: 'earshot:begin',
+      who: 'tilda',
+      ways: 2,
+      when: [struck('bell'), calls],
+      every: 300,
+      urgency: 'chat',
+    }),
+    remark('sorrel.fog.seen', {
+      on: 'earshot:end',
+      who: 'tilda',
+      when: [(_, e) => e.place === 'sorrel' && e.why === 'seen', calls],
+      once: true,
+      after: 0.8,
+    }),
+    remark('sorrel.fog.down', {
+      on: 'flight:touchdown',
+      who: 'tilda',
+      when: [
+        mine,
+        calls,
+        (world) => playerAt(world)?.place === 'sorrel',
+        (world) => calledFrom(world, 'sorrel'),
+      ],
+      once: true,
+      after: 2,
     }),
     remark('sorrel.hay', {
       on: 'countryside:ruined',

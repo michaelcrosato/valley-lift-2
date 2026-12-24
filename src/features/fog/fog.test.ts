@@ -1,15 +1,17 @@
 /** Fog in the real valley: when it lies there, how one gets out of it, and what a rotor does to it. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hoverAt } from '#app/debug/hover.ts';
+import { storySoFar } from '#app/debug/story.ts';
 import { HOUR } from '#features/clock/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
+import { mayRest, nextRest, resting } from '#features/rest/api.ts';
 import { showersOn } from '#features/showers/api.ts';
 import { sightAt } from '#features/weather/api.ts';
 import { vec3, type SimFeature, type World } from '#kernel/index.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
-import { Fog, fogAt, fogDepth, fogOn, fogTop, foggy } from './api.ts';
+import { blind, Fog, fogAt, fogDepth, fogOn, fogTop, foggy } from './api.ts';
 
 let features: SimFeature[];
 beforeAll(async () => {
@@ -59,6 +61,26 @@ describe('fog', () => {
       expect(was - deep < 0.5 || was === Infinity).toBe(true);
       was = deep;
     }
+  });
+
+  it('is worth waiting for at the camp until it has lifted', async () => {
+    const sim = await startSim(features);
+    const { world } = sim;
+    storySoFar(sim, 6.2);
+    sim.advance(14);
+    expect([blind(world, 'larkspur'), mayRest(world), nextRest(world).until]).toEqual([true, true, 'fog']);
+    const said: string[] = [];
+    sim.listen((e) => {
+      if (e.type === 'radio:say') said.push(e.data.line);
+    });
+    sim.send('rest:begin', {});
+    sim.advance(12);
+    expect(resting(world)).toBe(false);
+    expect(blind(world, 'larkspur')).toBe(false);
+    // The river still lies under it, for whoever gets up to look.
+    expect(world.state(Fog).deep).toBeGreaterThan(3);
+    expect(said.filter((id) => id.startsWith('fog.gone.'))).toHaveLength(1);
+    expect(nextRest(world).until).toBe('evening');
   });
 
   it('opens under a rotor that stands over it, and closes when that is gone', async () => {
