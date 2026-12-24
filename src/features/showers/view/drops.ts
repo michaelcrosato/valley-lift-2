@@ -41,9 +41,23 @@ void main() {
   float seen = smoothstep(uBox.x * 0.5, uBox.x * 0.36, dist) * smoothstep(0.8, 5.0, dist);
   if (fract(luck * 83.1) > uHard || seen < 0.01 || p.y < landHeight(p.xz)) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
   // A rotor blows it aside.
-  vec2 blast = washAt(p);
+  vec2 blast = washAt(p), own;
   p.xz += blast * 1.6;
   vec3 half_ = uSlide[big] * 0.5 + vec3(blast.x, 0.0, blast.y) * 0.12;
+  // What an awning keeps off runs down it, and falls from its front edge in a few strings. That goes for much of what is
+  // still above it too.
+  int roof = roofOver(vec3(p.x, fract(luck * 57.3) < 0.6 ? p.y - uBox.y : p.y, p.z), own);
+  if (roof >= 0) {
+    vec4 e = uEaves[roof];
+    float top = uRoof[roof].y, tall = max(1.0, top - landHeight(uRoof[roof].xz));
+    if (p.y > top) p.y = top - tall + mod(p.y - top, tall);
+    float string = floor(own.x / 0.27);
+    float along = (string + 0.2 + 0.6 * hash12(vec2(string, float(roof) + 3.1))) * 0.27 + 0.02 * fract(luck * 19.3);
+    float off = -e.w - 0.03 - 0.02 * fract(luck * 31.7);
+    p.xz = uRoof[roof].xz + clamp(along, -e.z, e.z) * e.xy + off * vec2(-e.y, e.x);
+    // It has only begun to fall.
+    half_ *= 0.25 + 0.5 * sqrt(sat((top - p.y) / 3.0));
+  }
   float pixel = 2.0 * dist / (projectionMatrix[1][1] * uScreen.y), thick = big == 1 ? 0.0052 : 0.0036;
   // Never thinner than most of a pixel. What it lacks in width it gives in strength.
   float wide = max(thick, 0.55 * pixel);

@@ -1,5 +1,5 @@
 import { defineRegistry, wrapAngle, type Entity, type World } from '#kernel/index.ts';
-import { fromSite, type Site } from '#world/site.ts';
+import { fromSite, toSite, type Site } from '#world/site.ts';
 import { playerCraft, type CraftData } from '#features/flight/api.ts';
 import { Body, type SolidKind } from '#features/physics/api.ts';
 
@@ -29,6 +29,8 @@ export interface Place {
   readonly beds?: Readonly<Record<string, string>>;
   /** Walls and other fixed things: to bump into, and to walk round. */
   readonly solids?: readonly Block[];
+  /** Canvas on poles, open at the sides. It keeps the rain off, and what falls on it runs off at the front, which is -z. */
+  readonly roofs?: readonly Omit<Block, 'kind'>[];
 }
 
 /** Somewhere to stand, in the pad's own axes: -z is ahead. `turn` is degrees clockwise from above. */
@@ -72,10 +74,25 @@ export const onSite = (site: Site): Pick<Place, 'x' | 'z' | 'heading' | 'radius'
 });
 
 /** Somewhere to stand in a place, in the world. */
-export const standAt = (p: Place, s: Spot): { x: number; z: number; heading: number } => ({
+export const standAt = (
+  p: Place,
+  s: Pick<Spot, 'x' | 'z' | 'turn'>,
+): { x: number; z: number; heading: number } => ({
   ...fromSite(p, s.x, s.z),
   heading: wrapAngle(p.heading + (s.turn * Math.PI) / 180),
 });
+
+/** Whether there is a roof over a spot that is not indoors. */
+export const underRoof = (world: World, x: number, z: number): boolean => {
+  for (const p of world.content(PLACES).values()) {
+    if (!p.roofs || Math.hypot(p.x - x, p.z - z) > 200) continue;
+    for (const r of p.roofs) {
+      const own = toSite(standAt(p, r), x, z);
+      if (Math.abs(own.x) < r.size[0] / 2 && Math.abs(own.z) < r.size[2] / 2) return true;
+    }
+  }
+  return false;
+};
 
 /** The place whose pad this spot is on. */
 export const placeAt = (world: World, x: number, z: number): string | undefined => {
@@ -113,14 +130,14 @@ export interface Thing {
   readonly solid?: boolean;
 }
 
+const box = ({ x, z, turn, size: [w = 1, h = 1, l = 1] }: Omit<Thing, 'what'>): Omit<Block, 'kind'> => ({
+  x,
+  z,
+  turn,
+  size: [w, h, l],
+});
 /** A box around every solid thing in a layout, for landing beside and not in. */
 export const boxes = (things: readonly Thing[], kind: (what: string) => SolidKind = () => 'prop'): Block[] =>
-  things
-    .filter((t) => t.solid !== false)
-    .map(({ what, x, z, turn, size: [w = 1, h = 1, l = 1] }) => ({
-      kind: kind(what),
-      x,
-      z,
-      turn,
-      size: [w, h, l],
-    }));
+  things.filter((t) => t.solid !== false).map((t) => ({ kind: kind(t.what), ...box(t) }));
+/** The same for what is under canvas. */
+export const awnings = (all: readonly Omit<Thing, 'what'>[]): Omit<Block, 'kind'>[] => all.map(box);

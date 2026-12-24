@@ -27,6 +27,7 @@ import { Land } from './land.ts';
 import { shadowMaterial, worldMaterial, type WorldMaterialOptions } from './materials.ts';
 import { Motion, type Riding } from './motion.ts';
 import type { Uniforms } from './pass.ts';
+import { Lens } from './lens.ts';
 import { Post } from './post.ts';
 import type { Quality } from './quality.ts';
 import { Shadows } from './shadows.ts';
@@ -58,6 +59,7 @@ export class Stage {
   readonly wet: Wet;
   readonly post: Post;
   readonly #motion: Motion | undefined;
+  readonly lens = new Lens();
   /** What the player looks at. Shadows are sharpest here. */
   readonly focus = new Vector3();
   /** Name of the graphics driver, for bug reports and frame times. */
@@ -135,7 +137,7 @@ export class Stage {
       () => light.lamps,
     );
     if (quality.smear > 0) this.#motion = new Motion();
-    this.post = new Post(quality.bloom, this.uniforms, this.#motion, quality.smear);
+    this.post = new Post(quality.bloom, this.uniforms, this.lens.uniforms, this.#motion, quality.smear);
     this.scene.add(this.sky.mesh, this.lamps.mesh);
     this.setHeavens(heavensAt(MORNING));
   }

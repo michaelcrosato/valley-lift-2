@@ -1,5 +1,7 @@
 import { defineState, type World } from '#kernel/index.ts';
 import { hoursAt } from '#features/clock/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { PLACES, standAt } from '#features/places/api.ts';
 import { rainOf, RAINS } from '#world/weather.ts';
 import { showersOn } from './plan.ts';
 import { rainFrom, type Falling, type Shower } from './shower.ts';
@@ -33,10 +35,19 @@ export const rainsAt = (world: World, hours: number): Falling[] => {
 
 /** How hard it rains on a spot, 0 to 1. */
 export const rainAt = (world: World, x: number, z: number): number => {
+  if (!world.hasState(Showers)) return 0;
   let most = 0;
   for (const r of world.state(Showers).now) most = Math.max(most, rainOf(r, x, z));
   return most;
 };
+
+/** Condition: it rains at a place, hard enough to talk about. */
+export const rainy =
+  (place: string, least = 0.3) =>
+  (world: World): boolean => {
+    const p = world.content(PLACES).get(place);
+    return p !== undefined && rainAt(world, p.x, p.z) > least;
+  };
 
 /** Hours in which wet ground dries to a third, and how far back it is worth looking. */
 const DRIES = 0.55;
@@ -63,7 +74,29 @@ export const wetBy = (fallen: readonly Fallen[], x: number, z: number): number =
 };
 /** How wet the ground is at a spot, 0 to 1. For many spots at once, ask `lately` only once. */
 export const wetAt = (world: World, x: number, z: number, now = hoursAt(world)): number =>
-  wetBy(lately(world, now), x, z);
+  world.hasState(Showers) ? wetBy(lately(world, now), x, z) : 0;
+
+/** Canvas on poles somewhere in the valley, which keeps the rain off. */
+export interface Shelter {
+  readonly x: number;
+  /** Above the sea, at its front edge, where the water runs off. */
+  readonly y: number;
+  readonly z: number;
+  /** Its front looks this way, compass radians. */
+  readonly heading: number;
+  readonly wide: number;
+  readonly long: number;
+}
+export const shelters = (world: World): Shelter[] =>
+  [...world.content(PLACES).values()].flatMap((p) => {
+    const base = world.use(Ground).height(p.x, p.z);
+    return (p.roofs ?? []).map((r) => ({
+      ...standAt(p, r),
+      y: base + r.size[1],
+      wide: r.size[0],
+      long: r.size[2],
+    }));
+  });
 
 declare module '#kernel/events.ts' {
   interface GameCommands {

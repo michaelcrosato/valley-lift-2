@@ -242,6 +242,29 @@ def basket(m):
     m.tube([(-0.10, 0.215, -0.122), (-0.115, 0.175, -0.130), (-0.095, 0.150, -0.127), (-0.105, 0.120, -0.128)], 0.0022, 5, colour="#d8cba6", surf=SACK, rough=0.9)
 
 
+def umbrella(m):
+    """Black, sixty years old, and mended. The fist is at 0, and it stands straight up from there."""
+    ribs, top, wide, tall = 8, 0.98, 0.56, 0.24
+    black = {"colour": "#24262b", "surf": CLOTH, "rough": 0.72, "least": 0.55, "smooth": 60}
+    sheet = []
+    for i in range(ribs * 4 + 1):
+        a = 2 * math.pi * i / (ribs * 4)
+        # Between two ribs the cloth is pulled in, and sags a little.
+        between = abs(math.sin(a * ribs / 2))
+        sheet.append([(wide * u * (1 - 0.075 * between * u) * math.cos(a), top - tall * u**1.9 - 0.012 * between * math.sin(math.pi * u), wide * u * (1 - 0.075 * between * u) * math.sin(a)) for u in np.linspace(0.02, 1, 7)])
+    m.grid(sheet, both=True, **black)
+    steel = {"colour": "#8f9294", "surf": METAL, "metal": 0.7, "rough": 0.4}
+    for i in range(ribs):
+        a = 2 * math.pi * i / ribs
+        at = lambda u, down=0.008: (wide * u * math.cos(a), top - tall * u**1.9 - down, wide * u * math.sin(a))
+        m.tube([at(u) for u in (0.03, 0.4, 0.75, 1.015)], 0.0028, 4, **steel)
+        m.tube([(0, top - 0.30, 0), at(0.52, 0.012)], 0.0024, 4, **steel)
+    m.tube([(0, -0.12, 0), (0, top + 0.07, 0)], 0.0065, 8, **steel)
+    m.lathe([(0, 0), (0.016, 0.004), (0.016, 0.05), (0, 0.055)], (0, top - 0.33, 0), None, 8, **steel)
+    crook = [(0, -0.10, 0), (0, -0.20, 0), (0, -0.245, 0.018), (0, -0.262, 0.05), (0, -0.245, 0.082), (0, -0.215, 0.095)]
+    m.tube(crook, 0.0115, 8, colour="#6a3f22", surf=PAINT, rough=0.35)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -255,6 +278,8 @@ def build():
     pan(m)
     m.node("ladle")
     ladle(m)
+    m.node("umbrella")
+    umbrella(m)
     # To carry: it hangs down from the hand.
     m.node("lantern")
     lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)

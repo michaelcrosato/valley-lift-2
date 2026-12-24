@@ -1,5 +1,6 @@
 import { DataUtils, Vector2, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { NOISE } from './glsl/common.ts';
+import { LENS } from './lens.ts';
 import { SMEAR, type Motion } from './motion.ts';
 import { Pass, picture, type Uniforms } from './pass.ts';
 
@@ -23,8 +24,8 @@ export class Post {
   readonly uniforms: Uniforms;
   readonly #bloom: boolean;
 
-  /** `taps` is how many looks at the picture a smear may cost. */
-  constructor(bloom: boolean, shared: Uniforms, motion?: Motion, taps = 0) {
+  /** `lens` is what sits on the glass, and `taps` how many looks at the picture a smear may cost. */
+  constructor(bloom: boolean, shared: Uniforms, lens: Uniforms, motion?: Motion, taps = 0) {
     this.#bloom = bloom;
     this.uniforms = {
       uTime: shared.uTime!,
@@ -102,6 +103,7 @@ export class Post {
       }
       vec3 at(vec2 uv) { return texture(uFrom, uv).rgb; }
       ${motion ? SMEAR : ''}
+      ${LENS}
       void main() {
         vec3 c = at(vUv);
         bool moved = false;
@@ -112,6 +114,15 @@ export class Post {
           vec3 n = at(vUv + vec2(0.0, uTexel.y)), s = at(vUv - vec2(0.0, uTexel.y)), e = at(vUv + vec2(uTexel.x, 0.0)), w = at(vUv - vec2(uTexel.x, 0.0));
           vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
           c = clamp(c + (c * 4.0 - n - s - e - w) * uSharp * 0.25, lo, hi);
+        }
+        if (uBeads.x > 0.0) {
+          vec3 d = lens();
+          if (d.z > 0.0) {
+            // Each shows half of what is ahead, upside down: the sky below, and the land on top.
+            vec2 uv = clamp(vUv - d.xy * vec2(0.26, 0.46), 0.01, 0.99);
+            vec3 through = uBloom > 0.0 ? texture(uGlow, uv).rgb : at(uv);
+            c = mix(c, through * (1.0 - 0.34 * d.y), 0.9 * d.z);
+          }
         }
         if (uBloom > 0.0) c = mix(c, texture(uGlow, vUv).rgb, uBloom);
         vec2 q = vUv - 0.5;
@@ -128,7 +139,7 @@ export class Post {
         float g = hash12(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5;
         o = vec4(c + g * (0.016 * (1.0 - c) + 0.004), 1.0);
       }`,
-      { ...this.uniforms, ...motion?.uniforms },
+      { ...this.uniforms, ...lens, ...motion?.uniforms },
       motion ? { TAPS: taps } : {},
     );
   }

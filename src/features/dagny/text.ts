@@ -111,6 +111,29 @@ const text = defineText({
     'Whoever pays gives a fifth more for a delivery at night.',
   ],
 
+  'dagny.rain.ahead': [
+    'See that grey curtain? That’s rain. Go round it, or go through and get the windows washed.',
+    'A shower between the helicopter and where it is going.',
+  ],
+  'dagny.rain.push': [
+    'Feel that shove? A shower breathes out before it spits.',
+    'The air that comes down with the rain runs out in front of it, and has just hit the helicopter.',
+  ],
+  'dagny.rain.on': [
+    'That rattle’s only water on the roof. Slow down if you can’t see what you’re about to meet.',
+    'The helicopter flies through heavy rain for the first time.',
+  ],
+  'dagny.rain.home': [
+    'It’s raining here now. You’ll find me under the one dry bit.',
+    'To the pilot on the way home. She stands under an awning.',
+  ],
+  'dagny.rain.camp.1': ['There goes the fire. I was very nearly warm.', 'Rain has put out the camp fire.'],
+  'dagny.rain.camp.2': ['It’s raining. That’s the truck washed for the year.', 'Their truck is very old.'],
+  'dagny.rain.camp.3': [
+    'Listen to that. It’s the best thing about a tent. It’s also the only thing.',
+    'The sound of rain on canvas.',
+  ],
+
   'dagny.wires': [
     'Mind the poles. Where there’s a pole there’s a wire, and you won’t see the wire. Cross above a pole.',
     'A dead telegraph line runs beside the road. Pilots who fly low run into the wires. Above a pole you are sure to clear them.',

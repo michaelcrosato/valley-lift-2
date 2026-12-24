@@ -4,6 +4,7 @@ import '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
+import { rainAt } from '#features/showers/api.ts';
 import {
   asleep,
   habit,
@@ -15,6 +16,7 @@ import {
   nearSide,
   PEOPLE,
   Person,
+  rainwear,
   sendHome,
   stepOf,
   WALK,
@@ -34,6 +36,13 @@ const BLOWN = 9.5;
 const WATCHED = 700;
 /** Nobody walks further than this. They wait for a lift. */
 const FAR = 350;
+/** So hard has it to rain before anybody minds, and so many seconds after that they believe that it is over. */
+const MINDS = 0.1;
+const TRUSTS = 14;
+/** So low and so close to a place, a helicopter is about to land, and whoever has a coat goes out to it. Metres. */
+const LANDS = [45, 150] as const;
+/** Further off than this nobody sees how somebody puts a coat on. */
+const UNSEEN = 170;
 /** Seconds to climb in or out. */
 const CLIMB = 2.4;
 
@@ -44,13 +53,17 @@ const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, fro
 const settled = (c: CraftData): boolean => c.read.landed && c.read.landedFor > 1 && !c.wrecked;
 
 const arrive = (world: World, who: string, someone: Someone): void => {
-  const { lives, holds, ...rest } = someone;
+  const { name, figure, size, mass, manner, lives, holds } = someone;
   const at = homeOf(world, { who, lives }, asleep(world, who) ? 'bed' : 'home');
   if (!at) throw new Error(`There is no such spot for "${who}": ${JSON.stringify(lives)}`);
   const { x, y, z, heading } = at;
   world.add(world.spawn(), Person, {
-    ...rest,
     who,
+    name,
+    figure,
+    mass,
+    ...(size !== undefined && { size }),
+    ...(manner && { manner }),
     lives,
     holds: holds ? { ...holds, condition: 1 } : null,
     x,
@@ -65,6 +78,8 @@ const arrive = (world: World, who: string, someone: Someone): void => {
     hugs: 0,
     lamp: null,
     up: 0,
+    wet: 0,
+    coated: false,
     looks: null,
     pace: WALK,
     busy: null,
@@ -86,16 +101,23 @@ const settle = (world: World): void => {
 const think = (world: World): void => {
   const crafts = [...world.query(Craft, Body)].map(([, craft, { p }]) => ({ craft, x: p.x, z: p.z }));
   for (const [, p] of world.query(Person)) {
-    if (p.busy !== null) continue;
-    if (p.aboard) {
-      if (p.order === null) leave(p);
-      continue;
-    }
     const near = crafts.reduce<(typeof crafts)[number] | undefined>(
       (best, c) => (!best || between(c, p) < between(best, p) ? c : best),
       undefined,
     );
     const away = near ? between(near, p) : Infinity;
+    if (rainAt(world, p.x, p.z) > MINDS) p.wet = world.time + TRUSTS;
+    const wet = p.wet > world.time;
+    const { coat, umbrella, stays = false } = rainwear(world, p.who);
+    const dressed = wet && coat !== undefined;
+    // The peg is at the back, not on the door.
+    if (p.coated !== dressed && (away > UNSEEN || (p.way.length === 0 && indoors(world, p))))
+      p.coated = dressed;
+    if (p.busy !== null) continue;
+    if (p.aboard) {
+      if (p.order === null) leave(p);
+      continue;
+    }
     if ('y' in p.lives) {
       p.face = near && away < WATCHED ? toward(p, near) : p.lives.heading;
       continue;
@@ -103,9 +125,22 @@ const think = (world: World): void => {
     const place = world.content(PLACES).get(p.lives.place);
     const late = asleep(world, p.who) && p.up <= world.time;
     const heard = late ? lerp(...WAKES, habit(p.who)) : HEARD;
-    const comes = near !== undefined && place !== undefined && between(near, place) < heard;
+    const hears = near !== undefined && place !== undefined && between(near, place) < heard;
+    // Nobody waits in the rain for a helicopter that is still in the air, unless they like it.
+    const fetches = dressed && !p.coated;
+    const lands =
+      near !== undefined &&
+      place !== undefined &&
+      near.craft.read.height < LANDS[0] &&
+      between(near, place) < LANDS[1];
+    const covered = !wet || stays || (lands && (dressed || umbrella === true));
+    const comes = hears && covered && !fetches;
     // Where they come to, unless they would rather not be seen.
-    const goal = homeOf(world, p, comes && p.lives.meet !== undefined ? 'meet' : late ? 'bed' : 'home');
+    const goal = homeOf(
+      world,
+      p,
+      comes && p.lives.meet !== undefined ? 'meet' : late || fetches ? 'bed' : wet && !stays ? 'dry' : 'home',
+    );
     const low = near && !near.craft.read.landed && near.craft.read.height < 16 ? near : undefined;
     // Under a roof it is only noise.
     if (low && away < BLOWN && !indoors(world, p)) {
@@ -128,7 +163,8 @@ const think = (world: World): void => {
     if (low && between(goal, low) < BLOWN + 1.5) halt(p, face);
     else if (between(p, goal) < 0.4) {
       if (p.way.length === 0) p.face = face;
-    } else if (between(p.way.at(-1) ?? p, goal) > 0.3) walkTo(world, p, goal, comes ? HURRY * 0.7 : WALK);
+    } else if (between(p.way.at(-1) ?? p, goal) > 0.3)
+      walkTo(world, p, goal, comes || wet ? HURRY * 0.7 : WALK);
   }
 };
 

@@ -12,9 +12,10 @@ import { onNet } from '#features/net/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
 import { onSite, playerAt, PLACES } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
+import { rainy } from '#features/showers/api.ts';
 import { remark, said, unsaid } from '#features/talk/api.ts';
 import { mended } from './clock.ts';
-import { beds, freight, solids, spots } from './layout.ts';
+import { beds, freight, roofs, solids, spots } from './layout.ts';
 import site from './site.json' with { type: 'json' };
 
 const calls = onNet('sorrel');
@@ -37,6 +38,8 @@ const hidden = (world: World): boolean => {
 /** The town lies in fog. */
 const white = (world: World): boolean => blind(world, 'sorrel');
 const clear = (world: World): boolean => !white(world);
+const wet = rainy('sorrel');
+const light = (world: World): boolean => !isDark(world);
 type Call = GameEvents['earshot:begin'];
 const struck =
   (strikes: Call['strikes']) =>
@@ -51,7 +54,7 @@ export default defineSim({
   id: 'sorrel',
   requires: ['clock', 'people', 'haul', 'net', 'talk', 'landmarks', 'lights'],
   content: [
-    PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, spots, beds }),
+    PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, roofs, spots, beds }),
     LANDMARKS.entry('sorrel', { name: 'places.sorrel', x: site.x, z: site.z, radius: 1150 }),
 
     SPEAKERS.entry('tilda', {
@@ -66,6 +69,7 @@ export default defineSim({
       size: 0.8,
       mass: 34,
       lives: { place: 'sorrel', home: 'shop-side', meet: 'pad-back' },
+      rain: { coat: 'tilda-coat', stays: true },
     }),
     PEOPLE.entry('hedda', {
       name: 'sorrel.hedda.name',
@@ -73,7 +77,7 @@ export default defineSim({
       size: 0.92,
       mass: 68,
       manner: 'folded',
-      lives: { place: 'sorrel', home: 'stall', meet: 'stall-front' },
+      lives: { place: 'sorrel', home: 'stall', meet: 'stall-front', dry: 'stall-in' },
     }),
     PEOPLE.entry('oleg', {
       name: 'sorrel.oleg.name',
@@ -82,6 +86,7 @@ export default defineSim({
       mass: 88,
       manner: 'hips',
       lives: { place: 'sorrel', home: 'well', meet: 'pad-near' },
+      rain: { coat: 'oleg-coat' },
     }),
     PEOPLE.entry('yara', {
       name: 'sorrel.yara.name',
@@ -90,6 +95,7 @@ export default defineSim({
       mass: 61,
       manner: 'folded',
       lives: { place: 'sorrel', home: 'well-side', meet: 'pad-far' },
+      rain: { coat: 'yara-coat' },
     }),
 
     // Until somebody can ring the bell again.
@@ -190,6 +196,19 @@ export default defineSim({
       when: [here, working('fly'), bound, calls, white],
       once: perJob,
     }),
+    remark('sorrel.near.rain', {
+      on: 'landmark:in',
+      who: 'tilda',
+      when: [here, working('fly'), bound, calls, wet, light, unsaid('sorrel.near.rain')],
+      once: true,
+    }),
+    remark('sorrel.near.rain.again', {
+      on: 'landmark:in',
+      who: 'tilda',
+      ways: 2,
+      when: [here, working('fly'), bound, calls, wet, light],
+      once: perJob,
+    }),
     remark('sorrel.near.hidden', {
       on: 'landmark:in',
       who: 'tilda',
@@ -218,6 +237,19 @@ export default defineSim({
       who: ['dagny', 'tilda'],
       when: [(_, e) => e.job.to === 'sorrel', calls, white],
       once: true,
+    }),
+    remark('sorrel.rain.call', {
+      on: 'jobs:accepted',
+      who: ['dagny', 'tilda'],
+      when: [(_, e) => e.job.to === 'sorrel', calls, wet],
+      once: true,
+    }),
+    remark('sorrel.rain.down', {
+      on: 'flight:touchdown',
+      who: 'tilda',
+      when: [mine, calls, wet, light, (world) => playerAt(world)?.place === 'sorrel'],
+      once: true,
+      after: 2,
     }),
     remark('sorrel.pan', {
       on: 'earshot:begin',

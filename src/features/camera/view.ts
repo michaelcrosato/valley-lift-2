@@ -323,6 +323,7 @@ export default defineView({
         camera.updateProjectionMatrix();
         stage.focus.set(p.x, p.y, p.z);
         stage.subject.set(p.x, p.y, p.z, from === 'nose' ? 0 : ROOM);
+        stage.lens.bare = from === 'nose';
         fresh = false;
       },
     };

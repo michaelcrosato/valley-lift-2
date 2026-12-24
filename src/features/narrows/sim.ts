@@ -3,13 +3,14 @@ import { between, isDark, strikes } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { foggy } from '#features/fog/api.ts';
-import { workedBefore } from '#features/jobs/api.ts';
+import { Jobs, workedBefore } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { findPerson, PEOPLE, wave } from '#features/people/api.ts';
 import { Body, Physics } from '#features/physics/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
+import { rainAt, rainy } from '#features/showers/api.ts';
 import { remark, said } from '#features/talk/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { Guard } from './api.ts';
@@ -31,6 +32,10 @@ const homeward = (world: World): boolean => {
   windAt(air, world, p);
   return (air.x * v.x + air.z * v.z) / speed < -4;
 };
+/** It rains on the bridge. */
+const wet = (world: World): boolean => rainAt(world, BRIDGE.x, BRIDGE.z) > 0.3;
+/** On the way to Sorrel. */
+const bound = (world: World): boolean => world.state(Jobs).active?.to === 'sorrel';
 /** Anybody can see who that is. Between day and night it takes both of these. */
 const light = (world: World): boolean => between(6.2, 17.9)(world);
 /** You have been this way before, and they have a radio in Sorrel to gossip with. */
@@ -74,6 +79,7 @@ export default defineSim({
       mass: 58,
       manner: 'folded',
       lives: POST,
+      rain: { coat: 'ylva-coat', stays: true },
     }),
     LANDMARKS.entry('six-arch', {
       name: 'narrows.bridge',
@@ -117,6 +123,28 @@ export default defineSim({
       who: 'ylva',
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, foggy],
       every: 100,
+      urgency: 'chat',
+    }),
+    remark('narrows.hello.rain', {
+      on: 'landmark:in',
+      who: 'ylva',
+      when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, wet],
+      every: 100,
+      urgency: 'chat',
+    }),
+    remark('narrows.hello.hood', {
+      on: 'landmark:in',
+      who: 'ylva',
+      when: [at('gorge'), said('narrows.hat'), onNet('sorrel'), light, wet],
+      once: true,
+      urgency: 'chat',
+    }),
+    // She sees further than you do.
+    remark('narrows.hello.shower', {
+      on: 'landmark:in',
+      who: 'ylva',
+      when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, bound, rainy('sorrel', 0.4)],
+      every: 900,
       urgency: 'chat',
     }),
     // On the way out it pushed, and nobody thanks a tailwind.

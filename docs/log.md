@@ -25,6 +25,13 @@ commits.
   `CALLERS`. By measurement a blow stands 9 to 18 dB out of the rotor's noise from 600 m in.
 - **A foggy morning can be slept away**: the offer at the camp is to wait until it lifts. What is worth lying down for is a
   list any feature can add to (`REASONS` in `rest/api.ts`). The guard on the bridge sees no further into fog than anybody.
+- **Rain has its own sounds** (`src/audio/rain.ts`): grass, puddles, canvas, sheet metal, and the rush of a shower that comes
+  over the woods, heard from its side. It puts out the camp fire. Awnings keep the ground dry, and water runs off their
+  front edge and drips on after the shower: `roofs` in a `layout.json` does all of that.
+- **People get out of the rain.** They go in, or under a roof (`dry` in `lives`). Whoever has a coat fetches it and comes out
+  to a helicopter that is about to land; Tilda stays out in a yellow one, and Emil has an umbrella (`rain` in `PEOPLE`).
+  Nobody is seen changing. They talk about it on the radio too, each in their own way.
+- **Drops on the lens** in the view from under the nose (`src/view/lens.ts`), driven outward by the wind of flight.
 - Other features can now move the air (`AIR`) and take the view (`HAZE`), and anybody can ask how far one sees (`sightAt`).
 
 ## 24 December 2026, after midnight

@@ -1,4 +1,5 @@
 import { FOG_GLSL, RAIN_GLSL } from '#world/weather.ts';
+import { ROOFS } from '../wet.ts';
 
 /**
  * Shader code every world material shares: numbers, noise, the land, light and air. Included through `world()` in
@@ -191,6 +192,21 @@ uniform sampler2D uWet;
 uniform int uRained;
 // How wet it is at a spot, and how hard it rains there now.
 vec2 wetAt(vec2 xz) { return uRained == 0 ? vec2(0.0) : textureLod(uWet, xz / LAND_SIZE + 0.5, 0.0).rg; }
+// Awnings close to the camera: the middle and the height of each, and then which way it looks and half of its size.
+#define ROOFS ${ROOFS}
+uniform int uRoofs;
+uniform vec4 uRoof[ROOFS];
+uniform vec4 uEaves[ROOFS];
+// Which of them something is under, or -1, and where that is in its own axes.
+int roofOver(vec3 p, out vec2 own) {
+  for (int i = 0; i < ROOFS; i++) {
+    if (i >= uRoofs) break;
+    vec2 d = p.xz - uRoof[i].xz, way = uEaves[i].xy;
+    own = vec2(dot(d, way), dot(d, vec2(-way.y, way.x)));
+    if (p.y < uRoof[i].y && all(lessThan(abs(own), uEaves[i].zw))) return i;
+  }
+  return -1;
+}
 // Drops that burst on something flat just now: the slope of their rings, and in z a glint where one landed.
 vec3 pelt(vec2 xz, float hard) {
   vec3 sum = vec3(0.0);

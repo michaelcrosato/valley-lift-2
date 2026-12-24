@@ -130,7 +130,8 @@ void main() {
     wet = max(wet, smoothstep(0.9, 0.05, above + 0.5 * lap) * smoothstep(0.02, 0.2, g.mask.b + step(above, 0.0)));
   }
   // Rain soaks into bare earth and runs off everything else, and stays where it is flat and low.
-  vec2 rained = wetAt(vP.xz);
+  vec2 rained = wetAt(vP.xz), own_;
+  if (rained.x > 0.0 && dist < 90.0 && roofOver(vP, own_) >= 0) rained *= vec2(0.25, 0.0);
   float bare = sat(g.w[DIRT] + g.w[GRAVEL] + g.w[SCREE] * 0.6), flat_ = smoothstep(0.16, 0.04, length(slope));
   if (rained.x > 0.0) {
     float low = noiseOver(vP.xz / 9.0 + 0.61, metres / 9.0).b * 0.6 + 0.4 * noiseOver(vP.xz / 27.0, metres / 27.0).g;

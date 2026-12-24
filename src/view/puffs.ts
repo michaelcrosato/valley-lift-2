@@ -454,7 +454,12 @@ export class Plume {
     this.#make = o.make;
   }
 
-  frame(dt: number, away: number): void {
+  /** `burns` is false while there is nothing to come from it. Then it begins with its first puff, and not in the middle. */
+  frame(dt: number, away: number, burns = true): void {
+    if (!burns) {
+      this.#lit = this.#puffs.round;
+      return;
+    }
     if (away > this.#reach) {
       this.#lit = -1;
       return;

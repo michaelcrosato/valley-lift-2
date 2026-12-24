@@ -72,8 +72,9 @@ export default defineSim({
       figure: 'emil',
       size: 0.97,
       mass: 71,
-      lives: { place: HOME, home: 'guest' },
+      lives: { place: HOME, home: 'guest', dry: 'awning' },
       holds: { kind: 'radio', mass: 19, fragile: 0.8 },
+      rain: { umbrella: true },
     }),
     // Whoever mends a tower clock may ring the bell. The tower stands behind the pad, and its bell hangs over the roofs.
     CALLERS.entry('emil', {

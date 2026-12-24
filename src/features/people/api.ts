@@ -22,6 +22,8 @@ export interface Lodging {
   /** Where they stand when nothing is going on, and where they come to when they hear a helicopter. */
   readonly home: string;
   readonly meet?: string;
+  /** Where they wait under a roof until the rain is over. Without this it is the house they sleep in. */
+  readonly dry?: string;
 }
 
 /** A spot on something that was built: a bridge, a tower, a roof. Whoever has one stays there. */
@@ -55,10 +57,19 @@ export interface Someone {
   /** Where they are when the game begins, and what they are holding. */
   readonly lives: Lodging | Post;
   readonly holds?: Omit<Held, 'condition'>;
+  /** What they have against rain. Whoever has nothing keeps under a roof until it is over. */
+  readonly rain?: Rainwear;
+}
+export interface Rainwear {
+  /** Which model they are in a coat. They put it on indoors, or where nobody sees them do it. */
+  readonly coat?: string;
+  readonly umbrella?: boolean;
+  /** They do not mind getting wet, and stay out. */
+  readonly stays?: boolean;
 }
 export const PEOPLE = defineRegistry<Someone>('people');
 
-export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds'> {
+export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain'> {
   readonly who: string;
   /** Another model puts them in other clothes. */
   figure: string;
@@ -95,6 +106,10 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds'> 
   lamp: Point | null;
   /** Something keeps them out of bed until then, however late it is. */
   up: number;
+  /** They reckon with rain until then. */
+  wet: number;
+  /** They have their coat on. */
+  coated: boolean;
   /** Who they look at. Without anybody it is the helicopter. */
   looks: string | null;
   /** What they were asked to do with a craft. */
@@ -103,9 +118,20 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds'> 
   aboard: { readonly craft: Entity; readonly seat: number; side: -1 | 1; inside: number } | null;
 }
 export const Person = defineComponent<PersonData>('people.person', {
-  version: 3,
-  migrate: (old) =>
-    ({ hammer: null, tool: null, hugs: 0, lamp: null, up: 0, looks: null, ...(old as object) }) as PersonData,
+  version: 4,
+  migrate: (old) => {
+    const since = {
+      hammer: null,
+      tool: null,
+      hugs: 0,
+      lamp: null,
+      up: 0,
+      looks: null,
+      wet: 0,
+      coated: false,
+    };
+    return { ...since, ...(old as object) } as PersonData;
+  },
 });
 
 /** A stroll, and somebody who wants to get there. */
@@ -189,17 +215,21 @@ export const beside =
     return craft !== null && p !== undefined && seated(p, craft);
   };
 
-/** Where they are when they are at home, where they come to meet a helicopter, or where they sleep. */
+/** Where they are when they are at home, where they come to meet a helicopter, where they sleep, and where it is dry. */
 export const homeOf = (
   world: World,
   { who, lives }: Pick<PersonData, 'who' | 'lives'>,
-  spot: 'home' | 'meet' | 'bed' = 'home',
+  spot: 'home' | 'meet' | 'bed' | 'dry' = 'home',
 ): { x: number; y: number | null; z: number; heading: number } | undefined => {
   if ('y' in lives) return lives;
   const place = world.content(PLACES).get(lives.place);
-  const at = place?.spots?.[(spot === 'bed' ? place.beds?.[who] : lives[spot]) ?? lives.home];
+  const bed = place?.beds?.[who];
+  const at =
+    place?.spots?.[(spot === 'bed' ? bed : spot === 'dry' ? (lives.dry ?? bed) : lives[spot]) ?? lives.home];
   return place && at ? { ...standAt(place, at), y: null } : undefined;
 };
+/** What somebody has against rain. */
+export const rainwear = (world: World, who: string): Rainwear => world.content(PEOPLE).get(who)?.rain ?? {};
 
 /** People go to bed between these hours and get up between those, some sooner than others. */
 const BED = [20.3, 21] as const;

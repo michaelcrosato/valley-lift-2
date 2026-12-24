@@ -19,11 +19,12 @@ import { isDark } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
+import { underRoof } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor, type Figure } from '#view/figure.ts';
 import { solidsFor } from '#view/solid.ts';
-import { findPerson, indoors, litUp, Person, upSteps, type PersonData } from './api.ts';
+import { findPerson, indoors, litUp, Person, rainwear, upSteps, type PersonData } from './api.ts';
 
 /** Beyond this nobody can tell a person from a post. */
 const SEEN = 420;
@@ -51,6 +52,7 @@ interface Shown {
   /** What goes with it in the left. */
   pair: { readonly kind: string; readonly model: Group } | undefined;
   lantern: Group | undefined;
+  umbrella: Group | undefined;
   /** Seconds left of talking, and of waving, which starts a moment late. */
   talking: number;
   waving: number;
@@ -76,16 +78,18 @@ export default defineView({
 
     const show = (e: Entity, who: PersonData): Shown => {
       const old = shown.get(e);
-      if (old?.name === who.figure) return old;
+      const name = (who.coated ? rainwear(ctx.sim.world, who.who).coat : undefined) ?? who.figure;
+      if (old?.name === name) return old;
       if (old) drop(e, old);
       const s: Shown = {
-        name: who.figure,
-        figure: people.person(who.figure, who.size),
+        name,
+        figure: people.person(name, who.size),
         holds: undefined,
         load: undefined,
         tool: undefined,
         pair: undefined,
         lantern: undefined,
+        umbrella: undefined,
         talking: 0,
         waving: 0,
         late: (hashString(who.who) % 100) / 60,
@@ -153,6 +157,15 @@ export default defineView({
       }
     };
 
+    /** Puts an umbrella up over them, or away. */
+    const cover = (s: Shown, up: boolean): void => {
+      if (up && !s.umbrella) {
+        s.umbrella = solids.build(freight, { reach: { near: true, mid: true }, only: ['umbrella'] }).root;
+        s.figure.light.add(s.umbrella);
+      }
+      if (s.umbrella) s.umbrella.visible = up;
+    };
+
     return {
       event(e) {
         const { world } = ctx.sim;
@@ -191,6 +204,7 @@ export default defineView({
           const talking = s.talking > 0 ? 1 : 0;
           if (who.aboard && near?.e === who.aboard.craft && near.cabin) {
             carry(s, undefined);
+            cover(s, false);
             sit(figure, who, near.craft, near.cabin, ground.height(who.x, who.z), dt, time, talking);
             figure.frame(dt, time);
             continue;
@@ -215,10 +229,22 @@ export default defineView({
           const both = doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || who.lamp !== null;
           carry(s, !lit ? undefined : both ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
           doing.lantern = lit && !both ? 1 : 0;
+          // Not under a roof, and not where the rotor would turn it inside out.
+          const under =
+            who.wet > world.time &&
+            rainwear(world, who.who).umbrella === true &&
+            !who.push &&
+            !who.holds &&
+            !lit &&
+            !both &&
+            blown < 0.2 &&
+            !underRoof(world, who.x, who.z);
+          cover(s, under);
+          doing.umbrella = under ? 1 : 0;
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;
           doing.aloft = doing.lantern * (comes ? 1 : 0) * (1 - blown);
-          doing.listen = talking && !who.push && !who.holds && !lit && !both && !waves ? 1 : 0;
-          const arms = idle && !waves && !talking && blown < 0.3 && !lit;
+          doing.listen = talking && !who.push && !who.holds && !lit && !both && !waves && !under ? 1 : 0;
+          const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
           figure.look = null;

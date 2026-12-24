@@ -25,6 +25,19 @@ const text = defineText({
     'She stands guard on the bridge.',
   ],
 
+  'narrows.hello.rain': [
+    'It’s raining into the soup. Go on through before there’s any more of it.',
+    'More of the soup, that is. She stands guard on the bridge.',
+  ],
+  'narrows.hello.hood': [
+    'Rain up here. I’ve got the hood up, over the hat. Tell Sorrel.',
+    'Her mother in Sorrel had told her to put a hat on.',
+  ],
+  'narrows.hello.shower': [
+    'It’s grey from here to Sorrel. You’re about to be very clean. Go on through.',
+    'She sees from the bridge that it is raining further on.',
+  ],
+
   'narrows.goodnight.1': [
     'Goodnight Larkspur. Goodnight Six Arch. Goodnight whoever’s listening. Over.',
     'Tilda, eleven, says goodnight to everybody on the radio.',

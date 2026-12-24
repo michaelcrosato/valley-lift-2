@@ -79,6 +79,27 @@ const text = defineText({
     'No. But I know where it is. Over.',
     'Tilda takes the question literally: there is thick fog, and she cannot see the tower.',
   ],
+  'sorrel.near.rain': [
+    'It’s raining here. I’ve got a yellow coat, so you can’t miss me. Over.',
+    'She waits outside for the helicopter.',
+  ],
+  'sorrel.near.rain.again.1': [
+    'Everybody’s gone in. I stayed out. Somebody has to wave. Over.',
+    'It is raining in the town.',
+  ],
+  'sorrel.near.rain.again.2': [
+    'Hedda says rain is good for tomatoes. I asked if it’s good for me. She’s thinking. Over.',
+    'It is raining in the town.',
+  ],
+  'sorrel.rain.call.1': ['Sorrel, what’s the sky doing over there?', 'Dagny asks because of the rain.'],
+  'sorrel.rain.call.2': [
+    'It’s doing rain. It’s very good at it. Over.',
+    'Tilda takes the question literally.',
+  ],
+  'sorrel.rain.down': [
+    'You’re all shiny! You should always be wet. Over.',
+    'The helicopter has landed in the rain.',
+  ],
   'sorrel.pan': [
     'Hedda is hitting a pan. She isn’t angry. It’s so you can find us. Over.',
     'Hedda strikes a frying pan in the fog so that the pilot can find the town by ear.',

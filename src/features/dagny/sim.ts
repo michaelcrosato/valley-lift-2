@@ -14,6 +14,7 @@ import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { remark, unsaid } from '#features/talk/api.ts';
 import { wiresNear } from '#features/telegraph/api.ts';
+import { rain } from './rain.ts';
 
 /** Something about the helicopter you fly, while it still flies. */
 const craft =
@@ -299,6 +300,8 @@ export default defineSim({
       once: true,
       after: 1,
     }),
+
+    ...rain,
 
     remark('dagny.wires', {
       on: 'watch',

@@ -86,6 +86,8 @@ export interface Doing {
   /** A light in the left hand: carried beside the leg, or held up to see by and be seen. It goes into `light`. */
   lantern: number;
   aloft: number;
+  /** An umbrella in the left hand, close to the chest. It goes into `light` too. */
+  umbrella: number;
   /** Both arms round somebody close by, who stands with their right side to them. */
   hug: number;
 }
@@ -102,6 +104,7 @@ const nothing = (): Doing => ({
   bang: 0,
   lantern: 0,
   aloft: 0,
+  umbrella: 0,
   hug: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
@@ -320,6 +323,7 @@ export class Figure {
     this.#hand('r', now.folded, -0.09, 1.24, -0.22, 0.2);
     this.#hand('l', now.lantern, -0.34, 0.98, -0.13 + 0.05 * Math.sin(phase) * walk, 0.3);
     this.#hand('l', now.aloft, -0.36, 1.62, -0.36, 0.7, true);
+    this.#hand('l', now.umbrella, -0.13, 1.16, -0.25, 0.25);
     this.#hand('l', now.listen, -0.115, 1.625, -0.035, 0.9, true);
     this.#hand('r', now.brace, 0.03, 1.56 - 0.36 * now.brace, -0.52 * now.brace - 0.02, 0.5, true);
     this.#hand('l', now.brace * 0.8, -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
