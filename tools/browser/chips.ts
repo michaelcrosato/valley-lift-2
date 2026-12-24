@@ -5,11 +5,13 @@
  *
  *   npm run browser:chips
  *   options: --quality high,medium  --size 1280x720  --only camp,river  --chips tgl,kbl  --top 16
+ *            --hour 22            what time it is: 6 is sunrise, 18 is sunset. At night there are lamps
  *            --keep out/chips     leaves the shaders and what the driver said about them there
  *
  * An estimate: good for finding what is dear and whether a change helped, and no more. It takes every branch to be run
  * once, and it knows nothing about waiting for memory. What the driver leaves as a loop is counted once too, so the real
- * cost of those is higher: they are marked. The first run builds the stand-in chips (tools/chips/setup.sh).
+ * cost of those is higher: they are marked. The loop over the lamps is counted as often as there are lamps in the
+ * picture. The first run builds the stand-in chips (tools/chips/setup.sh).
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
@@ -18,7 +20,7 @@ import { parseArgs, promisify } from 'node:util';
 import type { BufferAttribute, Material, WebGLRenderTarget, WebGLRenderer } from 'three';
 import type { Game } from '#app/game.ts';
 import type * as PassModule from '#view/pass.ts';
-import { folder, open, VIEWS } from './lib.ts';
+import { folder, open, passTo, VIEWS } from './lib.ts';
 
 /** Units that do the sums, how fast they run when warm, and points of a texture read in one tick by all of them. */
 const CHIPS: Record<string, { name: string; units: number; ghz: number; reads: number }> = {
@@ -34,6 +36,7 @@ const { values: o } = parseArgs({
     size: { type: 'string', default: '1280x720' },
     only: { type: 'string', default: '' },
     chips: { type: 'string', default: 'tgl,kbl' },
+    hour: { type: 'string' },
     top: { type: 'string', default: '16' },
     keep: { type: 'string', default: 'out/chips' },
   },
@@ -105,15 +108,39 @@ const compile = async (chip: string, file: string): Promise<{ vertex: Made; frag
   return made;
 };
 
+/** The same with a number of lamps shining on it: what it takes without any, and that many times what one adds. */
+const lit = async (chip: string, file: string, s: Shader, lamps: number): ReturnType<typeof compile> => {
+  const LOOP = /i < LAMPS/g;
+  if (!LOOP.test(s.vertex + s.fragment)) return compile(chip, file);
+  const [none, one] = await Promise.all(
+    [0, 1].map(async (n) => {
+      const own = `${file}-${n}`;
+      await writeFile(`${own}.vert`, s.vertex.replace(LOOP, `i < ${n}`));
+      await writeFile(`${own}.frag`, s.fragment.replace(LOOP, `i < ${n}`));
+      return compile(chip, own);
+    }),
+  );
+  const both = (part: 'vertex' | 'fragment'): Made => {
+    const [a, b] = [none![part], one![part]];
+    return {
+      ...a,
+      steps: Math.round(a.steps + lamps * (b.steps - a.steps)),
+      reads: a.reads + lamps * (b.reads - a.reads),
+    };
+  };
+  return { vertex: both('vertex'), fragment: both('fragment') };
+};
+
 const out = await folder(o.keep);
 for (const quality of o.quality.split(',')) {
   const g = await open({ width, height, query: { quality, held: '', play: '' } });
   await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
     timeout: 200_000,
   });
+  if (o.hour) await passTo(g.page, Number(o.hour));
   for (const [place, view] of Object.entries(VIEWS)) {
     if (only.length > 0 && !only.includes(place)) continue;
-    const { uses, shaders } = await g.page.evaluate(
+    const { uses, shaders, lamps } = await g.page.evaluate(
       async ({ view, module }) => {
         const { lift } = window as unknown as { lift: Game };
         const { stage } = lift;
@@ -131,6 +158,7 @@ for (const quality of o.quality.split(',')) {
         // Once for real, so that every shader is there.
         lift.frame(16);
         lift.frame(16);
+        const lamps = stage.uniforms.uLamps!.value as number;
 
         interface Program {
           id: number;
@@ -270,7 +298,7 @@ for (const quality of o.quality.split(',')) {
         for (const t of twins.values()) t.dispose();
         add.dispose();
         sum.dispose();
-        return { uses, shaders };
+        return { uses, shaders, lamps };
       },
       { view, module: '/src/view/pass.ts' },
     );
@@ -295,7 +323,7 @@ for (const quality of o.quality.split(',')) {
       };
       for (const chip of chips) {
         const c = CHIPS[chip]!;
-        const made = await compile(chip, file);
+        const made = await lit(chip, file, s, lamps);
         const steps = (u.corners * made.vertex.steps + u.pixels * made.fragment.steps) / 8;
         const reads = (u.corners * made.vertex.reads + u.pixels * made.fragment.reads) * READ;
         // Sums and reads go on at the same time, so the slower one counts.
@@ -312,7 +340,7 @@ for (const quality of o.quality.split(',')) {
       }
       rows.push({ ms: most, row });
     }
-    console.log(`\n${place}, ${quality}, ${width}x${height}`);
+    console.log(`\n${place}, ${quality}, ${width}x${height}, ${lamps} lamps`);
     rows.sort((a, b) => b.ms - a.ms);
     console.table(rows.slice(0, Number(o.top)).map((r) => r.row));
     console.log(

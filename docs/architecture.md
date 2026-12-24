@@ -191,9 +191,18 @@ and mist, with the shade of hills and clouds in it. Every world shader is put to
 (`src/view/glsl/common.ts`) and ends in `finish(colour, distance)`, which lays that air over it. So a new thing is in the
 right light and the right distance without knowing how.
 
+- **The hour** is in the simulation (`src/features/clock`), and where sun and moon stand follows from it
+  (`src/world/heavens.ts`). The picture is told both, every time, and works out the rest a little at a time, so the light
+  moves on without a jump (`daylight.ts`, `sky.ts`). Colours in the shaders keep the same range day and night, because eyes
+  get used to the dark: `gain` in `daylight.ts` says by how much, and `lamps` how bright a lamp is beside that.
+- **Hours that race by** (`stage.hurry`): then everything that is spread over many pictures otherwise is done in each one.
 - **Clouds** are shapes in metres, cut from a block of noise (`clouds.ts`). They drift with the same wind the helicopter
   flies in and throw their shade on the land. Two pictures of the sky take turns: one is shown while the next is drawn a
-  few rows at a time.
+  few rows at a time. Such a picture holds how much light a cloud catches from the sun, from above and from below. Colour
+  comes in when it is shown, so clouds burn at sunset at the right moment, however old the picture is.
+- **Lamps** (`lamps.ts`) light what is around them and show as a glow. A model script says where they hang (`m.lamp`), or a
+  view hangs one on a part. The twelve that matter most to the eye are used, fewer at lower quality. None costs anything by
+  day. A pane of glass knows how late somebody is up behind it.
 - **Shadows** come in three maps: the helicopter, the landing site, the neighbourhood. The first is drawn for every
   picture. The others take turns, because what is in them hardly moves. The shade of the hills is worked out once for the
   whole valley (`Land.shade`).
@@ -204,6 +213,10 @@ right light and the right distance without knowing how.
   (`stage.riding`).
 - **Nothing hides the machine.** `stage.subject` is what the player looks at, and `inTheWay(p)` in the common pieces says
   how much of something has to give way because it stands in front. Trees do. Anything else tall that is drawn should.
+- **What is drawn after what** is one table (`order.ts`): the nearest solid things first, then the land, then what lets
+  light through.
+- **Water** mirrors its banks through a small map of how high everything stands (`uTops` in `land.ts`).
+- **What stands far away** stands on the ground as it is drawn there, in large triangles (`landDrawn` in the common pieces).
 - **Smoke, dust, spray, sparks, flames and splashes** are one list of flat puffs that shade each other (`puffs.ts`), sorted
   once and drawn in one go. `speck` picks the shape.
 - **A wreck is the same model, bent**: `solid.ts` dents the hull and folds the tail in the shader (`uKink`, `uFold`), the
@@ -240,17 +253,25 @@ right light and the right distance without knowing how.
 ### People, talk and jobs
 
 - **People** (`people`) live somewhere, walk round what is in the way, climb aboard, weigh something and get out. Views
-  draw them, and nothing else about them is visual.
+  draw them, and nothing else about them is visual. At night they go in by a real door and to bed (`doors` and `beds` in
+  `layout.json`), their window goes dark, and a helicopter wakes them: they come out with a lantern.
 - **What people say** is data: `remark(id, { on, who, when })`. When several fit, the one that knows the most about the
   moment is said. That is how the game gets wordy without a tree of dialogue. A remark can be a question.
+- **What belongs together on the radio stays together.** An answer comes right after its question, whatever else waits. A
+  feature can ask somebody, or everybody, to be silent for a while (`SILENCES` in `talk/api.ts`).
 - **The net** (`net`) is who has a radio. Only places on it can call, and calls are where work comes from.
 - **Damage** goes through one door: `hurt` in `flight/api.ts`, whatever did it. The machine then shakes, sways, rattles
   and smokes by how much of it is left. Where a place `mends`, that person comes over with a hammer while the engine is
   off, and an airframe says where its panels are and where to stand to reach them.
 - **What there is to see** at a parked helicopter is a registry too (`SIGHTS` in `camera/api.ts`): loading, mending and
-  climbing in each say where they happen, and the camera goes round to that side.
+  climbing in each say where they happen, and the camera goes round to that side. If the entry says from where to look, it
+  walks up. A picture composed for a moment when nobody flies is an entry in `SHOTS`.
+- **When hours go by at once** (`clock:pass`, as when somebody rests), `clock:passed` says how many. Whoever would have done
+  something meanwhile does it then: mending is finished and paid for, fuel is pumped, people are where they would be.
 - **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where
-  to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`.
+  to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`. An
+  `urgent` one comes before whatever is open and puts it aside. `ends` lets a job go on after the unloading, as when
+  somebody still has to knock on a door.
 
 ### The sound
 

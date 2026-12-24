@@ -3,7 +3,18 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
-## 23 December 2026, late (under way)
+## 24 December 2026 (under way)
+
+- **Dusk is blue.** It had been lavender: ozone took too little red out of the low light. Stars come out later.
+- A game loaded at dusk showed no ground, houses or helicopter at first. The shadow maps had never been drawn, and a graphics
+  card draws nothing of whatever asks for such a map.
+- **No pixel is darker than black any more.** What is far thinner than a pixel can overshoot between its corners. One pixel
+  was −193 where 0 to 1 is normal, and the glare spread the darkness around it. It was found by looking through the numbers
+  of a picture instead of the picture.
+- **The river mirrors its banks smoothly**, for a fifth of the look-ups. Where a wood met a bright sky there had been dots.
+- **Trees on far ridges stand on the ground** as it is drawn there. Some had floated above it.
+
+## 23 December 2026, late
 
 - **The hours pass.** An hour takes three minutes of play. Sun and moon follow from the hour (`src/world/heavens.ts`), and
   all light from them: sky, clouds, haze, shade of the hills, shadows (`src/view/daylight.ts`). It moves on a little in
@@ -46,9 +57,8 @@ commits.
   blue. Before, a cloud picture was tinted as a whole, and a fast dawn turned it red and then green.
 - Dagny has something to say about the light, about being late, and about who gets paid for sitting in the dark.
 - Tools: `shots --hour 6,12,18` and `film --hour 17.6`. `src/app/debug/story.ts` puts a game to where the night job begins.
-- Checked so far: the night job by autopilot in all four ways, in the browser with pictures at 960×540, on a phone both ways
-  and in the test language. Resting, pressed with the mouse and with a finger, on five kinds of screen, by day and by night.
-- Still to do: a last look at a few things at night, and what all of it costs to draw.
+- Checked: the night job by autopilot in all four ways, in the browser with pictures at 960×540, on a phone both ways and in
+  the test language. Resting, pressed with the mouse and with a finger, on five kinds of screen, by day and by night.
 
 ## 23 December 2026, night
 

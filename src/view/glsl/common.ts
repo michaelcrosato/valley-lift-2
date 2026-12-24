@@ -237,13 +237,16 @@ uniform int uLamps;
 uniform vec4 uLampAt[LAMPS];    // where it is, and one over the square of its reach
 uniform vec4 uLampLight[LAMPS]; // its light a metre away, and how sharp the edge of its beam is
 uniform vec4 uLampAim[LAMPS];   // the way its beam points, and the cosine of where that ends. 0, 0, 0, -1 shines all round
-// The light of one lamp at a spot, and the way to it.
+// The light of one lamp at a spot, and the way to it. Most spots are out of reach of most lamps, and this asks that first.
 vec3 lampAt(int i, vec3 p, out vec3 l) {
-  vec4 at = uLampAt[i], light = uLampLight[i], aim = uLampAim[i];
+  vec4 at = uLampAt[i];
   vec3 to = at.xyz - p;
-  float d2 = dot(to, to), near = sat(1.0 - d2 * d2 * at.w * at.w), edge;
+  float d2 = dot(to, to), near = 1.0 - d2 * d2 * at.w * at.w;
+  l = vec3(0.0, 1.0, 0.0);
+  if (near <= 0.0) return vec3(0.0);
+  vec4 light = uLampLight[i], aim = uLampAim[i];
   l = to * inversesqrt(max(d2, 1e-4));
-  edge = sat((-dot(l, aim.xyz) - aim.w) * light.w);
+  float edge = sat((-dot(l, aim.xyz) - aim.w) * light.w);
   return light.rgb * (near * near * edge * edge / (d2 + (aim.w > -1.0 ? BEAM_SOFT : 0.12)));
 }
 // All of them on something that is not shiny. What is soft, such as leaves and smoke, is lit on its far side too: 0 to 1.

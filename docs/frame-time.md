@@ -4,26 +4,37 @@ High quality at 1280×720 is meant to hold 60 frames a second on an ordinary lap
 Nobody has measured that on a real one yet. Until somebody does, this page holds estimates, how to make them, and what
 was learned on the way.
 
-## Estimates, 23 December 2026
+## Estimates, 24 December 2026
 
 From `npm run browser:chips`, which compiles our shaders with the open-source driver for each chip and multiplies by the
 pixels and corners of the real game. Not measured. It takes every branch as taken, so it is mostly too high, and it knows
 nothing about waiting for memory.
 
-| 1280×720                | Iris Xe, before | now    | UHD 620, before | now     |
-| ----------------------- | --------------- | ------ | --------------- | ------- |
-| High, camp              | 13.7 ms         | 5.4 ms | 52.8 ms         | 21.4 ms |
-| High, cruising          | 12.3 ms         | 4.4 ms | 47.6 ms         | 17.5 ms |
-| High, low over a river  | 14.4 ms         | 5.1 ms | 55.6 ms         | 19.6 ms |
-| High, Sorrel            | 12.4 ms         | 5.6 ms | 47.9 ms         | 22.3 ms |
-| High, low beside a wood | 14.2 ms         | 6.1 ms | 54.7 ms         | 23.9 ms |
-| Medium, camp            |                 | 4.9 ms |                 | 19.3 ms |
-| Medium, cruising        |                 | 3.9 ms |                 | 15.5 ms |
+| 1280×720, ms a picture  | Iris Xe, day | at night | UHD 620, day | at night |
+| ----------------------- | ------------ | -------- | ------------ | -------- |
+| High, camp              | 5.6          | 6.8      | 22.2         | 27.1     |
+| High, cruising          | 4.8          | 5.8      | 18.8         | 22.9     |
+| High, low over a river  | 5.4          | 8.6      | 21.0         | 33.6     |
+| High, Sorrel            | 5.9          | 6.9      | 23.4         | 27.3     |
+| High, low beside a wood | 6.4          | 6.4      | 24.9         | 24.9     |
+| Medium, camp            | 5.1          | 6.2      | 20.2         | 24.5     |
+| Medium, cruising        | 4.3          | 5.0      | 16.8         | 19.9     |
+| Medium, low over river  | 4.4          | 6.9      | 17.0         | 27.1     |
+
+Before trees, grass and ground were taken apart on 23 December, high came to 12 to 14 ms on the Iris Xe and 48 to 56 on the
+UHD 620. The sky that can change took 0.2 to 0.4 ms of that back.
+
+The figures for the night are the most it can be: every pixel is taken to be lit by all of the eight to ten lamps there
+are. Counted in the same views, a pixel at the camp is in reach of 0.9 of them on average, and elsewhere of next to none.
+The others are out after one question (`lampAt`), so the night should cost hardly more than the day.
+
+While hours race by, as when somebody rests, clouds and hills are drawn anew all the time. That comes to about 5 ms more on
+an Iris Xe, for a few seconds. Reckoned by hand from the same figures.
 
 The UHD 620 is a common chip from 2017. The game picks medium for Intel chips by itself and draws fewer pixels when
 pictures take too long.
 
-Dearest at the camp, high, Iris Xe: ground 1.9 ms, film 1.1, distant trees 0.7, smoke and dust 0.3, grass 0.2. Close to a
+Dearest at the camp, high, Iris Xe: ground 1.8 ms, film 1.1, distant trees 0.8, smoke and dust 0.3, grass 0.2. Close to a
 wood: the nearest trees 2.0, middle ones 1.1.
 
 Measured on a cloud machine, 4 cores and **no graphics card**: a picture of the camp took 5.7 s before and 2.8 s now. That

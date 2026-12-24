@@ -39,11 +39,18 @@ bakery is gone, and not in a good way. Moods, prices and what a town dares to do
 **The outfit is people.** Crew fly with you and live at the camp. They have opinions about each other and about how you
 fly. The camp is a handful of real things to walk up to, not a menu of buildings.
 
+**The hour matters.** An hour takes three minutes, and everything keeps hours: people go to bed, wind and mist rise and
+settle, a guard sees by night only what is lit. The night is dark enough to hide in and bright enough to fly in. It is not
+a penalty. It has its own work, which pays a little more, and its own quiet. Whoever does not want it lies down at the camp
+and is up again in a few seconds.
+
 ## How it sounds and looks
 
 - Dry, warm and short. People here have been through a lot and do not make speeches. The joke is in what is not said.
 - An autumn mountain valley in low light: tan grass, dark firs, yellow birches, stone, rust, canvas. Beautiful, worn and
   lived in. Damage is old. Nothing is grim for its own sake.
+- At night the valley is blue and nearly empty, so every light in it means somebody. A town that gets what it needs shows
+  more of them.
 - Nobody is a joke or a villain. Each faction is right about something.
 - Real things only: every machine, tent and radio could exist.
 
@@ -60,10 +67,13 @@ fly. The camp is a handful of real things to walk up to, not a menu of buildings
    a sock. You fly him home with a radio on his knees, through the broken viaduct called Six Arch, where somebody with a
    rifle asks what you are carrying. On the way back a child who was told not to touch it says hello.
 2. **Sorrel talks.** Flour, blankets, a pump: its lacks are calls now. Each delivery is heavier or tighter than the last.
-3. **Somebody answers from further away.** The next silent place, seen before it is heard.
+3. **The first night.** Casper Teske has walked out of the government's army with a cat in a basket, and wants to go home.
+   His sister guards the bridge in between, for the other side. Put out the lights and slip past her, or be asked and
+   answer. His mother has kept a lamp in the window for two years.
+4. **Somebody answers from further away.** The next silent place, seen before it is heard.
 
 Later, in no fixed order: hire the first crew; sling loads; a rescue with one skid on a ledge; weather that closes a
-valley; night; the first time two factions want the same thing from you.
+valley; the first time two factions want the same thing from you.
 
 ## Not now
 

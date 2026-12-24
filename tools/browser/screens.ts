@@ -122,7 +122,7 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   };
   /** So many seconds of the game. */
   const play = (seconds: number, fly = false): Promise<unknown> => until('', seconds, fly);
-  /** Until something happens. The autopilot flies if it is asked to. */
+  /** Until something happens, or until something is on the screen. The autopilot flies if it is asked to. */
   const until = async (event: string, most: number, fly = false): Promise<void> => {
     const came = await page.evaluate(
       async ({ event, most, fly }) => {
@@ -132,12 +132,14 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
         if (pilot) pilot.patience = 4;
         let came = false;
         const stop = w.lift.sim.listen((e) => (came ||= e.type === event));
+        // A question is open for as long as nobody answers, which is before it is an event.
+        const mark = event === 'question' ? '.answers' : event.startsWith('.') ? event : undefined;
         for (let t = 0; t < most && !came; t += 1 / 30) {
           pilot?.work();
           w.lift.frame(1000 / 30);
-          // On the screen before it is an event: a question is open for as long as nobody answers.
-          came ||= event === 'question' && document.querySelector('.answers') !== null;
-          if (event === 'question' && Math.round(t * 30) % 15 === 0) await new Promise((r) => setTimeout(r));
+          if (!mark) continue;
+          came ||= document.querySelector(mark) !== null;
+          if (Math.round(t * 30) % 15 === 0) await new Promise((r) => setTimeout(r));
         }
         stop();
         return came;
@@ -146,7 +148,7 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
     );
     if (event && !came) throw new Error(`${tag}: no ${event} within ${most} s`);
   };
-  const tap = (action: 'confirm' | 'engine' | 'job'): Promise<void> =>
+  const tap = (action: 'confirm' | 'engine' | 'job' | 'rest'): Promise<void> =>
     page.evaluate((a) => (window as unknown as Page).lift.input.tap(a, false), action);
 
   await shot('title');
@@ -186,6 +188,17 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await craft({ wrecked: true, since: 0 });
   await play(3);
   await shot('crashed');
+  // Home again, and nothing to do there.
+  await tap('confirm');
+  await until('player:ready', 20);
+  await until('.lie-down', 60);
+  await shot('rest');
+  await tap('rest');
+  await play(2.5);
+  await shot('hours');
+  await tap('confirm');
+  await until('rest:over', 10);
+  await play(1);
   await page.keyboard.press('Escape');
   await shot('pause');
   await g.close();

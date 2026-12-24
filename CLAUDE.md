@@ -46,7 +46,8 @@ Each file in `tools/browser` starts with its options. `shots` is the one to know
 puts the camera in a place's own axes, and `player --job 20,45` lets the autopilot play and shows what the player sees at
 those seconds. `--clear` leaves out the clouds and is twice as fast, but colder in the shade than the real thing. `player
 --hover=x,z,height,heading,speed --condition 0.4 --wait 3,8` starts in the air, damaged, and takes a picture at each time
-(write `=` before a value that begins with a minus).
+(write `=` before a value that begins with a minus). `--hour 6,18,22` takes each at those hours, and `film` and `chips` know
+`--hour` too. Look at anything new by day, in low light and at night.
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
 quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was found so
@@ -96,7 +97,14 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   `assets/places`. See `src/features/larkspur`.
 - **A spot worth a remark on the way**: an entry in `LANDMARKS`.
 - **Something solid that is not part of a place**: an entry in `STANDING`. It exists only while a helicopter is near.
-- **Something to look at beside a parked helicopter**: an entry in `SIGHTS`.
+- **Something to look at beside a parked helicopter**: an entry in `SIGHTS`. With `from`, the camera walks up to it. For a
+  composed picture while nobody flies: `SHOTS`.
+- **Something that depends on the hour**: `between(from, to)`, `isDark` and `strikes(hour)` from `clock/api.ts`. Whatever goes
+  on by itself must also listen to `clock:passed`, which says that hours went by at once because somebody rested.
+- **A lamp**: `m.lamp(…)` in the script of a place, or `stage.lamps.hang(part, …)` in a view. A window that lights up:
+  `WINDOWS` in `places/api.ts`. Somebody's bed and front door: `beds` and `door` in `layout.json`.
+- **Silence on the radio** while something else matters: an entry in `SILENCES`. To hear what is really said, in which order
+  and what is cut off, use `Ear` in `tests/support/heard.ts`.
 - **Harm to a helicopter**: `hurt(world, craft, amount, cause)`. Never set its condition yourself.
 - **Something tall to draw**: let it give way by `inTheWay(p)`, as trees do, so that it never hides the helicopter.
 - **Weight in a helicopter or an open door**: `carry(craft, 'your feature', kg, z)` and `craft.doors['your feature']`.
@@ -128,6 +136,8 @@ Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view
 - World shaders end in `finish(colour, distance)`, and get light, shadow, wind and rotor wash from
   `src/view/glsl/common.ts`.
 - Choose what to draw in `stage.choose` with `stage.sight`, not in `frame()`: there the camera has not moved yet.
+- What is drawn after what is in `src/view/order.ts`. Never write a `renderOrder` of your own.
+- A value that a corner hands to its pixels can overshoot on anything thinner than a pixel. Clamp it to what is possible.
 - Text uses curly quotes, no contractions of names, no straight quotes. Radio lines stay under 150 characters: the
   listener is flying.
 - The screen has two layouts. Where dials and words do not fit beside each other, as on an upright phone, the page has

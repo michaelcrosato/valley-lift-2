@@ -150,6 +150,7 @@ void main() {
   if (uLamps > 0) for (int i = 0; i < LAMPS; i++) {
     if (i >= uLamps) break;
     vec3 way, light = lampAt(i, vP, way);
+    if (light.r + light.g <= 0.0) continue;
     vec3 q = normalize(v + way);
     float qn = sat(dot(n, q)), qd = qn * qn * (a2 - 1.0) + 1.0;
     lamps += light * sat(way.y);
