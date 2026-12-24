@@ -8,11 +8,17 @@ commits.
 - **The wind turns in the evening.** The valley breathes: by day the air goes up it, about seven it stands still, and at
   night it runs back down, twice as fast through the gorge. The wind above the hills, which carries the clouds, is one of
   its own (`weather/api.ts`).
-- **Showers** (`src/features/showers`), only in the simulation so far. A day's showers are planned from the day and the game,
-  so nothing has to be saved. Air comes down in them and blows outward over the ground; they hide what is behind them and
-  leave the ground wet. The first day has three, the first morning none.
-- **Fog** (`src/features/fog`), also only in the simulation. It lies over the river at dawn, mostly after a wet evening, and
-  burns off by nine. A rotor that stands over it blows a hole in it.
+- **Showers** (`src/features/showers`). A day's showers are planned from the day and the game, so nothing has to be saved. Air
+  comes down in them and blows outward over the ground; they hide what is behind them and leave the ground wet. The first
+  day has three, the first morning none. One sees them stand over the hills, flies through them, and finds the ground dark
+  and shining afterwards.
+- **Fog** (`src/features/fog`). It lies over the river at dawn, mostly after a wet evening, and burns off by nine. From above
+  it is a white sea with trees and hills standing in it, lit by the sun or the moon, and lamps glow through it. A rotor
+  that stands over it blows a hole in it.
+- **Rain and fog are one veil** (`src/view/veil.ts`): a small picture of where the view begins to end and how fast, which
+  everything in the valley is laid under. How they lie comes from `src/world/weather.ts`, the same sums for the picture and
+  the simulation; `browser:agree` compares the two.
+- **In a hover the camera looks down** on what the machine stands over, so that one sees the pad, or the hole in the fog.
 - Other features can now move the air (`AIR`) and take the view (`HAZE`), and anybody can ask how far one sees (`sightAt`).
 
 ## 24 December 2026, after midnight

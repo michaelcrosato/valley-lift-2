@@ -185,7 +185,8 @@ uniform vec2 uThin;
 out vec2 vUv;
 out float vUp;
 flat out vec4 vBox, vTone, vAir;
-flat out vec3 vLamp;
+// Light of lamps, and how far away it is.
+flat out vec4 vLamp;
 // The way its pictures are turned, how strongly light comes through, which kind. Then the sun on it, and how much is there.
 flat out vec4 vTurn, vSun;
 void main() {
@@ -216,10 +217,13 @@ void main() {
   vTone.rgb *= paleness(aLook.z, 0.5) * (1.0 - 0.26 * wetAt(aPlace.xz).x);
   vTurn = vec4(sin(aLook.x), cos(aLook.x), backlight(toEye, through(aLook.y)), aLook.y);
   vSun.rgb = uSunLight * farLight(mid);
-  vLamp = lampsOn(mid, toEye, 0.7) * 0.7;
+  vLamp = vec4(lampsOn(mid, toEye, 0.7) * 0.7, d);
   vec4 middle = projectionMatrix * viewMatrix * vec4(mid, 1.0);
-  vAir = airBetween(middle.xy / max(middle.w, 1.0) * 0.5 + 0.5, d);
-  vAir.rgb += sheen(normalize(vec3(toEye.x, 0.5, toEye.z)), toEye) * 0.75 * vAir.a;
+  vec2 there = middle.xy / max(middle.w, 1.0) * 0.5 + 0.5;
+  vec4 veil = uVeils > 0 ? textureLod(uVeil, there, 0.0) : vec4(0.0);
+  float left = pastVeil(veil, d);
+  vAir = uVeils > 0 ? hazeBefore(there, d, veil, left) : hazeBetween(there, d);
+  vAir.rgb += sheen(normalize(vec3(toEye.x, 0.5, toEye.z)), toEye) * 0.75 * vAir.a * left;
 }
 `;
 
@@ -228,8 +232,7 @@ ${LEAVES}
 uniform sampler2DArray uFarColour, uFarShape;
 in vec2 vUv;
 in float vUp;
-flat in vec4 vBox, vTone, vAir;
-flat in vec3 vLamp;
+flat in vec4 vBox, vTone, vAir, vLamp;
 flat in vec4 vTurn, vSun;
 void main() {
   if (vSun.a < 1.0 && dither(gl_FragCoord.xy) > vSun.a) discard;
@@ -243,8 +246,13 @@ void main() {
   // Pictures are flat and cannot shade themselves: darken the low, inner part instead.
   float ao = mix(0.42, 1.0, smoothstep(-0.85, 0.55, vUp));
   float self = mix(0.5, 1.0, smoothstep(-0.9, 0.2, vUp + n.y * 0.4));
-  vec3 L = c * (leafLight(n, ao, vSun.rgb * self, vTurn.z) + vLamp * ao);
-  o = vec4(min(L, vec3(60.0)) * vAir.a + vAir.rgb, sat(a));
+  vec3 L = min(c * (leafLight(n, ao, vSun.rgb * self, vTurn.z) + vLamp.rgb * ao), vec3(60.0));
+  // Fog may hide its foot and not its top.
+  if (uVeils > 0) {
+    vec2 here = gl_FragCoord.xy / uScreen;
+    L = mix(textureLod(uVeilLight, here, 0.0).rgb, L, pastVeil(textureLod(uVeil, here, 0.0), vLamp.a));
+  }
+  o = vec4(L * vAir.a + vAir.rgb, sat(a));
 }
 `;
 

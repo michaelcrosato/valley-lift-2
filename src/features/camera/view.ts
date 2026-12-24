@@ -58,6 +58,7 @@ export default defineView({
     let turning = 0;
     let slope = 0;
     let near = 0;
+    let above = 0;
     let parked = 1;
     let lean = 0;
     let speedy = 0;
@@ -216,7 +217,7 @@ export default defineView({
         const want = rests ?? behind;
         if (fresh) {
           yaw = want;
-          turning = slope = lean = speedy = near = lift = 0;
+          turning = slope = lean = speedy = near = above = lift = 0;
           parked = read.landed ? 1 : 0;
           tow.reset(p, b.v);
         }
@@ -240,6 +241,15 @@ export default defineView({
           (1 - smoothstep(0.25, 0.75, stick.pitch)) *
           (1 - parked);
         near = damp(near, landing, 1.3, dt);
+        // Standing still higher up, it climbs and looks down on what the machine stands over: the pad one wants to get to,
+        // or the hole it blows into fog. A strip of the sky stays in the picture.
+        const standing =
+          smoothstep(9, 26, read.height) *
+          (1 - smoothstep(70, 150, read.height)) *
+          (1 - smoothstep(4, 11, speed)) *
+          (1 - smoothstep(0.2, 0.6, Math.abs(stick.pitch))) *
+          (1 - parked);
+        above = damp(above, standing, standing > above ? 0.8 : 2.2, dt);
 
         still = damp(still, wrecked ? 0 : settings.shake.value ? read.shake : 0, 7, dt);
         const jx = Math.sin(time * 71.3) * 0.6 + Math.sin(time * 113.7 + 1) * 0.4;
@@ -263,7 +273,7 @@ export default defineView({
           camera.position.set(p.x + v.x + jx * still * 0.012, p.y + v.y + jy * still * 0.012, p.z + v.z);
           camera.quaternion.set(q.x, q.y, q.z, q.w);
           camera.rotateY(-lookX - kx * 0.05);
-          camera.rotateX(-lookY - lerp(0.12, 0.42, near) + ky * 0.08);
+          camera.rotateX(-lookY - lerp(0.12, 0.42, Math.max(near, above)) + ky * 0.08);
           camera.rotateX(-nod);
           camera.rotateZ(kx * 0.08 + tilt);
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
@@ -275,7 +285,7 @@ export default defineView({
           const flank = Math.abs(beside.swing);
           const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy) * lerp(1, 0.86, flank);
           const up = c.up * lerp(1, 1.45, near) * lerp(1, 0.72, parked) * lerp(1, 0.6, flank);
-          const tip = Math.atan2(up, back) - slope * 0.4 + lookY;
+          const tip = Math.atan2(up, back) + above * 0.21 - slope * 0.4 * (1 - above) + lookY;
           const facing = yaw + lookX;
           const reach = Math.hypot(back, up);
           const flat = Math.cos(tip) * reach;

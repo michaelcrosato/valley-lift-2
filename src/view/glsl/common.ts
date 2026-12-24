@@ -1,3 +1,5 @@
+import { FOG_GLSL, RAIN_GLSL } from '#world/weather.ts';
+
 /**
  * Shader code every world material shares: numbers, noise, the land, light and air. Included through `world()` in
  * materials.ts, so a new material gets shadows, haze and mist without asking for them.
@@ -166,31 +168,21 @@ float mistAt(vec3 p) {
 }
 `;
 
-/** How many showers the shaders know at once. */
-export const RAINS = 3;
 /** Metres that a cloud is ahead of the rain that falls from it, by the time that is down. */
 export const LEAN = 460;
-/** The share of light that the hardest rain takes with every metre. As in src/features/showers/sim.ts. */
-const RAIN_TAKES = 0.0055;
 
-/** Showers: where they are and how hard it rains. The same sum as `rainOf` in src/features/showers/shower.ts. */
+/** Showers: where they are and how hard it rains. */
 export const RAIN = /* glsl */ `
-#define RAINS ${RAINS}
-#define RAIN_TAKES ${RAIN_TAKES}
-uniform int uRains;
-// Where the middle of each is on the ground, how wide it is, and how hard it rains there.
-uniform vec4 uRain[RAINS];
-// How far ahead of that its cloud is.
+${RAIN_GLSL}
+// How far ahead of its rain each cloud is.
 uniform vec2 uRainLean[RAINS];
-float rainOf(vec4 r, vec2 xz) {
-  vec2 d = (xz - r.xy) / r.z, e = d + 0.14 * sin(d.yx * vec2(3.1, 2.7) + vec2(1.3, 0.4));
-  return r.w * (1.0 - smoothstep(0.5, 1.0, length(e)));
-}
-float rainAt(vec2 xz) {
-  float most = 0.0;
-  for (int i = 0; i < RAINS; i++) if (i < uRains) most = max(most, rainOf(uRain[i], xz));
-  return most;
-}
+`;
+
+/** Fog that fills the valley in the morning: where its top is. Needs NOISE and LAND before it. */
+export const FOG = /* glsl */ `
+${FOG_GLSL}
+// It lets the sun through, but not its shadows.
+float fogShadow(vec3 p) { return exp(-0.5 * FOG_TAKES * uFog.y * max(fogLevel(p.xz) - p.y - 3.0, 0.0) / max(uSun.y, 0.06)); }
 `;
 
 /** What rain has left on the land, and what it does where it lands. Needs NOISE and LAND before it. */
@@ -393,9 +385,13 @@ float rainShadow(vec3 p) {
   }
   return exp(-0.8 * RAIN_TAKES * lost);
 }
+// What gets past hills and clouds, and what is left of that down here.
+float highLight(vec3 p) { return hillShadow(p) * cloudShadow(p); }
 float farLight(vec3 p) {
-  float light = hillShadow(p) * cloudShadow(p);
-  return uRains > 0 ? light * rainShadow(p) : light;
+  float light = highLight(p);
+  if (uVeils == 0) return light;
+  if (uRains > 0) light *= rainShadow(p);
+  return uFog.y > 0.0 ? light * fogShadow(p) : light;
 }
 `;
 
@@ -495,18 +491,23 @@ vec4 hazeBetween(vec2 uv, float dist) {
 }
 // Rain and fog, see src/view/veil.ts: how far away they begin that way, how much of the light they take with every metre
 // from there on, and how often they take it by a third in all. And the light that comes from them.
-uniform int uVeils;
 uniform sampler2D uVeil;
 uniform sampler2D uVeilLight;
 // How much is left of what is that far away.
 float pastVeil(vec4 v, float dist) { return exp(-min(max(dist - v.x, 0.0) * v.y, v.z)); }
+// Where the view ends in rain or fog, there is only the haze in front of that. It counts as equally thick all the way,
+// which saves looking twice.
+vec4 hazeBefore(vec2 uv, float dist, vec4 v, float left) {
+  vec4 all = hazeBetween(uv, dist);
+  float part = pow(max(all.a, 1e-4), min((v.x + 0.6 / max(v.y, 1e-5)) / max(dist, 1.0), 1.0));
+  return mix(vec4(all.rgb * (1.0 - part) / max(1.0 - all.a, 1e-4), part), all, left);
+}
 // The air between the eye and something: its own light, and how much is left of what is behind it.
 vec4 airBetween(vec2 uv, float dist) {
   if (uVeils == 0) return hazeBetween(uv, dist);
   vec4 v = textureLod(uVeil, uv, 0.0);
   float left = pastVeil(v, dist);
-  // Where the view ends in rain, there is only the haze in front of that.
-  vec4 a = hazeBetween(uv, mix(min(dist, v.x + 0.6 / max(v.y, 1e-5)), dist, left));
+  vec4 a = hazeBefore(uv, dist, v, left);
   return vec4(a.rgb + a.a * (1.0 - left) * textureLod(uVeilLight, uv, 0.0).rgb, a.a * left);
 }
 `;
@@ -516,6 +517,8 @@ export const GUSTS = 0.053;
 
 export const FRAME = /* glsl */ `
 uniform float uTime;
+// How many of rain and fog there are anywhere. On a clear day nobody has to ask any further.
+uniform int uVeils;
 uniform vec3 uEye;
 uniform vec3 uSun;
 uniform vec3 uSunLight;

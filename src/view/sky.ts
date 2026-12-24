@@ -10,7 +10,7 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import type { Heavens } from '#world/heavens.ts';
-import { AIR, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, RAIN, SKY } from './glsl/common.ts';
+import { AIR, FOG, FRAME, HAZE, HEAD, LAND, LIGHT, MIST, NOISE, RAIN, SKY } from './glsl/common.ts';
 import { Clouds } from './clouds.ts';
 import { Daylight } from './daylight.ts';
 import { ORDER } from './order.ts';
@@ -48,6 +48,8 @@ vec3 starsIn(vec3 d, float px) {
 `;
 
 const AMBIENT_SAMPLES = 128;
+/** Six ways, and the light on top of the fog. */
+const WAYS = 7;
 /** Clouds light the sky that lights them. After so many times back and forth nothing changes any more. */
 const BOUNCES = 3;
 /** The light is worked out again as the sun moves, one part after the other, in rounds of so many pictures. */
@@ -60,6 +62,12 @@ const QUICK = 0.06;
 const JUMP = 0.012;
 const LEAST = 1e-5;
 
+/** How much fog there is straight above the eye: how often it takes the light by a third. And how much is below, 0 to 1. */
+export interface Around {
+  readonly over: number;
+  readonly below: number;
+}
+
 /** Everything overhead: the colour of the air, clouds, the light they give, and the haze between things. */
 export class Sky {
   readonly mesh: Mesh;
@@ -71,7 +79,7 @@ export class Sky {
     sky: target(128, 256),
     by: target(2, 64),
   };
-  readonly #ambient = target(6, 1);
+  readonly #ambient = target(WAYS, 1);
   readonly #env = target(256, 64);
   readonly clouds: Clouds;
   readonly #air: WebGLRenderTarget;
@@ -82,7 +90,11 @@ export class Sky {
   #haze = NaN;
   #turn = 0;
   /** What light from the sky is on its way to. Read back from the graphics card, which takes a few pictures. */
-  readonly #coming = Array.from({ length: 6 }, () => new Vector3());
+  readonly #coming = Array.from({ length: WAYS }, () => new Vector3());
+  /** The same as it is by now, before any fog. */
+  readonly #clear = Array.from({ length: WAYS }, () => new Vector3(0.2, 0.25, 0.3));
+  readonly #lit = new Vector3();
+  #fog: Around = { over: 0, below: 0 };
   /** Counts what was asked for, so that an old answer cannot replace a newer one. */
   #asked = 0;
   #waiting = false;
@@ -107,6 +119,8 @@ export class Sky {
       uMist: { value: 0.0011 },
       uDamp: { value: 0.00005 },
       uAmbient: { value: Array.from({ length: 6 }, () => new Vector3(0.2, 0.25, 0.3)) },
+      uOver: { value: 0 },
+      uFogGlow: { value: new Vector3() },
       uTransmittance: { value: this.#lut.through.texture },
       uScatter: { value: this.#lut.scatter.texture },
       uAirBy: { value: this.#lut.by.texture },
@@ -120,7 +134,7 @@ export class Sky {
       uRayY: { value: new Vector3() },
       uRayZ: { value: new Vector3() },
     } satisfies Uniforms);
-    this.clouds = new Clouds(quality, uniforms, light);
+    this.clouds = new Clouds(quality, uniforms, light, this.#clear);
 
     const air = FRAME + AIR;
     this.#passes = {
@@ -219,9 +233,20 @@ export class Sky {
       ),
       ambient: new Pass(
         'light from the sky, six ways',
-        `${FRAME + NOISE + AIR + SKY} out vec4 o;
+        `${FRAME + NOISE + LAND + AIR + SKY + RAIN + FOG + LIGHT} out vec4 o;
         void main() {
           int k = int(gl_FragCoord.x);
+          if (k == 6) {
+            // The seventh is what the sun lays on the top of the fog around the eye.
+            float light = 0.0;
+            if (uFog.y > 0.0) for (int i = 0; i < 8; i++) {
+              float a = float(i) * 2.4;
+              vec2 q = uEye.xz + vec2(cos(a), sin(a)) * (20.0 + 25.0 * float(i));
+              light += highLight(vec3(q.x, fogLevel(q) + 4.0, q.y));
+            }
+            o = vec4(uSunLight * (max(uSun.y, 0.0) * light / 8.0), 1.0);
+            return;
+          }
           vec3 n = k == 0 ? vec3(1, 0, 0) : k == 1 ? vec3(-1, 0, 0) : k == 2 ? vec3(0, 1, 0) : k == 3 ? vec3(0, -1, 0) : k == 4 ? vec3(0, 0, 1) : vec3(0, 0, -1);
           vec3 t = abs(n.y) > 0.5 ? vec3(1, 0, 0) : vec3(0, 1, 0), b = cross(n, t), sum = vec3(0.0);
           vec3 bounce = GROUND_ALBEDO * (uSunLight * max(uSun.y, 0.0) * 0.7 + skyAt(vec3(0, 1, 0)) * 0.8);
@@ -244,12 +269,14 @@ export class Sky {
         'blurred sky for reflections',
         `${FRAME + NOISE + AIR + RAIN + SKY} out vec4 o;
         uniform vec3 uAmbient[6];
+        uniform float uOver;
         float rains;
         vec3 around(vec3 d) {
           vec4 cl = cloudsAt(d);
           vec3 up = min(skyAt(d), vec3(6.0)) * (1.0 - cl.a) + cl.rgb;
           // Whoever stands in the rain sees rain in every puddle, not the sky behind it.
           if (rains > 0.0) up = mix(up, 0.17 * (uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]), 1.0 - exp(-rains * RAIN_TAKES * 700.0 / max(d.y, 0.1)));
+          if (uOver > 0.0) up = mix(up, 0.25 * (uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]), 1.0 - exp(-uOver / max(d.y, 0.06)));
           vec3 land = GROUND_ALBEDO * (uSunLight * max(uSun.y, 0.0) + uAmbient[2]);
           return mix(mix(land, skyAt(vec3(d.x, 0.03, d.z)) * 0.5, 0.25 + 0.4 * smoothstep(-0.3, 0.0, d.y)), up, smoothstep(0.0, 0.12, d.y));
         }
@@ -273,7 +300,7 @@ export class Sky {
       ),
       air: new Pass(
         'haze between things',
-        `${FRAME + NOISE + LAND + AIR + MIST + RAIN + LIGHT + HAZE}
+        `${FRAME + NOISE + LAND + AIR + MIST + RAIN + FOG + LIGHT + HAZE}
         out vec4 o;
         uniform vec3 uRayX, uRayY, uRayZ;
         float hazePhase(float g, float c) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
@@ -403,7 +430,9 @@ export class Sky {
    * What has to be drawn up there between two frames, `dt` seconds apart. In a `hurry` every picture has a sky of its own:
    * the sun goes by so fast that rounds would show.
    */
-  work(renderer: WebGLRenderer, dt: number, hurry = false): void {
+  work(renderer: WebGLRenderer, dt: number, hurry: boolean, fog: Around): void {
+    this.#fog = fog;
+    this.#uniforms.uOver!.value = fog.over;
     const waiting = this.clouds.done < 1;
     this.clouds.work(renderer, hurry);
     // Clouds are part of the light, so the first picture of them changes it.
@@ -414,8 +443,32 @@ export class Sky {
     if (hurry || turn === 2) this.#ask(renderer);
     if (hurry || turn === 4) this.#passes.env.draw(renderer, this.#env);
     const soon = 1 - Math.exp(-dt / (hurry ? QUICK : EASE));
+    this.#coming.forEach((v, i) => this.#clear[i]!.lerp(v, soon));
+    this.#close();
+  }
+
+  /**
+   * Fog around the eye takes the place of the sky. It lets most of the light through, but that comes from everywhere: from
+   * the sides nearly as much as from above.
+   */
+  #close(): void {
+    const { over, below } = this.#fog;
     const now = this.#uniforms.uAmbient!.value as Vector3[];
-    this.#coming.forEach((v, i) => now[i]!.lerp(v, soon));
+    const glow = this.#uniforms.uFogGlow!.value as Vector3;
+    const clear = this.#clear;
+    glow.copy(clear[6]!).addScaledVector(clear[2]!, 0.9);
+    glow.multiplyScalar(1 / (1 + 0.12 * over));
+    const above = 1 - Math.exp(-1.3 * over);
+    const around = 1 - Math.exp(-4 * over);
+    now.forEach((v, i) => {
+      v.copy(clear[i]!);
+      if (over > 0) {
+        const share = i === 3 ? 0.3 : i === 2 ? 1 : 0.8;
+        v.lerp(this.#lit.copy(glow).multiplyScalar(share), i === 2 ? above : around);
+      }
+      // From above it is a white floor.
+      if (i === 3 && below > 0) v.lerp(this.#lit.copy(glow).multiplyScalar(0.75), below);
+    });
   }
 
   /** Fills the haze volume for this frame's camera. */
@@ -432,15 +485,16 @@ export class Sky {
 
   /** Works out the light from the sky and waits for it. */
   #bounce(renderer: WebGLRenderer): void {
-    const raw = new Uint16Array(6 * 4);
+    const raw = new Uint16Array(WAYS * 4);
     this.#asked++;
     for (let i = 0; i < BOUNCES; i++) {
       this.clouds.light();
       this.#passes.ambient.draw(renderer, this.#ambient);
-      renderer.readRenderTargetPixels(this.#ambient, 0, 0, 6, 1, raw);
+      renderer.readRenderTargetPixels(this.#ambient, 0, 0, WAYS, 1, raw);
       this.#take(raw);
-      (this.#uniforms.uAmbient!.value as Vector3[]).forEach((v, k) => v.copy(this.#coming[k]!));
+      this.#clear.forEach((v, k) => v.copy(this.#coming[k]!));
     }
+    this.#close();
     this.clouds.light();
     this.#passes.env.draw(renderer, this.#env);
   }
@@ -450,10 +504,10 @@ export class Sky {
     if (this.#waiting) return;
     this.#waiting = true;
     this.#passes.ambient.draw(renderer, this.#ambient);
-    const raw = new Uint16Array(6 * 4);
+    const raw = new Uint16Array(WAYS * 4);
     const ticket = ++this.#asked;
     renderer
-      .readRenderTargetPixelsAsync(this.#ambient, 0, 0, 6, 1, raw)
+      .readRenderTargetPixelsAsync(this.#ambient, 0, 0, WAYS, 1, raw)
       .then(() => {
         if (ticket === this.#asked) this.#take(raw);
       })

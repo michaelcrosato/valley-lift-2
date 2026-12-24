@@ -49,6 +49,9 @@ void main() {
   if (t1 < t0 || qa + da * t1 < 0.0) t1 = t0 + 400.0;
   float down = dot(uFloor.xyz, d);
   if (down < -1e-4) t1 = min(t1, -(dot(uFloor.xyz, uEye) + uFloor.w) / down);
+  // In fog it is bright, but one does not see far into it, and it does not get far.
+  float fog = uFog.y > 0.0 ? FOG_TAKES * uFog.y * sat((fogLevel(uFrom.xz) - uFrom.y) / FOG_SOFT) : 0.0;
+  t1 = min(t1, t0 + 1.5 / max(fog, 1e-3));
   if (t1 <= t0) discard;
   // Between two points on a line, light that weakens with the square of the distance adds up to an angle.
   float h = sqrt(max(qq - qd * qd, 0.0) + ${BEAM_SOFT.toFixed(1)});
@@ -58,7 +61,7 @@ void main() {
   vec3 l = m - uFrom;
   float edge = sat((dot(l, uAim) * inversesqrt(max(dot(l, l), 1e-4)) - ${EDGE.gone.toFixed(5)}) * ${(1 / (EDGE.full - EDGE.gone)).toFixed(4)});
   float wisps = textureLod(uNoise, m.xz * 0.021 + vec2(uTime * 0.017, m.y * 0.03), 0.0).r + textureLod(uNoise, m.zy * 0.057 - uTime * 0.011, 0.0).g;
-  float thick = 0.001 + 0.7 * mistAt(m) + (uRains > 0 ? 0.6 * RAIN_TAKES * rainAt(m.xz) : 0.0);
+  float thick = 0.001 + 0.7 * mistAt(m) + 0.6 * fog * exp(-fog * length(l)) + (uRains > 0 ? 0.6 * RAIN_TAKES * rainAt(m.xz) : 0.0);
   // The air throws light mostly onward: a beam that comes toward you is far brighter than one that goes away. Whoever
   // flies behind it wants to see what it shows, and not the beam.
   float along = dot(d, uAim), toward = 0.04 + 0.5 * smoothstep(0.95, 0.1, along) + 2.4 * pow(sat(-along), 3.0);

@@ -1,4 +1,5 @@
 import { hash2 } from '#kernel/index.ts';
+import { float } from './glsl.ts';
 
 /**
  * How the valley floor is split into fields.
@@ -204,8 +205,6 @@ export const plotMaps = (): { rows: PlotMap; blocks: PlotMap; strips: PlotMap } 
   };
 };
 
-const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-
 /** The same in the shader. `npm run browser:agree` compares the two. */
 export const PLOTS_GLSL = /* glsl */ `
 uniform sampler2D uPlotRows, uPlotBlocks, uPlotStrips;
@@ -213,18 +212,18 @@ struct Plot { vec2 at, size, uv, luck; bool turned; int use; float lane; };
 vec2 toPlots(vec2 p) {
   vec2 w = p + 40.0 * sin(p.yx * vec2(0.0045, 0.0049) + vec2(0.7, 2.1))
     + 14.0 * sin(vec2(p.x + p.y, p.x - p.y) * vec2(0.0097, 0.0103) + vec2(0.0, 1.1));
-  return vec2(w.x * ${f(C)} + w.y * ${f(S)}, w.y * ${f(C)} - w.x * ${f(S)});
+  return vec2(w.x * ${float(C)} + w.y * ${float(S)}, w.y * ${float(C)} - w.x * ${float(S)});
 }
 Plot plotAt(vec2 xz) {
   Plot q;
   q.uv = toPlots(xz);
   // The nearest line between two rows, and the ones on either side of it.
-  int r = int(floor(q.uv.y / ${f(ROW)} + 0.5));
-  vec4 row = texelFetch(uPlotRows, ivec2(int(floor(q.uv.x / ${f(LANE)})), r) & ${AROUND - 1}, 0);
+  int r = int(floor(q.uv.y / ${float(ROW)} + 0.5));
+  vec4 row = texelFetch(uPlotRows, ivec2(int(floor(q.uv.x / ${float(LANE)})), r) & ${AROUND - 1}, 0);
   bool below = q.uv.y >= row.y;
   vec2 v = below ? row.yz : row.xy;
   if (!below) r--;
-  vec4 block = texelFetch(uPlotBlocks, ivec2(int(floor(q.uv.x / ${f(HALF)})) & ${2 * AROUND - 1}, r & ${AROUND - 1}), 0);
+  vec4 block = texelFetch(uPlotBlocks, ivec2(int(floor(q.uv.x / ${float(HALF)})) & ${2 * AROUND - 1}, r & ${AROUND - 1}), 0);
   bool past = q.uv.x >= block.y;
   vec2 u = past ? block.yz : block.xy;
   int about = (int(block.w) >> (past ? ${Math.log2(AROUND * STRIPS * 2)} : 0)) & ${AROUND * STRIPS * 2 - 1};

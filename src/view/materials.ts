@@ -1,6 +1,7 @@
 import { DoubleSide, FrontSide, GLSL3, NoBlending, RawShaderMaterial, type Side } from 'three';
 import {
   AIR,
+  FOG,
   FRAME,
   HAZE,
   HEAD,
@@ -18,7 +19,7 @@ import type { Uniforms } from './pass.ts';
 
 /** Everything a shader in the world can call: noise, land, sky, light, haze. */
 export const WORLD_GLSL =
-  HEAD + FRAME + NOISE + LAND + WET + AIR + MIST + SKY + RAIN + LIGHT + LAMPLIGHT + SURFACE + HAZE;
+  HEAD + FRAME + NOISE + LAND + WET + AIR + MIST + SKY + RAIN + FOG + LIGHT + LAMPLIGHT + SURFACE + HAZE;
 
 export interface WorldMaterialOptions {
   readonly name: string;

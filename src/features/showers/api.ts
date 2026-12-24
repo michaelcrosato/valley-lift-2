@@ -1,10 +1,10 @@
 import { defineState, type World } from '#kernel/index.ts';
 import { hoursAt } from '#features/clock/api.ts';
+import { rainOf, RAINS } from '#world/weather.ts';
 import { showersOn } from './plan.ts';
-import { rainFrom, rainOf, type Rain, type Shower } from './shower.ts';
+import { rainFrom, type Falling, type Shower } from './shower.ts';
 
-export { rainOf } from './shower.ts';
-export type { Rain, Shower } from './shower.ts';
+export type { Falling, Shower } from './shower.ts';
 export { showersOn, spotIn } from './plan.ts';
 
 export interface ShowersData {
@@ -13,25 +13,22 @@ export interface ShowersData {
   /** None comes by itself, as somebody wants to be left in peace by the weather. For tools and tests. */
   none: boolean;
   /** The ones there are now, hardest first. */
-  now: Rain[];
+  now: Falling[];
 }
 export const Showers = defineState<ShowersData>('showers', () => ({ own: [], none: false, now: [] }));
 
-/** How many there can be at once. The shaders have room for as many. */
-export const MOST = 3;
-
 /** All that rain somewhere at an hour, hardest first. */
-export const rainsAt = (world: World, hours: number): Rain[] => {
+export const rainsAt = (world: World, hours: number): Falling[] => {
   const { own, none } = world.state(Showers);
   const day = Math.floor(hours / 24) + 1;
   // Yesterday's may not be over yet.
   const planned = none ? [] : [...showersOn(day - 1, world.seed), ...showersOn(day, world.seed)];
-  const list: Rain[] = [];
+  const list: Falling[] = [];
   for (const s of [...planned, ...own]) {
     const r = rainFrom(s, hours);
     if (r) list.push(r);
   }
-  return list.sort((a, b) => b.hard - a.hard).slice(0, MOST);
+  return list.sort((a, b) => b.hard - a.hard).slice(0, RAINS);
 };
 
 /** How hard it rains on a spot, 0 to 1. */
@@ -47,7 +44,7 @@ export const BACK = 1.5;
 const LOOKS = 12;
 /** What has rained lately, and how much of it is still there. */
 export interface Fallen {
-  readonly rain: Rain;
+  readonly rain: Falling;
   readonly left: number;
 }
 export const lately = (world: World, now = hoursAt(world)): Fallen[] => {

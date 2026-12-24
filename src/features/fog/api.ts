@@ -1,10 +1,10 @@
-import { clamp01, defineState, hashString, Rng, smoothstep, type Vec3, type World } from '#kernel/index.ts';
+import { clamp01, defineState, hashString, Rng, type Vec3, type World } from '#kernel/index.ts';
 import { daily, hourOf } from '#features/clock/api.ts';
 import { showersOn } from '#features/showers/api.ts';
-import { riverOver } from '#world/river.ts';
+import { FOG_SOFT, fogLevel, type Hole } from '#world/weather.ts';
 
 /** Where a rotor has mixed dry air from above into the fog. It opens slowly, and closes again when nobody stirs. */
-export interface Hole {
+export interface Opening {
   x: number;
   z: number;
   /** 0 to 1: how far it has got down to the ground. */
@@ -16,20 +16,11 @@ export interface Hole {
 export interface FogData {
   /** Metres from the river to the top of the fog, 0 when there is none. */
   deep: number;
-  holes: Hole[];
+  holes: Opening[];
   /** For tools and tests: how deep it is whatever the hour, or null for what the morning brings. */
   held: number | null;
 }
 export const Fog = defineState<FogData>('fog', () => ({ deep: 0, holes: [], held: null }));
-
-/** The share of light that fog takes with every metre where it is thickest. One sees a hundred and twenty metres. */
-export const THICK = 0.032;
-/** Metres from the top down to where it is as thick as it gets. */
-export const SOFT = 9;
-/** How many holes there can be at once. The shaders have room for as many. */
-export const HOLES = 3;
-/** Metres across which a hole is open all the way, and to where it fades. */
-export const HOLE = { open: 24, ends: 46 } as const;
 
 /** How the fog of a night comes and goes. The sun is up at six, but it takes a while to get through. */
 const share = daily(
@@ -62,24 +53,14 @@ export const fogOn = (day: number, seed: number): number => {
 export const fogDepth = (hours: number, seed: number): number =>
   fogOn(Math.floor(hours / 24) + 1, seed) * share(hours % 24);
 
-/** It does not lie flat. The same sum as `fogLie` in src/view/glsl/common.ts. */
-export const lie = (x: number, z: number): number =>
-  1 + 0.13 * Math.sin(x / 310 + 1.3 * Math.sin(z / 520)) + 0.1 * Math.sin(z / 270 + 0.7);
-
-/** Metres that the holes take off the top of the fog at a spot. */
-const holeAt = (s: FogData, x: number, z: number): number => {
-  let off = 0;
-  for (const h of s.holes) {
-    const d = Math.hypot(x - h.x, z - h.z);
-    if (d < HOLE.ends) off = Math.max(off, h.open * (h.deep + SOFT) * smoothstep(HOLE.ends, HOLE.open, d));
-  }
-  return off;
-};
+/** The holes as they are at the moment, for the sums in src/world/weather.ts. */
+export const holesIn = (s: FogData): Hole[] =>
+  s.holes.map((h) => ({ x: h.x, z: h.z, off: h.open * (h.deep + FOG_SOFT) }));
 
 /** How high above the sea the top of the fog is at a spot, or undefined when there is none anywhere. */
 export const fogTop = (world: World, x: number, z: number): number | undefined => {
   const s = world.state(Fog);
-  return s.deep > 0 ? riverOver(x, z) + s.deep * lie(x, z) - holeAt(s, x, z) : undefined;
+  return s.deep > 0 ? fogLevel(s.deep, holesIn(s), x, z) : undefined;
 };
 
 /** How thick the fog is at a place, 0 to 1. */
@@ -87,7 +68,7 @@ export const fogAt = (world: World, at: Vec3): number => {
   const top = fogTop(world, at.x, at.z);
   if (top === undefined) return 0;
   // The last of it is thin as well as low.
-  return clamp01((top - at.y) / SOFT) * clamp01(world.state(Fog).deep / 10);
+  return clamp01((top - at.y) / FOG_SOFT) * clamp01(world.state(Fog).deep / 10);
 };
 
 /** Condition: a morning with fog that has not lifted yet. */

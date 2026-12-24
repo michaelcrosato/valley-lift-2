@@ -291,6 +291,7 @@ export class Stage {
     renderer.info.reset();
     uniforms.uTime!.value = time;
     for (const f of this.before) f(dt);
+    this.veil.ready();
     camera.updateMatrixWorld();
     const eye = uniforms.uEye!.value as Vector3;
     this.#was.copy(eye);
@@ -321,7 +322,7 @@ export class Stage {
       this.sky.clouds.renew();
     }
     this.#hurried = this.hurry;
-    this.sky.work(renderer, dt, this.hurry);
+    this.sky.work(renderer, dt, this.hurry, this.veil);
     this.land.work(renderer, light.caster, dt, this.hurry);
     // By twilight nothing throws a shadow, and nobody misses the maps.
     if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.focus, eye, this.#forward, light.caster);

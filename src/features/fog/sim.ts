@@ -4,8 +4,8 @@ import { Craft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { HAZE } from '#features/weather/api.ts';
-import { Fog, fogAt, fogDepth, HOLE, HOLES, lie, THICK, type Hole } from './api.ts';
-import { riverOver } from '#world/river.ts';
+import { FOG_TAKES, fogLevel, HOLE, HOLES } from '#world/weather.ts';
+import { Fog, fogAt, fogDepth, type Opening } from './api.ts';
 
 const EVERY = 0.25;
 /** Seconds in which a rotor in a hover opens a hole all the way, and in which it closes when left alone. */
@@ -15,7 +15,7 @@ const CLOSES = 75;
 const REACHES = 38;
 
 /** Lets every rotor that stands still over the fog work on it. */
-const stirred = (world: World, holes: Hole[], deep: number): Hole[] => {
+const stirred = (world: World, holes: Opening[], deep: number): Opening[] => {
   const ground = world.use(Ground);
   const left = holes.map((h) => ({ ...h, open: h.open - EVERY / CLOSES }));
   for (const [e, craft] of world.query(Craft)) {
@@ -23,7 +23,7 @@ const stirred = (world: World, holes: Hole[], deep: number): Hole[] => {
     if (blow < 0.2 && !landed) continue;
     const { p } = world.need(e, Body);
     const land = ground.top(p.x, p.z);
-    const thick = riverOver(p.x, p.z) + deep * lie(p.x, p.z) - land;
+    const thick = fogLevel(deep, [], p.x, p.z) - land;
     if (thick <= 0) continue;
     // From high above it only strokes the top. Down in it, or on the ground, it has the whole of it to push away.
     const over = p.y - (land + thick);
@@ -48,7 +48,7 @@ export default defineSim({
   id: 'fog',
   requires: ['weather', 'clock', 'showers', 'ground', 'physics', 'flight'],
   states: [Fog],
-  content: [HAZE.entry('fog', (world, at) => THICK * fogAt(world, at))],
+  content: [HAZE.entry('fog', (world, at) => FOG_TAKES * fogAt(world, at))],
   systems: [
     {
       id: 'fog.lie',

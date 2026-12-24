@@ -70,6 +70,7 @@ in vec4 aAt;           // where, and how wide the glow is
 in vec3 aShine;
 out vec2 vC;
 flat out vec3 vShine;
+flat out vec4 vHalo;   // its light, and how much wider it is than the lamp
 void main() {
   vec4 c = viewMatrix * vec4(aAt.xyz, 1.0);
   float dist = length(c.xyz);
@@ -80,6 +81,16 @@ void main() {
   vec4 air = airBetween(clip.xy / max(clip.w, 0.1) * 0.5 + 0.5, dist);
   vC = position.xy;
   vShine = aShine * air.a * pow(size / wide, 1.2);
+  // In rain and fog there is a ball of light around it, and that is seen for longer than the lamp itself.
+  vHalo = vec4(0.0, 0.0, 0.0, 1.0);
+  if (uVeils > 0) {
+    float left = pastVeil(textureLod(uVeil, clip.xy / max(clip.w, 0.1) * 0.5 + 0.5, 0.0), dist);
+    float ball = min(0.09 * dist, 7.0) * (1.0 - left);
+    if (ball > wide) {
+      vHalo = vec4(aShine * (0.5 * (1.0 - left) * pow(left, 0.4) * pow(size / ball, 0.7)), ball / wide);
+      wide = ball;
+    }
+  }
   // Comes a little toward the eye, out of whatever it hangs on.
   c.xyz *= 1.0 - min(0.3 / dist, 0.5);
   c.xy += position.xy * wide;
@@ -89,9 +100,10 @@ void main() {
 const FRAGMENT = /* glsl */ `
 in vec2 vC;
 flat in vec3 vShine;
+flat in vec4 vHalo;
 void main() {
-  float r = length(vC);
-  o = vec4(vShine * (pow(sat(1.0 - r), 3.0) * 0.5 + smoothstep(0.2, 0.05, r) * 1.5), 0.0);
+  float r = length(vC), q = r * vHalo.w, soft = sat(1.0 - r);
+  o = vec4(vShine * (pow(sat(1.0 - q), 3.0) * 0.5 + smoothstep(0.2, 0.05, q) * 1.5) + vHalo.rgb * (soft * soft * exp(-3.0 * r)), 0.0);
 }
 `;
 

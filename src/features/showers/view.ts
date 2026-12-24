@@ -3,7 +3,8 @@ import { hoursAt, rushing } from '#features/clock/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import type { Damp } from '#view/wet.ts';
-import { lately, rainOf, rainsAt, wetBy, type Rain } from './api.ts';
+import { rainOf } from '#world/weather.ts';
+import { lately, rainsAt, wetBy, type Falling } from './api.ts';
 import { Drops } from './view/drops.ts';
 
 export default defineView({
@@ -12,7 +13,7 @@ export default defineView({
     const { stage } = ctx;
     const drops = new Drops(stage);
     const wind = vec3();
-    let rains: Rain[] = [];
+    let rains: Falling[] = [];
     // All of the land at once after loading. Later a few rows of it in every picture.
     let fresh = true;
     const hard = (x: number, z: number): number => rains.reduce((m, r) => Math.max(m, rainOf(r, x, z)), 0);

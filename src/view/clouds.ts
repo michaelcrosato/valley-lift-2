@@ -16,7 +16,8 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import { through, type Daylight } from './daylight.ts';
-import { AIR, FRAME, NOISE, RAIN, RAINS, SKY } from './glsl/common.ts';
+import { RAINS } from '#world/weather.ts';
+import { AIR, FRAME, NOISE, RAIN, SKY } from './glsl/common.ts';
 import { Pass, picture, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
 
@@ -292,9 +293,13 @@ export class Clouds {
   /** The clouds that showers fall from, among the other clouds. */
   readonly #storms = Array.from({ length: RAINS }, () => new Vector4());
 
-  constructor(quality: Quality, uniforms: Uniforms, daylight: Daylight) {
+  /** Light from the sky, six ways, as it is above any fog. */
+  readonly #sky: readonly Vector3[];
+
+  constructor(quality: Quality, uniforms: Uniforms, daylight: Daylight, sky: readonly Vector3[]) {
     this.#uniforms = uniforms;
     this.#daylight = daylight;
+    this.#sky = sky;
     this.#size = quality.cloudSize;
     this.#up = slowly(this.#size);
     this.#next = slowly(this.#size);
@@ -394,8 +399,7 @@ export class Clouds {
     const { caster, cast } = this.#daylight;
     const u = this.#uniforms;
     const haze = u.uHaze!.value as number;
-    const sky = u.uAmbient!.value as Vector3[];
-    const [sun, above, below] = [this.#cast, sky[2]!, sky[3]!];
+    const [sun, above, below] = [this.#cast, this.#sky[2]!, this.#sky[3]!];
     through(sun, caster.y, MIDDLE, haze).multiply(cast).multiplyScalar(Math.PI);
     (u.uCloudLight!.value as Matrix3).set(
       ...[sun.x, above.x, below.x],

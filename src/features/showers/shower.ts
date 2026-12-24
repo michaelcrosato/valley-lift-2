@@ -1,5 +1,6 @@
 import { clamp, smoothstep, type Vec3 } from '#kernel/index.ts';
 import { HOUR } from '#features/clock/api.ts';
+import type { Rain } from '#world/weather.ts';
 
 /** A shower from its first drops to its last, decided before it begins. */
 export interface Shower {
@@ -16,14 +17,10 @@ export interface Shower {
   readonly hard: number;
 }
 
-/** One as it is at a moment, on the ground. The cloud it falls from is ahead of it. */
-export interface Rain {
-  x: number;
-  z: number;
+/** One as it is at a moment. The cloud it falls from is ahead of it. */
+export interface Falling extends Rain {
   readonly vx: number;
   readonly vz: number;
-  wide: number;
-  hard: number;
 }
 
 /** Shares of its life in which it gathers and in which it dies away. */
@@ -31,7 +28,7 @@ const GATHERS = 0.24;
 const DIES = 0.32;
 
 /** What there is of a shower at an hour, or nothing. */
-export const rainFrom = (s: Shower, hours: number): Rain | undefined => {
+export const rainFrom = (s: Shower, hours: number): Falling | undefined => {
   const age = (hours - s.from) / s.lasts;
   if (age <= 0 || age >= 1) return undefined;
   const full = smoothstep(0, GATHERS, age) * (1 - smoothstep(1 - DIES, 1, age));
@@ -45,18 +42,6 @@ export const rainFrom = (s: Shower, hours: number): Rain | undefined => {
     wide: s.wide * (0.55 + 0.45 * full),
     hard: s.hard * full,
   };
-};
-
-/**
- * How hard one shower rains on a spot, 0 to 1. It is not round: its edge bulges and has bays. The same sum as `rainOf` in
- * src/view/glsl/common.ts.
- */
-export const rainOf = (r: Rain, x: number, z: number): number => {
-  const dx = (x - r.x) / r.wide;
-  const dz = (z - r.z) / r.wide;
-  const ex = dx + 0.14 * Math.sin(dz * 3.1 + 1.3);
-  const ez = dz + 0.14 * Math.sin(dx * 2.7 + 0.4);
-  return r.hard * (1 - smoothstep(0.5, 1, Math.hypot(ex, ez)));
 };
 
 /** How fast air comes down in the middle of the hardest rain, and how fast it leaves over the ground, m/s. */

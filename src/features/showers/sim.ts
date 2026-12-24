@@ -1,11 +1,9 @@
 import { defineSim } from '#kernel/index.ts';
 import { hoursAt } from '#features/clock/api.ts';
 import { AIR, HAZE } from '#features/weather/api.ts';
+import { RAIN_TAKES } from '#world/weather.ts';
 import { BACK, rainAt, rainsAt, Showers } from './api.ts';
 import { burst } from './shower.ts';
-
-/** The share of light that the hardest rain takes with every metre: one sees 700 metres then. */
-const VEIL = 0.0055;
 
 export default defineSim({
   id: 'showers',
@@ -17,7 +15,7 @@ export default defineSim({
       for (const r of world.state(Showers).now) rough += burst(out, r, at.x, up, at.z);
       return rough;
     }),
-    HAZE.entry('showers', (world, at) => VEIL * rainAt(world, at.x, at.z)),
+    HAZE.entry('showers', (world, at) => RAIN_TAKES * rainAt(world, at.x, at.z)),
   ],
   systems: [
     {

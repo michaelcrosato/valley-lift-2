@@ -1,4 +1,5 @@
 import { hash2, smoothstep } from '#kernel/index.ts';
+import { float } from './glsl.ts';
 import { noiseAt } from './noise.ts';
 import type { Site } from './site.ts';
 
@@ -33,19 +34,17 @@ export const flowersAt = (site: Site, x: number, z: number): number => {
   );
 };
 
-const n = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-
 /** The same in the shader. 'foot' is the size of a pixel on the ground: from far away only swathes can be told apart. */
 export const DRIFTS_GLSL = /* glsl */ `
 uniform vec4 uFlowerAt;               // the middle of the nearest settlement that has one, and from where to where it grows
 uniform vec3 uFlowerLow, uFlowerHigh; // what its petals reflect, at the bottom of the stem and at the top
 float flowersAt(vec2 xz, float foot) {
   float home = distance(xz, uFlowerAt.xy);
-  if (home > uFlowerAt.w || home < uFlowerAt.z * ${n(INNER[0])}) return 0.0;
-  float ring = smoothstep(uFlowerAt.w * ${n(OUTER[0])}, uFlowerAt.w * ${n(OUTER[1])}, home) * smoothstep(uFlowerAt.z * ${n(INNER[0])}, uFlowerAt.z * ${n(INNER[1])}, home);
-  float swathe = smoothstep(${n(SWATHES[0])}, ${n(SWATHES[1])}, noiseOver(xz / ${n(SWATHE)} + 0.13, foot / ${n(SWATHE)}).r);
-  float drift = smoothstep(${n(DRIFTS[0])}, ${n(DRIFTS[1])}, noiseOver(xz / ${n(DRIFT)} + 0.61, foot / ${n(DRIFT)}).g);
-  return ring * swathe * mix(drift, ${n(COVER)}, smoothstep(0.2, 1.2, foot));
+  if (home > uFlowerAt.w || home < uFlowerAt.z * ${float(INNER[0])}) return 0.0;
+  float ring = smoothstep(uFlowerAt.w * ${float(OUTER[0])}, uFlowerAt.w * ${float(OUTER[1])}, home) * smoothstep(uFlowerAt.z * ${float(INNER[0])}, uFlowerAt.z * ${float(INNER[1])}, home);
+  float swathe = smoothstep(${float(SWATHES[0])}, ${float(SWATHES[1])}, noiseOver(xz / ${float(SWATHE)} + 0.13, foot / ${float(SWATHE)}).r);
+  float drift = smoothstep(${float(DRIFTS[0])}, ${float(DRIFTS[1])}, noiseOver(xz / ${float(DRIFT)} + 0.61, foot / ${float(DRIFT)}).g);
+  return ring * swathe * mix(drift, ${float(COVER)}, smoothstep(0.2, 1.2, foot));
 }
 `;
 
