@@ -1,14 +1,16 @@
 import {
+  add3,
   clamp,
   defineComponent,
   defineRegistry,
   defineState,
   smoothstep,
+  vec3,
   type Entity,
   type Vec3,
   type World,
 } from '#kernel/index.ts';
-import { Body } from '#features/physics/api.ts';
+import { Body, push } from '#features/physics/api.ts';
 
 /** A spot on its skin that opens up, and where somebody stands on the ground to get at it. In the craft's own axes. */
 export interface Panel {
@@ -105,6 +107,8 @@ export interface Airframe {
   readonly keepOff: readonly { readonly z: number; readonly wide: number; readonly long: number }[];
   /** Where its landing light hangs. One without a landing light stays in the dark. */
   readonly lamp?: Vec3;
+  /** The hook under its belly. One without a hook carries nothing on a line. */
+  readonly hook?: Vec3;
   /** Where it is opened up to be mended, in the order somebody goes round it. */
   readonly panels?: readonly Panel[];
 }
@@ -237,6 +241,17 @@ export const Craft = defineComponent<CraftData>('flight.craft', {
     return { ...c, hold: { ...newHold(), ...c.hold }, read: { ...c.read, passing: 0, bump: 0, sway: 0 } };
   },
 });
+
+/**
+ * What pulls on a craft from outside, such as a load on a line: the sum of it in this tick, N, in world axes. Whoever pulls
+ * says so with `tug`, and the flying help reckons with it a moment later.
+ */
+export const Tugged = defineComponent<Vec3>('flight.tugged', { transient: true });
+export const tug = (world: World, e: Entity, force: Vec3, at: Vec3): void => {
+  push(world.need(e, Body), force, at);
+  const sum = world.get(e, Tugged) ?? world.add(e, Tugged, vec3());
+  add3(sum, sum, force);
+};
 
 /** Which craft the player flies. */
 export const Pilot = defineState<{ craft: Entity | null; assist: Assist }>('flight.pilot', () => ({
