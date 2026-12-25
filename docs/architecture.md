@@ -213,9 +213,23 @@ right light and the right distance without knowing how.
   (`stage.riding`).
 - **Nothing hides the machine.** `stage.subject` is what the player looks at, and `inTheWay(p)` in the common pieces says
   how much of something has to give way because it stands in front. Trees do. Anything else tall that is drawn should.
+- **Rain and fog are one veil** (`veil.ts`): a small picture that says for every direction where the view begins to end, how
+  fast, and in what light. Whatever ends in `finish` is laid under it, so nothing has to know about the weather. On a dry
+  day it costs nothing.
+- **Wet ground** (`wet.ts`) is a coarse map that `wetAt(xz)` reads: how wet, and how hard it rains there now. Roofs over
+  open ground keep it dry (`roofOver`).
+- **What hangs around the camera**, such as drops of rain and the fog, is placed in `stage.before`. A view's `frame()` still
+  knows the camera of the picture before.
+- **The lens** (`lens.ts`) gets wet only in the view that is bolted to the machine.
+- **Things in several shapes.** `solids.many(…, { range: shapeRange(from, to) })` lets one shape sink into the next with the
+  distance, and lets only one of the two throw a shadow.
+- **What lies on the grass presses it down** (`stage.land.press`), or blades stick through it.
 - **What is drawn after what** is one table (`order.ts`): the nearest solid things first, then the land, then what lets
   light through.
 - **Water** mirrors its banks through a small map of how high everything stands (`uTops` in `land.ts`).
+- **Everything else that mirrors** (puddles, paint, glass) sees one small blurred picture of the sky (`uEnv`), and hills,
+  woods and walls of fog in front of it. How high those reach, whichever way one looks, is measured around the eye while
+  one flies (`skyline.ts`).
 - **What stands far away** stands on the ground as it is drawn there, in large triangles (`landDrawn` in the common pieces).
 - **Smoke, dust, spray, sparks, flames and splashes** are one list of flat puffs that shade each other (`puffs.ts`), sorted
   once and drawn in one go. `speck` picks the shape.
@@ -250,6 +264,21 @@ right light and the right distance without knowing how.
   when it leaves (`STANDING` in `ground/api.ts`). Hay is not a body: it slows you and is gone, and that is remembered.
   Wires are lines that a helicopter's parts are tested against, and broken ones are remembered too.
 
+### The weather
+
+It follows from the hour and the game's seed, so little of it is saved, and tests can ask about the day after tomorrow.
+
+- **Wind** (`weather`): up the valley by day, down it at night, and one of its own above the hills. Other features change
+  it where they are: an entry in `AIR` moves the air at a spot, one in `HAZE` takes the view. `sightAt` says how far one
+  sees there, `sightBetween` whether two see each other. That is what the guard on the bridge and Dagny go by.
+- **Showers** (`showers`) are planned a day at a time. Each is born, moves with the wind, pushes the air outward before it
+  and dies. A job can order its own with `letRain`, by a name, and have it wait until somebody sets off (`waits`).
+  `staysDry` asks whether a place will do without rain for so many hours.
+- **Fog** (`fog`) lies as deep over the river as the night was damp, and a rotor opens it.
+- **How rain and fog lie** is in `src/world/weather.ts`, once in TypeScript and once in GLSL, like the fields. What you see
+  is what the simulation flies through, and `npm run browser:agree` compares the two.
+- **A place that cannot be seen can be heard** (`earshot`): an entry in `CALLERS` says who strikes what, and where.
+
 ### People, talk and jobs
 
 - **People** (`people`) live somewhere, walk round what is in the way, climb aboard, weigh something and get out. Views
@@ -265,13 +294,23 @@ right light and the right distance without knowing how.
   off, and an airframe says where its panels are and where to stand to reach them.
 - **What there is to see** at a parked helicopter is a registry too (`SIGHTS` in `camera/api.ts`): loading, mending and
   climbing in each say where they happen, and the camera goes round to that side. If the entry says from where to look, it
-  walks up. A picture composed for a moment when nobody flies is an entry in `SHOTS`.
+  walks up. Something more than 14 m off is watched over the machine from its other side. A picture composed for a moment
+  when nobody flies is an entry in `SHOTS`.
+- **People work.** Whoever a feature has engaged (`engage`) goes where it sends them (`walkTo`), round walls, hay and the
+  helicopter (`ROUND`, `hullOf`), with something in their arms or over a shoulder (`holds`), and does things there
+  (`push`, `hammer`, `drapes`). The rest live on by themselves: to bed, out of the rain, out to look at you.
+- **Landing without a pad** is an entry in `LANDINGS` (`places/api.ts`): a spot in the axes of a place nearby, when it
+  counts, what marks it, and what the rotor must not blow on. The landing aid shows all of that.
 - **When hours go by at once** (`clock:pass`, as when somebody rests), `clock:passed` says how many. Whoever would have done
   something meanwhile does it then: mending is finished and paid for, fuel is pumped, people are where they would be.
 - **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where
   to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`. An
   `urgent` one comes before whatever is open and puts it aside. `ends` lets a job go on after the unloading, as when
-  somebody still has to knock on a door.
+  somebody still has to knock on a door. `goal` says in the job's own words what to do next, and `terms` and `extras` what
+  is paid beside the fee.
+- **A job with work of its own** is a feature that adds such an entry and runs its people itself. `src/features/hay` is the
+  one to read: a landing in a field, four people who share fifty hats among fifty-one haycocks, and rain that sets out
+  when you do.
 
 ### The sound
 

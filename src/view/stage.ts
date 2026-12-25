@@ -33,6 +33,7 @@ import type { Quality } from './quality.ts';
 import { Shadows } from './shadows.ts';
 import { Sky } from './sky.ts';
 import { Veil } from './veil.ts';
+import { Skyline } from './skyline.ts';
 import { Wet } from './wet.ts';
 
 /** Which shadow maps a thing is drawn into: the closest, the middle one, the widest. */
@@ -79,6 +80,7 @@ export class Stage {
   readonly #forward = new Vector3();
   /** Where the camera was in the last picture. */
   readonly #was = new Vector3();
+  readonly #skyline: Skyline;
   readonly #canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, terrain: Terrain, quality: Quality) {
@@ -126,6 +128,7 @@ export class Stage {
     };
     this.veil = new Veil(this.uniforms);
     this.wet = new Wet(this.uniforms);
+    this.#skyline = new Skyline(terrain, this.uniforms);
     this.land = new Land(terrain, renderer, this.uniforms, quality.terrainReach);
     this.sky = new Sky(quality, this.uniforms);
     this.shadows = new Shadows(quality.shadowSize, this.uniforms);
@@ -318,13 +321,14 @@ export class Stage {
     this.#forward.set(-e[8], -e[9], -e[10]);
 
     const { light } = this.sky;
+    const elsewhere = this.#skyline.look(eye, dt);
     // The clouds that raced by were drawn in the light of a while ago. They are done anew too when it is over.
     if (!this.hurry && (this.#hurried || this.sky.jumped)) {
       this.relight();
       this.sky.clouds.renew();
     }
     this.#hurried = this.hurry;
-    this.sky.work(renderer, dt, this.hurry, this.veil);
+    this.sky.work(renderer, dt, this.hurry, this.veil, elsewhere);
     this.land.work(renderer, light.caster, dt, this.hurry);
     // By twilight nothing throws a shadow, and nobody misses the maps.
     if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.focus, eye, this.#forward, light.caster);

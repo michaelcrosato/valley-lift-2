@@ -32,11 +32,11 @@ anything structural.
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                        |
 | `npm run browser:film`          | A strip of pictures of how something moves: a turn, a landing, a crash (`--break`)    |
 | `npm run browser:models`        | Pictures of built models by themselves: `-- countryside barn wall`                    |
-| `npm run browser:screens`       | Every menu and card in four window shapes and the test language; no button buried     |
+| `npm run browser:screens`       | Every menu and card in four window shapes and the test language; nothing overlaps     |
 | `npm run browser:perf`          | Frame times, with the name of the graphics driver. `--parts`: which material costs it |
 | `npm run browser:chips`         | What every material would cost on a laptop's graphics chip. Estimated, without one    |
 | `npm run browser:sound`         | Records the game's sound to a file and measures it. `--fly`, `--break` as for `film`  |
-| `npm run browser:agree`         | That the shaders and the simulation see the same fields. After touching `plots.ts`    |
+| `npm run browser:agree`         | That shaders and simulation see the same fields, rain and fog. After such a change    |
 | `npm run browser:speed`         | That speed blurs the ground close by and nothing else. Also for before and after      |
 | `npm run browser:compare`       | `-- before after`: two folders of pictures side by side, and what differs             |
 | `npm run assets -- larkspur`    | Rebuilds a model or map from its script in `assets/`. Only needed after changing one  |
@@ -48,6 +48,11 @@ those seconds. `--clear` leaves out the clouds and is twice as fast, but colder 
 --hover=x,z,height,heading,speed --condition 0.4 --wait 3,8` starts in the air, damaged, and takes a picture at each time
 (write `=` before a value that begins with a minus). `--hour 6,18,22` takes each at those hours, and `film` and `chips` know
 `--hour` too. Look at anything new by day, in low light and at night.
+
+`--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and `--fog 40`
+lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs. `--until
+"jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of these
+events, and `--who hedda` counts `--at` from that person. A tool says at once why if the game does not start.
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
 quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was found so
@@ -91,7 +96,11 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   same id. The remark with the most conditions wins. A question has `ask`. See `src/features/dagny`.
 - **Somebody**: an entry in `PEOPLE` (where they live, how they stand) and, if they speak, in `SPEAKERS`. Their figure is
   one line in `assets/places/people.py`.
-- **A delivery or a passenger**: an entry in `HAULS`. **Another kind of job**: an entry in `JOB_TYPES`.
+- **A delivery or a passenger**: an entry in `HAULS`. **Another kind of job**: an entry in `JOB_TYPES`. A delivery whose
+  people do something with it, against the clock and in a field: read `src/features/hay`.
+- **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must spare.
+- **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). What
+  they have to walk round goes into `ROUND`.
 - **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`.
 - **A place**: a folder with `site.json`, `layout.json`, `sim.ts` (an entry in `PLACES`), `view.ts`, and a script in
   `assets/places`. See `src/features/larkspur`.
@@ -101,6 +110,14 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   composed picture while nobody flies: `SHOTS`.
 - **Something that depends on the hour**: `between(from, to)`, `isDark` and `strikes(hour)` from `clock/api.ts`. Whatever goes
   on by itself must also listen to `clock:passed`, which says that hours went by at once because somebody rested.
+- **Something that depends on the weather**: `rainAt`, `rainy(place, least)`, `staysDry(places, hours)` from
+  `showers/api.ts`, `foggy` and `blind(world, place)` from `fog/api.ts`, `sightAt` and `windAt` from `weather/api.ts`. A
+  shower for a story: `letRain`, with a `name` and `waits` if it should not set off before the player does.
+- **Something that moves the air or takes the view**: entries in `AIR` and `HAZE` (`weather/api.ts`).
+- **A roof over open ground**: `roofs` in `layout.json`. It keeps the ground dry, drips, sounds, and people shelter there
+  (`dry` in `lives`). What somebody wears in rain: `rain` in `PEOPLE`.
+- **A voice for a place in fog**: an entry in `CALLERS` (`earshot/api.ts`). **A reason to lie down**: one in `REASONS`
+  (`rest/api.ts`).
 - **A lamp**: `m.lamp(…)` in the script of a place, or `stage.lamps.hang(part, …)` in a view. A window that lights up:
   `WINDOWS` in `places/api.ts`. Somebody's bed and front door: `beds` and `door` in `layout.json`.
 - **Silence on the radio** while something else matters: an entry in `SILENCES`. To hear what is really said, in which order
@@ -135,9 +152,13 @@ Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view
 - Imports use `#kernel/`, `#world/`, `#features/`, `#view/`, `#ui/`, `#input/`, `#audio/`, `#text/`, with the file ending.
 - World shaders end in `finish(colour, distance)`, and get light, shadow, wind and rotor wash from
   `src/view/glsl/common.ts`.
-- Choose what to draw in `stage.choose` with `stage.sight`, not in `frame()`: there the camera has not moved yet.
+- Choose what to draw in `stage.choose` with `stage.sight`, not in `frame()`: there the camera has not moved yet. For the
+  same reason, whatever hangs around the camera is placed in `stage.before`.
 - What is drawn after what is in `src/view/order.ts`. Never write a `renderOrder` of your own.
-- A value that a corner hands to its pixels can overshoot on anything thinner than a pixel. Clamp it to what is possible.
+- A value that a corner hands to its pixels can overshoot on anything thinner than a pixel. Clamp it to what is possible, or
+  hand it over with `centroid`.
+- What lies flat on the grass needs `stage.land.press`, or blades stick through it.
+- A test that lets hours go by starts only what it needs: `only(all, 'showers')` in `tests/support/headless.ts`.
 - Text uses curly quotes, no contractions of names, no straight quotes. Radio lines stay under 150 characters: the
   listener is flying.
 - The screen has two layouts. Where dials and words do not fit beside each other, as on an upright phone, the page has

@@ -44,6 +44,11 @@ settle, a guard sees by night only what is lit. The night is dark enough to hide
 a penalty. It has its own work, which pays a little more, and its own quiet. Whoever does not want it lies down at the camp
 and is up again in a few seconds.
 
+**The weather comes from somewhere.** You see the rain stand over the hills before it reaches anybody, and so do they. Fog
+lies on the river in the morning, and a town in it can only be heard. Weather is never a number on the screen. It is a
+thing in the valley that has a place, goes somewhere, and that people talk about, get wet in and wait for. It asks for
+another way to fly, or for you to be somewhere before it is.
+
 ## How it sounds and looks
 
 - Dry, warm and short. People here have been through a lot and do not make speeches. The joke is in what is not said.
@@ -70,7 +75,10 @@ and is up again in a few seconds.
 3. **The first night.** Casper Teske has walked out of the government's army with a cat in a basket, and wants to go home.
    His sister guards the bridge in between, for the other side. Put out the lights and slip past her, or be asked and
    answer. His mother has kept a lamp in the window for two years.
-4. **Somebody answers from further away.** The next silent place, seen before it is heard.
+4. **Hats for Sorrel's hay.** The hay is still out, the wagon has lost a wheel, and rain comes down the valley. Dagny has cut
+   the old mess tent into fifty hats, with a nut in every corner. There are fifty-one haycocks. The first job that is
+   against something and not for somebody, and the first landing in a field, next to a bed sheet that is needed as well.
+5. **Somebody answers from further away.** The next silent place, seen before it is heard.
 
 Later, in no fixed order: hire the first crew; sling loads; a rescue with one skid on a ledge; weather that closes a
 valley; the first time two factions want the same thing from you.

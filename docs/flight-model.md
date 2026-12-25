@@ -86,6 +86,7 @@ of this. It is there to be felt:
 | In the gorge, wind 9 m/s | 0.6 m           | −6.4° and 0.3°  |
 | Across the wind in there | 2.1 m           | −10.5° and 5.6° |
 | Close to the rock        | 1.2 m           |                 |
+| A shower passes overhead | 0.9 m           | −4.7° and 0.4°  |
 
 `craft.read` tells the picture, the sound and the controller what is going on: `shake`, `bump` and `sway` (rough air, up
 and down and to the side), `wash` and `blow` (how hard the rotor blows on the ground), `vortex`, `stall`.
@@ -102,8 +103,14 @@ and down and to the side), `wash` and `blow` (how hard the rotor blows on the gr
 - **Wires.** With the nose at 40 knots, about half of the helicopter; with the skids a third; with the blades four fifths.
   At a walking pace they only push back.
 - **Wind.** It comes from `src/features/weather` and pushes on everything, less near the ground. Land steers it
-  (`channel.ts`): between two walls it turns to run along them and blows about twice as hard, so the gorge pushes you on
-  the way out and holds you back on the way home. Beside rock it is rough.
+  (`channel.ts`): between two walls it turns to run along them and blows about twice as hard. Beside rock it is rough. By
+  day it goes up the valley, so the gorge pushes you on the way out and holds you back on the way home. About seven in the
+  evening it stands still, and at night it runs back down.
+- **Showers.** Air comes down in them and runs out over the ground. In an open field the wind goes from 3 to 9 m/s within
+  half a minute and stays up for a minute, and in the rain itself the air sinks at about 1 m/s.
+- **Fog.** The machine flies in it as it does anywhere. The pilot does not: one sees about 140 m, and the landing aid shows
+  up 75 m from a pad, as it always does. Further out one goes by ear. A rotor that hangs just over the fog opens a hole in
+  it in about a quarter of a minute.
 
 ## Bent, but flying
 

@@ -6,12 +6,15 @@
  *   npm run browser:chips
  *   options: --quality high,medium  --size 1280x720  --only camp,river  --chips tgl,kbl  --top 16
  *            --hour 22            what time it is: 6 is sunrise, 18 is sunset. At night there are lamps
+ *            --rain 0.9           a shower over what the camera looks at, and how hard it rains there, 0 to 1
+ *            --fog 40             so many metres of fog over the river
  *            --keep out/chips     leaves the shaders and what the driver said about them there
  *
  * An estimate: good for finding what is dear and whether a change helped, and no more. It takes every branch to be run
  * once, and it knows nothing about waiting for memory. What the driver leaves as a loop is counted once too, so the real
  * cost of those is higher: they are marked. The loop over the lamps is counted as often as there are lamps in the
- * picture. The first run builds the stand-in chips (tools/chips/setup.sh).
+ * picture, and what only happens in rain or in fog is only counted when there is some. The first run builds the stand-in
+ * chips (tools/chips/setup.sh).
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
@@ -20,7 +23,7 @@ import { parseArgs, promisify } from 'node:util';
 import type { BufferAttribute, Material, WebGLRenderTarget, WebGLRenderer } from 'three';
 import type { Game } from '#app/game.ts';
 import type * as PassModule from '#view/pass.ts';
-import { folder, open, passTo, VIEWS } from './lib.ts';
+import { folder, makeWeather, open, passTo, VIEWS } from './lib.ts';
 
 /** Units that do the sums, how fast they run when warm, and points of a texture read in one tick by all of them. */
 const CHIPS: Record<string, { name: string; units: number; ghz: number; reads: number }> = {
@@ -29,6 +32,10 @@ const CHIPS: Record<string, { name: string; units: number; ghz: number; reads: n
 };
 /** Most reads look at two sizes of a texture and mix them. */
 const READ = 1.5;
+/** Numbers that are the same for the whole picture and decide whether something is worked out at all. */
+const SWITCHES = ['uVeils', 'uRains', 'uRained', 'uRoofs', 'uHoled', 'uFog', 'uBeads'];
+/** How many programs may be compiled at the same time. */
+const HANDS = 4;
 
 const { values: o } = parseArgs({
   options: {
@@ -37,6 +44,8 @@ const { values: o } = parseArgs({
     only: { type: 'string', default: '' },
     chips: { type: 'string', default: 'tgl,kbl' },
     hour: { type: 'string' },
+    rain: { type: 'string' },
+    fog: { type: 'string' },
     top: { type: 'string', default: '16' },
     keep: { type: 'string', default: 'out/chips' },
   },
@@ -131,14 +140,41 @@ const lit = async (chip: string, file: string, s: Shader, lamps: number): Return
   return { vertex: both('vertex'), fragment: both('fragment') };
 };
 
+/** The same text with these numbers written into it, so that the driver leaves out what they switch off. */
+const settled = (text: string, numbers: Record<string, number | number[]>): string => {
+  let t = text;
+  for (const [name, v] of Object.entries(numbers))
+    t = Array.isArray(v)
+      ? t.replace(
+          `uniform vec4 ${name};`,
+          `const vec4 ${name} = vec4(${v.map((n) => n.toFixed(5)).join(', ')});`,
+        )
+      : t.replace(`uniform int ${name};`, `const int ${name} = ${v};`);
+  return t;
+};
+/** All of them, a few at a time, in the order they came in. */
+const each = async <A, B>(list: readonly A[], work: (a: A) => Promise<B>): Promise<B[]> => {
+  const made: B[] = [];
+  let next = 0;
+  const hand = async (): Promise<void> => {
+    while (next < list.length) {
+      const i = next++;
+      made[i] = await work(list[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: HANDS }, hand));
+  return made;
+};
+
 const out = await folder(o.keep);
 for (const quality of o.quality.split(',')) {
   const g = await open({ width, height, query: { quality, held: '', play: '' } });
   if (o.hour) await passTo(g.page, Number(o.hour));
   for (const [place, view] of Object.entries(VIEWS)) {
     if (only.length > 0 && !only.includes(place)) continue;
-    const { uses, shaders, lamps } = await g.page.evaluate(
-      async ({ view, module }) => {
+    await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: [view[3], view[5]] });
+    const { uses, shaders, lamps, numbers } = await g.page.evaluate(
+      async ({ view, module, switches }) => {
         const { lift } = window as unknown as { lift: Game };
         const { stage } = lift;
         const { renderer } = stage;
@@ -156,6 +192,12 @@ for (const quality of o.quality.split(',')) {
         lift.frame(16);
         lift.frame(16);
         const lamps = stage.uniforms.uLamps!.value as number;
+        const all = { ...stage.uniforms, ...stage.lens.uniforms };
+        const numbers: Record<string, number | number[]> = {};
+        for (const name of switches) {
+          const v = all[name]!.value as number | { toArray(): number[] };
+          numbers[name] = typeof v === 'number' ? v : v.toArray();
+        }
 
         interface Program {
           id: number;
@@ -295,20 +337,22 @@ for (const quality of o.quality.split(',')) {
         for (const t of twins.values()) t.dispose();
         add.dispose();
         sum.dispose();
-        return { uses, shaders, lamps };
+        return { uses, shaders, lamps, numbers };
       },
-      { view, module: '/src/view/pass.ts' },
+      { view, module: '/src/view/pass.ts', switches: SWITCHES },
     );
 
-    const rows: { ms: number; row: Record<string, string | number> }[] = [];
     const total: Record<string, number> = {};
     const seen = new Set<string>();
-    for (const [id, u] of Object.entries(uses) as [string, Use][]) {
+    const named = (Object.entries(uses) as [string, Use][]).map(([id, u]) => {
       let name = u.name.replace(/[^a-z0-9]+/gi, ' ').trim();
       while (seen.has(name)) name += '+';
       seen.add(name);
+      const { vertex, fragment } = (shaders as Record<string, Shader>)[id]!;
+      return { u, name, s: { vertex: settled(vertex, numbers), fragment: settled(fragment, numbers) } };
+    });
+    const rows = await each(named, async ({ u, name, s }) => {
       const file = join(out, `${quality}-${place}-${name.replaceAll(' ', '-')}`);
-      const s = (shaders as Record<string, Shader>)[id]!;
       await writeFile(`${file}.vert`, s.vertex);
       await writeFile(`${file}.frag`, s.fragment);
       let most = 0;
@@ -335,8 +379,8 @@ for (const quality of o.quality.split(',')) {
         row[`${c.name} ms`] = Number(ms.toFixed(2));
         total[chip] = (total[chip] ?? 0) + ms;
       }
-      rows.push({ ms: most, row });
-    }
+      return { ms: most, row };
+    });
     console.log(`\n${place}, ${quality}, ${width}x${height}, ${lamps} lamps`);
     rows.sort((a, b) => b.ms - a.ms);
     console.table(rows.slice(0, Number(o.top)).map((r) => r.row));

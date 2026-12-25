@@ -88,10 +88,12 @@ uniform vec4 uFog;
 uniform vec3 uHoles[HOLES];
 uniform int uHoled;
 float fogLie(vec2 xz) { return 1.0 + 0.13 * sin(xz.x / 310.0 + 2.8 + 1.3 * sin(xz.y / 520.0)) + 0.1 * sin(xz.y / 270.0 - 2.4); }
-// Metres above the sea to its top, without the waves that go over it.
-float fogLevel(vec2 xz) {
+// Metres that rotors have taken off its top.
+float fogOpen(vec2 xz) {
   float off = 0.0;
   for (int i = 0; i < HOLES; i++) if (i < uHoled) off = max(off, uHoles[i].z * smoothstep(${float(HOLE.ends)}, ${float(HOLE.open)}, distance(xz, uHoles[i].xy)));
-  return riverLevel(xz) + uFog.x * fogLie(xz) - off;
+  return off;
 }
+// Metres above the sea to its top, without the waves that go over it.
+float fogLevel(vec2 xz) { return riverLevel(xz) + uFog.x * fogLie(xz) - fogOpen(xz); }
 `;

@@ -320,7 +320,8 @@ void main() {
   float nv = max(dot(n, v), 0.02), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
   vec3 r = reflect(-v, n);
   vec4 cl = cloudsAt(r);
-  vec3 sky = r.y > 0.0 ? skyAt(r) * (1.0 - cl.a) + cl.rgb : roughSky(r, 0.3);
+  float line = skylineAt(r.xz).x;
+  vec3 sky = mix(roughSky(r, 0.15), skyAt(r) * (1.0 - cl.a) + cl.rgb, smoothstep(line - 0.02, line + 0.02, r.y));
   float sun = farLight(vP) * nearShadow(vP, n);
   vec3 h = normalize(v + uSun);
   float a2 = 0.0004, nh = sat(dot(n, h)), d = nh * nh * (a2 - 1.0) + 1.0;

@@ -16,6 +16,7 @@ import { Daylight } from './daylight.ts';
 import { ORDER } from './order.ts';
 import { Pass, picture as target, type Uniforms } from './pass.ts';
 import type { Quality } from './quality.ts';
+import { HAZE_FAR } from './skyline.ts';
 
 /** What there is to see up there without the sun. `px` is how many radians a pixel covers. */
 const NIGHT = /* glsl */ `
@@ -267,24 +268,45 @@ export class Sky {
       ),
       env: new Pass(
         'blurred sky for reflections',
-        `${FRAME + NOISE + AIR + RAIN + SKY} out vec4 o;
+        `${FRAME + NOISE + LAND + AIR + RAIN + FOG + SKY} out vec4 o;
         uniform vec3 uAmbient[6];
         uniform float uOver;
         float rains;
+        vec3 sides;
         vec3 around(vec3 d) {
           vec4 cl = cloudsAt(d);
           vec3 up = min(skyAt(d), vec3(6.0)) * (1.0 - cl.a) + cl.rgb;
-          // Whoever stands in the rain sees rain in every puddle, not the sky behind it.
-          if (rains > 0.0) up = mix(up, 0.17 * (uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]), 1.0 - exp(-rains * RAIN_TAKES * 700.0 / max(d.y, 0.1)));
-          if (uOver > 0.0) up = mix(up, 0.25 * (uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]), 1.0 - exp(-uOver / max(d.y, 0.06)));
+          // Hills and woods in front of the sky. Towards the sun one sees their dark side.
+          vec2 line = skylineAt(d.xz);
+          vec3 facing = normalize(vec3(-d.x, 0.45, -d.z));
+          vec3 hills = vec3(0.052, 0.055, 0.032) * (uSunLight * max(dot(facing, uSun), 0.0) + 0.45 * uAmbient[2] + 0.35 * sides);
+          hills = mix(hills, min(skyAt(vec3(d.x, max(line.x, 0.04), d.z)), vec3(1.6)) * 0.6, line.y);
+          float open = smoothstep(line.x - 0.035, line.x + 0.025, d.y);
+          up = mix(hills, up, open);
+          // Whoever stands in the rain sees rain in every puddle, not what is behind it.
+          if (rains > 0.0) up = mix(up, 0.68 * sides, 1.0 - exp(-rains * RAIN_TAKES * mix(-${HAZE_FAR}.0 * log(1.001 - line.y), 700.0 / max(d.y, 0.1), open)));
+          if (uOver > 0.0) up = mix(up, sides, 1.0 - exp(-uOver / max(d.y, 0.06)));
           vec3 land = GROUND_ALBEDO * (uSunLight * max(uSun.y, 0.0) + uAmbient[2]);
-          return mix(mix(land, skyAt(vec3(d.x, 0.03, d.z)) * 0.5, 0.25 + 0.4 * smoothstep(-0.3, 0.0, d.y)), up, smoothstep(0.0, 0.12, d.y));
+          return mix(mix(land, skyAt(vec3(d.x, 0.03, d.z)) * 0.5, 0.25 + 0.4 * smoothstep(-0.3, 0.0, d.y)), up, smoothstep(0.0, 0.04 + 0.08 * open, d.y));
+        }
+        // Fog stands like a wall around whoever has blown a hole into it.
+        float wall(vec3 d) {
+          float tau = 0.0, prev = 12.0;
+          for (int i = 1; i < 5; i++) {
+            float t = 12.0 * exp2(float(i)), ds = t - prev;
+            vec3 p = uEye + d * (prev + 0.5 * ds);
+            // Where it is still thick at the last stop, it goes on.
+            tau += sat((fogLevel(p.xz) - p.y) / FOG_SOFT) * ds * (i == 4 ? 3.0 : 1.0);
+            prev = t;
+          }
+          return 1.0 - exp(-tau * FOG_TAKES * uFog.y);
         }
         void main() {
           float k = floor(vUv.x * 4.0);
           vec3 r = octDir(vec2(fract(vUv.x * 4.0), vUv.y));
           float rough = (k + 0.6) / 4.0, a = rough * rough;
           rains = rainAt(uEye.xz);
+          sides = 0.25 * (uAmbient[0] + uAmbient[1] + uAmbient[4] + uAmbient[5]);
           vec3 t = normalize(abs(r.y) < 0.9 ? cross(vec3(0, 1, 0), r) : cross(vec3(1, 0, 0), r)), b = cross(r, t), sum = vec3(0.0);
           float weight = 0.0;
           for (int i = 0; i < 64; i++) {
@@ -294,7 +316,10 @@ export class Sky {
             float nl = dot(r, l);
             if (nl > 0.0) { sum += around(l) * nl; weight += nl; }
           }
-          o = vec4(sum / weight, 1.0);
+          sum /= weight;
+          // Its light is that of the side one sees, as the fog itself has it.
+          if (uFog.y > 0.0) sum = mix(sum, 0.9 * (mix(sides, uAmbient[2], 0.6) - (uAmbient[0] - uAmbient[1]) * r.x * 0.8 - (uAmbient[4] - uAmbient[5]) * r.z * 0.8), wall(r));
+          o = vec4(sum, 1.0);
         }`,
         uniforms,
       ),
@@ -428,9 +453,9 @@ export class Sky {
 
   /**
    * What has to be drawn up there between two frames, `dt` seconds apart. In a `hurry` every picture has a sky of its own:
-   * the sun goes by so fast that rounds would show.
+   * the sun goes by so fast that rounds would show. `elsewhere`: the eye has jumped, and what is around it is new.
    */
-  work(renderer: WebGLRenderer, dt: number, hurry: boolean, fog: Around): void {
+  work(renderer: WebGLRenderer, dt: number, hurry: boolean, fog: Around, elsewhere = false): void {
     this.#fog = fog;
     this.#uniforms.uOver!.value = fog.over;
     const waiting = this.clouds.done < 1;
@@ -441,10 +466,10 @@ export class Sky {
     const turn = this.#turn++ % ROUND;
     if ((hurry || turn === 0) && this.#drawn.angleTo(this.light.sun) > LEAST) this.#paint(renderer);
     if (hurry || turn === 2) this.#ask(renderer);
-    if (hurry || turn === 4) this.#passes.env.draw(renderer, this.#env);
     const soon = 1 - Math.exp(-dt / (hurry ? QUICK : EASE));
     this.#coming.forEach((v, i) => this.#clear[i]!.lerp(v, soon));
     this.#close();
+    if (hurry || turn === 4 || elsewhere) this.#passes.env.draw(renderer, this.#env);
   }
 
   /**

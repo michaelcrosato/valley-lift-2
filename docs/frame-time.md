@@ -4,25 +4,27 @@ High quality at 1280×720 is meant to hold 60 frames a second on an ordinary lap
 Nobody has measured that on a real one yet. Until somebody does, this page holds estimates, how to make them, and what
 was learned on the way.
 
-## Estimates, 24 December 2026
+## Estimates, 25 December 2026
 
 From `npm run browser:chips`, which compiles our shaders with the open-source driver for each chip and multiplies by the
-pixels and corners of the real game. Not measured. It takes every branch as taken, so it is mostly too high, and it knows
-nothing about waiting for memory.
+pixels and corners of the real game. Not measured. It takes every branch as taken, except that rain and fog are only
+counted when there is some, so it is mostly too high, and it knows nothing about waiting for memory.
 
-| 1280×720, ms a picture  | Iris Xe, day | at night | UHD 620, day | at night |
-| ----------------------- | ------------ | -------- | ------------ | -------- |
-| High, camp              | 5.6          | 6.8      | 22.2         | 27.1     |
-| High, cruising          | 4.8          | 5.8      | 18.8         | 22.9     |
-| High, low over a river  | 5.4          | 8.6      | 21.0         | 33.6     |
-| High, Sorrel            | 5.9          | 6.9      | 23.4         | 27.3     |
-| High, low beside a wood | 6.4          | 6.4      | 24.9         | 24.9     |
-| Medium, camp            | 5.1          | 6.2      | 20.2         | 24.5     |
-| Medium, cruising        | 4.3          | 5.0      | 16.8         | 19.9     |
-| Medium, low over river  | 4.4          | 6.9      | 17.0         | 27.1     |
+Milliseconds a picture at 1280×720, Iris Xe and after the stroke UHD 620:
+
+|                         | Dry day    | Rain       | Fog        | Night      | Rain at night |
+| ----------------------- | ---------- | ---------- | ---------- | ---------- | ------------- |
+| High, camp              | 5.6 / 22.2 | 6.3 / 24.6 | 6.2 / 24.3 | 6.8 / 27.1 | 8.4 / 33.6    |
+| High, cruising          | 4.8 / 18.8 | 5.3 / 21.0 | 5.1 / 20.1 | 5.8 / 22.9 | 6.7 / 26.6    |
+| High, low over a river  | 5.4 / 21.0 | 5.9 / 22.9 | 5.7 / 22.0 | 8.6 / 33.6 | 9.1 / 35.5    |
+| High, Sorrel            | 5.9 / 23.4 | 6.7 / 26.4 | 6.3 / 24.7 | 6.9 / 27.3 | 8.9 / 34.2    |
+| High, low beside a wood | 6.4 / 24.9 | 7.1 / 27.7 | 6.8 / 26.4 | 6.4 / 24.9 | 7.1 / 27.5    |
+| Medium, camp            | 5.1 / 20.2 | 5.7 / 22.5 | 5.6 / 22.0 | 6.2 / 24.5 |               |
+| Medium, cruising        | 4.3 / 16.8 | 4.8 / 18.8 | 4.6 / 18.1 | 5.0 / 19.9 |               |
+| Medium, low over river  | 4.4 / 17.0 | 4.8 / 18.6 | 4.6 / 17.9 | 6.9 / 27.1 |               |
 
 Before trees, grass and ground were taken apart on 23 December, high came to 12 to 14 ms on the Iris Xe and 48 to 56 on the
-UHD 620. The sky that can change took 0.2 to 0.4 ms of that back.
+UHD 620. The sky that can change took 0.2 to 0.4 ms of that back. On a dry day the weather costs nothing.
 
 The figures for the night are the most it can be: every pixel is taken to be lit by all of the eight to ten lamps there
 are. Counted in the same views, a pixel at the camp is in reach of 0.9 of them on average, and elsewhere of next to none.
@@ -44,7 +46,7 @@ says how much less work it is, and nothing about a player's machine.
 
 1. A player can: Options, Show frame rate. One line with frames a second, the graphics card's own time and its name.
 2. `npm run browser:chips -- --only camp --quality high` lists every material with its steps and reads. The shaders and
-   what the driver said stay in `out/chips`.
+   what the driver said stay in `out/chips`. `--hour 22`, `--rain 0.9` and `--fog 40` as for the pictures.
 3. `npm run browser:perf -- --parts` measures how long every material takes here. For comparing before and after.
 4. `npm run browser:shots` before and after, then `npm run browser:compare -- before after` puts the pictures next to each
    other with what differs. Something got cheaper only if it still looks the same.
@@ -64,6 +66,10 @@ says how much less work it is, and nothing about a player's machine.
   outlines with eight corners (`assets/trees/outline.ts`).
 - **Choose with this picture's camera.** Whatever picks what is in sight belongs in `stage.choose`, not in `frame()`. There
   it would still know the camera of the picture before.
+- **What may be switched off is switched off by one number for the whole picture**, such as `uVeils` for rain and fog. A
+  branch on such a number costs next to nothing, and what is behind it nothing at all.
+- **What lies in the air is worked out once for three by three pixels.** Rain and fog are a small picture (`veil.ts`), and
+  everything reads it where it stands.
 - **A hitch is worse than a slow picture.** The shadows of the clouds were drawn all at once every two or three minutes. Now
   it takes 64 pictures. Anything large that is drawn now and then should be spread like that.
 - **On Intel chips**, picking from a list by a number that was worked out costs a look into memory each time, and a shader

@@ -14,7 +14,7 @@ import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
 import { Item } from '#ui/menu.tsx';
 import { isFree } from '#ui/free.ts';
-import { narrow, room } from '#ui/room.ts';
+import { narrow, room, tallAs } from '#ui/room.ts';
 import { closeDialog } from '#ui/screens.ts';
 import { distance } from '#ui/units.ts';
 import { heard, waypoint } from '#ui/waypoint.ts';
@@ -60,6 +60,7 @@ export default defineUi({
     const away = signal('');
     const pin = createRef<HTMLDivElement>();
     const bar = createRef<HTMLElement>();
+    const tracker = tallAs('--tracker');
     const at = new Vector3();
     let seen = '';
     let aloft = 0;
@@ -152,7 +153,7 @@ export default defineUi({
       return (
         <>
           {(job ?? g) && (
-            <div class="tracker">
+            <div class="tracker" ref={tracker}>
               {job && <h3>{say(job.title, job.params)}</h3>}
               {g && <p>{say(g.text, g.params)}</p>}
               {g?.progress !== undefined && (

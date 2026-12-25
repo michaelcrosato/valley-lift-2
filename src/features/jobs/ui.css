@@ -196,6 +196,7 @@
   grid-row: 3 / 5;
   gap: 0.3rem 1.1rem;
   margin: 0 0 0.6rem;
+  align-content: start;
 }
 .paper.wide .deal {
   grid-column: 1;
@@ -205,15 +206,26 @@
 .paper.wide .choices {
   margin-top: 0.8rem;
 }
-/* It ends above the radio, except on a phone, where the radio makes room. */
-.hud:has(.paper.wide) .foot {
-  translate: -50% 0;
+/* It lies a little askew, so it needs a little more room than it is wide. */
+.hud:has(.paper) .foot {
+  width: min(54rem, 100vw - 2 * (var(--edge-x) + 30.2rem));
 }
+/* A wide one takes half of the screen. The radio moves over beside it. */
+.hud:has(.paper.wide) .foot,
 [data-device='touch'] .hud:has(.paper) .foot {
   left: auto;
   right: var(--edge-x);
   translate: none;
+}
+.hud:has(.paper.wide) .foot {
+  width: min(54rem, 100vw - min(66rem, 57vw) - 2 * var(--edge-x) - 2rem);
+}
+[data-device='touch'] .hud:has(.paper) .foot {
   width: min(54rem, 34vw);
+}
+/* Above what helps with a landing, for whoever reads while they land. */
+:root:not([data-device='touch']) .hud:has(.paper.wide):has(.slot.aid .on) .foot {
+  bottom: calc(var(--edge-y) + 18.5rem);
 }
 [data-room='narrow'] :is(.paper, #ui .paper.wide) {
   width: min(44rem, 100vw - 2 * var(--edge-x));

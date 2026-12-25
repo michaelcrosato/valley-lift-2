@@ -3,7 +3,8 @@
 An open-world helicopter game that runs in the browser. You used to be somebody. Now you have one old unarmed helicopter,
 two tents, and Dagny Hale on the radio, in a valley that five factions think is theirs. You carry things.
 
-This is an early version: one small piece of the valley and the first job, from taking it to getting paid.
+This is an early version: one small piece of the valley, a camp, a town, and the first handful of jobs, by day, by night
+and in the rain.
 
 ## Playing it
 
@@ -26,6 +27,8 @@ Then open http://localhost:5173. A controller is best. Plug it in and press a bu
 | Take a job            | A, or B for not now    | Enter, or Backspace       | Tap the paper            |
 | Answer on the radio   | A or B                 | 1 or 2                    | Tap the answer           |
 | Another view          | Y                      | V                         | Camera button            |
+| Landing light         | Down on the cross      | L                         | Light button             |
+| Rest at the camp      | Up on the cross        | T                         | Tap the words            |
 
 Let go of everything and it stops and hovers. The pause menu has the full list, and settings for how much help you get.
 

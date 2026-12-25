@@ -16,6 +16,8 @@
   --red: #ff6b4a;
   --paper: #e9dfc5;
   --paper-ink: #2b261c;
+  /* What the compass takes in the middle of the upper edge. */
+  --middle: min(46rem, 40vw);
   --edge-x: max(3.4rem, env(safe-area-inset-left), env(safe-area-inset-right));
   --edge-y: max(2.6rem, env(safe-area-inset-top), env(safe-area-inset-bottom));
   font-size: calc(clamp(var(--least), 1.481vmin, 46px) * var(--text));
@@ -30,6 +32,9 @@
   :root:not([data-device='touch']) {
     --least: min(8.6px, 1.13vw);
   }
+}
+:root[data-device='touch'] {
+  --middle: min(46rem, 36vw);
 }
 #ui {
   pointer-events: none;
@@ -88,7 +93,7 @@
 .slot.job {
   top: var(--edge-y);
   inset-inline-start: var(--edge-x);
-  max-width: min(34rem, 32vw);
+  max-width: min(34rem, 50vw - var(--middle) / 2 - var(--edge-x) - 0.6rem);
   /* Paper covers the dials if a language needs the room. */
   z-index: 2;
 }
@@ -506,7 +511,7 @@ kbd svg,
 /* Thumbs cover the lower corners of a phone, so what lives there moves up to the middle. */
 [data-device='touch'] .slot.instruments {
   bottom: auto;
-  top: calc(var(--edge-y) + 8rem);
+  top: calc(var(--edge-y) + max(8rem, var(--tracker, 0px) + 0.8rem));
 }
 /* A finger has no button for going back, so the way out stays in view while a long menu scrolls. */
 [data-device='touch'] #ui .panel .last {
@@ -559,15 +564,21 @@ kbd svg,
   padding-bottom: calc(var(--edge-y) * 2);
   background: linear-gradient(transparent 20%, rgb(9 12 11 / 0.5) 48%, rgb(9 12 11 / 0.8));
 }
-/* An upright phone: the thumbs have the middle, what is said goes below them. */
+/*
+ * An upright phone: the thumbs have the middle, what is said goes below them. The buttons and dials begin below the
+ * instruction, however many lines a language needs for it.
+ */
+[data-device='touch'][data-room='narrow'] {
+  --below: calc(var(--edge-y) + max(11.4rem, 6.8rem + var(--tracker, 0px)));
+}
 [data-device='touch'][data-room='narrow'] .rounds {
-  top: calc(var(--edge-y) + 11.4rem);
+  top: var(--below);
 }
 [data-device='touch'][data-room='narrow'] .slot.instruments {
-  top: calc(var(--edge-y) + 18rem);
+  top: calc(var(--below) + 6.6rem);
 }
 [data-device='touch'][data-room='narrow'] .slot.aid {
-  top: calc(var(--edge-y) + 29rem);
+  top: calc(var(--below) + 17.6rem);
 }
 [data-device='touch'][data-room='narrow'] .foot {
   bottom: var(--edge-y);

@@ -3,12 +3,7 @@
   line-height: 1.1;
   color: var(--ink-2);
 }
-/* On a phone the round buttons are right below, so it goes beside the money, and makes way for what is paid. */
+/* On a phone there is only room for one of them beside or below the money, so it makes way for what is paid. */
 [data-device='touch'] .slot.money:has(.money-change, .money-note) > .clock {
   display: none;
-}
-/* An upright one has no room beside the money, but a little more below it. */
-[data-device='touch'][data-room='narrow'] .slot.money > .clock {
-  position: static;
-  margin-top: -0.8rem;
 }

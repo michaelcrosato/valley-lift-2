@@ -3,7 +3,35 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
-## 24 December 2026 (under way): weather
+## 25 December 2026: hay that has to stay dry
+
+- **Hats for Sorrel's hay** (`src/features/hay`), a job in which the weather is the problem. Sorrel's hay is still out, its
+  wagon has lost a wheel, and rain comes down the valley. Dagny has cut the old mess tent into fifty hats. One lands in
+  the meadow beside a bed sheet, keeps the rotor's wind off the hay, and four people run from haycock to haycock with
+  their arms full while the light goes. There are fifty-one haycocks. It pays by the dry haycock.
+- The rain sets out when you do, so there is always time for somebody who flies there and none for somebody who dawdles. It
+  is offered on a dry afternoon, never on one that would be wet anyway.
+- **Landing in a field** (`LANDINGS` in `places/api.ts`): the landing aid shows the sheet, every haycock as a dot, and a
+  ring for how far your own wind does harm. A dot that is in reach of it turns red.
+- **People can work.** They share out what there is to do, walk round walls, hay and the helicopter, wait their turn at the
+  door, carry armfuls, shoulder a sheet, throw hats over haycocks. A long skirt moves with its legs. When the camera is
+  on them it looks over the machine, so that one sees them come and go.
+- Hats blow off if you fly too low over them, and cloths that fly turn over, sink and lie in the grass. What stands without
+  one when the rain comes gets dark and is worth nothing. Both are remembered.
+- A sheet lies on grass and not in it: whatever lies flat can press down what grows under it (`stage.land.press`).
+- Tests that let hours go by start only the features they need, and take a second instead of half a minute. The browser
+  tools stop at once and say why if the game does not start. Before, they waited for a page that never came.
+- **Looked at once more, and mended**: the fog had a far shore made of dashes, because neighbouring pixels searched for it
+  in steps of their own; it is now nearer to a slow, exact search in all six views compared. Seen from inside one's own
+  hole it ended in the sky with a hard edge. Puddles shone white in front of a wood, because the sky they mirror knew no
+  hills: now it does (`src/view/skyline.ts`), and so do the windows of the Heron.
+- On an upright phone the instruction ran into the buttons and the pay into the way home, and in a wordy language the paper
+  covered the radio. Mended, and `browser:screens` now fails when two things lie on each other. It also shows the job in
+  the meadow, a call in the fog and the offer to wait.
+- Estimates of what a picture costs now know rain and fog (`browser:chips -- --rain 0.9`, `--fog 40`): up to a millisecond
+  more on an Iris Xe. Nobody has measured that on a real one.
+
+## 24 December 2026: weather
 
 - **The wind turns in the evening.** The valley breathes: by day the air goes up it, about seven it stands still, and at
   night it runs back down, twice as fast through the gorge. The wind above the hills, which carries the clouds, is one of

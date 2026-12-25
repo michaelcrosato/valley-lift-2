@@ -19,6 +19,11 @@
   inset-inline-end: calc(100% + 1.4rem);
   white-space: nowrap;
 }
+/* An upright one has words beside the money, but a little room below it. */
+[data-device='touch'][data-room='narrow'] .slot.money > .money ~ * {
+  position: static;
+  margin-top: -0.8rem;
+}
 .money-note {
   font-size: 1.8rem;
   color: var(--ink-2);

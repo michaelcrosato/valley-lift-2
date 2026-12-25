@@ -1,6 +1,7 @@
 /**
  * Takes pictures of every menu and the main states of the screen, in a few seconds, without drawing the valley behind
- * them. For checking layout: a television, a phone, long languages, large text. Fails if a button cannot be reached.
+ * them. For checking layout: a television, a phone, long languages, large text. Fails if a button cannot be reached, or
+ * if two things lie on each other that should not.
  *
  *   npm run browser:screens                     controller 1280x720, a phone both ways, and the stretched test language
  *   npm run browser:screens -- --size 1920x1080 --device keys --lang en-XA --text 1.3
@@ -12,7 +13,8 @@ import type { Autopilot } from '#app/debug/autopilot.ts';
 import type { Game } from '#app/game.ts';
 import type * as Flight from '#features/flight/api.ts';
 import type { CraftData } from '#features/flight/api.ts';
-import { folder, open } from './lib.ts';
+import type * as Hover from '#app/debug/hover.ts';
+import { folder, makeWeather, open, tellStory } from './lib.ts';
 
 interface Page {
   lift: Game;
@@ -23,6 +25,25 @@ interface Case {
   readonly device: string;
   readonly lang: string;
   readonly text: string;
+}
+
+/** What there is to look around with. */
+interface Seeing {
+  readonly page: Awaited<ReturnType<typeof open>>['page'];
+  /** A picture under this name, and a look whether every button can be reached. */
+  readonly shot: (name: string) => Promise<void>;
+  /** Picks the nth line of the menu that is open, counting from the end when negative. */
+  readonly pick: (n: number) => Promise<void>;
+  /** So many seconds of the game. */
+  readonly play: (seconds: number, fly?: boolean) => Promise<unknown>;
+  /**
+   * Until something happens (`jobs:offered`, or `jobs:offered/hay.hats` if it has to be that one), or until something is on
+   * the screen (`.lie-down`). The autopilot flies if it is asked to.
+   */
+  readonly until: (event: string, most: number, fly?: boolean) => Promise<void>;
+  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest') => Promise<void>;
+  /** Changes something about the helicopter. */
+  readonly craft: (change: Partial<CraftData>) => Promise<void>;
 }
 
 const { values: o } = parseArgs({
@@ -41,6 +62,7 @@ const cases: Case[] = o.size
       { size: '844x390', device: 'touch', lang: '', text: '1' },
       { size: '390x844', device: 'touch', lang: '', text: '1' },
       { size: '1280x720', device: 'keys', lang: 'en-XA', text: '1.15' },
+      { size: '390x844', device: 'touch', lang: 'en-XA', text: '1' },
     ];
 const out = await folder(o.out);
 
@@ -60,14 +82,44 @@ const buried = (): string[] =>
     })
     .map((b) => b.textContent.trim() || b.className);
 
+/** What lies on something else. A paper may cover the dials, because it is read and goes, but nothing that is said. */
+const crossed = (): string[] => {
+  const all = [...document.querySelectorAll<HTMLElement>('.slot:not(.world, .buttons) > *, .rounds > *')]
+    .map((el) => ({
+      box: el.getBoundingClientRect(),
+      name: `${el.className} “${el.textContent.trim().slice(0, 24)}”`,
+      paper: el.matches('.paper'),
+      said: el.closest('.foot') !== null,
+      // What is fading away is as good as gone.
+      seen: !el.matches('.gone') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    }))
+    .filter(({ box, seen }) => seen && box.width > 1 && box.height > 1);
+  return all.flatMap((a, i) =>
+    all
+      .slice(i + 1)
+      .filter((b) => {
+        if ((a.paper && !b.said) || (b.paper && !a.said)) return false;
+        const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+        const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+        return across > 3 && down > 3;
+      })
+      .map((b) => `${a.name} lies on ${b.name}`),
+  );
+};
+
 let pictures = 0;
-const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
+/** Opens the game, at the title or in the middle of a new game, and goes through what `see` wants to look at. */
+const visit = async (
+  { size, device, lang, text }: Case,
+  begun: boolean,
+  see: (s: Seeing) => Promise<void>,
+): Promise<string[]> => {
   const [width = 1280, height = 720] = size.split('x').map(Number);
   const g = await open({
     width,
     height,
     touch: device === 'touch',
-    query: { quality: 'low', held: '', ...(lang ? { lang } : {}) },
+    query: { quality: 'low', held: '', ...(begun ? { play: '' } : {}), ...(lang ? { lang } : {}) },
   });
   const { page } = g;
   await page.addStyleTag({
@@ -93,7 +145,6 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
 
   const tag = `${device}-${size}${lang ? `-${lang}` : ''}`;
   const faults: string[] = [];
-  /** Changes something about the helicopter. */
   const craft = (change: Partial<CraftData>): Promise<void> =>
     page.evaluate(async (change) => {
       // The page already has this module. The tool cannot reach into it any other way.
@@ -108,8 +159,8 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
     await writeFile(`${out}/${tag}-${name}.jpg`, await page.screenshot({ type: 'jpeg', quality: 88 }));
     pictures++;
     faults.push(...(await page.evaluate(buried)).map((b) => `${tag}: on "${name}" nobody can reach "${b}"`));
+    faults.push(...(await page.evaluate(crossed)).map((c) => `${tag}: on "${name}" ${c}`));
   };
-  /** Picks the nth line of the menu that is open, counting from the end when negative. */
   const pick = async (n: number): Promise<void> => {
     await page.evaluate((n) => {
       [...document.querySelectorAll<HTMLElement>('[data-item]')].at(n)?.click();
@@ -117,9 +168,7 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
     }, n);
     await page.waitForTimeout(60);
   };
-  /** So many seconds of the game. */
   const play = (seconds: number, fly = false): Promise<unknown> => until('', seconds, fly);
-  /** Until something happens, or until something is on the screen. The autopilot flies if it is asked to. */
   const until = async (event: string, most: number, fly = false): Promise<void> => {
     const came = await page.evaluate(
       async ({ event, most, fly }) => {
@@ -128,7 +177,10 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
         // Long enough for a question to be seen.
         if (pilot) pilot.patience = 4;
         let came = false;
-        const stop = w.lift.sim.listen((e) => (came ||= e.type === event));
+        const [type, word = ''] = event.split('/');
+        const stop = w.lift.sim.listen((e) => {
+          came ||= e.type === type && JSON.stringify(e.data).includes(word);
+        });
         // A question is open for as long as nobody answers, which is before it is an event.
         const mark = event === 'question' ? '.answers' : event.startsWith('.') ? event : undefined;
         for (let t = 0; t < most && !came; t += 1 / 30) {
@@ -148,6 +200,14 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   const tap = (action: 'confirm' | 'engine' | 'job' | 'rest'): Promise<void> =>
     page.evaluate((a) => (window as unknown as Page).lift.input.tap(a, false), action);
 
+  await see({ page, shot, pick, play, until, tap, craft });
+  await g.close();
+  const errors = g.errors.filter((e) => !/GL Driver Message/.test(e));
+  return [...faults, ...errors.map((e) => `${tag}: ${e.slice(0, 900)}`)];
+};
+
+/** The menus, and everything there is on the way through the first job, a crash and a rest. */
+const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Promise<void> => {
   await shot('title');
   await pick(-2);
   await shot('options');
@@ -198,12 +258,49 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
   await play(1);
   await page.keyboard.press('Escape');
   await shot('pause');
-  await g.close();
-  const errors = g.errors.filter((e) => !/GL Driver Message/.test(e));
-  return [...faults, ...errors.map((e) => `${tag}: ${e.slice(0, 900)}`)];
 };
 
+/** What the weather brings: a paper with more on it than any other, a landing in a field, and a morning in fog. */
+const later = async ({ page, shot, play, until, tap, craft }: Seeing): Promise<void> => {
+  /** In the air somewhere, or on the ground at height 0. */
+  const place = (x: number, z: number, height: number, speed: number): Promise<void> =>
+    page.evaluate(
+      async ([x, z, height, speed]) => {
+        const path = '/src/app/debug/hover.ts';
+        const { hoverAt } = (await import(path)) as typeof Hover;
+        hoverAt((window as unknown as Page).lift.sim, x, z, height, (225 * Math.PI) / 180, speed);
+      },
+      [x, z, height, speed] as const,
+    );
+  // The afternoon of the first day is dry in every game.
+  await tellStory(page, 12.6, 2);
+  await until('jobs:offered/hay.hats', 90);
+  await play(1);
+  await shot('hats');
+  await tap('confirm');
+  await until('.pad-aid.on .spare', 250, true);
+  await play(5, true);
+  await shot('field');
+  await until('jobs:paid', 250, true);
+  await play(1.5);
+  await shot('hats-paid');
+  await tap('confirm');
+  await makeWeather(page, { fog: '40' });
+  await tellStory(page, 6.6, 0);
+  await place(-640, 840, 50, 10);
+  await until('earshot:blow', 60);
+  await shot('heard');
+  await place(-880, 1080, 0, 0);
+  await craft({ engine: 'off' });
+  await until('.lie-down', 60);
+  await shot('fog');
+};
+
+const run = async (c: Case): Promise<string[]> => [
+  ...(await visit(c, false, first)),
+  ...(await visit(c, true, later)),
+];
 const errors = (await Promise.all(cases.map(run))).flat();
-for (const e of errors.slice(0, 8)) console.log(e);
+for (const e of errors.slice(0, 20)) console.log(e);
 console.log(`${pictures} pictures in ${out}`);
 process.exitCode = errors.length > 0 ? 1 : 0;

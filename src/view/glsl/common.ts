@@ -237,6 +237,10 @@ vec2 skyUv(vec3 d) {
   return vec2(sqrt(u), v);
 }
 vec3 skyAt(vec3 d) { return texture(uSky, skyUv(d)).rgb; }
+// Hills and woods around the eye: how high they reach that way, as the sine of the angle, and how much of what one sees
+// there is haze.
+uniform sampler2D uSkyline;
+vec2 skylineAt(vec2 way) { return textureLod(uSkyline, vec2(atan(way.y, way.x) / (2.0 * PI), 0.5), 0.0).rg; }
 // The picture of the clouds says how much light they catch from the sun, from above and from below, each by itself. It
 // takes a while to draw, and by the time it is up the light has another colour.
 uniform sampler2D uClouds;

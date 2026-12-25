@@ -115,13 +115,15 @@ void rainOn(int k, vec3 d, vec3 amb, vec3 sun, float phase, inout float near) {
   }
 }
 
-// The top of the fog as one sees it: waves go over it. What is smaller than a pixel far away is left out.
-float fogWaves(vec2 xz, float t) {
-  float fine = log2(max(t * length(uRayY) * 7.0 / uScreen.y, 1.0));
+// Waves go over the top of the fog. What is shorter than so many metres is left out.
+float fogWaves(vec2 xz, float wide) {
+  float fine = log2(max(wide / 1.68, 1.0));
   float a = textureLod(uNoise, (xz + uFog.zw) / 430.0, fine).r, b = textureLod(uNoise, (xz + uFog.zw * 1.7) / 1370.0 + 0.37, max(fine - 1.7, 0.0)).r;
   return ((a - 0.5) * 12.0 + (b - 0.5) * 11.0) * min(uFog.x / 34.0, 1.0);
 }
-float fogTop(vec2 xz, float t) { return fogLevel(xz) + fogWaves(xz, t); }
+// Metres that a few pixels are wide, that far away.
+float pixels(float t) { return t * length(uRayY) * 11.8 / uScreen.y; }
+float fogTop(vec2 xz, float t) { return fogLevel(xz) + fogWaves(xz, pixels(t)); }
 
 // The sun on its top. Shadows of hills are soft there, and far away softer still, or their edges would flicker.
 float fogSun(vec3 p, float t) {
@@ -146,12 +148,20 @@ vec3 fogSkin(vec3 p, vec3 d, float t, vec3 amb) {
   return uSunLight * (past * (0.74 * sat((dot(n, uSun) + 0.26) / 1.26) * (1.0 + rings) + 0.9 * spreads(0.6, c))) + max(sky, amb * 0.4);
 }
 
-// Fog along one look. Above the fog it goes on to where it may meet the top next, and in it a few metres at a time.
+// Fog along one look: first on to where the highest wave could be, then slowly through the waves, then a few metres at a
+// time. How far it goes each time depends on how the fog lies as a whole and never on a single wave. Otherwise one row of
+// pixels finds a wave far away that the next one steps over, and the fog has a shore made of dashes.
 void fogOn(vec3 d, vec3 sides, inout float near) {
-  float t = 0.0, prev = 0.0, was = 0.0, eye = 0.0, under = 0.0, last = 0.0, least = 1e9;
+  float t = 0.0, prev = 0.0, was = 0.0, eye = 0.0, under = 0.0, last = 0.0, least = 1e9, above = 0.0;
+  float crest = 9.0 * min(uFog.x / 34.0, 1.0);
   for (int i = 0; i < 32; i++) {
     vec3 p = uEye + d * t;
-    under = fogTop(p.xz, t) - p.y;
+    // How far it goes at a time where the waves are.
+    float far = 4.0 + 0.15 * t, go = clamp(1.4 / (abs(d.y) + 0.012), 1.5 + 0.02 * t, far);
+    // How far this is above the fog as a whole, and above what a rotor has left of it.
+    float whole = p.y - riverLevel(p.xz) - uFog.x * fogLie(p.xz);
+    above = whole + fogOpen(p.xz);
+    under = (above < crest ? fogWaves(p.xz, max(pixels(t), 0.5 * go)) : 0.0) - above;
     // Far away its edge is softer than a pixel is high.
     float now = sat(under / (FOG_SOFT + 0.008 * t));
     // It is not the same everywhere. Without that nobody in it could tell that they move.
@@ -162,23 +172,24 @@ void fogOn(vec3 d, vec3 sides, inout float near) {
     lay(from, t - from, 0.5 * (was + now) * FOG_TAKES * uFog.y * (t - from), vec3(0.0));
     if (tau > 5.0 || t > 24000.0) break;
     if (-under < least) { least = -under; near = t; }
+    if (d.y > 0.06 && whole > 20.0) break;
     prev = t;
     was = now;
     last = under;
-    float steep = 0.03 + 0.17 / (1.0 + t / 400.0);
-    // The walls of a hole are steep.
+    // As a whole it hardly slopes. Only the walls of a hole are steep, and they matter below its rim.
+    float steep = 0.06, fall = max(-d.y, 0.0), hop = min(far, 2.0 * go);
     for (int k = 0; k < HOLES; k++) if (k < uHoled && distance(p.xz, uHoles[k].xy) < ${HOLE.ends + 30}.0) steep = 1.4;
-    if (under > 0.0) t += clamp((under - FOG_SOFT) / (max(d.y, 0.0) + steep), 3.0 + 0.012 * t, 24.0 + 0.02 * t);
-    else {
-      if (d.y > 0.06 && under < -20.0) break;
-      t += max(-under / (max(-d.y, 0.0) + steep), 1.5 + 0.045 * t);
-    }
+    float deep = -above - crest - FOG_SOFT;
+    if (whole > crest) t += max((whole - crest) / (fall + 0.06), hop);
+    else if (above > crest) t += max((above - crest) / (fall + 1.4), hop);
+    else if (deep < 0.0) t += go;
+    else t += clamp(deep / (max(d.y, 0.0) + steep), 3.0 + 0.012 * t, 24.0 + 0.02 * t);
   }
   // One that skims over the top for a long time may not have got there yet. Going down, it would. But one that has been
   // through some fog close by has a hill behind that, and it is not known which comes first.
   float down = smoothstep(0.0, -0.008, d.y) * exp(-4.0 * tau);
   if (down > 0.01) {
-    float there = max(prev, t + max(-under, 0.0) / max(-d.y, 2e-3));
+    float there = max(prev, t + max(above, 0.0) / max(-d.y, 2e-3));
     if (there < 24000.0) lay(there, 90.0 + 0.02 * there, 4.0 * down, vec3(0.0));
   }
   float from = fitted(near).x;
