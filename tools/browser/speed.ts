@@ -27,9 +27,6 @@ const { values: o } = parseArgs({
 const [width = 480, height = 270] = o.size.split('x').map(Number);
 const out = await folder(o.out);
 const g = await open({ width, height, query: { quality: o.quality, held: '', play: '' } });
-await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-  timeout: 100_000,
-});
 const taken = await g.page.evaluate(
   async ({ from, hover, plan, turns }) => {
     const { hoverAt } = (await import(/* @vite-ignore */ from)) as typeof Hover;

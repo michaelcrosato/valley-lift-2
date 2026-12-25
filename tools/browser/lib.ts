@@ -168,16 +168,19 @@ export const open = async (o: OpenOptions = {}): Promise<Opened> => {
   });
   const query = new URLSearchParams({ debug: '', ...o.query });
   const url = `${server.url}?${query.toString()}`;
-  await page.goto(url);
-  return {
-    page,
-    url,
-    errors,
-    async close() {
-      await browser.close();
-      await server.close();
-    },
+  const close = async (): Promise<void> => {
+    await browser.close();
+    await server.close();
   };
+  await page.goto(url);
+  await page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
+    timeout: 200_000,
+  });
+  if (await page.evaluate(() => document.body.dataset.ready === undefined)) {
+    await close();
+    throw new Error(`The game did not start.\n${errors.join('\n')}`);
+  }
+  return { page, url, errors, close };
 };
 
 export const folder = async (path: string): Promise<string> => {

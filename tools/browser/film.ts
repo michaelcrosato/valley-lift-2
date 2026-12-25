@@ -63,9 +63,6 @@ const whole = plan.length > 0 ? plan.reduce((n, p) => n + p.seconds, 0) : Number
 const [width = 640, height = 360] = o.size.split('x').map(Number);
 const out = await folder(o.out);
 const g = await open({ width, height, query: { quality: o.quality, held: '', play: '', debug: '' } });
-await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-  timeout: 100_000,
-});
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 if (o.hour)
   await (o.story ? tellStory(g.page, Number(o.hour), Number(o.story)) : passTo(g.page, Number(o.hour)));

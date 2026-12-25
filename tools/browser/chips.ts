@@ -134,9 +134,6 @@ const lit = async (chip: string, file: string, s: Shader, lamps: number): Return
 const out = await folder(o.keep);
 for (const quality of o.quality.split(',')) {
   const g = await open({ width, height, query: { quality, held: '', play: '' } });
-  await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-    timeout: 200_000,
-  });
   if (o.hour) await passTo(g.page, Number(o.hour));
   for (const [place, view] of Object.entries(VIEWS)) {
     if (only.length > 0 && !only.includes(place)) continue;

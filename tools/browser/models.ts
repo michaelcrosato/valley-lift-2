@@ -42,9 +42,6 @@ interface Tool {
 }
 
 const g = await open({ width, height, query: { quality: o.quality, held: '', play: '', debug: '' } });
-await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-  timeout: 100_000,
-});
 await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 const parts = await g.page.evaluate(
   async ({ model, clouds }) => {

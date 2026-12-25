@@ -8,7 +8,7 @@ import { Outfit } from '#features/outfit/api.ts';
 import { findPerson } from '#features/people/api.ts';
 import { Weather } from '#features/weather/api.ts';
 import type { SaveData, SimFeature, Simulation, World } from '#kernel/index.ts';
-import { allFeatures, startSim } from '../../../tests/support/headless.ts';
+import { allFeatures, only, startSim } from '../../../tests/support/headless.ts';
 import { mayRest, nextRest, Rest, UNTIL } from './api.ts';
 
 let features: SimFeature[];
@@ -176,12 +176,17 @@ describe('resting at the camp', () => {
   });
 
   it('brings the same wind to whoever sleeps and whoever waits', async () => {
-    const [slept, waited] = [await campAt(14.2), await campAt(14.2)];
+    const slept = await campAt(14.2);
+    // Nothing but the weather, because it takes nine minutes until the evening.
+    const waited = await startSim(only(features, 'showers', 'fog'));
+    waited.send('clock:pass', { until: 14.2 });
+    waited.advance(12);
+    expect(hourOf(waited.world)).toBeCloseTo(hourOf(slept.world), 3);
     slept.sim.send('rest:begin', {});
     slept.sleep();
     const [there, here] = [slept.world.state(Weather), waited.world.state(Weather)];
     const before = here.toward;
-    waited.sim.advance((UNTIL.evening - hourOf(waited.world)) * HOUR);
+    waited.advance((UNTIL.evening - hourOf(waited.world)) * HOUR);
     expect(Math.abs(here.toward - before)).toBeGreaterThan(0.01);
     expect(there.toward).toBeCloseTo(here.toward, 2);
     expect(there.wind).toBeCloseTo(here.wind, 1);

@@ -65,9 +65,6 @@ const g = await open({
   query: { quality: 'low', held: '', play: '' },
 });
 const { page } = g;
-await page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-  timeout: 100_000,
-});
 print('ready');
 if (o.hour) await (o.story ? tellStory(page, Number(o.hour), Number(o.story)) : passTo(page, Number(o.hour)));
 await makeWeather(page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });

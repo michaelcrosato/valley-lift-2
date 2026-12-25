@@ -30,9 +30,6 @@ let driver = '';
 
 for (const quality of o.quality.split(',')) {
   const g = await open({ width, height, built: o.built, query: { quality, held: '', play: '' } });
-  await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-    timeout: 100_000,
-  });
   driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
   for (const [name, view] of Object.entries(VIEWS)) {
     if (only.length > 0 && !only.includes(name)) continue;

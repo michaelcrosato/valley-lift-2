@@ -73,15 +73,25 @@ const choose = (world: World): Choice | undefined => {
   );
 };
 
+/** What is alike goes into one line. */
+const loads = ({ crates = [] }: Haul): Fact['lines'] => {
+  const alike = new Map<string, { what: string; kg: number; n: number }>();
+  for (const { kind, mass } of crates) {
+    const id = `${kind} ${mass}`;
+    const line = alike.get(id) ?? { what: `cargo.${kind}`, kg: mass, n: 0 };
+    line.n++;
+    alike.set(id, line);
+  }
+  return [...alike.values()].map(({ n, what, kg }) =>
+    n > 1
+      ? { text: 'haul.fact.crates', params: { n, what, kg } }
+      : { text: 'haul.fact.crate', params: { what, kg } },
+  );
+};
+
 const facts = (world: World, h: Haul): Fact[] =>
   [
-    {
-      label: 'haul.fact.load',
-      lines: (h.crates ?? []).map((c) => ({
-        text: 'haul.fact.crate',
-        params: { what: `cargo.${c.kind}`, kg: c.mass },
-      })),
-    },
+    { label: 'haul.fact.load', lines: loads(h) },
     {
       label: 'haul.fact.aboard',
       lines: (h.riders ?? []).map((r) => ({ text: r.note ?? world.define(PEOPLE, r.who).name })),

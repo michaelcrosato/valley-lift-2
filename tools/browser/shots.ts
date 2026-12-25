@@ -119,9 +119,6 @@ const g = await open({
   built: o.built,
   query: { quality: o.quality, held: '', play: '', debug: '' },
 });
-await g.page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-  timeout: 100_000,
-});
 const driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
 say(`ready, drawn by ${driver}`);
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });

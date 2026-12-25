@@ -70,9 +70,6 @@ const run = async ({ size, device, lang, text }: Case): Promise<string[]> => {
     query: { quality: 'low', held: '', ...(lang ? { lang } : {}) },
   });
   const { page } = g;
-  await page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-    timeout: 100_000,
-  });
   await page.addStyleTag({
     content: `body { background: linear-gradient(#7fa3c4, #c9d3cf 48%, #6b6a45 50%, #4d472f) }
       #game { opacity: 0 } :root { --text: ${text} !important }`,

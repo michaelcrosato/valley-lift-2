@@ -4,7 +4,7 @@ import { HOUR, hoursAt } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { sightAt, windAt } from '#features/weather/api.ts';
 import { vec3, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
-import { allFeatures, startSim } from '../../../tests/support/headless.ts';
+import { allFeatures, only, startSim } from '../../../tests/support/headless.ts';
 import {
   letRain,
   namedFalling,
@@ -30,8 +30,8 @@ const still = (world: World, x: number, z: number): Shower => {
   const from = hoursAt(world) - 0.5;
   return { from, lasts: 2, x, z, vx: 0, vz: 0, wide: 600, hard: 1 };
 };
-const alone = async (): Promise<Simulation> => {
-  const sim = await startSim(features);
+const alone = async (these = features): Promise<Simulation> => {
+  const sim = await startSim(these);
   sim.send('showers:none', { none: true });
   sim.advance(0.5);
   return sim;
@@ -102,7 +102,7 @@ describe('showers', () => {
   });
 
   it('leave the ground wet for a while', async () => {
-    const sim = await alone();
+    const sim = await alone(only(features, 'showers'));
     const { world } = sim;
     const shower = { ...still(world, CAMP.x, CAMP.z), from: hoursAt(world) - 0.02, lasts: 0.4 };
     sim.send('showers:add', shower);
@@ -117,7 +117,7 @@ describe('showers', () => {
   });
 
   it('can wait until somebody is ready for one, and then comes as hard as ever', async () => {
-    const sim = await alone();
+    const sim = await alone(only(features, 'showers', 'larkspur'));
     const { world } = sim;
     const from = hoursAt(world);
     const one: Shower = { from, lasts: 4, x: CAMP.x, z: -1200, vx: 0, vz: 10, wide: 600, hard: 1 };

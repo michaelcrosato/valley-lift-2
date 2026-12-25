@@ -79,9 +79,6 @@ const g = await open({
   query: { quality: o.quality, held: '', ...(o.lang ? { lang: o.lang } : {}) },
 });
 const { page } = g;
-await page.waitForFunction(() => document.body.dataset.ready ?? document.body.dataset.failed, null, {
-  timeout: 100_000,
-});
 
 await page.evaluate(
   async ({ device, text }) => {

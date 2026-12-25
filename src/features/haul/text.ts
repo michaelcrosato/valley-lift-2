@@ -3,6 +3,7 @@ import { defineText, type TextOf } from '#text/messages.ts';
 const text = defineText({
   'haul.fact.load': ['Load', 'On the job paper, before what has to be carried.'],
   'haul.fact.crate': ['{what}, {kg, number} kg', 'what is a kind of load, such as Flour.'],
+  'haul.fact.crates': ['{n, number} × {what}, {kg, number} kg each', 'n is at least 2.'],
   'haul.fact.aboard': ['With you', 'On the job paper, before the people who come along.'],
   'haul.fact.to': ['To', 'On the job paper, before the name of a place.'],
   'haul.fact.risk': ['Mind', 'On the job paper, before what to look out for.'],

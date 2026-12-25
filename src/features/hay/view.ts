@@ -11,6 +11,8 @@ import { SHEET, spotIn } from './meadow.ts';
 
 /** Where the radio stands on the wagon, in its own axes: right, up, and to the back. */
 const RADIO = { x: -0.3, up: 0.825, z: -1.02, turn: -1.03 } as const;
+/** Metres above the ground at which the stalks of the mown grass hold the sheet. */
+const STUBBLE = 0.08;
 /** Metres at which the sheet turns into its simpler shape, into its simplest, and where it is gone. */
 const REACH = [38, 160, 2400] as const;
 
@@ -51,7 +53,11 @@ export default defineView({
     turn.setFromUnitVectors(new Vector3(0, 1, 0), up);
     const q = headingToQuat(spot.heading);
     turn.multiply(new Quaternion(q.x, q.y, q.z, q.w));
-    const at = new Matrix4().compose(new Vector3(spot.x, ground.height(spot.x, spot.z), spot.z), turn, one);
+    const at = new Matrix4().compose(
+      new Vector3(spot.x, ground.height(spot.x, spot.z) + STUBBLE, spot.z),
+      turn,
+      one,
+    );
     const sheet = lying(file, 'sheet', at);
     const stones = lying(file, 'sheet-stones', at);
 

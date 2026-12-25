@@ -26,12 +26,11 @@ const passing = (
 
 /**
  * The first day is written down, because it is the first of everything. The morning stays dry. Around noon one comes up the
- * valley and over the camp to the gorge. In the afternoon one passes Sorrel. The last one stands up the valley when the sun
- * is low, for whoever looks out of the tent then.
+ * valley and over the camp to the gorge. The afternoon is dry, so that somebody can worry about hay. The last one stands up
+ * the valley when the sun is low, for whoever looks out of the tent then.
  */
 const FIRST: readonly Shower[] = [
   passing(10.9, 2.4, [-2750, 420], { speed: 7.6, turn: -0.08, wide: 1050, hard: 0.95 }),
-  passing(14, 2.1, [-500, -520], { speed: 7, turn: 0.1, wide: 900, hard: 0.8 }),
   passing(16.2, 1.8, [-250, 150], { speed: 6.2, turn: -0.12, wide: 960, hard: 0.7 }),
 ];
 

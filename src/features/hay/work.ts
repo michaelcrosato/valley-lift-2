@@ -249,10 +249,12 @@ const sheetFree = (world: World): boolean => {
   return hullOf(world, you.craft, world.need(you.entity, Body)).every((w) => gapTo(w, at) > ROOM);
 };
 
-/** Hats for everything on their list. Whoever comes last takes what is left. */
+/** Hats for everything on their list, and a share of what is on nobody’s. */
 const take = (world: World, s: HayData, h: Hand, p: PersonData, door: Door): void => {
-  const behind = s.hands.filter((q) => q !== h && ['waits', 'comes'].includes(q.does)).length;
-  const n = Math.min(s.aboard, Math.max(h.heaps.length, Math.ceil(s.aboard / (behind + 1))));
+  const behind = s.hands.filter((q) => q !== h && ['waits', 'comes'].includes(q.does));
+  const listed = behind.reduce((sum, q) => sum + q.heaps.length, h.heaps.length);
+  const over = Math.max(0, s.aboard - listed);
+  const n = Math.min(s.aboard, h.heaps.length + Math.ceil(over / (behind.length + 1)));
   s.aboard -= n;
   h.hats = n;
   if (n > 0) p.holds = load('armful', 0.5 * n);
