@@ -10,7 +10,14 @@ import {
   type Entity,
   type World,
 } from '#kernel/index.ts';
-import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
+import {
+  AIRFRAMES,
+  Craft,
+  Hanging,
+  type Airframe,
+  type CraftData,
+  type HangingData,
+} from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { defineView } from '#view/feature.ts';
@@ -29,6 +36,10 @@ const TIRES = 62;
 const DOWN = { parked: 0.26, slow: 0.86, fast: 0.23 };
 /** Metres it is of any use. */
 const FAR = 260;
+/** With this much air left under a load it turns to that, to show what it is about to stand on. Metres. */
+const SETS = [5, 12] as const;
+/** From where the line is made fast on a load down to its middle. */
+const MIDDLE = 0.8;
 
 const p = vec3();
 const q = quat();
@@ -83,9 +94,10 @@ class LandingLight {
     on: boolean,
     c: CraftData,
     b: BodyData,
-    hangs: Readonly<typeof p>,
+    { lamp: hangs, hook }: Airframe,
     alpha: number,
     power: number,
+    tows: HangingData | undefined,
   ): void {
     // A thread of tungsten takes a moment to glow, and another to go dark.
     this.#level = on && !c.wrecked ? damp(this.#level, 1, 9, dt) : damp(this.#level, 0, 14, dt);
@@ -96,17 +108,30 @@ class LandingLight {
       return;
     }
     between(b, alpha, p, q);
-    rotate3(v, q, hangs);
+    rotate3(v, q, hangs!);
     at.set(p.x + v.x, p.y + v.y, p.z + v.z);
 
     const { speed, landed, height } = c.read;
     const slow = lerp(DOWN.slow, DOWN.fast, smoothstep(1, 38, speed));
-    const down = landed ? DOWN.parked : lerp(DOWN.parked, slow, smoothstep(0.3, 4, height));
-    this.#down = damp(this.#down, down, 1.7, dt);
+    let down = landed ? DOWN.parked : lerp(DOWN.parked, slow, smoothstep(0.3, 4, height));
     // It looks into a turn, as the pilot does.
     this.#lead = damp(this.#lead, clamp(-b.w.y * 0.55, -0.35, 0.35), 2.5, dt);
     rotate3(v, q, vec3(0, 0, -1));
     const heading = Math.atan2(v.x, -v.z) + this.#lead;
+    if (tows && hook && !landed) {
+      rotate3(v, q, hook);
+      const ahead =
+        (p.x + v.x + tows.off.x - at.x) * Math.sin(heading) -
+        (p.z + v.z + tows.off.z - at.z) * Math.cos(heading);
+      const below = at.y - (p.y + v.y + tows.off.y - MIDDLE);
+      down = lerp(
+        down,
+        Math.atan2(below, ahead),
+        (1 - smoothstep(...SETS, tows.low)) * (1 - smoothstep(4, 12, speed)),
+      );
+    }
+    this.#down = damp(this.#down, down, 1.7, dt);
+    rotate3(v, q, vec3(0, 0, -1));
     const low = this.#down - 0.3 * Math.asin(clamp(v.y, -1, 1));
     beam.aim
       .set(Math.sin(heading) * Math.cos(low), -Math.sin(low), -Math.cos(heading) * Math.cos(low))
@@ -139,12 +164,13 @@ export default defineView({
       frame({ dt, alpha, world }) {
         const seen = new Set<Entity>();
         for (const [e, c, b, l] of world.query(Craft, Body, Lights)) {
-          const { lamp } = world.define(AIRFRAMES, c.airframe);
-          if (!lamp) continue;
+          const airframe = world.define(AIRFRAMES, c.airframe);
+          if (!airframe.lamp) continue;
           seen.add(e);
           let s = shown.get(e);
           if (!s) shown.set(e, (s = new LandingLight(stage)));
-          s.frame(dt, world, l.on, c, b, lamp, alpha, stage.sky.light.lamps);
+          const power = stage.sky.light.lamps;
+          s.frame(dt, world, l.on, c, b, airframe, alpha, power, world.get(e, Hanging));
         }
         for (const [e, s] of shown)
           if (!seen.has(e)) {

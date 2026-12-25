@@ -56,6 +56,8 @@ export class Input {
   readonly #tapped = new Set<string>();
   /** Buttons on the screen, pressed between two frames. */
   readonly #taps = new Set<Action>();
+  /** Buttons on the screen that a finger rests on, and which finger. */
+  readonly #fingers = new Map<number, Action>();
   readonly #soft: Record<'pitch' | 'roll' | 'yaw' | 'climb', number> = {
     pitch: 0,
     roll: 0,
@@ -100,6 +102,9 @@ export class Input {
     };
     element.addEventListener('pointerup', drop);
     element.addEventListener('pointercancel', drop);
+    // Anywhere on the page, because a button may have gone from under the finger by then.
+    for (const end of ['pointerup', 'pointercancel'] as const)
+      addEventListener(end, (e) => this.#fingers.delete(e.pointerId), true);
     addEventListener('gamepadconnected', (e) => {
       this.pads = family(e.gamepad.id);
     });
@@ -113,6 +118,12 @@ export class Input {
   tap(a: Action, touch = true): void {
     this.#taps.add(a);
     if (touch) this.#use('touch');
+  }
+
+  /** The same for a button that may be held: it counts as down until that finger is lifted. */
+  press(a: Action, finger: number): void {
+    this.tap(a);
+    this.#fingers.set(finger, a);
   }
 
   touched(): void {
@@ -163,7 +174,8 @@ export class Input {
           (a === 'left' && this.#keys.has('KeyA')) ||
           (a === 'right' && this.#keys.has('KeyD')) ||
           (a === 'confirm' && this.#tapped.has('Space')));
-      if (button(PAD_BUTTONS[a]) || stick || key || also) this.#down.add(a);
+      const finger = [...this.#fingers.values()].includes(a);
+      if (button(PAD_BUTTONS[a]) || stick || key || also || finger) this.#down.add(a);
       if (!this.#down.has(a)) this.#held.delete(a);
       else if (!this.#before.has(a)) {
         this.#fresh.add(a);

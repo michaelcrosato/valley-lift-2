@@ -10,6 +10,7 @@
  *            --condition 0.4      this much of the helicopter is in order. With --still nobody starts it, so at the camp it
  *                                 gets mended
  *            --break 1.5,tree     when its blades hit something, and what, as in film.ts
+ *            --sling reel --free 6   hangs this under it, and after so many seconds the hook opens
  *            --hour 6.5  --story 3  --rain 0.9  --fog 40   the hour and the weather, as in shots.ts
  *            --every 1            seconds in each line of the table
  *
@@ -25,7 +26,7 @@ import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as Settings from '#ui/settings.ts';
 import type { Sound } from '#audio/host.ts';
-import { folder, makeWeather, open, passTo, planOf, tellStory } from './lib.ts';
+import { folder, makeWeather, open, passTo, planOf, slingOn, tellStory } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -46,6 +47,8 @@ const { values: o } = parseArgs({
     condition: { type: 'string', default: '1' },
     still: { type: 'boolean', default: false },
     break: { type: 'string', default: '' },
+    sling: { type: 'string' },
+    free: { type: 'string', default: '-1' },
     every: { type: 'string', default: '4' },
     hour: { type: 'string' },
     story: { type: 'string' },
@@ -69,9 +72,18 @@ print('ready');
 if (o.hour) await (o.story ? tellStory(page, Number(o.hour), Number(o.story)) : passTo(page, Number(o.hour)));
 await makeWeather(page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
 
+if (o.hover)
+  await page.evaluate(async (hover) => {
+    const path = '/src/app/debug/hover.ts';
+    const { hoverAt } = (await import(/* @vite-ignore */ path)) as typeof Hover;
+    const [x = 0, z = 0, height = 3, heading = 0, speed = 0] = hover;
+    hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
+  }, o.hover.split(',').map(Number));
+await slingOn(page, o.sling);
+
 const RATE = 48000;
 const notes = await page.evaluate(
-  async ({ seconds, before, rate, radio, hover, plan, condition, still, breaks, cause }) => {
+  async ({ seconds, before, rate, radio, hovers, plan, condition, still, breaks, cause, free }) => {
     const w = window as unknown as Tool;
     const { lift } = w;
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -81,17 +93,13 @@ const notes = await page.evaluate(
     }
     lift.stage.drawing = false;
     const flight = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
-    const pilot = hover || still ? undefined : await w.autopilot();
-    if (hover) {
-      const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
-      const [x = 0, z = 0, height = 3, heading = 0, speed = 0] = hover;
-      hoverAt(lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
-    }
+    const pilot = hovers || still ? undefined : await w.autopilot();
     if (condition < 1) flight.playerCraft(lift.sim.world)!.craft.condition = condition;
     const step = 0.032;
     let n = 0;
     /** When the tape started. Below 0 it has not. */
     let began = -1;
+    let hooked = free >= 0;
     const play = (): void => {
       if (n++ % 2 === 0) pilot?.work();
       if (plan.length > 0) {
@@ -102,6 +110,10 @@ const notes = await page.evaluate(
       const { world } = lift.sim;
       const mine = breaks >= 0 && began >= 0 && world.time - began >= breaks && flight.playerCraft(world);
       if (mine) flight.crash(world, mine.entity, mine.craft, cause as FlightApi.CrashCause);
+      if (hooked && began >= 0 && world.time - began >= free) {
+        hooked = false;
+        lift.sim.send('hook:free', {});
+      }
       lift.frame(step * 1000);
     };
     while (lift.sim.world.time < before) play();
@@ -111,7 +123,7 @@ const notes = await page.evaluate(
     const start = lift.sim.world.time;
     lift.sim.listen((e) => {
       if (
-        /^(flight:(engine|liftoff|touchdown|landed|crash|impact)|cargo:(loaded|unloaded)|narrows|earshot|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
+        /^(flight:(engine|liftoff|touchdown|landed|crash|impact)|cargo:(loaded|unloaded)|narrows|earshot|hook|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
           e.type,
         )
       )
@@ -142,12 +154,13 @@ const notes = await page.evaluate(
     before: Number(o.from),
     rate: RATE,
     radio: o.radio,
-    hover: o.hover?.split(',').map(Number),
+    hovers: o.hover !== undefined,
     plan,
     condition: Number(o.condition),
     still: o.still,
     breaks: o.break === '' ? -1 : Number.parseFloat(o.break),
     cause: o.break.split(',')[1] ?? 'tree',
+    free: Number(o.free),
   },
 );
 print('recorded');

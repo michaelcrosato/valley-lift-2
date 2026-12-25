@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import { createRef } from 'preact';
 import { clamp, damp, lerp, type World } from '#kernel/index.ts';
 import { toSite } from '#world/site.ts';
-import { AIRFRAMES, playerCraft, washReaches } from '#features/flight/api.ts';
+import { AIRFRAMES, Hanging, playerCraft, washReaches } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { defineUi } from '#ui/feature.ts';
 import { landingAt, LANDINGS, PLACES, type Goal, type Landing } from './api.ts';
@@ -12,6 +12,8 @@ import './ui.css';
 const LOW = 45;
 const NEAR = 75;
 const SLOW = 22;
+/** With something on a line it is that which has to come down softly. Then this is shown anywhere, from this height on. */
+const LOADED = 14;
 /** Metres from the middle of the picture to its edge, far out and close in. Where the wind does harm one sees it all. */
 const REACH = [46, 15] as const;
 const REACH_WIND = [46, 31] as const;
@@ -19,8 +21,10 @@ const REACH_WIND = [46, 31] as const;
 const SKIDS = 1.75;
 /** Metres. A haycock drawn as large as it is would be a dot nobody sees. */
 const DOT = 1.7;
+/** And a load is drawn so wide. */
+const LOAD = 2.2;
 
-/** Looking down past your own skids: where the pad is, and which way you are sliding. */
+/** Looking down past your own skids: where the pad is, which way you are sliding, and where that is what hangs below. */
 export default defineUi({
   id: 'places',
   create() {
@@ -30,6 +34,8 @@ export default defineUi({
     const own = createRef<SVGPathElement>();
     const wind = createRef<SVGCircleElement>();
     const drift = createRef<SVGLineElement>();
+    const line = createRef<SVGLineElement>();
+    const load = createRef<SVGRectElement>();
     const bar = createRef<HTMLElement>();
     /** The landing without a pad that is shown, and what to keep the wind off there, in its own axes. */
     const landing = signal<Landing | undefined>(undefined);
@@ -74,6 +80,8 @@ export default defineUi({
             vector-effect="non-scaling-stroke"
           />
           <line ref={drift} class="drift" x1="0" y1="0" x2="0" y2="0" />
+          <line ref={line} class="line" x1="0" y1="0" x2="0" y2="0" />
+          <rect ref={load} class="load" x={-LOAD / 2} y={-LOAD / 2} width={LOAD} height={LOAD} />
         </svg>
         <div class="down">
           <i ref={bar} />
@@ -97,24 +105,43 @@ export default defineUi({
         };
         for (const [, q] of world.content(PLACES)) nearer(q);
         for (const [, l] of world.content(LANDINGS)) if (l.when(world)) nearer(landingAt(world, l), l);
-        const on = best !== undefined && !wrecked && !read.landed && read.height < LOW && read.speed < SLOW;
+        const hangs = world.get(p.entity, Hanging);
+        const height = hangs?.low ?? read.height;
+        const on =
+          !wrecked &&
+          !read.landed &&
+          read.speed < SLOW &&
+          ((best !== undefined && height < LOW) || (hangs !== undefined && height < LOADED));
         box.current.classList.toggle('on', on);
-        if (!best || !on) return;
+        if (!on) return;
         // The nose is up. Everything else turns round it.
         const c = Math.cos(read.heading);
         const s = Math.sin(read.heading);
         const local = (x: number, z: number): [number, number] => [x * c + z * s, -x * s + z * c];
-        const [px, pz] = local(best.x - b.p.x, best.z - b.p.z);
         const [out, in_] = open?.spares ? REACH_WIND : REACH;
-        reach = damp(reach, lerp(in_, out, clamp((far - 6) / 40, 0, 1)), 2, dt);
+        reach = damp(reach, lerp(in_, out, best ? clamp((far - 6) / 40, 0, 1) : 0), 2, dt);
         const k = 92 / reach;
-        const inside = far < best.radius * 0.55;
-        const turned = `translate(${(px * k).toFixed(2)} ${(pz * k).toFixed(2)}) rotate(${(((best.heading - read.heading) * 180) / Math.PI).toFixed(2)})`;
-        pad.current.setAttribute('transform', `${turned} scale(${open ? 0 : best.radius * k})`);
-        pad.current.classList.toggle('in', inside);
-        field.current.setAttribute('transform', `${turned} scale(${open ? k : 0})`);
+        if (best) {
+          const [px, pz] = local(best.x - b.p.x, best.z - b.p.z);
+          const turned = `translate(${(px * k).toFixed(2)} ${(pz * k).toFixed(2)}) rotate(${(((best.heading - read.heading) * 180) / Math.PI).toFixed(2)})`;
+          pad.current.setAttribute('transform', `${turned} scale(${open ? 0 : best.radius * k})`);
+          pad.current.classList.toggle('in', far < best.radius * 0.55);
+          field.current.setAttribute('transform', `${turned} scale(${open ? k : 0})`);
+          blown(world, open?.spares, best, b.p, k);
+        } else {
+          pad.current.setAttribute('transform', 'scale(0)');
+          field.current.setAttribute('transform', 'scale(0)');
+          wind.current?.setAttribute('r', '0');
+        }
         landing.value = open;
-        blown(world, open?.spares, best, b.p, k);
+        const [lx, lz] = hangs ? local(hangs.off.x, hangs.off.z) : [0, 0];
+        line.current?.setAttribute('x2', (lx * k).toFixed(1));
+        line.current?.setAttribute('y2', (lz * k).toFixed(1));
+        load.current?.setAttribute(
+          'transform',
+          `translate(${(lx * k).toFixed(1)} ${(lz * k).toFixed(1)}) scale(${hangs ? k : 0})`,
+        );
+        box.current.classList.toggle('laden', hangs !== undefined);
         own.current?.setAttribute('transform', `scale(${k})`);
         const [wx, wz] = local(b.v.x, b.v.z);
         vx = damp(vx, wx, 7, dt);
@@ -122,9 +149,10 @@ export default defineUi({
         // Two seconds of sliding, so the tip is where you will be if you do nothing.
         drift.current?.setAttribute('x2', (vx * 2 * k).toFixed(1));
         drift.current?.setAttribute('y2', (vz * 2 * k).toFixed(1));
-        const quick = read.height < 12 && (read.climb < -1.9 || Math.hypot(vx, vz) > 2.6);
+        const quick = height < 12 && (read.climb < (hangs ? -1.6 : -1.9) || Math.hypot(vx, vz) > 2.6);
         box.current.classList.toggle('quick', quick);
-        if (bar.current) bar.current.style.transform = `scaleY(${clamp(read.height / 30, 0, 1)})`;
+        if (bar.current)
+          bar.current.style.transform = `scaleY(${clamp(height / (hangs ? LOADED : 30), 0, 1)})`;
       },
     };
 

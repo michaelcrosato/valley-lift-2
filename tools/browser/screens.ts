@@ -14,7 +14,7 @@ import type { Game } from '#app/game.ts';
 import type * as Flight from '#features/flight/api.ts';
 import type { CraftData } from '#features/flight/api.ts';
 import type * as Hover from '#app/debug/hover.ts';
-import { folder, makeWeather, open, tellStory } from './lib.ts';
+import { folder, makeWeather, open, slingOn, tellStory } from './lib.ts';
 
 interface Page {
   lift: Game;
@@ -41,7 +41,7 @@ interface Seeing {
    * the screen (`.lie-down`). The autopilot flies if it is asked to.
    */
   readonly until: (event: string, most: number, fly?: boolean) => Promise<void>;
-  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest') => Promise<void>;
+  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest' | 'drop') => Promise<void>;
   /** Changes something about the helicopter. */
   readonly craft: (change: Partial<CraftData>) => Promise<void>;
 }
@@ -197,7 +197,7 @@ const visit = async (
     );
     if (event && !came) throw new Error(`${tag}: no ${event} within ${most} s`);
   };
-  const tap = (action: 'confirm' | 'engine' | 'job' | 'rest'): Promise<void> =>
+  const tap: Seeing['tap'] = (action) =>
     page.evaluate((a) => (window as unknown as Page).lift.input.tap(a, false), action);
 
   await see({ page, shot, pick, play, until, tap, craft });
@@ -285,6 +285,24 @@ const later = async ({ page, shot, play, until, tap, craft }: Seeing): Promise<v
   await play(1.5);
   await shot('hats-paid');
   await tap('confirm');
+  // Something on a line: in the air, pressed too short, and on the ground.
+  await place(-1000, 1600, 9.5, 0);
+  await slingOn(page, 'reel');
+  await play(1);
+  await tap('drop');
+  await play(0.5);
+  await shot('hook-air');
+  const lower = (climb: number): Promise<void> =>
+    page.evaluate((climb) => {
+      (window as unknown as Page).lift.input.touch.climb = climb;
+    }, climb);
+  await lower(-1);
+  await until('hook:set', 60);
+  await lower(0);
+  await play(1.5);
+  await shot('hook-down');
+  await tap('drop');
+  await play(0.5);
   await makeWeather(page, { fog: '40' });
   await tellStory(page, 6.6, 0);
   await place(-640, 840, 50, 10);

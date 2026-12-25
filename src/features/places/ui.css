@@ -56,6 +56,18 @@
   stroke-width: 3;
   stroke-linecap: round;
 }
+/* What hangs on a line, and the machine above it, which matters less then. */
+.pad-aid.laden .own {
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.pad-aid .line {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.pad-aid .load {
+  fill: var(--ink);
+}
 .pad-aid .drift {
   stroke: var(--green);
   stroke-width: 4;

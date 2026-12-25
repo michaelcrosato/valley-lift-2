@@ -78,7 +78,7 @@ const Thumb = ({ side }: { side: Side }): JSX.Element => {
 
 /** A round button under the thumb's reach, for something that is on a button on the other devices. */
 export const Round = ({ action, input }: { action: Action; input: Input }): JSX.Element => (
-  <button type="button" class={`round ${action}`} onPointerDown={() => input.tap(action)}>
+  <button type="button" class={`round ${action}`} onPointerDown={(e) => input.press(action, e.pointerId)}>
     <Icon name={action} />
   </button>
 );

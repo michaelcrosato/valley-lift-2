@@ -16,6 +16,7 @@ export const ACTIONS = [
   'recentre',
   'lamp',
   'rest',
+  'drop',
   'first',
   'second',
 ] as const;
@@ -57,6 +58,7 @@ export const PAD_BUTTONS: Record<Action, PadButton> = {
   // Only menus use the cross, so it is free while flying.
   lamp: 'down',
   rest: 'up',
+  drop: 'left',
   first: 'a',
   second: 'b',
 };
@@ -76,6 +78,7 @@ export const KEYS: Record<Action, readonly string[]> = {
   recentre: ['KeyX'],
   lamp: ['KeyL'],
   rest: ['KeyT'],
+  drop: ['KeyF'],
   first: ['Digit1', 'Numpad1'],
   second: ['Digit2', 'Numpad2'],
 };
