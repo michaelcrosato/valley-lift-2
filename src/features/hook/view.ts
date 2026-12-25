@@ -1,5 +1,5 @@
 import { Box3, Matrix4, Quaternion, Vector3, type Group } from 'three';
-import { quat, rotate3, vec3, type Entity } from '#kernel/index.ts';
+import { lerp, quat, rotate3, smoothstep, vec3, type Entity } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, Pilot } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body } from '#features/physics/api.ts';
@@ -9,8 +9,8 @@ import { solidsFor, type Built } from '#view/solid.ts';
 import { hookOf, LOADS, Slung } from './api.ts';
 import { coil, hung, Rope } from './view/rope.ts';
 
-/** Metres of rope beside a load that nobody has hooked on. */
-const BESIDE = 1.25;
+/** How fast a ring gets into a hand, and from the hand into the hook, m/s. */
+const PASSES = 3.4;
 
 interface Shown {
   readonly model: Built;
@@ -18,6 +18,10 @@ interface Shown {
   readonly ring: Group;
   /** How big it is, in its own axes. */
   readonly box: Box3;
+  /** What has its ring, since how many seconds, and where that was before. */
+  by: 'ground' | 'hand' | 'hook';
+  since: number;
+  readonly from: Vector3;
 }
 
 const p = vec3();
@@ -26,7 +30,6 @@ const eye = vec3();
 const top = vec3();
 const wind = vec3();
 const air = vec3();
-const side = vec3();
 const x = new Vector3();
 const y = new Vector3();
 const z = new Vector3();
@@ -74,15 +77,11 @@ export default defineView({
             const model = solids.build(file, { only: [slung.kind] });
             const ring = solids.build(file, { only: ['ring'] }).root;
             const rope = new Rope(stage, load.line);
-            s = { model, ring, rope, box: new Box3().setFromObject(model.root).expandByScalar(0.12) };
+            const box = new Box3().setFromObject(model.root).expandByScalar(0.12);
+            s = { model, ring, rope, box, by: 'ground', since: 0, from: new Vector3() };
             stage.scene.add(model.root, ring);
-            rotate3(side, q, { x: BESIDE, y: 0, z: 0.2 });
             const by = slung.craft === null ? undefined : hookOf(vec3(), world, slung.craft);
-            rope.lay(
-              by && slung.up
-                ? hung(eye, by)
-                : coil(eye, { x: p.x + side.x, z: p.z + side.z }, load.line, floor),
-            );
+            rope.lay(by && slung.up ? hung(eye, by) : coil(eye, slung.ring, load.line, floor));
             shown.set(e, s);
           }
           s.model.root.position.set(p.x, p.y, p.z);
@@ -93,6 +92,20 @@ export default defineView({
           air.z = wind.z - body.v.z;
           const craft = slung.craft === null ? undefined : world.get(slung.craft, Craft);
           const by = craft && world.define(AIRFRAMES, craft.airframe).hook;
+          // It is taken from where it lies, and goes from the hand to the hook. Neither happens at once.
+          const has = by ? 'hook' : slung.held ? 'hand' : 'ground';
+          if (s.by !== has) {
+            s.by = has;
+            s.since = 0;
+            s.from.copy(s.rope.points.at(-1)!);
+          }
+          s.since += dt;
+          const pass = (): void => {
+            const k = smoothstep(0, Math.max(0.25, s.from.distanceTo(top) / PASSES), s.since);
+            top.x = lerp(s.from.x, top.x, k);
+            top.y = lerp(s.from.y, top.y, k);
+            top.z = lerp(s.from.z, top.z, k);
+          };
           if (by) {
             if (slung.craft === pilots) stage.towed = { of: s.model.root, box: s.box };
             between(world.need(slung.craft!, Body), alpha, p, q);
@@ -100,7 +113,12 @@ export default defineView({
             top.x += p.x;
             top.y += p.y;
             top.z += p.z;
+            if (!slung.up) pass();
             s.rope.frame(dt, eye, top, floor, air);
+          } else if (slung.held) {
+            Object.assign(top, slung.ring);
+            pass();
+            s.rope.frame(dt, eye, top, floor, wind);
           } else s.rope.frame(dt, eye, undefined, floor, wind);
 
           // The ring goes on where the rope ends, in the hook or on the grass.

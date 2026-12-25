@@ -108,6 +108,8 @@ export interface Doing {
   steady: number;
   /** Both hands up over something as tall as they are, and then down along its sides, pulling. `job` says how far. */
   drape: number;
+  /** The right hand is at `job.at`, however low that is. */
+  reach: number;
 }
 const nothing = (): Doing => ({
   push: 0,
@@ -126,6 +128,7 @@ const nothing = (): Doing => ({
   hug: 0,
   steady: 0,
   drape: 0,
+  reach: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
@@ -173,14 +176,16 @@ export class Figure {
   readonly doing: Doing = nothing();
   /**
    * For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. For
-   * `drape` how high the top of it is, and how far down their hands have come.
+   * `drape` how high the top of it is, and how far down their hands have come. For `reach` where the hand is, in their own
+   * axes, as if they were 1.76 m tall.
    */
-  readonly job = { high: 1.3, blow: 0 };
+  readonly job = { high: 1.3, blow: 0, at: { x: 0.26, y: 0.86, z: -0.24 } };
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
   readonly #size: number;
   readonly #seed: number;
   readonly #now: Doing = nothing();
+  readonly #reach = new Vector3(0.26, 0.86, -0.24);
   readonly #joints: Record<Joint, Object3D>;
   readonly #body: Object3D;
   /** In the order of SKIRT. */
@@ -283,8 +288,11 @@ export class Figure {
     const high = this.job.high / this.#size;
     const { blow } = this.job;
     // Down to something that lies on the ground, and up again with it.
-    const stoop = now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow);
-    const bend = Math.max(0.6 * now.brace, 0.1 * now.push, 0.62 * stoop);
+    const reached = this.#reach;
+    reached.lerp(v1.copy(this.job.at), 1 - Math.exp(-9 * dt));
+    const low = now.reach * smoothstep(0.8, 0.35, reached.y);
+    const stoop = Math.max(now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow), low);
+    const bend = Math.max(0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * low);
     const phase = this.#step * Math.PI * 2;
     let reach = 0;
     for (const [side, a] of [
@@ -402,6 +410,9 @@ export class Figure {
         0.8,
         down > 1.45,
       );
+    this.#hand('r', now.reach, reached.x, reached.y, reached.z, 0.4);
+    // Whoever bends that low holds on to their knee.
+    this.#hand('l', low, -0.15, 0.56, -0.36, 0.6);
     // The pan gives way a little under every blow.
     this.#hand('l', now.bang, -0.15 - 0.02 * blow, high - 0.27, -0.37, 0.75);
     this.#hand(

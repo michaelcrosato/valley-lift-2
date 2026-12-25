@@ -88,6 +88,7 @@ const arrive = (world: World, who: string, someone: Someone): void => {
     hammer: null,
     tool: null,
     drapes: null,
+    hand: null,
     order: null,
     aboard: null,
   });

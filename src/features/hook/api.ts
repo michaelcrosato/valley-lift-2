@@ -12,6 +12,7 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, Hanging } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { Body, makeBody, type BodyData, type SolidKind } from '#features/physics/api.ts';
 
 /** Something that can hang on a line under a helicopter. */
@@ -52,8 +53,31 @@ export interface SlungData {
   aloft: number;
   /** It has been lifted, and has not stood anywhere since. */
   up: boolean;
+  /** Where its ring is while it hangs in no hook: somewhere on the ground, or in the hand of whoever has it. */
+  ring: Vec3;
+  held: boolean;
 }
 export const Slung = defineComponent<SlungData>('hook.slung');
+
+/** Where the ring lies beside a load that nobody has touched yet, in its own axes. */
+const BESIDE = [vec3(1.25, 0, 0.2), vec3(-1.25, 0, 0.2)] as const;
+/** A ring that lies further below or above the load than this went over an edge, or onto something. Metres. */
+const LEVEL = 0.8;
+
+/** Somebody lets go of the ring of a load, or a hook does. It comes to lie under where it was, but not on the load. */
+export const dropRing = (world: World, load: Entity, from: Vec3): void => {
+  const slung = world.need(load, Slung);
+  const { p, q } = world.need(load, Body);
+  const { line } = world.define(LOADS, slung.kind);
+  const ground = world.use(Ground);
+  const far = Math.hypot(from.x - p.x, from.z - p.z);
+  const spots = [from, ...BESIDE.map((at) => add3(vec3(), rotate3(vec3(), q, at), p))].map((at) =>
+    vec3(at.x, ground.height(at.x, at.z, p.y + LEVEL), at.z),
+  );
+  slung.held = false;
+  slung.ring =
+    spots.find((at, i) => (i > 0 || (far > 1 && far < line)) && Math.abs(at.y - p.y) < LEVEL) ?? spots[1]!;
+};
 
 /** Puts a load somewhere. `at` is where its middle is. */
 export const addLoad = (world: World, kind: string, at: Vec3, heading = 0): Entity => {
@@ -71,7 +95,11 @@ export const addLoad = (world: World, kind: string, at: Vec3, heading = 0): Enti
       q: headingToQuat(heading),
     }),
   );
-  world.add(e, Slung, { kind, craft: null, condition: 1, pull: 0, low: 0, stood: 1, aloft: 0, up: false });
+  world.add(e, Slung, {
+    ...{ kind, craft: null, condition: 1, pull: 0, low: 0, stood: 1, aloft: 0, up: false },
+    ...{ ring: vec3(), held: false },
+  });
+  dropRing(world, e, at);
   return e;
 };
 
@@ -97,14 +125,19 @@ export const loadOf = (world: World, craft: Entity): { entity: Entity; slung: Sl
 
 const a = vec3();
 const b = vec3();
+/** Whether the line of a load gets as far as the hook of a craft, with so many metres to spare. */
+export const reaches = (world: World, load: Entity, craft: Entity, spare = 0): boolean => {
+  const what = world.define(LOADS, world.need(load, Slung).kind);
+  const hook = hookOf(a, world, craft);
+  return hook !== undefined && dist3(hook, eyeOf(b, what, world.need(load, Body))) <= what.line - spare;
+};
 /** Hangs the ring of a load into the hook of a craft. Its line has to reach that far, and the hook has to be free. */
 export const hookOn = (world: World, craft: Entity, load: Entity): boolean => {
   const slung = world.need(load, Slung);
-  const what = world.define(LOADS, slung.kind);
-  const hook = hookOf(a, world, craft);
-  if (!hook || slung.craft !== null || world.need(craft, Craft).wrecked || loadOf(world, craft)) return false;
-  if (dist3(hook, eyeOf(b, what, world.need(load, Body))) > what.line) return false;
+  if (slung.craft !== null || world.need(craft, Craft).wrecked || loadOf(world, craft)) return false;
+  if (!reaches(world, load, craft)) return false;
   slung.craft = craft;
+  slung.held = false;
   world.emit('hook:hooked', { craft, load });
   return true;
 };
@@ -117,6 +150,8 @@ export const free = (world: World, load: Entity, how: Freed): void => {
   const { craft } = slung;
   slung.craft = null;
   slung.pull = 0;
+  const from = world.has(craft, Body) ? hookOf(a, world, craft) : undefined;
+  dropRing(world, load, from ?? world.need(load, Body).p);
   world.remove(craft, Hanging);
   world.emit('hook:freed', { craft, load, how, high: slung.low });
 };

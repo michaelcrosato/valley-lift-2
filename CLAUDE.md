@@ -120,7 +120,8 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **A voice for a place in fog**: an entry in `CALLERS` (`earshot/api.ts`). **A reason to lie down**: one in `REASONS`
   (`rest/api.ts`).
 - **Something that hangs on a line**: an entry in `LOADS` (`hook/api.ts`) and a shape of that name in
-  `assets/places/slung.py`. `--sling reel` hangs it under the helicopter in `shots`, `film` and `sound`.
+  `assets/places/slung.py`. `--sling reel` hangs it under the helicopter in `shots`, `film` and `sound`. Somebody who walks
+  up and hangs it into the hook: `rigOn` (`rig/api.ts`), once they are engaged.
 - **Somewhere in the air to land and stand on**: entries in `FLOORS` (`ground/api.ts`), something solid under them, and
   its edges in `ROUND`. Whoever asks the ground for a height near one says from how high: `top(x, z, from)`. See
   `src/features/narrows/bridge.ts`. A road over a bridge has the height of the deck as a third number on its points.

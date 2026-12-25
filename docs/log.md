@@ -10,6 +10,9 @@ The parts for the next job, _A wire for Six Arch_. The job itself is not there y
 - **A load on a line** (`src/features/hook`). It swings, drags, breaks when it is dropped and snaps its line before it pulls
   anybody down. The flying help moves with it and calms it; the camera, the landing lamp, the landing aid and the blur of
   speed know about it; the line sags, slaps and creaks. Figures are in `flight-model.md`.
+- **Somebody hooks it on** (`src/features/rig`). Once the helicopter stands within reach of the line they fetch its ring,
+  squat for it, carry it over with the rope trailing behind, kneel beside the skid and hang it in. If it takes off
+  meanwhile they put the ring down and begin again; if the line is too short they say so once.
 - **Floors in the air** (`FLOORS` in `ground/api.ts`): the helicopter, a load and people can stand on what is left of Six
   Arch, and the landing aid draws the edge of it.
 - **The road reaches the bridge.** It used to run past it, up a cliff in one place. Now it is a ledge along the gorge, comes

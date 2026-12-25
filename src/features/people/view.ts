@@ -148,6 +148,7 @@ export default defineView({
     const drape = (s: Shown, { drapes }: PersonData, time: number): void => {
       const { doing, job } = s.figure;
       doing.drape = drapes ? 1 : 0;
+      doing.reach = 0;
       if (!drapes) return;
       job.high = drapes.high;
       job.blow = 1 - smoothstep(0.1, PULLS, drapes.until - time);
@@ -212,6 +213,10 @@ export default defineView({
           doing.hold = full ? 1 : 0;
           work(s, who, world.time, dt);
           drape(s, who, world.time);
+          if (who.hand) {
+            doing.reach = 1;
+            Object.assign(figure.job.at, who.hand);
+          }
 
           const near = nearest(world, who);
           if (near) between(near.body, alpha, p, q);
@@ -219,7 +224,8 @@ export default defineView({
           if (who.aboard && near?.e === who.aboard.craft && near.cabin) {
             carry(s, undefined);
             cover(s, false);
-            sit(figure, who, near.craft, near.cabin, ground.height(who.x, who.z), dt, time, talking);
+            const stands = ground.height(who.x, who.z, near.body.p.y);
+            sit(figure, who, near.craft, near.cabin, stands, dt, time, talking);
             figure.frame(dt, time);
             continue;
           }
@@ -231,7 +237,7 @@ export default defineView({
           const away = near ? Math.hypot(p.x - x, p.z - z) : Infinity;
           const blown = near ? clamp01(near.craft.read.blow * 1.1) * (1 - smoothstep(8, 19, away)) : 0;
           const walks = who.way.length > 0;
-          const idle = !who.push && !walks && !full && !who.hammer && !who.drapes;
+          const idle = !who.push && !walks && !full && !who.hammer && !who.drapes && !who.hand;
           doing.hug = who.hugs > world.time ? 1 : 0;
           const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
           doing.sit = 0;
@@ -295,13 +301,13 @@ export default defineView({
 const down = (
   { lamp, heading }: PersonData,
   { x, y, z }: Readonly<Vec3>,
-  ground: { height(x: number, z: number): number },
+  ground: { height(x: number, z: number, from?: number): number },
 ): Down => {
   const dx = (lamp?.x ?? x) - x;
   const dz = (lamp?.z ?? z) - z;
   const cos = Math.cos(heading);
   const sin = Math.sin(heading);
-  return [dx * cos + dz * sin, ground.height(x + dx, z + dz) - y + BESIDE[1], dz * cos - dx * sin];
+  return [dx * cos + dz * sin, ground.height(x + dx, z + dz, y) - y + BESIDE[1], dz * cos - dx * sin];
 };
 
 /** In a craft: climbing through the door, or sitting and looking about. Uses where the craft is, in `p` and `q`. */

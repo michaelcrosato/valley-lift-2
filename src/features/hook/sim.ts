@@ -16,7 +16,18 @@ import { Craft, Hanging, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body, centreOf, push, speedAt, turn, type BodyData } from '#features/physics/api.ts';
 import { airDensity, windAt } from '#features/weather/api.ts';
-import { eyeOf, free, hookOf, hurtLoad, loadOf, LOADS, Slung, type Load, type SlungData } from './api.ts';
+import {
+  dropRing,
+  eyeOf,
+  free,
+  hookOf,
+  hurtLoad,
+  loadOf,
+  LOADS,
+  Slung,
+  type Load,
+  type SlungData,
+} from './api.ts';
 
 /**
  * The line is a stiff spring that only pulls. So stiff for every kilogram on it, N/m, and so much of its bounce is lost.
@@ -149,6 +160,8 @@ const look = (world: World): void => {
     const down = lowOf(l, b, (x, z) => ground.height(x, z, b.p.y)) < STANDS.low;
     s.aloft = down ? 0 : s.aloft + TICK;
     s.stood = down && len3(b.v) < STANDS.speed ? s.stood + TICK : 0;
+    // The line of whatever falls comes down beside it.
+    if (s.aloft > 0 && s.craft === null && !s.held && world.tick % 12 === 0) dropRing(world, e, b.p);
     if (!s.up && s.aloft > LIFTED) {
       s.up = true;
       if (s.craft !== null) world.emit('hook:lifted', { craft: s.craft, load: e });

@@ -18,8 +18,8 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
    - _A wire for Six Arch_, the first load on a line. A drum of telegraph wire hangs under the Heron up the gorge to the
      side of the broken bridge where nobody is. You land beside it, Emil ties the end of the wire there, and then the drum
      pays it out behind you across the gap to Ylva, who asks who may listen on it. Emil mends the line on the far side in
-     the days after. The hook, the line, the floors and the bridge are there (see the log); the job is next, in
-     `src/features/wire`. Still missing for it: somebody who walks up and hooks the load on.
+     the days after. The hook, the line, the floors, the bridge and people who hook a load on are there (see the log);
+     the job is next, in `src/features/wire`.
    - A patient who must not be shaken.
    - One skid on the bridge: Casper sends his sister a bicycle.
 2. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.

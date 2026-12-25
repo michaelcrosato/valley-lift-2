@@ -260,17 +260,15 @@ export const hung =
 export const coil =
   (eye: Vec3, at: Readonly<{ x: number; z: number }>, long: number, ground: Floor) =>
   (share: number, out: Vector3): void => {
-    const down = Math.max(0.5, eye.y - ground(at.x, at.z, eye.y)) * 1.12;
+    const [x0, z0] = [at.x + 0.42, at.z];
+    const y0 = ground(x0, z0, eye.y) + THICK;
+    // Any shorter than the way it has to go, and it would jump.
+    const down = Math.hypot(x0 - eye.x, y0 - eye.y, z0 - eye.z) * 1.04;
     const s = share * long;
     const t = clamp01(s / down);
     const round = Math.max(0, s - down) / 0.42;
     const wide = 0.42 + 0.012 * round;
     const [x, z] = [at.x + Math.cos(round) * wide, at.z + Math.sin(round) * wide];
-    const [x0, z0] = [at.x + 0.42, at.z];
-    const y = ground(x, z, eye.y) + THICK * (1 + 2 * (round / (2 * Math.PI)));
-    if (s < down) {
-      out.x = lerp(eye.x, x0, t ** 0.7);
-      out.y = lerp(eye.y, ground(x0, z0, eye.y) + THICK, t);
-      out.z = lerp(eye.z, z0, t ** 0.7);
-    } else out.set(x, y, z);
+    if (s < down) out.set(lerp(eye.x, x0, t), lerp(eye.y, y0, t), lerp(eye.z, z0, t));
+    else out.set(x, ground(x, z, eye.y) + THICK * (1 + 2 * (round / (2 * Math.PI))), z);
   };

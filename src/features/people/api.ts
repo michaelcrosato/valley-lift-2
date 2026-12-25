@@ -6,6 +6,7 @@ import {
   quatToHeading,
   wrapAngle,
   type Entity,
+  type Vec3,
   type World,
 } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
@@ -107,6 +108,8 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   tool: string | null;
   /** They pull something over what stands before them: how high its top is, and when they are done. */
   drapes: { readonly high: number; readonly until: number } | null;
+  /** Where their right hand is, while it holds the end of something: in their own axes, for somebody 1.76 m tall. */
+  hand: Vec3 | null;
   /** They wave until then. */
   waves: number;
   /** They have both arms round whoever stands before them until then. */
@@ -127,7 +130,7 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   aboard: { readonly craft: Entity; readonly seat: number; side: -1 | 1; inside: number } | null;
 }
 export const Person = defineComponent<PersonData>('people.person', {
-  version: 4,
+  version: 5,
   migrate: (old) => {
     const since = {
       hammer: null,
@@ -139,6 +142,7 @@ export const Person = defineComponent<PersonData>('people.person', {
       looks: null,
       wet: 0,
       coated: false,
+      hand: null,
     };
     return { ...since, ...(old as object) } as PersonData;
   },
@@ -173,14 +177,27 @@ export const letGo = (world: World, who: string, by: string): void => {
   p.order = null;
   Object.assign(p, nothingInHand());
 };
-const nothingInHand = (): Pick<PersonData, 'hammer' | 'tool' | 'drapes' | 'hugs' | 'lamp' | 'looks'> => ({
+const nothingInHand = (): Pick<
+  PersonData,
+  'hammer' | 'tool' | 'drapes' | 'hand' | 'hugs' | 'lamp' | 'looks'
+> => ({
   hammer: null,
   tool: null,
   drapes: null,
+  hand: null,
   hugs: 0,
   lamp: null,
   looks: null,
 });
+
+/** Where that hand is in the world, if they stand so high above the sea. */
+export const handOf = (p: PersonData, y: number, hand: Vec3 = p.hand ?? HANGS): Vec3 => {
+  const size = p.size ?? 1;
+  const at = fromSite({ x: p.x, z: p.z, heading: p.heading }, hand.x * size, hand.z * size);
+  return { x: at.x, y: y + hand.y * size, z: at.z };
+};
+/** A hand beside the hip. */
+export const HANGS: Vec3 = { x: 0.26, y: 0.86, z: -0.24 };
 
 export const halt = (p: PersonData, face: number | null = null): void => {
   p.way = [];
