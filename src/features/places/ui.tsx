@@ -3,6 +3,7 @@ import { createRef } from 'preact';
 import { clamp, damp, lerp, type World } from '#kernel/index.ts';
 import { toSite } from '#world/site.ts';
 import { AIRFRAMES, Hanging, playerCraft, washReaches } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { defineUi } from '#ui/feature.ts';
 import { landingAt, LANDINGS, PLACES, type Goal, type Landing } from './api.ts';
@@ -36,6 +37,7 @@ export default defineUi({
     const drift = createRef<SVGLineElement>();
     const line = createRef<SVGLineElement>();
     const load = createRef<SVGRectElement>();
+    const edge = createRef<SVGRectElement>();
     const bar = createRef<HTMLElement>();
     /** The landing without a pad that is shown, and what to keep the wind off there, in its own axes. */
     const landing = signal<Landing | undefined>(undefined);
@@ -50,6 +52,7 @@ export default defineUi({
       const { wide = 0, long = 0 } = l.mark ?? {};
       return (
         <>
+          {l.ring && <circle class="reach" r={l.radius} />}
           {spared.value.map(({ x, z }) => (
             <circle key={`${x} ${z}`} class="spare" cx={x} cy={z} r={DOT} />
           ))}
@@ -61,6 +64,15 @@ export default defineUi({
     const Aid = () => (
       <div class="pad-aid" ref={box} aria-hidden="true">
         <svg viewBox="-100 -100 200 200">
+          <rect
+            ref={edge}
+            class="edge"
+            x="-.5"
+            y="-.5"
+            width="1"
+            height="1"
+            vector-effect="non-scaling-stroke"
+          />
           <g ref={pad}>
             <circle class="pad" r="1" vector-effect="non-scaling-stroke" />
             <path
@@ -99,34 +111,48 @@ export default defineUi({
         let best: Goal | undefined;
         let open: Landing | undefined;
         let far = NEAR;
+        const hangs = world.get(p.entity, Hanging);
+        /** What has to come down in the right spot. */
+        const down = { x: b.p.x + (hangs?.off.x ?? 0), z: b.p.z + (hangs?.off.z ?? 0) };
         const nearer = (q: Goal, l?: Landing): void => {
-          const d = Math.hypot(q.x - b.p.x, q.z - b.p.z);
-          if (d < far) [best, open, far] = [q, l, d];
+          const d = Math.hypot(q.x - down.x, q.z - down.z);
+          if (d < far && b.p.y > (q.y ?? -Infinity)) [best, open, far] = [q, l, d];
         };
         for (const [, q] of world.content(PLACES)) nearer(q);
-        for (const [, l] of world.content(LANDINGS)) if (l.when(world)) nearer(landingAt(world, l), l);
-        const hangs = world.get(p.entity, Hanging);
+        for (const [, l] of world.content(LANDINGS))
+          if (l.when(world) && (l.load === true) === (hangs !== undefined)) nearer(landingAt(world, l), l);
         const height = hangs?.low ?? read.height;
+        // Up on a bridge it matters most where that ends.
+        const ground = world.use(Ground);
+        const floor =
+          ground.floor(b.p.x, b.p.z, b.p.y) ?? (best && ground.floor(best.x, best.z, best.y ?? -Infinity));
         const on =
           !wrecked &&
           !read.landed &&
           read.speed < SLOW &&
-          ((best !== undefined && height < LOW) || (hangs !== undefined && height < LOADED));
+          (((best ?? floor) !== undefined && height < LOW) || (hangs !== undefined && height < LOADED));
         box.current.classList.toggle('on', on);
         if (!on) return;
         // The nose is up. Everything else turns round it.
         const c = Math.cos(read.heading);
         const s = Math.sin(read.heading);
         const local = (x: number, z: number): [number, number] => [x * c + z * s, -x * s + z * c];
+        /** Something on the ground, so many times as large. */
+        const laid = (q: Pick<Goal, 'x' | 'z' | 'heading'>, k: number, wide: number, long = wide): string => {
+          const [x, z] = local(q.x - b.p.x, q.z - b.p.z);
+          const turn = ((q.heading - read.heading) * 180) / Math.PI;
+          return `translate(${(x * k).toFixed(2)} ${(z * k).toFixed(2)}) rotate(${turn.toFixed(2)}) scale(${(wide * k).toFixed(3)} ${(long * k).toFixed(3)})`;
+        };
         const [out, in_] = open?.spares ? REACH_WIND : REACH;
         reach = damp(reach, lerp(in_, out, best ? clamp((far - 6) / 40, 0, 1) : 0), 2, dt);
         const k = 92 / reach;
+        edge.current?.setAttribute('transform', floor ? laid(floor, k, floor.wide, floor.long) : 'scale(0)');
         if (best) {
-          const [px, pz] = local(best.x - b.p.x, best.z - b.p.z);
-          const turned = `translate(${(px * k).toFixed(2)} ${(pz * k).toFixed(2)}) rotate(${(((best.heading - read.heading) * 180) / Math.PI).toFixed(2)})`;
-          pad.current.setAttribute('transform', `${turned} scale(${open ? 0 : best.radius * k})`);
-          pad.current.classList.toggle('in', far < best.radius * 0.55);
-          field.current.setAttribute('transform', `${turned} scale(${open ? k : 0})`);
+          const { radius } = best;
+          pad.current.setAttribute('transform', laid(best, k, open ? 0 : radius));
+          pad.current.classList.toggle('in', far < radius * 0.55);
+          field.current.setAttribute('transform', laid(best, k, open ? 1 : 0));
+          field.current.classList.toggle('in', far < radius);
           blown(world, open?.spares, best, b.p, k);
         } else {
           pad.current.setAttribute('transform', 'scale(0)');

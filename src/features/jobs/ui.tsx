@@ -248,7 +248,7 @@ export default defineUi({
 
         // Nobody has to put the slip away by hand before flying.
         const ground = world.use(Ground);
-        if (paper.value === 'slip' && y - ground.height(x, z) > 6) {
+        if (paper.value === 'slip' && y - ground.height(x, z, y) > 6) {
           aloft += dt;
           if (aloft > LINGER) ctx.sim.send('jobs:read', {});
         }
@@ -259,7 +259,7 @@ export default defineUi({
           if (pin.current) pin.current.style.opacity = '0';
           return;
         }
-        const height = ground.top(to.x, to.z);
+        const height = to.y ?? ground.top(to.x, to.z);
         const w = waypoint.value;
         if (w?.x !== to.x || w.z !== to.z) waypoint.value = { x: to.x, y: height, z: to.z };
         const far = Math.hypot(to.x - x, to.z - z);

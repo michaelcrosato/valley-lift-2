@@ -11,6 +11,9 @@ import { clamp01, lerp, smoothstep, type Vec3 } from '#kernel/index.ts';
 import { ORDER } from '#view/order.ts';
 import type { Stage } from '#view/stage.ts';
 
+/** How high it is under a spot that is this high itself. */
+export type Floor = (x: number, z: number, y: number) => number;
+
 /** Points along a rope, and pieces drawn between two of them. */
 const POINTS = 28;
 const PIECES = 3;
@@ -159,18 +162,12 @@ export class Rope {
   }
 
   /** Its ends are here now. `top` is missing while nobody holds that end. */
-  frame(
-    dt: number,
-    foot: Vec3,
-    top: Vec3 | undefined,
-    ground: (x: number, z: number) => number,
-    air: Vec3,
-  ): void {
+  frame(dt: number, foot: Vec3, top: Vec3 | undefined, ground: Floor, air: Vec3): void {
     const real = this.#real;
     this.#owed = Math.min(this.#owed + dt, 0.1);
     const steps = Math.floor(this.#owed / STEP);
     this.#owed -= steps * STEP;
-    const low = real.map((p) => ground(p.x, p.z) + THICK);
+    const low = real.map((p) => ground(p.x, p.z, p.y) + THICK);
     const [f0, t0] = [real[0]!.clone(), real.at(-1)!.clone()];
     for (let k = 1; k <= steps; k++) this.#step(foot, top, k / steps, f0, t0, low, air);
     // Between two steps, and while the game stands still, its ends still have to be where they belong.
@@ -252,26 +249,28 @@ export class Rope {
   }
 }
 
+/** And how it hangs in a game that begins with the load in the air. */
+export const hung =
+  (from: Vec3, to: Vec3) =>
+  (share: number, out: Vector3): void => {
+    out.set(lerp(from.x, to.x, share), lerp(from.y, to.y, share), lerp(from.z, to.z, share));
+  };
+
 /** How the rope of a load lies that nobody has touched yet: down from its eye, and in rings beside it. */
 export const coil =
-  (
-    eye: Vec3,
-    at: Readonly<{ x: number; z: number }>,
-    long: number,
-    ground: (x: number, z: number) => number,
-  ) =>
+  (eye: Vec3, at: Readonly<{ x: number; z: number }>, long: number, ground: Floor) =>
   (share: number, out: Vector3): void => {
-    const down = Math.max(0.5, eye.y - ground(at.x, at.z)) * 1.12;
+    const down = Math.max(0.5, eye.y - ground(at.x, at.z, eye.y)) * 1.12;
     const s = share * long;
     const t = clamp01(s / down);
     const round = Math.max(0, s - down) / 0.42;
     const wide = 0.42 + 0.012 * round;
     const [x, z] = [at.x + Math.cos(round) * wide, at.z + Math.sin(round) * wide];
     const [x0, z0] = [at.x + 0.42, at.z];
-    const y = ground(x, z) + THICK * (1 + 2 * (round / (2 * Math.PI)));
+    const y = ground(x, z, eye.y) + THICK * (1 + 2 * (round / (2 * Math.PI)));
     if (s < down) {
       out.x = lerp(eye.x, x0, t ** 0.7);
-      out.y = lerp(eye.y, ground(x0, z0) + THICK, t);
+      out.y = lerp(eye.y, ground(x0, z0, eye.y) + THICK, t);
       out.z = lerp(eye.z, z0, t ** 0.7);
     } else out.set(x, y, z);
   };

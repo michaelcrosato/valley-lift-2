@@ -12,8 +12,18 @@ export interface Line {
 
 /** What to do next, for the screen, and a spot to head for. */
 export interface Objective extends Line {
-  /** With `land` the helicopter is wanted on the ground there. */
-  readonly target?: { readonly x: number; readonly z: number; readonly land?: true };
+  /**
+   * With `land` the helicopter is wanted on the ground there, with `set` what hangs under it. `y` is how high that is, and
+   * `heading` which way it has to stand, where there is only one way.
+   */
+  readonly target?: {
+    readonly x: number;
+    readonly z: number;
+    readonly y?: number;
+    readonly heading?: number;
+    readonly land?: true;
+    readonly set?: true;
+  };
   /** 0 to 1 while something is being done, such as loading. */
   readonly progress?: number;
 }

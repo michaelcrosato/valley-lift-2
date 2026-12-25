@@ -5,8 +5,8 @@ import { addLoad, hookOf, hookOn, LOADS } from '#features/hook/api.ts';
 import { Body, placeBody } from '#features/physics/api.ts';
 
 /**
- * Puts the player's helicopter in the air somewhere, this many metres up, hovering or going straight ahead at `speed`
- * m/s. For tests and pictures.
+ * Puts the player's helicopter in the air somewhere, this many metres above whatever is on top there, hovering or going
+ * straight ahead at `speed` m/s. For tests and pictures.
  */
 export const hoverAt = (
   sim: Simulation,
@@ -19,7 +19,7 @@ export const hoverAt = (
   const { world } = sim;
   const { entity, craft } = playerCraft(world)!;
   const a = world.define(AIRFRAMES, craft.airframe);
-  const y = world.use(Ground).top(x, z) + parkedHeight(a) + height;
+  const y = world.use(Ground).top(x, z, Infinity) + parkedHeight(a) + height;
   const body = world.need(entity, Body);
   placeBody(body, vec3(x, y, z), headingToQuat(heading));
   body.v.x = Math.sin(heading) * speed;
@@ -49,12 +49,12 @@ export const slingOn = (sim: Simulation, kind: string): void => {
   at.y -= line + eye.y;
   const ground = world.use(Ground);
   const heading = quatToHeading(body.q);
-  if (at.y < ground.top(at.x, at.z)) {
+  if (at.y < ground.top(at.x, at.z, body.p.y)) {
     at.x += Math.sin(heading) * line * 0.85;
     at.z -= Math.cos(heading) * line * 0.85;
-    at.y = ground.top(at.x, at.z);
+    at.y = ground.top(at.x, at.z, body.p.y);
   }
   const load = addLoad(world, kind, at, heading);
-  if (at.y > ground.top(at.x, at.z)) Object.assign(world.need(load, Body).v, body.v);
+  if (at.y > ground.top(at.x, at.z, at.y)) Object.assign(world.need(load, Body).v, body.v);
   if (!hookOn(world, entity, load)) throw new Error(`The line of "${kind}" does not reach the hook.`);
 };

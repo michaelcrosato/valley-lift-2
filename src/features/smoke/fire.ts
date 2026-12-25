@@ -30,7 +30,7 @@ export class Fire {
     this.#seen = true;
     if (this.down >= 0) return;
     this.down = 0;
-    this.wet = world.use(Ground).kind(b.p.x, b.p.z) === 'water';
+    this.wet = world.use(Ground).kind(b.p.x, b.p.z, b.p.y) === 'water';
   }
 
   step(dt: number, world: World, c: Readonly<CraftData>, b: Readonly<BodyData>): void {

@@ -129,13 +129,13 @@ export default defineAudio({
             ground.wait = 0.1;
             const g = world.use(Ground);
             // It comes back from the spot that lies between you, nearer to whoever is lower.
-            const under = g.top(b.p.x, b.p.z);
+            const under = g.top(b.p.x, b.p.z, b.p.y);
             const a = Math.max(0.5, b.p.y - under);
             const share = a / (a + Math.max(0.5, ear.y - under));
             const x = lerp(b.p.x, ear.x, share);
             const z = lerp(b.p.z, ear.z, share);
-            ground.height = g.top(x, z);
-            ground.kind = g.kind(x, z);
+            ground.height = g.top(x, z, b.p.y);
+            ground.kind = g.kind(x, z, b.p.y);
           }
           v.below.set(detour(b.p, ear, ground.height), away, ground.kind);
 

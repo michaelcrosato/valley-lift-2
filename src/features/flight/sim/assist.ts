@@ -48,8 +48,12 @@ const LADEN = { pitch: 0.32, roll: 0.42, brake: 0.16 } as const;
  * out together, for lines of 7 to 16 m and loads up to a quarter of the machine.
  */
 const AFTER = { off: 0.2, swing: 0.3, spot: 0.22 } as const;
-/** It does not come down on what stands at the end of its line: so many metres stay between the hook and that. */
+/**
+ * It does not come down on what stands at the end of its line: so many metres stay between the hook and that, and no more of
+ * the line than this hangs loose. Beside a load there may be a wall, or a flagpole.
+ */
 const CLEAR = 2;
+const LOOSE = 2.2;
 const up = vec3();
 const spin = vec3();
 const own = vec3();
@@ -262,7 +266,7 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       // What hangs under it gets there first. Once that stands, there is no hurry, and it does not sit down on it.
       if (hangs && !stands) climb = Math.max(climb, -(0.7 + 0.45 * hangs.low));
       else if (hangs && Math.hypot(hangs.off.x, hangs.off.z) < 4)
-        climb = Math.max(climb, clamp((CLEAR + hangs.off.y) * 0.8, -0.6, 0));
+        climb = Math.max(climb, clamp(Math.max(CLEAR + hangs.off.y, hangs.slack - LOOSE) * 0.8, -0.6, 0.5));
       climb = Math.max(climb, -0.43 * downwash(a.rotor, s.density, weight) - 5 * smoothstep(7, 15, speed));
     }
     if (dead) {

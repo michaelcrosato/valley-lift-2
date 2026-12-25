@@ -28,6 +28,22 @@
   stroke-width: 3;
   opacity: 0.8;
 }
+/* Where a bridge ends, and how far somebody can reach. */
+.pad-aid .edge {
+  fill: rgb(244 237 218 / 0.13);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.pad-aid .reach {
+  fill: rgb(243 181 48 / 0.16);
+  stroke: var(--yellow);
+  stroke-width: 2.4;
+  vector-effect: non-scaling-stroke;
+}
+.pad-aid .in .reach {
+  stroke: var(--green);
+  fill: rgb(156 204 111 / 0.2);
+}
 /* A sheet in the grass, what the wind must not reach, and how far that reaches from this height. */
 .pad-aid .mark {
   fill: var(--ink);

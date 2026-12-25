@@ -30,12 +30,12 @@ const turn = new Quaternion();
 const at = new Vector3();
 
 /** Moves it on by `dt` seconds over ground of this `height`. */
-export const tumble = (b: Loose, dt: number, height: (x: number, z: number) => number): void => {
+export const tumble = (b: Loose, dt: number, height: (x: number, z: number, y: number) => number): void => {
   for (let left = Math.min(dt, 0.5); left > 1e-6 && b.still < LIES; left -= STEP)
     step(b, Math.min(left, STEP), height);
 };
 
-const step = (b: Loose, h: number, height: (x: number, z: number) => number): void => {
+const step = (b: Loose, h: number, height: (x: number, z: number, y: number) => number): void => {
   const { p, v, q, w } = b;
   v.y -= GRAVITY * h;
   v.multiplyScalar(1 / (1 + (GRAVITY / (b.falls * b.falls)) * v.length() * h));
@@ -56,7 +56,7 @@ const step = (b: Loose, h: number, height: (x: number, z: number) => number): vo
       i === 2 ? b.long : i === 3 ? -b.long : 0,
     ).applyQuaternion(q);
     at.addVectors(p, r);
-    const into = height(at.x, at.z) + 0.03 - at.y;
+    const into = height(at.x, at.z, at.y) + 0.03 - at.y;
     if (into <= 0) continue;
     touching++;
     deep = Math.max(deep, into);

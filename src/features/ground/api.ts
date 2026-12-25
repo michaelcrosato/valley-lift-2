@@ -12,21 +12,41 @@ export interface TreeSpot {
   readonly trunk: number;
 }
 
-/** What is underfoot. */
+/**
+ * What is underfoot. Whoever says how high they are, `from`, may be over one of the `FLOORS`, and then it is about that. Up
+ * there is no river, and no earth.
+ */
 export interface GroundService {
   readonly terrain: Terrain;
+  /** The floor in the air that somebody at this height is on or over. Undefined where that is the earth. */
+  floor(x: number, z: number, from: number): Floor | undefined;
   /** Height of the earth, even under water. */
-  height(x: number, z: number): number;
-  normal(out: Vec3, x: number, z: number): Vec3;
+  height(x: number, z: number, from?: number): number;
+  normal(out: Vec3, x: number, z: number, from?: number): Vec3;
   /** Height of the river's surface, or undefined where it is dry. */
-  water(x: number, z: number): number | undefined;
+  water(x: number, z: number, from?: number): number | undefined;
   /** Height of whatever you would land on: earth or water. */
-  top(x: number, z: number): number;
-  kind(x: number, z: number): GroundKind;
+  top(x: number, z: number, from?: number): number;
+  kind(x: number, z: number, from?: number): GroundKind;
   /** Trees whose trunks are within `reach` metres. */
   trees(x: number, z: number, reach: number): readonly TreeSpot[];
 }
 export const Ground = defineService<GroundService>('ground');
+
+/** Something flat and level in the air that one can stand on and land on: what is left of a bridge. */
+export interface Floor {
+  /** Its middle, how high its top is, and the heading of its long side. */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly wide: number;
+  readonly long: number;
+  /** What lies on it, for the dust. */
+  readonly kind: GroundKind;
+}
+/** It only says where one can stand. What one bumps into from the side or from below has to be solid by itself. */
+export const FLOORS = defineRegistry<readonly Floor[]>('ground.floors');
 
 /** Something that stands on the land and can be flown into. */
 export interface Standing {

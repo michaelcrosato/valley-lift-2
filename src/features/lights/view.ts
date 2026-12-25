@@ -78,9 +78,13 @@ class LandingLight {
     const ground = world.use(Ground);
     const { at, beam } = this.#lamp;
     let was = 0;
-    let above = at.y - ground.top(at.x, at.z);
+    let above = at.y - ground.top(at.x, at.z, at.y);
     for (let t = 3; t < FAR; t *= 1.35) {
-      const h = at.y + beam.aim.y * t - ground.top(at.x + beam.aim.x * t, at.z + beam.aim.z * t);
+      // A floor counts when the beam comes down on it, not when it goes by underneath.
+      const h =
+        at.y +
+        beam.aim.y * t -
+        ground.top(at.x + beam.aim.x * t, at.z + beam.aim.z * t, at.y + beam.aim.y * was);
       if (h <= 0) return lerp(was, t, above / Math.max(above - h, 1e-3));
       was = t;
       above = h;
@@ -143,9 +147,9 @@ class LandingLight {
 
     const ground = world.use(Ground);
     this.#floor.copy(at).addScaledVector(beam.aim, this.#long);
-    ground.normal(v, this.#floor.x, this.#floor.z);
+    ground.normal(v, this.#floor.x, this.#floor.z, this.#floor.y);
     this.#up.set(v.x, v.y, v.z);
-    this.#floor.y = ground.top(this.#floor.x, this.#floor.z);
+    this.#floor.y = ground.top(this.#floor.x, this.#floor.z, this.#floor.y);
     const { position: eye } = this.#stage.camera;
     this.#beam.show(eye, at, beam.aim, colour, this.#level * power, this.#long, this.#floor, this.#up);
   }

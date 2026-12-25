@@ -1,8 +1,9 @@
-import { defineSim, type World } from '#kernel/index.ts';
+import { defineSim, set3, type World } from '#kernel/index.ts';
 import { HEIGHT_CELL, WORLD_SIZE } from '#world/layout.ts';
 import { plotAt, PLOUGHED, ROOTS, SPROUTING } from '#world/plots.ts';
 import { waterLevel } from '#world/river.ts';
 import { TREE_SHAPES, TREE_STRIDE, TREE_TILE, TREE_TILES, treesInTile } from '#world/scatter.ts';
+import { toSite } from '#world/site.ts';
 import {
   BARE,
   GRAVEL,
@@ -15,7 +16,15 @@ import {
 } from '#world/terrain.ts';
 import { ROAD_HALF, RUT, WHEELS } from '#world/ways.ts';
 import { Body, Physics } from '#features/physics/api.ts';
-import { Ground, STANDING, type GroundService, type Standing, type TreeSpot } from './api.ts';
+import {
+  FLOORS,
+  Ground,
+  STANDING,
+  type Floor,
+  type GroundService,
+  type Standing,
+  type TreeSpot,
+} from './api.ts';
 
 /** The ground is solid only near things that move, one square of this many metres at a time. */
 const TILE = 256;
@@ -26,8 +35,26 @@ const EARTH: readonly number[] = [PLOUGHED, SPROUTING, ROOTS];
 const TREE_REACH = 26;
 /** Nothing that stands on the land is taller than this, so it is only solid for what flies lower. */
 const TALLEST = 40;
+/** Whoever has sunk into a floor by no more than this still stands on it. Metres. */
+const SUNK = 0.9;
 
-const makeGround = (terrain: Terrain): GroundService => {
+/** The floor under a spot at this height, if there is one. */
+export const floorUnder = (
+  floors: readonly Floor[],
+  x: number,
+  z: number,
+  from: number,
+): Floor | undefined => {
+  let best: Floor | undefined;
+  for (const f of floors) {
+    if (f.y > from + SUNK || (best && best.y > f.y)) continue;
+    const own = toSite(f, x, z);
+    if (Math.abs(own.x) < f.wide / 2 && Math.abs(own.z) < f.long / 2) best = f;
+  }
+  return best;
+};
+
+const makeGround = (terrain: Terrain, floors: () => readonly Floor[]): GroundService => {
   const tiles = new Map<number, TreeSpot[]>();
   const treesAt = (tx: number, tz: number): TreeSpot[] => {
     const key = tz * TREE_TILES + tx;
@@ -56,15 +83,26 @@ const makeGround = (terrain: Terrain): GroundService => {
     }
     return list;
   };
-  const height = (x: number, z: number): number => terrain.height(x, z);
-  const water = (x: number, z: number): number | undefined => waterLevel(x, z, height(x, z));
+  const under = (x: number, z: number, from: number | undefined): Floor | undefined => {
+    if (from === undefined) return undefined;
+    const floor = floorUnder(floors(), x, z, from);
+    // Where a bridge runs into a hill, it is the hill.
+    return floor && terrain.height(x, z) < floor.y + 0.02 ? floor : undefined;
+  };
+  const height = (x: number, z: number, from?: number): number =>
+    under(x, z, from)?.y ?? terrain.height(x, z);
+  const water = (x: number, z: number, from?: number): number | undefined =>
+    under(x, z, from) ? undefined : waterLevel(x, z, terrain.height(x, z));
   return {
     terrain,
+    floor: under,
     height,
-    normal: (out, x, z) => terrain.normal(out, x, z),
+    normal: (out, x, z, from) => (under(x, z, from) ? set3(out, 0, 1, 0) : terrain.normal(out, x, z)),
     water,
-    top: (x, z) => water(x, z) ?? height(x, z),
-    kind(x, z): GroundKind {
+    top: (x, z, from) => water(x, z, from) ?? height(x, z, from),
+    kind(x, z, from): GroundKind {
+      const floor = under(x, z, from);
+      if (floor) return floor.kind;
       if (water(x, z) !== undefined) return 'water';
       const slope = Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) / 4;
       if (slope > 0.95) return 'rock';
@@ -159,7 +197,9 @@ export default defineSim({
   requires: ['physics'],
   content: [STANDING.entry('trees', (world, x, z) => world.use(Ground).trees(x, z, TREE_REACH).map(trunk))],
   async setup(world, env) {
-    world.provide(Ground, makeGround(await loadTerrain(env.asset)));
+    let floors: readonly Floor[] | undefined;
+    const all = (): readonly Floor[] => (floors ??= [...world.content(FLOORS).values()].flat());
+    world.provide(Ground, makeGround(await loadTerrain(env.asset), all));
     near.set(world, { solid: new Map(), standing: new Map() });
   },
   start: solidify,

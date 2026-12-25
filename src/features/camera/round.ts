@@ -29,7 +29,7 @@ export const hidden = (
   }
   for (let s = 0.2; s <= 1; s += 0.2) {
     const line = p.y + up * s;
-    much += 0.8 * smoothstep(-0.6, 1.2, ground.top(p.x + dx * back * s, p.z + dz * back * s) - line);
+    much += 0.8 * smoothstep(-0.6, 1.2, ground.top(p.x + dx * back * s, p.z + dz * back * s, p.y) - line);
   }
   return much;
 };

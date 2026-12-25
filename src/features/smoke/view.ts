@@ -90,8 +90,8 @@ export default defineView({
         const s = Math.sin(a);
         const x = b.p.x + c * r;
         const z = b.p.z + s * r;
-        const look = STIRRED[ground.kind(x, z)];
-        const y = ground.top(x, z);
+        const look = STIRRED[ground.kind(x, z, b.p.y)];
+        const y = ground.top(x, z, b.p.y);
         const out = (3.5 + 6 * chance()) * wash;
         // The air under a rotor turns with it, a little.
         const round = (chance() - 0.2) * 2 * wash;

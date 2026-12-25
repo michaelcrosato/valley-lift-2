@@ -326,7 +326,7 @@ export default defineAudio({
         const spin = wrecked ? 0 : smoothstep(0.12, 0.7, read.rotor);
         loose.set(0.75 * spin * smoothstep(0.95, 0.25, condition), Math.max(0.2, read.rotor));
         const { x, y, z } = world.need(p.entity, Body).p;
-        const dragging = wrecked && y - world.use(Ground).top(x, z) < 2;
+        const dragging = wrecked && y - world.use(Ground).top(x, z, y) < 2;
         const slide = read.landed || dragging ? Math.hypot(v.x, v.z) : 0;
         scrape.set(
           (dragging ? 1 : 0.7) * smoothstep(0.25, 3, slide),
@@ -361,7 +361,7 @@ export default defineAudio({
           mix.shot(sound('shatter'), { ...here, gain: 1.4, echo: 1 });
         else if (e.type === 'flight:impact') {
           const hit = smoothstep(1, 14, e.data.speed);
-          const wet = world.use(Ground).kind(body.p.x, body.p.z) === 'water';
+          const wet = world.use(Ground).kind(body.p.x, body.p.z, body.p.y) === 'water';
           if (wet) mix.shot(sound('splash'), { ...here, gain: 0.45 + 0.5 * hit, echo: 0.4 * hit });
           if (hit > 0.3) {
             mix.shot(sound('crash'), {

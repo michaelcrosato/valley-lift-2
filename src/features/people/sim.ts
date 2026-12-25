@@ -2,6 +2,7 @@ import { clamp, dampAngle, defineSim, lerp, type Entity, type World } from '#ker
 import { SIGHTS } from '#features/camera/api.ts';
 import '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 import { rainAt } from '#features/showers/api.ts';
@@ -240,6 +241,7 @@ const ride = (world: World, p: PersonData, a: NonNullable<PersonData['aboard']>,
   if (a.inside > 0) return;
   const at = stepOf(body, cabin, a.side);
   Object.assign(p, { x: at.x, z: at.z, x0: at.x, z0: at.z, heading: at.heading + Math.PI });
+  p.y = world.use(Ground).floor(at.x, at.z, body.p.y)?.y ?? null;
   halt(p);
   p.order = null;
   p.aboard = null;
@@ -248,6 +250,7 @@ const ride = (world: World, p: PersonData, a: NonNullable<PersonData['aboard']>,
 };
 
 const walk = (world: World, dt: number): void => {
+  const ground = world.use(Ground);
   for (const [, p] of world.query(Person)) {
     p.x0 = p.x;
     p.z0 = p.z;
@@ -262,6 +265,9 @@ const walk = (world: World, dt: number): void => {
     }
     const far = between(p, next);
     const step = p.pace * dt;
+    // Off the end of a bridge, and onto the next one.
+    if (p.y !== null || world.tick % 12 === 0)
+      p.y = ground.floor(p.x, p.z, p.y ?? ground.height(p.x, p.z))?.y ?? null;
     if (far > step) {
       const h = toward(p, next);
       p.x += Math.sin(h) * step;

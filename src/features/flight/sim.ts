@@ -18,7 +18,7 @@ import {
   type Vec3,
   type World,
 } from '#kernel/index.ts';
-import { Ground } from '#features/ground/api.ts';
+import { Ground, type GroundService } from '#features/ground/api.ts';
 import { Body, centreOf, Physics, push, speedAt, turn, type BodyData } from '#features/physics/api.ts';
 import { airDensity, windAt } from '#features/weather/api.ts';
 import {
@@ -218,7 +218,7 @@ const forces = (world: World, dt: number): void => {
 
     // Main rotor.
     add3(a1, rotate3(a1, b.q, a.rotor.hub), b.p);
-    air.height = a1.y - ground.top(a1.x, a1.z);
+    air.height = above(ground, a1, a.rotor.radius);
     speedAt(a2, b, a1);
     set3(a2, a2.x - wind.x, a2.y - wind.y, a2.z - wind.z);
     unrotate3(air.u, b.q, a2);
@@ -309,6 +309,24 @@ const strike = (world: World, e: Entity, speed: number): void => {
   world.emit('flight:impact', { craft: e, speed });
 };
 
+/** Where the cushion under a rotor is measured: the middle and four spots around it, in shares of its radius. */
+const SPOTS = [
+  [0, 0],
+  [0.65, 0],
+  [-0.65, 0],
+  [0, 0.65],
+  [0, -0.65],
+] as const;
+/** How high a rotor is above what is under it, as its cushion feels it. Beside a narrow floor half of that runs off. */
+const above = (ground: GroundService, hub: Vec3, radius: number): number => {
+  let near = 0;
+  for (const [x, z] of SPOTS) {
+    const high = hub.y - ground.top(hub.x + x * radius, hub.z + z * radius, hub.y);
+    near += 1 / Math.max(high, 1) ** 2;
+  }
+  return Math.sqrt(SPOTS.length / near);
+};
+
 /** Earth and water hold on to a wreck: nothing about it rolls or slides well any more. */
 const drag = (world: World): void => {
   const ground = world.use(Ground);
@@ -326,7 +344,7 @@ const drag = (world: World): void => {
     const air = lerp(14, 5.5, smoothstep(2, 9, c.since));
     if (deep > 0) hold(-(1.8 + 0.9 * len3(b.v)) * deep, -4 * deep, air * deep);
     // On its belly or on its side, its middle is little more than a metre up.
-    if (b.p.y - ground.height(b.p.x, b.p.z) > 1.8) return;
+    if (b.p.y - ground.height(b.p.x, b.p.z, b.p.y) > 1.8) return;
     hold(-5 / Math.max(len3(b.v), 1), -4 * smoothstep(0.4, 2, len3(b.w)), 0);
     // Lying over, what is left of its blades is stuck in the earth.
     rotate3(a1, b.q, set3(a1, 0, 1, 0));
@@ -437,11 +455,11 @@ const strikes = (world: World): void => {
     if (c.rotor.speed < a.rotor.speed * 0.25) return;
     const { radius } = a.rotor;
     add3(a1, rotate3(a1, b.q, a.rotor.hub), b.p);
-    if (a1.y - ground.height(a1.x, a1.z) < radius * 1.6)
+    if (a1.y - ground.height(a1.x, a1.z, a1.y) < radius * 1.6)
       for (let i = 0; i < 12; i++) {
         const t = (i / 12) * TAU;
         add3(a2, rotate3(a2, b.q, set3(a2, Math.cos(t) * radius * 0.98, 0, Math.sin(t) * radius * 0.98)), a1);
-        if (a2.y < ground.height(a2.x, a2.z) + 0.05) {
+        if (a2.y < ground.height(a2.x, a2.z, a2.y) + 0.05) {
           crash(world, e, c, 'rotor');
           return;
         }

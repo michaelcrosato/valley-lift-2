@@ -160,7 +160,7 @@ export class Wreck {
   strike(world: World, b: Readonly<BodyData>, speed: number): void {
     const { chance } = this.#hand;
     const ground = world.use(Ground);
-    const kind = ground.kind(b.p.x, b.p.z);
+    const kind = ground.kind(b.p.x, b.p.z, b.p.y);
     const look = DUG[kind];
     const hard = smoothstep(1, 15, speed);
     this.#fire.land(world, b);
@@ -169,7 +169,7 @@ export class Wreck {
       this.#chips(b.p, b.v, [GLASS], 12 + 30 * hard, 6, 0.07);
     }
     at.x = b.p.x;
-    at.y = ground.top(b.p.x, b.p.z);
+    at.y = ground.top(b.p.x, b.p.z, b.p.y);
     at.z = b.p.z;
     windAt(wind, world, b.p);
     if (kind === 'water') {
@@ -268,9 +268,9 @@ export class Wreck {
     const speed = Math.hypot(b.v.x, b.v.z);
     if (speed < 1.5) return;
     const ground = world.use(Ground);
-    const top = ground.top(b.p.x, b.p.z);
+    const top = ground.top(b.p.x, b.p.z, b.p.y);
     if (b.p.y - top > 2.2) return;
-    const look = DUG[ground.kind(b.p.x, b.p.z)];
+    const look = DUG[ground.kind(b.p.x, b.p.z, b.p.y)];
     for (let n = this.#due('dust', 60 * smoothstep(1, 14, speed), dt); n > 0; n--) {
       const ago = chance() * dt;
       const x = b.p.x - b.v.x * ago + (chance() - 0.5) * 2.4;

@@ -206,7 +206,8 @@ export default defineAudio({
         else if (e.type === 'hook:set') mix.shot(sound('stand'), { ...here, gain: 0.9 });
         else if (e.type === 'hook:struck') {
           const hit = smoothstep(0.3, 6, e.data.speed);
-          const wet = e.data.against === 'ground' && world.use(Ground).kind(load.p.x, load.p.z) === 'water';
+          const wet =
+            e.data.against === 'ground' && world.use(Ground).kind(load.p.x, load.p.z, load.p.y) === 'water';
           mix.shot(sound('stand'), {
             ...here,
             gain: (wet ? 0.4 : 1) * (0.35 + 1.1 * hit),

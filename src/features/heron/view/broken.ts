@@ -65,7 +65,7 @@ export class Pieces {
     for (const l of this.#lots) l.loose.length = l.mesh.count = 0;
   }
 
-  frame(dt: number, height: (x: number, z: number) => number): void {
+  frame(dt: number, height: (x: number, z: number, y: number) => number): void {
     for (const { mesh, loose } of this.#lots) {
       mesh.visible = loose.length > 0;
       if (!mesh.visible) continue;
@@ -236,7 +236,7 @@ export class Broken {
       c.copy(TIP);
       this.#fold(c, -this.#way.y * bend, this.#way.x * bend);
       c.applyQuaternion(root.quaternion).add(root.position);
-      return c.y > ground.height(c.x, c.z) + 0.05;
+      return c.y > ground.height(c.x, c.z, c.y) + 0.05;
     };
     if (over(most)) return most;
     let low = -0.6;

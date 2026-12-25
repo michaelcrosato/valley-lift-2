@@ -73,6 +73,7 @@ const plain = (slope: number): ReturnType<typeof defineSim> =>
       const height = (x: number): number => PLAIN + x * rise;
       world.provide(Ground, {
         terrain: undefined as unknown as Terrain,
+        floor: () => undefined,
         height,
         normal: (out) => set3(out, -Math.sin(Math.atan(rise)), Math.cos(Math.atan(rise)), 0),
         water: () => undefined,

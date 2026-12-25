@@ -429,7 +429,7 @@ export default defineView({
             stage.drop(s.model.root);
             shown.delete(e);
           }
-        pieces.frame(f.dt, (x, z) => ground.height(x, z));
+        pieces.frame(f.dt, (x, z, y) => ground.height(x, z, y));
       },
     };
   },

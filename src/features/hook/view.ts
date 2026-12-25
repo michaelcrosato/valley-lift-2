@@ -6,8 +6,8 @@ import { between, Body } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
-import { LOADS, Slung } from './api.ts';
-import { coil, Rope } from './view/rope.ts';
+import { hookOf, LOADS, Slung } from './api.ts';
+import { coil, hung, Rope } from './view/rope.ts';
 
 /** Metres of rope beside a load that nobody has hooked on. */
 const BESIDE = 1.25;
@@ -57,7 +57,7 @@ export default defineView({
       },
       frame({ dt, alpha, world }) {
         const ground = world.use(Ground);
-        const floor = (x: number, z: number): number => ground.height(x, z);
+        const floor = (x: number, z: number, y: number): number => ground.height(x, z, y);
         for (const [e, s] of shown) if (!world.exists(e)) drop(e, s);
         const pilots = world.state(Pilot).craft;
         stage.towed = undefined;
@@ -77,7 +77,12 @@ export default defineView({
             s = { model, ring, rope, box: new Box3().setFromObject(model.root).expandByScalar(0.12) };
             stage.scene.add(model.root, ring);
             rotate3(side, q, { x: BESIDE, y: 0, z: 0.2 });
-            rope.lay(coil(eye, { x: p.x + side.x, z: p.z + side.z }, load.line, floor));
+            const by = slung.craft === null ? undefined : hookOf(vec3(), world, slung.craft);
+            rope.lay(
+              by && slung.up
+                ? hung(eye, by)
+                : coil(eye, { x: p.x + side.x, z: p.z + side.z }, load.line, floor),
+            );
             shown.set(e, s);
           }
           s.model.root.position.set(p.x, p.y, p.z);

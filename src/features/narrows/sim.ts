@@ -1,12 +1,13 @@
-import { defineSim, vec3, type GameEvents, type World } from '#kernel/index.ts';
+import { defineSim, headingToQuat, vec3, type GameEvents, type World } from '#kernel/index.ts';
 import { between, isDark, strikes } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { foggy } from '#features/fog/api.ts';
+import { FLOORS } from '#features/ground/api.ts';
 import { Jobs, workedBefore } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
 import { onNet } from '#features/net/api.ts';
-import { findPerson, PEOPLE, wave } from '#features/people/api.ts';
+import { findPerson, PEOPLE, ROUND, wave } from '#features/people/api.ts';
 import { Body, Physics } from '#features/physics/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
@@ -14,7 +15,7 @@ import { rainAt, rainy } from '#features/showers/api.ts';
 import { remark, said } from '#features/talk/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { Guard } from './api.ts';
-import { BRIDGE, inBridge, PIECES, POST } from './bridge.ts';
+import { BRIDGE, EDGES, FLOOR, inBridge, PIECES, POST, THINGS, type Piece } from './bridge.ts';
 import { watch } from './guard.ts';
 
 const at =
@@ -72,6 +73,10 @@ export default defineSim({
     },
   },
   content: [
+    FLOORS.entry('six-arch', FLOOR),
+    ROUND.entry('six-arch', (_, from) =>
+      Math.hypot(from.x - BRIDGE.x, from.z - BRIDGE.z) < 130 ? EDGES : [],
+    ),
     PEOPLE.entry('ylva', {
       name: 'narrows.ylva.name',
       figure: 'ylva',
@@ -213,15 +218,14 @@ export default defineSim({
   ],
   setup(world) {
     const physics = world.use(Physics);
-    physics.addSolid(
-      'building',
-      PIECES.map(({ y, z, size: [w, h, d] }) => {
-        const spot = inBridge(0, z);
-        const a = -BRIDGE.heading / 2;
-        return physics.rapier.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
-          .setTranslation(spot.x, y, spot.z)
-          .setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) });
-      }),
-    );
+    const solid = ({ x = 0, y, z, turn = 0, size: [w, h, d] }: Piece) => {
+      const spot = inBridge(x, z);
+      return physics.rapier.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
+        .setTranslation(spot.x, y, spot.z)
+        .setRotation(headingToQuat(BRIDGE.heading + (turn * Math.PI) / 180))
+        .setFriction(0.8);
+    };
+    physics.addSolid('building', PIECES.map(solid));
+    physics.addSolid('prop', THINGS.map(solid));
   },
 });

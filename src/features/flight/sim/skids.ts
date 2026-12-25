@@ -37,14 +37,14 @@ export const stepSkids = (
   a.skids.points.forEach((p, i) => {
     const s = c.skids[i]!;
     add3(at, rotate3(at, b.q, p), b.p);
-    const earth = ground.height(at.x, at.z);
+    const earth = ground.height(at.x, at.z, at.y);
     const depth = earth - at.y;
     if (depth <= 0) {
       s.on = false;
       s.sink = 0;
       return;
     }
-    ground.normal(n, at.x, at.z);
+    ground.normal(n, at.x, at.z, at.y);
     speedAt(v, b, at);
     const vn = dot3(v, n);
     if (!s.on) {
@@ -88,7 +88,7 @@ export const clearance = (a: Airframe, b: BodyData, ground: GroundService): numb
   for (const p of a.skids.points) {
     rotate3(at, b.q, p);
     addScaled3(at, at, b.p, 1);
-    low = Math.min(low, at.y - ground.top(at.x, at.z));
+    low = Math.min(low, at.y - ground.top(at.x, at.z, at.y));
   }
   return low;
 };

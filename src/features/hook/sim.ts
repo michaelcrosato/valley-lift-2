@@ -144,9 +144,9 @@ const look = (world: World): void => {
     const l = world.define(LOADS, s.kind);
     s.low = Math.max(
       0,
-      lowOf(l, b, (x, z) => ground.top(x, z)),
+      lowOf(l, b, (x, z) => ground.top(x, z, b.p.y)),
     );
-    const down = lowOf(l, b, (x, z) => ground.height(x, z)) < STANDS.low;
+    const down = lowOf(l, b, (x, z) => ground.height(x, z, b.p.y)) < STANDS.low;
     s.aloft = down ? 0 : s.aloft + TICK;
     s.stood = down && len3(b.v) < STANDS.speed ? s.stood + TICK : 0;
     if (!s.up && s.aloft > LIFTED) {

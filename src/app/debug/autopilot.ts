@@ -1,5 +1,5 @@
 import { clamp, lerp, smoothstep, unrotate3, vec3, wrapAngle, type Simulation } from '#kernel/index.ts';
-import { playerCraft } from '#features/flight/api.ts';
+import { Hanging, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
@@ -17,6 +17,8 @@ export interface Hands {
   startEngine(): void;
   /** Take the job, put the slip away, call for the truck, or give the first answer: whatever is being asked. */
   yes(): void;
+  /** Lets go of what hangs on the hook. It has to stand for that. */
+  drop(): void;
 }
 
 /** Straight to the simulation, for when there is no screen. */
@@ -32,6 +34,7 @@ export const byCommand = (sim: Simulation): Hands => ({
     if (slip) sim.send('jobs:read', {});
     if (playerCraft(sim.world)?.craft.wrecked) sim.send('player:recover', {});
   },
+  drop: () => sim.send('hook:free', {}),
 });
 
 /** Through the same input a finger on the screen uses, so everything between that and the helicopter is tried too. */
@@ -42,15 +45,25 @@ export const byInput = (game: { readonly sim: Simulation; readonly input: Input 
   stick: (s) => Object.assign(game.input.touch, s),
   startEngine: () => game.input.tap('engine', false),
   yes: () => game.input.tap(game.sim.world.state(Radio).question ? 'first' : 'confirm', false),
+  drop: () => game.input.tap('drop', false),
 });
+
+/** `heading` is which way it has to stand, where there is only one way. */
+export interface Aim {
+  readonly x: number;
+  readonly z: number;
+  readonly land: boolean;
+  readonly set?: boolean;
+  readonly heading?: number | undefined;
+}
 
 /**
  * Flies the helicopter the way a careful player would, with the same four controls and nothing else. Tests use it to
  * play whole jobs, and the tools use it to get somewhere worth looking at. It is not part of the game.
  */
 export class Autopilot {
-  /** Where to go. Undefined holds still. */
-  goal: { x: number; z: number; land: boolean } | undefined;
+  /** Where to go, and what to do there: land, or set down what hangs under it. Undefined holds still. */
+  goal: Aim | undefined;
   /** Metres above the highest ground ahead. */
   height = 34;
   cruise = 44;
@@ -75,6 +88,8 @@ export class Autopilot {
     const stick = { pitch: 0, roll: 0, yaw: 0, climb: 0 };
     const goal = this.goal;
     if (goal && craft.engine === 'running') {
+      const tows = world.get(p.entity, Hanging);
+      const sets = goal.set === true && tows !== undefined;
       const dx = goal.x - b.p.x;
       const dz = goal.z - b.p.z;
       const away = Math.hypot(dx, dz);
@@ -84,6 +99,8 @@ export class Autopilot {
       const side = this.#v.x;
 
       if (away > 25) stick.yaw = clamp(turn * 1.6, -1, 1);
+      else if (goal.heading !== undefined)
+        stick.yaw = clamp(wrapAngle(goal.heading - craft.read.heading) * 1.2, -0.7, 0.7);
       // As fast as still lets it stop in time.
       const want =
         Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * 1.35)) * Math.max(0, Math.cos(turn));
@@ -107,11 +124,12 @@ export class Autopilot {
       for (let t = 0; t <= 7; t++) {
         const x = b.p.x + b.v.x * t * step;
         const z = b.p.z + b.v.z * t * step;
-        top = Math.max(top, ground.top(x, z));
+        // Over a bridge, not under it.
+        top = Math.max(top, ground.top(x, z, Infinity));
         for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - 20);
       }
       const over = b.p.y - 1.75 - top;
-      const landing = goal.land && away < 260;
+      const landing = (goal.land || sets) && away < 260;
       // Straight up until it is clear of the trees, then away.
       if (!landing) stick.pitch *= smoothstep(8, 26, craft.read.height);
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
@@ -119,9 +137,18 @@ export class Autopilot {
       if (landing) {
         // Down a slope to the pad, and only settle once it is overhead and still.
         const still = away < 3.2 && craft.read.speed < 1.2;
+        const low = sets ? tows.low : craft.read.height;
+        const line = sets ? craft.read.height - low : 0;
         const h = still ? -4 : clamp((away - 10) * 0.16, 5, this.height);
-        const low = craft.read.height;
-        stick.climb = still ? (low > 3 ? -0.32 : -0.13) : clamp((h - Math.min(over, low)) * 0.16, -0.75, 1);
+        const calm = !sets || Math.hypot(tows.off.x, tows.off.z) < 1;
+        stick.climb = still
+          ? calm
+            ? low > 3
+              ? -0.32
+              : -0.13
+            : 0
+          : clamp((h - Math.min(over - line, low)) * 0.16, -0.75, 1);
+        if (sets && tows.low < 0.05 && still && tows.slack > 0.1) this.#hands.drop();
       } else stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, 1);
     }
     this.#hands.stick(stick);
@@ -140,7 +167,11 @@ export class Autopilot {
     if (!p || p.craft.wrecked) return;
     if (p.craft.engine === 'off' && (active || this.goal)) this.#hands.startEngine();
     const target = active ? objective(world)?.target : undefined;
-    if (active) this.goal = target ? { x: target.x, z: target.z, land: target.land === true } : undefined;
+    if (active)
+      this.goal = target && {
+        ...{ x: target.x, z: target.z, heading: target.heading },
+        ...{ land: target.land === true, set: target.set === true },
+      };
     else if (world.state(Jobs).done.length > 0) {
       const { x, z } = world.define(PLACES, HOME);
       const at = world.need(p.entity, Body).p;

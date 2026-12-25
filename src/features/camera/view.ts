@@ -103,19 +103,19 @@ export default defineView({
 
     /** Keeps the eye above the ground, and rises before it gets there. */
     const clear = (
-      ground: { top(x: number, z: number): number },
+      ground: { top(x: number, z: number, from: number): number },
       x: number,
       z: number,
       y: number,
     ): number => {
-      let low = ground.top(x, z);
+      let low = ground.top(x, z, y);
       for (const [dx, dz] of [
         [2.5, 0],
         [-2.5, 0],
         [0, 2.5],
         [0, -2.5],
       ] as const)
-        low = Math.max(low, ground.top(x + dx, z + dz) - 0.4);
+        low = Math.max(low, ground.top(x + dx, z + dz, y) - 0.4);
       return Math.max(0, low + 1.5 - y);
     };
 
@@ -341,7 +341,7 @@ export default defineView({
             y: o.y + over,
             z: o.z - Math.cos(yaw) * lead + beside.gaze.z,
           };
-          beside.approach(eye, aim, p, (a, b) => ground.top(a, b));
+          beside.approach(eye, aim, p, (a, b) => ground.top(a, b, p.y));
           camera.position.set(eye.x, eye.y, eye.z);
           camera.up.set(0, 1, 0);
           camera.lookAt(aim.x, aim.y, aim.z);

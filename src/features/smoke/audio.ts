@@ -109,7 +109,7 @@ const look = (
     const a = (i / 8) * TAU;
     // Most of the wind is under the tips and just outside them.
     const r = i === 8 ? 0 : radius * 1.05;
-    const [name, much] = HEARD[ground.kind(b.p.x + Math.cos(a) * r, b.p.z + Math.sin(a) * r)];
+    const [name, much] = HEARD[ground.kind(b.p.x + Math.cos(a) * r, b.p.z + Math.sin(a) * r, b.p.y)];
     out[name] += (much * wash) / 9;
   }
   // Crowns can be a long way up from the ground.
@@ -252,7 +252,7 @@ export default defineAudio({
         for (const [e, c, b] of world.query(Craft, Body)) {
           let v = voices.get(e);
           if (!v) voices.set(e, (v = start()));
-          v.spot.place(b.p.x, ground.top(b.p.x, b.p.z), b.p.z);
+          v.spot.place(b.p.x, ground.top(b.p.x, b.p.z, b.p.y), b.p.z);
           if (c.wrecked) burn(dt, e, world, c, b);
           else if (burning.has(e)) putOut(e);
           v.wait -= dt;
