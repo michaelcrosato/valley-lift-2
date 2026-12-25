@@ -9,6 +9,7 @@
  *                                 they add
  *            --hover=x,z,height   instead of the job: hang in the air there, so many metres up. A fourth number is the
  *                                 heading in degrees, a fifth how fast it is going, m/s
+ *            --hover=x,z --still   parked there with the engine off, to hear what goes on around it
  *            --fly "2; pitch=0.6 8"   and then this is what the hands do, as in film.ts. --seconds can be left out
  *            --condition 0.4      this much of the helicopter is in order. With --still nobody starts it, so at the camp it
  *                                 gets mended
@@ -88,12 +89,17 @@ if (o.hour) await (o.story ? tellStory(page, Number(o.hour), Number(o.story)) : 
 await makeWeather(page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
 
 if (o.hover)
-  await page.evaluate(async (hover) => {
-    const path = '/src/app/debug/hover.ts';
-    const { hoverAt } = (await import(/* @vite-ignore */ path)) as typeof Hover;
-    const [x = 0, z = 0, height = 3, heading = 0, speed = 0] = hover;
-    hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
-  }, o.hover.split(',').map(Number));
+  await page.evaluate(
+    async ({ hover, still }) => {
+      const path = '/src/app/debug/hover.ts';
+      const { hoverAt, parkAt } = (await import(/* @vite-ignore */ path)) as typeof Hover;
+      const [x = 0, z = 0, height = 3, heading = 0, speed = 0] = hover;
+      const { sim } = (window as unknown as Tool).lift;
+      if (still) parkAt(sim, x, z, (heading * Math.PI) / 180);
+      else hoverAt(sim, x, z, height, (heading * Math.PI) / 180, speed);
+    },
+    { hover: o.hover.split(',').map(Number), still: o.still },
+  );
 await slingOn(page, o.sling);
 /** Nobody plays: somebody else's hands, or nobody's. */
 const alone = o.hover !== undefined || o.still;

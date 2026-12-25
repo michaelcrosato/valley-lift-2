@@ -52,7 +52,9 @@ those seconds. `--clear` leaves out the clouds and is twice as fast, but colder 
 `--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and `--fog 40`
 lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs. `--until
 "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of these
-events, and `--who hedda` counts `--at` from that person. A tool says at once why if the game does not start.
+events, and `--who hedda` counts `--at` from that person. `film` starts at such an event with `--job wire:taken/far`, and
+`sound` with `--from`. The same recording once more with `--without wire` says what a feature adds to it. A tool says at once
+why if the game does not start.
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
 quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was found so
@@ -99,9 +101,10 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **A delivery or a passenger**: an entry in `HAULS`. **Another kind of job**: an entry in `JOB_TYPES`. A delivery whose
   people do something with it, against the clock and in a field: read `src/features/hay`.
 - **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must spare.
-  `load` makes it a place for what hangs on the line.
-- **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). What
-  they have to walk round goes into `ROUND`.
+  `load` makes it a place for what hangs on the line, and `ring` shows how far off it may be.
+- **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). Both
+  hands at work on what stands before them: `works`. What they have to walk round goes into `ROUND`, and with `drop` it is an
+  edge. Whether there is room to stand somewhere: `footing` (`ground/api.ts`).
 - **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`.
 - **A place**: a folder with `site.json`, `layout.json`, `sim.ts` (an entry in `PLACES`), `view.ts`, and a script in
   `assets/places`. See `src/features/larkspur`.
@@ -120,8 +123,12 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **A voice for a place in fog**: an entry in `CALLERS` (`earshot/api.ts`). **A reason to lie down**: one in `REASONS`
   (`rest/api.ts`).
 - **Something that hangs on a line**: an entry in `LOADS` (`hook/api.ts`) and a shape of that name in
-  `assets/places/slung.py`. `--sling reel` hangs it under the helicopter in `shots`, `film` and `sound`. Somebody who walks
-  up and hangs it into the hook: `rigOn` (`rig/api.ts`), once they are engaged.
+  `assets/places/slung.py`. What turns on it, or what it looks like once it has been dropped: `look`. `--sling reel` hangs it
+  under the helicopter in `shots`, `film` and `sound`. Somebody who walks up and hangs it into the hook: `rigOn`
+  (`rig/api.ts`), once they are engaged.
+- **A job with steps of its own**: read `src/features/wire`. `job.ts` says what comes next, `work.ts` is what each person is
+  at, `sim.ts` what they say about it.
+- **A wire**: `WireMesh` (`src/view/wires.ts`), and what the wind does to it `Hum` (`src/audio/wire.ts`).
 - **Somewhere in the air to land and stand on**: entries in `FLOORS` (`ground/api.ts`), something solid under them, and
   its edges in `ROUND`. Whoever asks the ground for a height near one says from how high: `top(x, z, from)`. See
   `src/features/narrows/bridge.ts`. A road over a bridge has the height of the deck as a third number on its points.

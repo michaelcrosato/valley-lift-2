@@ -36,6 +36,15 @@ export const hoverAt = (
   Object.assign(craft.read, { heading, landed: false, landedFor: 0, airborneFor: 10 });
 };
 
+/** Puts it down there with everything switched off. */
+export const parkAt = (sim: Simulation, x: number, z: number, heading = 0): void => {
+  hoverAt(sim, x, z, 0, heading);
+  const { craft } = playerCraft(sim.world)!;
+  craft.engine = 'off';
+  craft.rotor.speed = 0;
+  craft.lever.collective = 0;
+};
+
 /**
  * Hangs a load on the hook of the player's helicopter: right under it and as fast as it is, or on the ground ahead of it
  * where there is not that much room.

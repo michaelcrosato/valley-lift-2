@@ -109,7 +109,9 @@ export default defineAudio({
       const [a, b] = [poles[near.span.from]!, poles[near.span.to]!];
       windAt(air, world, near.at);
       const [x, z] = [b.x - a.x, b.z - a.z];
-      wind.frame(near.at, Math.abs(air.x * z - air.z * x) / Math.max(1, Math.hypot(x, z)));
+      const long = Math.max(1, Math.hypot(x, z));
+      // Mostly it blows along the road, and so along the wire. But never quite, and never for long.
+      wind.frame(near.at, (Math.abs(air.x * z - air.z * x) + 0.3 * Math.abs(air.x * x + air.z * z)) / long);
     };
     return {
       frame({ dt, world }) {

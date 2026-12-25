@@ -8,18 +8,17 @@ move it to `log.md` in a line or two. Keep this list short: things for later bel
 One small area, the Heron, the camp with Dagny on the radio, and one complete job: "A radio for Sorrel". Since then the
 land has filled with what people put on it, wires bite, damage is felt and gets mended, the air can be felt through the
 help, a crash looks and sounds like one, the hours pass (dawn, dusk, a night with its own job, rest at the camp), and
-there is weather: showers one sees coming, morning fog in which a place is found by ear, and a job against the rain.
+there is weather: showers one sees coming, morning fog in which a place is found by ear, and a job against the rain. A
+drum of wire hangs on a line under the helicopter, across the gap in a broken bridge one can land on.
 What was built and how it was checked is in `log.md`. Nobody has played it with a real controller, on a phone or on a
 graphics card yet, so whatever the owner says about it goes to the top of the list below.
 
 ## Next: make it good before making it big
 
 1. **More kinds of flying in the same small area**, one after the other:
-   - _A wire for Six Arch_, the first load on a line. A drum of telegraph wire hangs under the Heron up the gorge to the
-     side of the broken bridge where nobody is. You land beside it, Emil ties the end of the wire there, and then the drum
-     pays it out behind you across the gap to Ylva, who asks who may listen on it. Emil mends the line on the far side in
-     the days after. The hook, the line, the floors, the bridge and people who hook a load on are there (see the log);
-     the job is next, in `src/features/wire`.
+   - _A wire for Six Arch_ is there (see the log). Still to come is what happens before and after: Emil walks to the camp
+     the day before, the wire across the gap can be flown into, and he mends the line on the far side in the days after,
+     further from home each day, with a lantern beside the road at night.
    - A patient who must not be shaken.
    - One skid on the bridge: Casper sends his sister a bicycle.
 2. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.

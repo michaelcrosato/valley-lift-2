@@ -3,9 +3,32 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 25 December 2026, night: a wire for Six Arch
+
+- **The job** (`src/features/wire`), after Sorrel's pump and its hay. Dagny's table is a drum of telegraph wire. She clears
+  it and hooks it on, you fly it up the gorge with Emil beside you, set it down on the side of the broken bridge where
+  nobody is, let go, and land beside it with room for one skid of doubt. He ties the end to an iron arm and hooks the drum on
+  again. Then it pays out behind you across the gap, and Ylva pulls it tight and ties the other end. She has been given a
+  clip to listen in with, and asks whether she has dropped it.
+- Whatever goes wrong has an answer: too far away for the line, the wrong side of the gap, the wire pulled out of his hand
+  or off to the end of the drum, a drum that is dropped or lost (there is also the bench), Emil left behind.
+- **What it looks like.** The wire swings in the wind, lies over the broken edge and runs off a drum that turns. Every
+  twelve metres there is one of Emil's red handkerchiefs. Two people twist wire round china with pliers, one of them pulls
+  first. Dagny carries the top of her table to the tent, and eats from two crates once the drum is gone.
+- **What it sounds like** (`src/audio/wire.ts`). The drum rolls and knocks, the wire sings when it is pulled and hums in the
+  wind, a knock at one end comes back from the other with the high notes first. The old telegraph hums too now, very quietly.
+- **With a load the camera stands further back** and looks a little higher, so that rotor, load and some sky are always in
+  the picture. In forward flight the machine had been half out of it.
+- A saved game outlives a feature: whatever names a definition that has gone is put aside with everything that belongs to it
+  and comes back with the feature (`needs` in `src/kernel`). The tests switch every feature off in three games under way.
+- Tools: `film` and `sound` start at an event, as `shots` does, and `sound --without wire` says what a feature adds.
+- Checked: the whole job by autopilot without a screen at four hours of the day, and in the browser with pictures by day, in
+  rain and at night, of the drum when it has been dropped, of a wire that comes off, and of a game loaded halfway across.
+  Every menu and card in five kinds of window. No graphics card, no real controller, and nobody has listened to it.
+
 ## 25 December 2026, later: a line under the helicopter, and a bridge to land on
 
-The parts for the next job, _A wire for Six Arch_. The job itself is not there yet, so nothing in the game uses them.
+The parts for the job that came after.
 
 - **A load on a line** (`src/features/hook`). It swings, drags, breaks when it is dropped and snaps its line before it pulls
   anybody down. The flying help moves with it and calms it; the camera, the landing lamp, the landing aid and the blur of

@@ -1,4 +1,4 @@
-import { clamp, smoothstep, type Vec3 } from '#kernel/index.ts';
+import { clamp, clamp01, type Vec3 } from '#kernel/index.ts';
 import { filter, hiss, level, mix as add, peak, RATE, samples, whiteNoise, type Samples } from './dsp.ts';
 import type { Loop, Mixer, Spot } from './mixer.ts';
 
@@ -67,10 +67,10 @@ export class Hum {
     this.#gain = o.gain;
   }
 
-  /** `wind` is what blows across it there, m/s. */
+  /** `wind` is what blows across it there, m/s. It takes very little: a pole beside a field is never quite silent. */
   frame(at: Readonly<Vec3>, wind: number): void {
     this.#spot.place(at.x, at.y, at.z);
-    this.#loop.set(this.#gain * smoothstep(2, 11, wind), clamp(wind / BLOWS, 0.55, 1.8), 0.5);
+    this.#loop.set(this.#gain * clamp01((wind - 0.4) / 7) ** 0.7, clamp(wind / BLOWS, 0.5, 1.8), 0.5);
   }
 
   quiet(): void {

@@ -32,10 +32,12 @@ const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: 
   close: { back: 10.8, up: 3.1, aim: 0.9, fov: 58 },
 };
 /**
- * With something on a line under the machine the picture has to hold both. In lengths of the line: how far back the eye
- * goes, and how far down the line it looks. The load then stays clear of what is written along the bottom.
+ * With something on a line under the machine the picture has to hold both, from the rotor down to the load. In lengths of
+ * the line: how far back the eye goes, and how far down the line it is. And in metres: how much above that it looks, and
+ * how much less at speed, when the load trails behind and comes closer. It then stays clear of what is written along the
+ * bottom.
  */
-const SLUNG = { chase: 2.6, close: 2, down: 0.6 } as const;
+const SLUNG = { chase: 2.9, close: 2.2, down: 0.6, aim: 0.2, fast: 0.9 } as const;
 /** Where the third eye goes then, once it is a matter of centimetres: before the hook, looking down along the line. */
 const BELLY = { y: -1.42, z: -0.62 } as const;
 const STRAIGHT = 1.53;
@@ -314,8 +316,12 @@ export default defineView({
             lerp(1, 0.72, low) *
             lerp(1, 0.6, flank) *
             lerp(1, HIGHER, beside.over);
+          // Climbing it is seen from below, and sinking from above. A load takes the room that needs.
           const tip =
-            Math.atan2(up, back) + above * lerp(0.21, 0.1, laden) - slope * 0.4 * (1 - above) + lookY;
+            Math.atan2(up, back) +
+            above * lerp(0.21, 0.1, laden) -
+            slope * lerp(0.4, 0.12, laden) * (1 - above) +
+            lookY;
           const facing = yaw + lookX;
           const reach = Math.hypot(back, up);
           const flat = Math.cos(tip) * reach;
@@ -335,7 +341,11 @@ export default defineView({
           // From the side the whole of it is wanted, tail and all.
           const front = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
           const lead = lerp(front, -0.9, Math.min(1, Math.abs(beside.swing)));
-          const over = lerp(c.aim, -0.4, Math.max(near, laden)) + lerp(-0.7, 0.2, speedy * (1 - laden));
+          const over = lerp(
+            lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy),
+            SLUNG.aim - SLUNG.fast * speedy,
+            laden,
+          );
           const aim = {
             x: o.x + Math.sin(yaw) * lead + beside.gaze.x,
             y: o.y + over,

@@ -78,9 +78,13 @@ another way to fly, or for you to be somewhere before it is.
 4. **Hats for Sorrel's hay.** The hay is still out, the wagon has lost a wheel, and rain comes down the valley. Dagny has cut
    the old mess tent into fifty hats, with a nut in every corner. There are fifty-one haycocks. The first job that is
    against something and not for somebody, and the first landing in a field, next to a bed sheet that is needed as well.
-5. **Somebody answers from further away.** The next silent place, seen before it is heard.
+5. **A wire for Six Arch.** Everybody hears what is said on the radio. On a telegraph wire there is only the other end. So
+   Dagny gives up her table, which is a drum of wire, and Emil gives up his handkerchiefs. The drum hangs under you to the
+   side of the bridge where nobody is, and pays out behind you across the gap. The first load on a line, the first landing
+   on a bridge, and the first time that somebody asks who may listen.
+6. **Somebody answers from further away.** The next silent place, seen before it is heard.
 
-Later, in no fixed order: hire the first crew; sling loads; a rescue with one skid on a ledge; weather that closes a
+Later, in no fixed order: hire the first crew; a patient who must not be shaken; one skid on a ledge; weather that closes a
 valley; the first time two factions want the same thing from you.
 
 ## Not now
