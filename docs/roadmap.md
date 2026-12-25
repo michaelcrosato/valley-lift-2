@@ -14,8 +14,14 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
 
 ## Next: make it good before making it big
 
-1. **More kinds of flying in the same small area.** A sling load; a patient who must not be shaken; one skid on the
-   bridge; a drum of cable for the telegraph. An idea for the skid: Casper sends his sister a bicycle.
+1. **More kinds of flying in the same small area**, one after the other:
+   - _A wire for Six Arch_, the first load on a line. A drum of telegraph wire hangs under the Heron up the gorge to the
+     side of the broken bridge where nobody is. You land beside it, Emil ties the end of the wire there, and then the drum
+     pays it out behind you across the gap to Ylva, who asks who may listen on it. Emil mends the line down to the camp in
+     the days after. It needs a hook and a line that swings (`hook`), floors in the air to land and stand on, and then the
+     job.
+   - A patient who must not be shaken.
+   - One skid on the bridge: Casper sends his sister a bicycle.
 2. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.
 3. **The second silent place**, found from the air before it is heard.
 

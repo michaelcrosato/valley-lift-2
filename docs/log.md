@@ -30,6 +30,8 @@ commits.
   the meadow, a call in the fog and the offer to wait.
 - Estimates of what a picture costs now know rain and fog (`browser:chips -- --rain 0.9`, `--fog 40`): up to a millisecond
   more on an Iris Xe. Nobody has measured that on a real one.
+- The whole first job was played in the finished build with a controller, keys and touch, and paid each time. The owner's
+  page has this version (`ddaf4cb`), and two games saved by it are in `tests/saves`.
 
 ## 24 December 2026: weather
 
