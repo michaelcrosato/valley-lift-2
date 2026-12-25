@@ -735,6 +735,53 @@ def chip(m, size, at, r=None, seed=0, colour="#a49c8c", surf=ROCK, cut=0.22, **k
     m.nodes[m.at]["chunks"][-1]["local"] = v + rng.uniform(0, 4, 3)
 
 
+def table_top(m):
+    """What makes a table of a drum: three boards on two others, and what is left of a meal. Its middle is at 0."""
+    rng = np.random.default_rng(45)
+    for i in range(3):
+        m.box((0.236, 0.024, 0.94 + rng.uniform(-0.03, 0.03)), ((i - 1) * 0.243, 0.044, rng.uniform(-0.01, 0.01)), rot(y=rng.uniform(-0.5, 0.5)), 0.004, colour=shades(rng, "#b0946a", 0.10), surf=PLANKS, rough=0.85, along=2, tint=grime(-1, 0.02, 0.1, 0.22, 46))
+    for e in (-1, 1):
+        m.box((0.70, 0.030, 0.07), (0, 0.016, e * 0.30), None, 0.004, colour=shades(rng, OLDWOOD, 0.08), surf=PLANKS, rough=0.9, along=0)
+    top = 0.056
+    enamel = {"colour": "#e4e6df", "surf": PAINT, "rough": 0.22}
+    rim = {"colour": "#2d4a78", "surf": PAINT, "rough": 0.25}
+    # A bowl with a spoon in it, and soup.
+    with m.put(-0.10, top, 0.25):
+        m.lathe([(0.040, 0), (0.046, 0.004), (0.075, 0.026), (0.092, 0.052), (0.088, 0.052), (0.070, 0.026), (0.040, 0.012), (0, 0.010)], (0, 0, 0), None, 18, smooth=60, **enamel)
+        a = np.linspace(0, 2 * math.pi, 19)
+        m.tube([(0.090 * math.cos(t), 0.053, 0.090 * math.sin(t)) for t in a], 0.0026, 5, caps=False, **rim)
+        m.lathe([(0.076, 0.030), (0, 0.0305)], (0, 0, 0), None, 16, colour="#8d5a24", surf=PAINT, rough=0.12)
+        m.tube([(0.020, 0.030, 0.012), (0.065, 0.058, 0.030), (0.135, 0.084, 0.062)], [0.004, 0.003, 0.0045], 6, colour=STEEL, surf=METAL, metal=0.85, rough=0.3)
+    # A mug, and the rings of all the mugs before it.
+    with m.put(0.16, top, -0.22):
+        m.lathe([(0.036, 0), (0.039, 0.004), (0.039, 0.080), (0.036, 0.080), (0.035, 0.010), (0, 0.010)], (0, 0, 0), None, 16, smooth=50, **enamel)
+        m.lathe([(0.035, 0.058), (0, 0.0585)], (0, 0, 0), None, 14, colour="#33200f", surf=PAINT, rough=0.12)
+        a = np.linspace(-1.45, 1.45, 9)
+        m.tube([(0.037 + 0.028 * math.cos(t), 0.042 + 0.027 * math.sin(t), 0) for t in a], 0.0042, 6, **enamel)
+        t = np.linspace(0, 2 * math.pi, 17)
+        m.tube([(0.0375 * math.cos(q), 0.081, 0.0375 * math.sin(q)) for q in t], 0.0022, 5, caps=False, **rim)
+    for x, z, r in ((0.02, -0.33, 0.038), (0.23, -0.12, 0.037), (-0.19, -0.18, 0.039)):
+        t = np.linspace(rng.uniform(0, 3), rng.uniform(5, 6.2), 15)
+        inner, outer = ([(x + q * math.cos(k), top + 0.0008, z + q * math.sin(k)) for k in t] for q in (r - 0.002, r + 0.0025))
+        m.grid([inner, outer], flip=True, colour="#5b3a1c", surf=PLANKS, rough=0.7)
+    # Salt, in what was a tin for something else, and a heel of bread.
+    m.lathe([(0.026, 0), (0.026, 0.052), (0.022, 0.054), (0, 0.054)], (0.27, top, 0.22), None, 14, colour="#a03524", surf=WORN, rough=0.45, metal=0.3)
+    m.ball((0.062, 0.036, 0.048), (0.12, top + 0.030, 0.33), rot(y=30, z=4), 7, 12, colour="#a8702f", surf=SACK, rough=0.95, tint=lambda p: 0.8 + 0.4 * noise3(p * 30, 47))
+
+
+def insulator(m, at, sides=12, whole=True, few=False):
+    """A bell of white china on an iron pin, for one wire of a telegraph. Its neck, where the wire is tied, is at `at`."""
+    china = "#dfe3dc"
+    m.lathe([(0.013, -0.20), (0.013, -0.06)], at, None, sides // 2 if sides > 6 else 4, colour="#5d4a3c", surf=WORN, rough=0.7, metal=0.6)
+    if not whole:
+        m.lathe([(0.020, -0.09), (0.030, -0.05), (0.012, -0.02)], at, None, 7, colour=china, surf=PAINT, rough=0.5)
+        return
+    bell = [(0.030, -0.115), (0.056, -0.12), (0.052, -0.07), (0.040, -0.035), (0.029, -0.008), (0.029, 0.012), (0.040, 0.028), (0.034, 0.052), (0.0, 0.062)]
+    if few:
+        bell = [bell[i] for i in (1, 3, 5, 6, 8)]
+    m.lathe(bell, at, None, sides, colour=china, surf=PAINT, rough=0.18, smooth=75)
+
+
 def rubble(m, x, z, r, seed, count=40):
     rng = np.random.default_rng(seed)
     for _ in range(count):

@@ -1,4 +1,4 @@
-import { dist3, type Entity, type Vec3, type World } from '#kernel/index.ts';
+import { dist3, vec3, type Entity, type Vec3, type World } from '#kernel/index.ts';
 import { AIRFRAMES, Craft } from '#features/flight/api.ts';
 import { footing, Ground } from '#features/ground/api.ts';
 import { footprint } from '#features/hook/api.ts';
@@ -21,14 +21,13 @@ import {
   seated,
   stepOf,
   WALK,
-  walkTo,
   type PersonData,
   type Point,
 } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { rigging, rigOff, rigOn } from '#features/rig/api.ts';
-import { Wire, type Hers, type His, type WireData } from './api.ts';
+import { Wire, WOUND, type Hers, type His, type WireData } from './api.ts';
 import {
   bankOf,
   besideEnd,
@@ -36,6 +35,7 @@ import {
   far,
   guideOf,
   inCamp,
+  kept,
   loose,
   missing,
   stands,
@@ -43,9 +43,8 @@ import {
   type Drum,
 } from './drum.ts';
 import { across } from './paying.ts';
-
-export const BY = 'wire';
-export const [HE, SHE] = ['emil', 'ylva'] as const;
+import { arrived, BY, HE, send, SHE } from './people.ts';
+import { moveTop } from './table.ts';
 
 /** Seconds to pull the end off the drum and when it is in their hand, and to make it fast on an iron arm. */
 const TAKES = { long: 1.5, at: 0.7 } as const;
@@ -61,11 +60,6 @@ export const STAYS = onRoad(-2.1, 35.4, -14);
 /** Seconds you stand beside the drum before anybody tells you that it is too far. */
 const TELLS = 0.6;
 
-const arrived = (p: PersonData, at: Point): boolean => p.way.length === 0 && far(p, at) < 0.2;
-const send = (world: World, p: PersonData, to: Point & { readonly heading?: number }, pace: number): void => {
-  if (far(p.way.at(-1) ?? p, to) > 0.12) walkTo(world, p, to, pace);
-};
-
 /** Who hooks the drum on where it stands now. */
 export const hooker = (world: World, d: Drum): 'dagny' | typeof HE =>
   inCamp(world, d.body.p) ? 'dagny' : HE;
@@ -77,7 +71,7 @@ const lets = (world: World, s: WireData, p: PersonData): void => {
     s.strung = null;
   }
   p.hand = null;
-  p.drapes = null;
+  p.works = null;
 };
 
 const his = (world: World, s: WireData, d: Drum): void => {
@@ -211,10 +205,14 @@ const fasten = (
       return;
     }
     halt(p, arm.stand.heading);
-    p.drapes = { high: arm.at.y - ROAD, until: world.time + TIES };
+    p.hand = null;
     now('ties');
-  } else if (time >= TIES) {
-    p.drapes = null;
+  } else if (time < TIES) {
+    const does = bank === 'hers' && time < PULLS ? 'haul' : 'twist';
+    if (p.works?.does !== does)
+      p.works = { does, high: arm.at.y - ROAD, until: since + (does === 'haul' ? PULLS : TIES) };
+  } else {
+    p.works = null;
     p.hand = null;
     const { strung } = world.state(Wire);
     if (strung) strung[bank === 'far' ? 'tied' : 'fast'] = true;
@@ -269,8 +267,9 @@ const hers = (world: World, s: WireData, d: Drum): void => {
   }
 };
 
-/** In the camp it is Dagny who hooks it on. It was her table, so she sees it off. */
+/** In the camp it is Dagny who hooks it on. It was her table, so she clears it, and sees it off. */
 const dagny = (world: World, s: WireData, d: Drum): void => {
+  if (!moveTop(world, 'awning')) return;
   const wanted = loose(d) && hooker(world, d) === 'dagny' && !s.strung;
   if (wanted) {
     if (rigging(world, d.entity) || !engage(world, 'dagny', BY)) return;
@@ -292,7 +291,8 @@ export const work = (world: World, yours: boolean): void => {
   if (yours) {
     dagny(world, s, d);
     his(world, s, d);
-  }
+  } else if (s.top.on !== 'crates' && moveTop(world, kept(world) ? 'drum' : 'awning'))
+    letGo(world, 'dagny', BY);
   hers(world, s, d);
 };
 
@@ -325,9 +325,10 @@ export const hands = (world: World): void => {
     const at: Vec3 = does === 'ties' ? { ...arm } : handOf(p, p.y ?? world.use(Ground).height(p.x, p.z));
     if (bank === 'far') {
       if (!reached) continue;
-      const out = dist3(guideOf({ x: 0, y: 0, z: 0 }, d, at), at) * 1.03 + 0.25;
+      const out = dist3(guideOf(vec3(), d), at) * 1.03 + 0.25;
       s.strung ??= { first: at, tied: false, last: null, fast: false, out };
       s.strung.first = at;
+      s.turned += (out - s.strung.out) / WOUND.radius;
       s.strung.out = out;
     } else if (s.strung && reached) {
       s.strung.last = at;

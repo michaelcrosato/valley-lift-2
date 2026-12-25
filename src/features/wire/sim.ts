@@ -1,24 +1,39 @@
-import { defineSim, vec3, type World } from '#kernel/index.ts';
+import { defineSim, headingToQuat, vec3, type World } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
 import { dayOf } from '#features/clock/api.ts';
 import { remember } from '#features/factions/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
+import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import '#features/hook/api.ts';
 import { finished, GIVEN, JOB_TYPES, perJob, waited, workingOn } from '#features/jobs/api.ts';
 import '#features/landmarks/api.ts';
 import { bankAt, ROAD } from '#features/narrows/api.ts';
 import { HOME } from '#features/outfit/api.ts';
-import { beside, findPerson } from '#features/people/api.ts';
+import { beside, findPerson, ROUND } from '#features/people/api.ts';
 import { LANDINGS, playerAt, PLACES } from '#features/places/api.ts';
 import '#features/player/api.ts';
 import { rigging } from '#features/rig/api.ts';
 import { answered, remark, said, SILENCES, unsaid } from '#features/talk/api.ts';
 import { Wire, WIRE } from './api.ts';
-import { bankOf, besideDrum, drumOf, far, inCamp, inStock, loose, restock, tidy } from './drum.ts';
+import {
+  bankOf,
+  besideDrum,
+  drumOf,
+  far,
+  inCamp,
+  inStock,
+  loose,
+  restock,
+  seenFrom,
+  tidy,
+  UNSEEN,
+} from './drum.ts';
 import { DOWN, PUMP, wireJob } from './job.ts';
 import { payOut } from './paying.ts';
 import { reel } from './reel.ts';
-import { hands, HE, SHE, work } from './work.ts';
+import { HE, SHE } from './people.ts';
+import { topAt } from './table.ts';
+import { hands, work } from './work.ts';
 
 const CLIP = 'wire.clip';
 
@@ -75,7 +90,12 @@ export default defineSim({
       run(world) {
         tidy(world);
         // Dagny has rolled the next one there by the time you are home.
-        if (!on(world) && !finished(WIRE)(world) && inStock(world)) restock(world);
+        if (on(world)) return;
+        if (!finished(WIRE)(world)) {
+          if (inStock(world)) restock(world);
+        } else if (seenFrom(world, world.define(PLACES, HOME)) > UNSEEN)
+          // Two crates are a table too.
+          world.state(Wire).top.on = 'crates';
       },
     },
   ],
@@ -120,6 +140,21 @@ export default defineSim({
   content: [
     ...reel,
     JOB_TYPES.entry('wire', wireJob),
+    ROUND.entry('table', (world) => {
+      const at = topAt(world);
+      return at ? [{ ...at, wide: 0.8, long: 1 }] : [];
+    }),
+    STANDING.entry('table', (world, x, z) => {
+      const at = world.state(Wire).top.on === 'crates' ? topAt(world) : undefined;
+      if (!at || far(at, { x, z }) > 40) return [];
+      const y = world.use(Ground).height(at.x, at.z);
+      const shapes: Standing['shapes'] = ({ ColliderDesc }) => [
+        ColliderDesc.cuboid(0.37, 0.35, 0.47)
+          .setTranslation(at.x, y + 0.35, at.z)
+          .setRotation(headingToQuat(at.heading)),
+      ];
+      return [{ key: 'dagny-table', kind: 'prop', shapes }];
+    }),
     LANDINGS.entry('wire-far', {
       name: 'narrows.bridge',
       radius: 2.4,
@@ -221,6 +256,13 @@ export default defineSim({
         hangs,
         (world) => far(playerAt(world) ?? DOWN.far, world.define(PLACES, HOME)) > 330,
       ],
+      once: true,
+      urgency: 'chat',
+    }),
+    remark('wire.rags', {
+      on: 'watch',
+      who: HE,
+      when: [flying, along, hangs, said('wire.why', 14)],
       once: true,
       urgency: 'chat',
     }),

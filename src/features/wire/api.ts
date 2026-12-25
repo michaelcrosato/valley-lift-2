@@ -3,6 +3,8 @@ import type { Bank } from '#features/narrows/api.ts';
 
 /** A drum of telegraph wire in its frame, as assets/places/slung.py builds it. */
 export const REEL = 'reel';
+/** Metres from the axle of the drum to the outermost turn of the wire, and how high the axle is. */
+export const WOUND = { radius: 0.43, axle: 0.68 } as const;
 /** The job: across the gap in Six Arch with it. */
 export const WIRE = 'wire-gap';
 
@@ -15,6 +17,12 @@ export type His =
   'waits' | 'rides' | 'leaves' | 'goes' | 'takes' | 'brings' | 'ties' | 'hooks' | 'boards' | 'stays';
 /** And Ylva, once the drum is on her side and the wind is gone. */
 export type Hers = 'waits' | 'goes' | 'takes' | 'brings' | 'ties' | 'returns' | 'done';
+
+/**
+ * What the top of Dagny's table is on: the drum, her own arms, the ground under the awning, or two crates, once there is no
+ * drum any more.
+ */
+export type Top = 'drum' | 'arms' | 'awning' | 'crates';
 
 /** The wire, from the moment on when somebody has its end in their hand. */
 export interface Strung {
@@ -38,6 +46,10 @@ export interface WireData {
   strung: Strung | null;
   /** They have been told that there is a lot of it out. */
   long: boolean;
+  /** How far the drum has turned in its frame while the wire ran off, radians. */
+  turned: number;
+  /** While she bends over it, `then` is what it will be on when she comes up again. */
+  top: { on: Top; bends: { readonly since: number; readonly then: Top } | null };
   his: { does: His; since: number };
   hers: { does: Hers; since: number };
   /** You stand beside the drum, and the line is so many metres too short. */
@@ -53,6 +65,8 @@ export const Wire = defineState<WireData>(
     pumped: null,
     strung: null,
     long: false,
+    turned: 0,
+    top: { on: 'drum', bends: null },
     his: { does: 'waits', since: 0 },
     hers: { does: 'waits', since: 0 },
     short: 0,

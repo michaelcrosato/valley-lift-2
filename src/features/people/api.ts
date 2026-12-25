@@ -79,6 +79,18 @@ export const PEOPLE = defineRegistry<Someone>('people');
 export const ROUND =
   defineRegistry<(world: World, from: Point, to: Point) => readonly Wall[]>('people.round');
 
+/**
+ * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
+ * their left, or twist the end of a wire round it with pliers.
+ */
+export interface Handiwork {
+  readonly does: 'drape' | 'haul' | 'twist';
+  /** How far above their feet it is, metres. */
+  readonly high: number;
+  /** When they are done with it. */
+  readonly until: number;
+}
+
 export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain'> {
   readonly who: string;
   /** Another model puts them in other clothes. */
@@ -108,8 +120,7 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   hammer: 'carried' | { readonly high: number; readonly next: number } | null;
   /** What that is, if it is no hammer: a model of assets/places/freight.py. */
   tool: string | null;
-  /** They pull something over what stands before them: how high its top is, and when they are done. */
-  drapes: { readonly high: number; readonly until: number } | null;
+  works: Handiwork | null;
   /** Where their right hand is, while it holds the end of something: in their own axes, for somebody 1.76 m tall. */
   hand: Vec3 | null;
   /** They wave until then. */
@@ -140,7 +151,7 @@ export const Person = defineComponent<PersonData>('people.person', {
     const since = {
       hammer: null,
       tool: null,
-      drapes: null,
+      works: null,
       hugs: 0,
       lamp: null,
       up: 0,
@@ -184,11 +195,11 @@ export const letGo = (world: World, who: string, by: string): void => {
 };
 const nothingInHand = (): Pick<
   PersonData,
-  'hammer' | 'tool' | 'drapes' | 'hand' | 'hugs' | 'lamp' | 'looks'
+  'hammer' | 'tool' | 'works' | 'hand' | 'hugs' | 'lamp' | 'looks'
 > => ({
   hammer: null,
   tool: null,
-  drapes: null,
+  works: null,
   hand: null,
   hugs: 0,
   lamp: null,

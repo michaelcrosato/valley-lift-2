@@ -305,12 +305,12 @@ const turn = (world: World, s: HayData, h: Hand, p: PersonData, door: Door | und
       }
       if (place > 0) return;
       now(world, h, 'takes');
-      p.drapes = { high: 0.95, until: world.time + TAKES };
+      p.works = { does: 'drape', high: 0.95, until: world.time + TAKES };
       return;
     }
     case 'takes':
       if (since < TAKES) return;
-      p.drapes = null;
+      p.works = null;
       if (!door) {
         now(world, h, 'waits');
         return;
@@ -331,7 +331,7 @@ const turn = (world: World, s: HayData, h: Hand, p: PersonData, door: Door | und
         if (h.hats === 0) p.holds = null;
       }
       if (since < PULLS) return;
-      p.drapes = null;
+      p.works = null;
       h.heaps.shift();
       now(world, h, 'goes');
       return;
@@ -357,7 +357,7 @@ const turn = (world: World, s: HayData, h: Hand, p: PersonData, door: Door | und
       if (free && p.way.length === 0 && far(p, sheet) < SHEET.long / 2 + 0.4) {
         now(world, h, 'folds');
         p.face = toward(p, sheet);
-        p.drapes = { high: 0.2, until: world.time + FOLDS };
+        p.works = { does: 'drape', high: 0.2, until: world.time + FOLDS };
         return;
       }
       send(world, p, at, RUNS);
@@ -370,7 +370,7 @@ const turn = (world: World, s: HayData, h: Hand, p: PersonData, door: Door | und
         p.holds = load('sheetful', 1.5);
       }
       if (since < FOLDS) return;
-      p.drapes = null;
+      p.works = null;
       now(world, h, 'goes');
       return;
     case 'looks':
@@ -412,7 +412,7 @@ const go = (world: World, s: HayData, h: Hand, p: PersonData): void => {
   if (far(p, heap) < side + 0.3) {
     now(world, h, 'drapes');
     p.face = toward(p, heap);
-    p.drapes = { high: 2.1 * heap.scale, until: world.time + PULLS };
+    p.works = { does: 'drape', high: 2.1 * heap.scale, until: world.time + PULLS };
     return;
   }
   // Between where they come from and where they go on to, so that they never have to run round it.
@@ -500,7 +500,7 @@ const part = (world: World, s: HayData): void => {
         : h.does !== 'leaves' && h.does !== 'jumps' && since > STAYS + i * 0.4
     ) {
       const p = findPerson(world, h.who);
-      if (p) p.drapes = null;
+      if (p) p.works = null;
       now(world, h, h.does === 'looks' ? 'jumps' : 'leaves');
     }
   }

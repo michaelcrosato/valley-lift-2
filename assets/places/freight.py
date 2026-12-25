@@ -356,10 +356,36 @@ def sheetful(m):
     folded(m, 3, 0.98, 0.27, 0.026, 44, lies=shouldered, flat=False, lines=lines, colour="#efece3", surf=CLOTH, tint=stripe)
 
 
+def pliers(m):
+    """The good pair. The fist is at 0, and the jaws point to -z."""
+    steel = {"colour": "#8b8f90", "surf": METAL, "metal": 0.85, "rough": 0.34}
+    for s in (-1, 1):
+        m.tube([(s * 0.012, 0, 0.055), (s * 0.026, 0, 0.02), (s * 0.024, 0, -0.03), (s * 0.010, 0, -0.072)], [0.0075, 0.009, 0.009, 0.007], 7, squash=0.75, colour="#a03524", surf=RUBBER, rough=0.55)
+        m.tube([(s * 0.010, 0, -0.066), (s * 0.003, 0, -0.088)], 0.0075, 6, squash=0.8, **steel)
+        m.box((0.013, 0.013, 0.050), (s * 0.0072, 0, -0.118), rot(y=s * 7), 0.002, 0.8, **steel)
+    m.lathe([(0.017, -0.008), (0.017, 0.008), (0.007, 0.009), (0.007, 0.011), (0, 0.011)], (0, 0, -0.092), None, 12, **steel)
+
+
 def build():
     m = Model()
     m.apart = True
     cart(m)
+    m.node("pliers")
+    pliers(m)
+    # Carried by one end: that one is at the belly.
+    m.node("board")
+    with m.put(0, 0, -0.43):
+        table_top(m)
+    # And the same thing where it lies.
+    m.node("table-top")
+    table_top(m)
+    # And on what comes after the drum.
+    m.node("table")
+    for s in (-1, 1):
+        with m.put(0.02 * s, 0, 0.235 * s, 3 * s):
+            crate(m, (0.62, 0.70, 0.40), "#8a7f5e", 48 + s, rope=False)
+    with m.put(0, 0.699, 0):
+        table_top(m)
     # For the arms and the hands of people in a story of their own.
     m.node("basket")
     basket(m)

@@ -13,6 +13,7 @@ import { coil, hung, Rope } from './view/rope.ts';
 const PASSES = 3.4;
 
 interface Shown {
+  readonly name: string;
   readonly model: Built;
   readonly rope: Rope;
   readonly ring: Group;
@@ -66,19 +67,25 @@ export default defineView({
         stage.towed = undefined;
         for (const [e, slung, body] of world.query(Slung, Body)) {
           const load = world.define(LOADS, slung.kind);
+          const look = load.look?.(world, e) ?? {};
+          const name = look.model ?? slung.kind;
           between(body, alpha, p, q);
-          rotate3(eye, q, load.eye);
+          rotate3(eye, q, look.eye ?? load.eye);
           eye.x += p.x;
           eye.y += p.y;
           eye.z += p.z;
 
           let s = shown.get(e);
+          if (s && s.name !== name) {
+            drop(e, s);
+            s = undefined;
+          }
           if (!s) {
-            const model = solids.build(file, { only: [slung.kind] });
+            const model = solids.build(file, { only: [name] });
             const ring = solids.build(file, { only: ['ring'] }).root;
             const rope = new Rope(stage, load.line);
             const box = new Box3().setFromObject(model.root).expandByScalar(0.12);
-            s = { model, ring, rope, box, by: 'ground', since: 0, from: new Vector3() };
+            s = { name, model, ring, rope, box, by: 'ground', since: 0, from: new Vector3() };
             stage.scene.add(model.root, ring);
             const by = slung.craft === null ? undefined : hookOf(vec3(), world, slung.craft);
             rope.lay(by && slung.up ? hung(eye, by) : coil(eye, slung.ring, load.line, floor));
@@ -86,6 +93,11 @@ export default defineView({
           }
           s.model.root.position.set(p.x, p.y, p.z);
           s.model.root.quaternion.set(q.x, q.y, q.z, q.w);
+          for (const [part_, { turn, shown: there }] of Object.entries(look.parts ?? {})) {
+            const part = s.model.find(part_);
+            if (part && turn !== undefined) part.rotation.x = turn;
+            if (part && there !== undefined) part.visible = there;
+          }
 
           windAt(wind, world, eye);
           air.x = wind.x - body.v.x;

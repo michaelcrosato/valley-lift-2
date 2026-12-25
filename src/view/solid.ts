@@ -508,18 +508,22 @@ export class Solids {
   /**
    * Many copies of one part of a model, each with its own place. The last number of the first three columns of a copy's
    * matrix makes it redder, greener or bluer than the model: 0 leaves it as it is, 0.1 is a tenth more. With a `range`,
-   * which shadow maps it is drawn into follows from that.
+   * which shadow maps it is drawn into follows from that. Flags among them fly as `uFlag` in `uniforms` says.
    */
   many(
     model: GLTF,
     part: string,
     count: number,
-    { range, reach = range && mapsFor(range) }: { readonly reach?: Reach; readonly range?: Vector4 },
+    {
+      range,
+      reach = range && mapsFor(range),
+      uniforms,
+    }: { readonly reach?: Reach; readonly range?: Vector4; readonly uniforms?: Uniforms },
   ): InstancedMesh {
     const from = model.scene.getObjectByName(part);
     if (!(from instanceof Mesh)) throw new Error(`The model has no shape called "${part}".`);
     const geometry = from.geometry as BufferGeometry;
-    const o: SolidOptions = { instanced: true, ...(range ? { range } : {}) };
+    const o: SolidOptions = { instanced: true, ...(range && { range }), ...(uniforms && { uniforms }) };
     const mesh = new InstancedMesh(geometry, this.material(o), count);
     mesh.frustumCulled = false;
     const twin = new InstancedMesh(geometry, this.shadow(o), 0);

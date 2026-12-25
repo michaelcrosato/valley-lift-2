@@ -31,7 +31,8 @@ import {
   stands,
   type Drum,
 } from './drum.ts';
-import { BY, HE, STAYS, stopWork } from './work.ts';
+import { BY, HE } from './people.ts';
+import { STAYS, stopWork } from './work.ts';
 
 const TOWN = 'sorrel';
 /** What Sorrel needed first. */

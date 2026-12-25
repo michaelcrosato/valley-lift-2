@@ -19,7 +19,7 @@ const VERTEX = /* glsl */ `
 in vec3 position;  // how far along, and which side of it
 in vec4 aFrom;     // one end, and how freely it swings
 in vec4 aMiddle;   // where it is pulled to, and a number of its own
-in vec4 aTo;       // the other end, and how bright it is
+in vec4 aTo;       // the other end, and how bright it is: less than nothing if it is new
 out vec3 vP;
 out vec3 vAlong;
 out float vSide;
@@ -62,7 +62,10 @@ void main() {
   // it is kept a little stronger than it would be on a photograph.
   float alpha = (0.42 + 0.52 * exp(-dist / 90.0)) * smoothstep(1.0, 0.35, abs(vSide)) * smoothstep(820.0, 300.0, dist);
   if (alpha < 0.004) discard;
-  vec3 colour = mix(vec3(0.03, 0.024, 0.018), vec3(0.022, 0.036, 0.03), fract(vSunny.y * 7.3)) * vBright;
+  // Fresh off the drum it is still the colour of a new coin.
+  vec3 colour = vBright < 0.0
+    ? vec3(0.34, 0.115, 0.04) * -vBright
+    : mix(vec3(0.03, 0.024, 0.018), vec3(0.022, 0.036, 0.03), fract(vSunny.y * 7.3)) * vBright;
   float side = sqrt(max(1.0 - pow(dot(t, uSun), 2.0), 0.0));
   float shine = sqrt(max(1.0 - pow(dot(t, normalize(uSun + v)), 2.0), 0.0));
   vec3 c = colour * (uSunLight * vSunny.x * side * 0.55 + ambientAt(vec3(0.0, 1.0, 0.0)) * 0.6 + ambientAt(vec3(0.0, -1.0, 0.0)) * 0.4);
@@ -124,7 +127,10 @@ export class WireMesh {
     this.#count = 0;
   }
 
-  /** `swing` is how many metres a breeze moves its middle, more or less. */
+  /**
+   * `swing` is how many metres a breeze moves its middle, more or less. `bright` is how much light it gives back, and less
+   * than nothing means new copper.
+   */
   add(from: Vec3, middle: Vec3, to: Vec3, swing: number, luck: number, bright = 1): void {
     if (this.#count >= this.#most) return;
     const i = this.#count++;

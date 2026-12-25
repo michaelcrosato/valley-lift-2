@@ -45,29 +45,15 @@ def trunk(m, a, b, ra, rb, sides, bends=5, **k):
     m.tube(path, ra + (rb - ra) * t, sides, surf=TIMBER, rough=0.93, smooth=60, **k)
 
 
-def insulator(m, x, level, whole=True):
-    """A bell of white china on an iron pin."""
-    y = PIN_HEIGHT
-    if level == 2:
-        m.box((0.10, 0.17, 0.10), (x, y - 0.04, FRONT), None, 0, colour=CHINA, surf=PAINT, rough=0.3)
-        return
-    sides = 12 if level == 0 else 6
-    m.lathe([(0.013, y - 0.20), (0.013, y - 0.06)], (x, 0, FRONT), None, 6 if level == 0 else 4, colour=RUSTY, surf=WORN, rough=0.7, metal=0.6)
-    if not whole:
-        m.lathe([(0.020, y - 0.09), (0.030, y - 0.05), (0.012, y - 0.02)], (x, 0, FRONT), None, 7, colour=CHINA, surf=PAINT, rough=0.5)
-        return
-    bell = [(0.030, y - 0.115), (0.056, y - 0.12), (0.052, y - 0.07), (0.040, y - 0.035), (0.029, y - 0.008), (0.029, y + 0.012), (0.040, y + 0.028), (0.034, y + 0.052), (0.0, y + 0.062)]
-    if level == 1:
-        bell = [bell[i] for i in (1, 3, 5, 6, 8)]
-    m.lathe(bell, (x, 0, FRONT), None, sides, colour=CHINA, surf=PAINT, rough=0.18, smooth=75)
-
-
 def arm(m, level, broken=False):
     """The cross-arm with its braces and what sits on it."""
     b = 0.008 if level == 0 else 0
     m.box((1.92, 0.105, 0.085), (0, 6.80, FRONT), None, b, colour=GREY, surf=TIMBER, rough=0.9)
     for i, x in enumerate(PINS):
-        insulator(m, x, level, not (broken and i in (1, 3)))
+        if level == 2:
+            m.box((0.10, 0.17, 0.10), (x, PIN_HEIGHT - 0.04, FRONT), None, 0, colour=CHINA, surf=PAINT, rough=0.3)
+        else:
+            insulator(m, (x, PIN_HEIGHT, FRONT), (12, 6)[level], not (broken and i in (1, 3)), few=level == 1)
     if level == 2:
         return
     iron = {"colour": RUSTY, "surf": WORN, "rough": 0.75, "metal": 0.6}

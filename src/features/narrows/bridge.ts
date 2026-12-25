@@ -52,9 +52,11 @@ export const BREAKS: Readonly<Record<Bank, number>> = {
 };
 /** The iron arm nearest to the gap on each side: where a wire is made fast, and where one stands to do it. */
 export const BRACKETS: Readonly<Record<Bank, { readonly at: Vec3; readonly stand: Post }>> = (() => {
-  const { side, up, far, hers } = layout.brackets;
+  const { side, up, pins, far, hers } = layout.brackets;
+  // The wire goes to the bell nearest to the road.
+  const pin = PARAPET.off - Math.max(...pins);
   const arm = (z: number) => ({
-    at: { ...inBridge(side * PARAPET.off, z), y: layout.deck + PARAPET.tall + up },
+    at: { ...inBridge(side * pin, z), y: layout.deck + PARAPET.tall + up },
     stand: onRoad(side * (PARAPET.off - 0.78), z, side * 90),
   });
   return { far: arm(far[0]!), hers: arm(hers[0]!) };

@@ -1,6 +1,6 @@
 import { dist3, len3, sub3, vec3, type Vec3, type World } from '#kernel/index.ts';
 import { push } from '#features/physics/api.ts';
-import { Wire } from './api.ts';
+import { Wire, WOUND } from './api.ts';
 import { drumOf, guideOf, stands } from './drum.ts';
 
 /** N for every metre of wire: what it weighs. */
@@ -31,13 +31,16 @@ export const payOut = (world: World): void => {
   // As long as it stands somewhere, nothing moves.
   if (!d || stands(d)) return;
   const to: Vec3 = strung.first;
-  guideOf(from, d, to);
+  // It pulls at the side of the drum, so that this side comes round until it looks where the wire goes.
+  guideOf(from, d);
   sub3(way, to, from);
   const apart = Math.max(0.5, len3(way));
   const v = d.body.v;
   const runs = Math.max(0, -(v.x * way.x + v.y * way.y + v.z * way.z) / apart);
   const strap = STRAP.still + STRAP.running * runs;
-  strung.out = Math.max(strung.out, apart + longer(apart, strap));
+  const out = Math.max(strung.out, apart + longer(apart, strap));
+  s.turned += (out - strung.out) / WOUND.radius;
+  strung.out = out;
   // What has run off does not come back. Flying towards the end, one gets it all as a belly.
   const slack = strung.out - apart;
   const pull = Math.min(strap, WEIGHS * Math.sqrt(apart ** 3 / (24 * Math.max(1e-6, slack))));

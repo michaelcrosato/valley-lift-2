@@ -68,13 +68,18 @@ def stand(m):
     m.slab([(x * 0.62, y * 0.62) for x, y in shield], 0.003, (SIDE + 0.0315, 0.36, 0), rot(y=90), 0, colour="#666d4a", surf=WORN, rough=0.6)
 
 
-def cheek(m, s, rng):
-    """One wooden side of the drum: six boards cut round, two across them, and an iron plate with the axle in it."""
+def cheek(m, s, rng, gone=()):
+    """One wooden side of the drum: six boards cut round, two across them, and an iron plate with the axle in it. Of the
+    boards that are `gone` there are only stumps."""
     x, thick, n = s * (HALF + 0.018), 0.036, 6
     for i in range(n):
         lo, hi = -CHEEK + 2 * CHEEK * i / n + 0.002, -CHEEK + 2 * CHEEK * (i + 1) / n - 0.002
         z = np.linspace(lo, hi, 7)
         y = np.sqrt(np.maximum(CHEEK**2 - z**2, 0.0))
+        if i in gone:
+            # Snapped where the board across them ends.
+            snap = 0.235 + 0.07 + rng.uniform(0, 0.05, 7)
+            y = np.minimum(y, snap)
         outline = [(a, -b) for a, b in zip(z, y)] + [(a, b) for a, b in zip(z[::-1], y[::-1])]
         m.slab(outline, thick, (x, AXLE, 0), rot(y=90), 0.004, colour=shades(rng, "#a98c60", 0.13), surf=PLANKS, rough=0.88, along=1)
     for e in (-1, 1):
@@ -89,7 +94,15 @@ def drum_(m):
     rng = np.random.default_rng(102)
     for s in (-1, 1):
         cheek(m, s, rng)
-    turns, deep = 27, 0.435
+    wound_(m, 102)
+    # Its end is tucked under a nail.
+    m.tube([(HALF - 0.05, AXLE + 0.30, -0.31), (HALF - 0.02, AXLE + 0.38, -0.27), (HALF + 0.040, AXLE + 0.41, -0.22), (HALF + 0.046, AXLE + 0.36, -0.16)], 0.0045, 6, colour=COPPER, surf=METAL, metal=0.85, rough=0.35)
+
+
+def wound_(m, seed, deep=0.435):
+    """The wire on the drum, fresh from the works and not yet brown."""
+    rng = np.random.default_rng(seed)
+    turns = 27
     step = 2 * (HALF - 0.004) / turns
     profile = [(0.10, -HALF + 0.004)]
     for i in range(turns):
@@ -98,15 +111,74 @@ def drum_(m):
         profile += [(out - 0.007, at + 0.05 * step), (out, at + 0.5 * step), (out - 0.007, at + 0.95 * step)]
     profile.append((0.10, HALF - 0.004))
 
-    def wound(v):
+    def rubbed(v):
         # Brighter where it was rubbed on the way, darker between.
         a = np.arctan2(v[:, 2], v[:, 1] - AXLE)
         k = 0.9 + 0.22 * noise3(np.column_stack([v[:, 0] * 40, a * 2.2, 0 * a]), 103)
         return np.column_stack([k, k * 0.98, k * 0.95])
 
-    m.lathe(profile, (0, AXLE, 0), rot(z=-90), 40, colour=COPPER, surf=METAL, metal=0.85, rough=0.36, smooth=80, tint=wound, least=0.45)
-    # Its end is tucked under a nail.
-    m.tube([(HALF - 0.05, AXLE + 0.30, -0.31), (HALF - 0.02, AXLE + 0.38, -0.27), (HALF + 0.040, AXLE + 0.41, -0.22), (HALF + 0.046, AXLE + 0.36, -0.16)], 0.0045, 6, colour=COPPER, surf=METAL, metal=0.85, rough=0.35)
+    m.lathe(profile, (0, AXLE, 0), rot(z=-90), 40, colour=COPPER, surf=METAL, metal=0.85, rough=0.36, smooth=80, tint=rubbed, least=0.45)
+
+
+def warp(m, name, fn):
+    """Bends everything a node has so far."""
+    for ch in m.nodes[name]["chunks"]:
+        ch["v"] = fn(ch["v"])
+
+
+# How far the top of the frame has gone to one side.
+LEAN = 0.27
+
+
+def dropped(m):
+    """The same after a fall: the frame has given way to one side, a cheek has lost its boards, and wire has sprung out."""
+    stand(m)
+
+    def leans(v):
+        y = v[:, 1]
+        up = smooth(0.05, 1.45, y)
+        # One side has buckled, the other has gone with it.
+        side = smooth(-0.1, 0.5, v[:, 0])
+        out = v.copy()
+        out[:, 0] += LEAN * up + 0.09 * side * np.sin(np.pi * np.clip(y / 1.3, 0, 1))
+        out[:, 2] += 0.16 * up * side + 0.12 * side * np.sin(np.pi * np.clip(y / 1.2, 0, 1))
+        out[:, 1] -= 0.10 * up * (0.3 + side)
+        # A runner has come up at one end.
+        out[:, 1] += 0.10 * smooth(0.25, 0.7, v[:, 2]) * smooth(0.2, -0.3, v[:, 0]) * smooth(0.5, 0.0, y)
+        return out
+
+    warp(m, m.at, leans)
+    lean = LEAN * float(smooth(0.05, 1.45, np.array([AXLE]))[0]) + 0.02
+    m.node("reel-broken-drum", (lean, AXLE - 0.04, 0), "reel-broken")
+    rng = np.random.default_rng(104)
+    # It sits askew on its axle, and would wobble if it were turned.
+    with m.put(lean, AXLE - 0.04, 0, r=rot(z=-7, y=3)), m.put(0, -AXLE, 0):
+        for s in (-1, 1):
+            cheek(m, s, rng, gone=(0, 1) if s > 0 else (5,))
+        wound_(m, 105, 0.42)
+        copper = {"colour": COPPER, "surf": METAL, "metal": 0.85, "rough": 0.35}
+        # Loops that have jumped off it, each round its own middle.
+        for i in range(15):
+            r, x = rng.uniform(0.44, 0.44 + 0.022 * i), rng.uniform(-HALF, HALF + 0.12)
+            slip, tip = rng.uniform(0.0, 0.16), rng.uniform(-0.42, 0.42)
+            a0 = rng.uniform(0, 2 * math.pi)
+            a = np.linspace(a0, a0 + rng.uniform(3.4, 6.1), 26)
+            wob = rng.uniform(0.01, 0.035)
+            m.tube([(x + tip * math.sin(t - a0) * 0.5 + wob * math.sin(3 * t), AXLE + slip * math.sin(a0) + (r + wob * math.sin(2 * t + i)) * math.sin(t), slip * math.cos(a0) + (r + wob * math.cos(3 * t)) * math.cos(t)) for t in a], 0.0045, 5, **copper)
+        # And the end, which points at whoever comes near it.
+        m.tube([(0.10, AXLE + 0.42, 0.05), (0.16, AXLE + 0.56, 0.16), (0.24, AXLE + 0.60, 0.33), (0.20, AXLE + 0.50, 0.50), (0.09, AXLE + 0.48, 0.55)], 0.0045, 6, **copper)
+
+
+def rag(m):
+    """One of Emil's handkerchiefs, tied to the wire by a corner. It flies towards -z from there."""
+    side = 0.34
+    rows = np.linspace(0.02, 1, 13)
+    out = side * math.sqrt(2)
+    p = [[(0, side / math.sqrt(2) * t * (1 - abs(2 * u - 1)) * 0.94, -out * u) for u in rows] for t in np.linspace(-1, 1, 7)]
+    m.grid(p, both=True, colour="#b3271f", flag="wave", surf=CLOTH, rough=0.95, least=0.85, tint=lambda v: 0.86 + 0.28 * noise3(v * 6.0, 106))
+    m.ball((0.020, 0.024, 0.022), (0, 0, 0), None, 5, 8, colour="#a3241d", surf=CLOTH, rough=0.95, least=0.8)
+    for s in (-1, 1):
+        m.tube([(0, 0, 0), (0.006 * s, 0.026 * s, 0.018), (0.012 * s, 0.040 * s, 0.045)], [0.010, 0.013, 0.004], 5, squash=0.5, colour="#a3241d", surf=CLOTH, rough=0.95, least=0.8)
 
 
 def ring(m):
@@ -127,6 +199,14 @@ def build():
     stand(m)
     m.node("reel-drum", (0, AXLE, 0), "reel")
     drum_(m)
+    # While it is a table. Under the bar across the top there is just room for a hand.
+    m.node("reel-board", (0, AXLE + CHEEK, 0), "reel")
+    with m.put(0, AXLE + CHEEK, 0):
+        table_top(m)
+    m.node("reel-broken")
+    dropped(m)
+    m.node("rag")
+    rag(m)
     m.node("ring")
     ring(m)
     return m

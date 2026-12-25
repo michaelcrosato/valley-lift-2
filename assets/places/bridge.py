@@ -124,14 +124,18 @@ def parapet(m, points, seed, ends=(1, 1)):
                     m.box((0.44, 0.325, n + 0.1), (rng.normal(0, 0.012), 0.165 + 0.33 * j, out * (n / 2 - 0.05)), rot(y=rng.normal(0, 2.5)), 0.03, colour=shades(rng, STONEWORK, 0.09), tint=aged, **RAW)
     s = 0.0
     curved = len(points) > 2
+    # Whatever is strapped to it has held its stone in place.
+    straps = [z for z in B["brackets"]["far"] + B["brackets"]["hers"] if points[0][0] * B["brackets"]["side"] > 0]
     while s < line.long - 0.05:
         n = min(rng.uniform(0.7, 0.95) if curved else rng.uniform(1.0, 1.75), line.long - s)
         if line.long - s - n < 0.5:
             n = line.long - s
         (x, z), turn = line.at(s + n / 2)
         luck = rng.random()
+        if any(abs(q - z) < n / 2 + 0.15 for q in straps):
+            luck = 1
         s += n
-        if luck < 0.05 or (n < 1.2 and 0 in ends and min(s, line.long - s) < 0.8):
+        if luck < 0.05 or (luck < 1 and n < 1.2 and 0 in ends and min(s, line.long - s) < 0.8):
             continue
         # A few have been pushed out of line. Lichen has not come back yet where they lay.
         off, twist = (rng.normal(0, 0.05), rng.uniform(-7, 7)) if luck < 0.13 else (0, rng.normal(0, 0.2))
@@ -537,6 +541,30 @@ def picket(m):
     return top
 
 
+def bracket(m, z, i):
+    """An iron arm strapped to the wall, which carried the telegraph across: four bells of china, and no wire on them."""
+    b, iron = B["brackets"], {"colour": "#5d4a3c", "surf": WORN, "rough": 0.75, "metal": 0.6}
+    rng = np.random.default_rng(90 + i)
+    # Those next to the gap one gets to see from close by.
+    close = i == 0
+    top, neck = 1.16, 1.10 + b["up"]
+    with m.put(b["side"] * OFF, D, z, rng.uniform(-2, 2)):
+        m.box((0.69, 0.014, 0.075), (0, top + 0.007, 0), None, 0.003 if close else 0, **iron)
+        for s in (-1, 1):
+            m.box((0.014, 0.40, 0.075), (s * 0.335, top - 0.186, 0), None, 0.003 if close else 0, **iron)
+            if close:
+                for y in (top - 0.12, top - 0.32):
+                    m.lathe([(0.017, 0), (0.017, 0.012), (0, 0.014)], (s * 0.342, y, 0), rot(z=-90 * s), 6, **iron)
+        m.tube([(0, top, 0), (0, neck - 0.15, 0)], 0.026, 8 if close else 5, caps=False, **iron)
+        m.box((1.02, 0.048, 0.044), (0, neck - 0.185, 0), None, 0.004 if close else 0, **iron)
+        for s in (-1, 1):
+            m.tube([(0, top + 0.10, 0), (s * 0.36, neck - 0.20, 0)], 0.011, 5 if close else 3, caps=False, **iron)
+        for x in b["pins"]:
+            # The one next to the road is the one that somebody ties a wire to.
+            whole = x == max(b["pins"]) or rng.random() < 0.62
+            insulator(m, (-b["side"] * x, neck, 0), 12 if close else 6, whole, few=not close)
+
+
 def build():
     m = Model().node("bridge")
     for i, p in enumerate(B["piers"]):
@@ -579,6 +607,9 @@ def build():
             points = [(side * OFF, a if t["z"] == b else b), *bend(t, t["radius"] - OFF, 0, t["to"])]
             ends = [0, 2]
         parapet(m, points, 60 + i, ends)
+    for bank in ("far", "hers"):
+        for i, z in enumerate(B["brackets"][bank]):
+            bracket(m, z, i)
     # Where it was knocked down, stones lie about.
     for x0, x1, z0, z1, seed, count, big in ((-3.6, -1.9, -67.6, -63.0, 71, 9, 0.5), (-3.6, -2.0, 43.4, 46.6, 72, 8, 0.5), (2.2, 3.6, 62.2, 66.0, 73, 9, 0.5), (-3.65, -3.2, -34, -23.2, 74, 13, 0.42), (3.3, 3.65, 24.2, 31.4, 75, 9, 0.45), (-3.65, -3.2, 24.4, 31.4, 76, 10, 0.45), (-3.2, 3.2, 24.0, 25.6, 77, 7, 0.4), (-3.0, 1.0, -24.4, -22.9, 78, 7, 0.4)):
         fallen(m, x0, x1, z0, z1, seed, count, big)

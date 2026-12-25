@@ -108,6 +108,10 @@ export interface Doing {
   steady: number;
   /** Both hands up over something as tall as they are, and then down along its sides, pulling. `job` says how far. */
   drape: number;
+  /** Both hands on a line at eye level, which comes from the left: one pulls while the other goes back for more. */
+  haul: number;
+  /** The left hand holds something against what is before them, and the right one turns it round that with pliers. */
+  twist: number;
   /** The right hand is at `job.at`, however low that is. */
   reach: number;
 }
@@ -128,6 +132,8 @@ const nothing = (): Doing => ({
   hug: 0,
   steady: 0,
   drape: 0,
+  haul: 0,
+  twist: 0,
   reach: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
@@ -156,6 +162,13 @@ const HITS = held(new Vector3(-0.34, 0.94, 0), new Vector3(0, 0, -1));
 /** The same for a ladle on a pan that is held up on the left: it comes from the right and a little from the front. */
 const SWUNG = held(new Vector3(0.12, 0.86, -0.42), new Vector3(-0.9, -0.3, 0.1));
 const CLANGS = held(new Vector3(-0.84, 0.44, -0.3), new Vector3(-0.8, -0.2, 0.55));
+/** Pliers at the neck of an insulator. They go round about the way they point. */
+const BITES = held(new Vector3(-0.42, 0.2, -0.88), new Vector3(0, -1, 0));
+const AHEAD = new Vector3(0, 0, 1);
+/** Radians they get round with one turn of the wrist, turns in a second, and pulls on a line in a second. */
+const WRIST = 1.15;
+const TWISTS = 1.25;
+const HAULS = 0.85;
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
@@ -372,7 +385,8 @@ export class Figure {
     const knee = (SEAT + 0.13) / this.#size;
     this.#hand('l', now.sit, -0.13, knee, -0.3, 0.5);
     this.#hand('r', now.sit, 0.14, knee, -0.27, 0.5);
-    this.#hold(now.hold, now.sit, lean);
+    const down = lerp(Math.min(high + 0.05, 2.06), 1.02, blow);
+    this.#hold(now.hold, now.sit, lean, now.drape, down - 0.05);
     this.#hand('l', now.push, -0.14, bar, -0.4, 0.35);
     this.#hand('r', now.push, 0.14, bar, -0.4, 0.35);
     this.#hand('l', now.hips, -0.17, 1.0, -0.03, 1);
@@ -398,8 +412,11 @@ export class Figure {
       lerp(-0.2, -0.46, blow),
       0.7,
     );
+    // They go round slowly with the wire between them, and back quickly without it.
+    const round = (t * TWISTS) % 1;
+    const wrist =
+      round < 0.68 ? 1 - 2 * smoothstep(0, 1, round / 0.68) : 2 * smoothstep(0, 1, (round - 0.68) / 0.32) - 1;
     const wide = lerp(0.17, 0.36, blow);
-    const down = lerp(Math.min(high + 0.05, 2.06), 1.02, blow);
     for (const side of ['l', 'r'] as const)
       this.#hand(
         side,
@@ -410,6 +427,28 @@ export class Figure {
         0.8,
         down > 1.45,
       );
+    // Hand over hand. Each takes hold far out on the left, brings it in, and goes back a little lower.
+    if (now.haul > 0.01)
+      for (const [side, s, late] of [
+        ['l', -1, 0],
+        ['r', 1, 0.5],
+      ] as const) {
+        const at = (t * HAULS + late) % 1;
+        const pulls = at < 0.62;
+        const way = pulls ? smoothstep(0, 1, at / 0.62) : 1 - smoothstep(0, 1, (at - 0.62) / 0.38);
+        const off = pulls ? 0 : Math.sin(((at - 0.62) / 0.38) * Math.PI);
+        this.#hand(
+          side,
+          now.haul,
+          lerp(-0.46, -0.04, way) + s * 0.07,
+          high - 0.01 - 0.05 * (1 - way) - 0.09 * off,
+          -0.4 + 0.07 * off,
+          0.8,
+          high > 1.45,
+        );
+      }
+    this.#hand('l', now.twist, -0.11, high - 0.02, -0.4, 0.75, high > 1.45);
+    this.#hand('r', now.twist, 0.1 + 0.012 * wrist, high - 0.055, -0.27, 0.75, high > 1.45);
     this.#hand('r', now.reach, reached.x, reached.y, reached.z, 0.4);
     // Whoever bends that low holds on to their knee.
     this.#hand('l', low, -0.15, 0.56, -0.36, 0.6);
@@ -439,22 +478,26 @@ export class Figure {
     // Carried, a tool points where the fist points. At work the wrist lays it back and brings it down.
     const fore = j['fore-r'].matrixWorld;
     this.tool.position.set(0, -LOWER, 0).applyMatrix4(fore);
-    if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
+    if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
+    else if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
     else q2.copy(RAISED).slerp(HITS, blow);
     this.tool.quaternion
       .setFromRotationMatrix(m1.extractRotation(fore))
-      .slerp(q2, smoothstep(0, 1, Math.max(now.mend, now.bang)));
+      .slerp(q2, smoothstep(0, 1, Math.max(now.mend, now.bang, now.twist)));
   }
 
-  /** A box in both arms: against the belly when standing, on the thighs when sitting. */
-  #hold(much: number, sit: number, lean: number): void {
+  /**
+   * A box in both arms: against the belly when standing, on the thighs when sitting. `out` is how far their hands are
+   * holding it away from them, that high, because they are picking it up or putting it down.
+   */
+  #hold(much: number, sit: number, lean: number, out: number, high: number): void {
     const { hips } = this.#joints;
     const size = this.#size;
     // Under the box when standing, at its sides when it rests on the knees.
     const y = lerp(hips.position.y + 0.06, (SEAT + 0.085) / size, sit);
     const z = -lerp(0.135 + 0.13 * lean, 0.21, sit);
-    this.arms.position.set(hips.position.x, y, z);
-    this.arms.rotation.set(-lean * 0.4 * (1 - sit), hips.rotation.y, 0);
+    this.arms.position.set(hips.position.x, lerp(y, high, out), lerp(z, -0.39, out));
+    this.arms.rotation.set(-lean * 0.4 * (1 - sit) * (1 - out), hips.rotation.y, 0);
     if (much < 0.01) return;
     for (const [side, s] of [
       ['l', -1],

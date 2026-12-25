@@ -128,12 +128,13 @@ export default defineView({
     };
 
     /** A hammer comes down in the last moment before the blow, and goes up again slower. */
-    const work = (s: Shown, { hammer, tool }: PersonData, time: number, dt: number): void => {
+    const work = (s: Shown, { hammer, tool, works: both }: PersonData, time: number, dt: number): void => {
       const { doing, job, tool: right, light: left } = s.figure;
-      const kind = tool ?? 'hammer';
+      const kind = both?.does === 'twist' ? 'pliers' : (tool ?? 'hammer');
+      const has = hammer !== null || kind === 'pliers';
       const other = hammer ? PAIR[kind] : undefined;
-      if (hammer) s.tool = grip(s.tool, kind, right);
-      if (s.tool) s.tool.model.visible = hammer !== null;
+      if (has) s.tool = grip(s.tool, kind, right);
+      if (s.tool) s.tool.model.visible = has;
       if (other !== undefined) s.pair = grip(s.pair, other, left);
       if (s.pair) s.pair.model.visible = other !== undefined;
       const works = typeof hammer === 'object' ? hammer : null;
@@ -144,14 +145,16 @@ export default defineView({
       job.blow = Math.max(damp(job.blow, 0, 9, dt), 1 - smoothstep(0, 0.12, Math.max(0, works.next - time)));
     };
 
-    /** Both hands up, and in the last moments they come down. */
-    const drape = (s: Shown, { drapes }: PersonData, time: number): void => {
+    /** Both hands at it. Those that pull a cloth over something come down in the last moments. */
+    const both = (s: Shown, { works }: PersonData, time: number): void => {
       const { doing, job } = s.figure;
-      doing.drape = drapes ? 1 : 0;
+      doing.drape = works?.does === 'drape' ? 1 : 0;
+      doing.haul = works?.does === 'haul' ? 1 : 0;
+      doing.twist = works?.does === 'twist' ? 1 : 0;
       doing.reach = 0;
-      if (!drapes) return;
-      job.high = drapes.high;
-      job.blow = 1 - smoothstep(0.1, PULLS, drapes.until - time);
+      if (!works) return;
+      job.high = works.high;
+      job.blow = 1 - smoothstep(0.1, PULLS, works.until - time);
     };
 
     /** Gives them a lantern, puts it down beside them, or takes it away. */
@@ -212,7 +215,7 @@ export default defineView({
           const full = who.holds !== null && !who.holds.shouldered;
           doing.hold = full ? 1 : 0;
           work(s, who, world.time, dt);
-          drape(s, who, world.time);
+          both(s, who, world.time);
           if (who.hand) {
             doing.reach = 1;
             Object.assign(figure.job.at, who.hand);
@@ -237,20 +240,20 @@ export default defineView({
           const away = near ? Math.hypot(p.x - x, p.z - z) : Infinity;
           const blown = near ? clamp01(near.craft.read.blow * 1.1) * (1 - smoothstep(8, 19, away)) : 0;
           const walks = who.way.length > 0;
-          const idle = !who.push && !walks && !full && !who.hammer && !who.drapes && !who.hand;
+          const idle = !who.push && !walks && !full && !who.hammer && !who.works && !who.hand;
           doing.hug = who.hugs > world.time ? 1 : 0;
           const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
           doing.sit = 0;
           doing.push = who.push ? 1 : 0;
-          doing.brace = blown * (who.push || full ? 0.4 : 0.7) * (1 - doing.drape);
+          doing.brace = blown * (who.push || full ? 0.4 : 0.7) * (who.works ? 0 : 1);
           doing.wave = waves ? 1 : 0;
-          doing.steady = who.holds?.shouldered && !waves && doing.drape === 0 ? 1 : 0;
+          doing.steady = who.holds?.shouldered && !waves && !who.works ? 1 : 0;
           // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart.
           const lit = dark && !who.push && !full && !litUp(world, who);
-          const both =
-            doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || doing.drape > 0 || who.lamp !== null;
-          carry(s, !lit ? undefined : both ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
-          doing.lantern = lit && !both ? 1 : 0;
+          const taken =
+            doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || who.works !== null || who.lamp !== null;
+          carry(s, !lit ? undefined : taken ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
+          doing.lantern = lit && !taken ? 1 : 0;
           // Not under a roof, and not where the rotor would turn it inside out.
           const under =
             who.wet > world.time &&
@@ -260,14 +263,14 @@ export default defineView({
             !who.push &&
             !full &&
             !lit &&
-            !both &&
+            !taken &&
             blown < 0.2 &&
             !underRoof(world, who.x, who.z);
           cover(s, under);
           doing.umbrella = under ? 1 : 0;
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;
           doing.aloft = doing.lantern * (comes ? 1 : 0) * (1 - blown);
-          doing.listen = talking && !who.push && !full && !lit && !both && !waves && !under ? 1 : 0;
+          doing.listen = talking && !who.push && !full && !lit && !taken && !waves && !under ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
@@ -279,7 +282,7 @@ export default defineView({
               y: (other.y ?? ground.height(other.x, other.z)) + 1.62 * (other.size ?? 1),
               z: other.z,
             };
-          else if (doing.mend > 0)
+          else if (doing.mend > 0 || doing.twist > 0 || doing.haul > 0)
             figure.look = {
               x: x + Math.sin(who.heading) * 0.52,
               y: y + figure.job.high,

@@ -31,6 +31,22 @@ export interface Load {
   readonly line: number;
   /** Square metres that the air pushes on. */
   readonly drag: number;
+  /** How it looks just now, if that changes. */
+  readonly look?: (world: World, load: Entity) => Look;
+}
+/** Everything is as it was built, unless it is said here. */
+export interface Look {
+  /** Another part of places/slung.glb than the one that has the name of the load. */
+  readonly model?: string;
+  /** Where the line is made fast on that one. */
+  readonly eye?: Vec3;
+  /** What moves on it, or comes and goes: parts of its model by their names. */
+  readonly parts?: Readonly<Record<string, Part>>;
+}
+/** A part of the model of a load: turned about its own x axis by so many radians, or not there at all. */
+export interface Part {
+  readonly turn?: number;
+  readonly shown?: boolean;
 }
 export const LOADS = defineRegistry<Load>('hook.loads');
 

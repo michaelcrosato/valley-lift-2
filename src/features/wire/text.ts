@@ -88,6 +88,10 @@ const text = defineText({
     'On the radio the whole valley hears me ask what flour costs. On a wire there is only the other end.',
     'Why he wants the telegraph back.',
   ],
+  'wire.rags': [
+    'I have wound my handkerchiefs into it. One every twelve metres, so that you see it. I was saving them for a cold.',
+    'Red handkerchiefs are tied to the wire on the drum. They come out with it.',
+  ],
   'wire.quick': [
     'It is flying behind us. I would like it better underneath.',
     'About the drum on its rope. The helicopter is fast.',

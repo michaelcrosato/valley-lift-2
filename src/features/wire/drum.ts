@@ -1,4 +1,14 @@
-import { dist3, quatToHeading, smoothstep, vec3, type Entity, type Vec3, type World } from '#kernel/index.ts';
+import {
+  add3,
+  dist3,
+  quatToHeading,
+  rotate3,
+  smoothstep,
+  vec3,
+  type Entity,
+  type Vec3,
+  type World,
+} from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
 import { AIRFRAMES, playerCraft } from '#features/flight/api.ts';
 import { footing, Ground } from '#features/ground/api.ts';
@@ -14,12 +24,12 @@ export const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b
 export const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, from.z - to.z);
 
 /** Where the drum stands in the camp and has plates on it, and where a helicopter stands to get at it. In its axes. */
-const TABLE = { x: -9.2, z: -0.7, turn: -12 } as const;
+export const TABLE = { x: -9.2, z: -0.7, turn: -12 } as const;
 const HOP = { x: -4.5, z: -0.5, turn: 0 } as const;
 /** Whatever stands so near to the camp is Dagny's business. */
 const CAMP = 45;
 /** Nobody sees from this far off that something comes or goes. */
-const UNSEEN = 250;
+export const UNSEEN = 250;
 
 export interface Drum {
   readonly entity: Entity;
@@ -32,6 +42,8 @@ export const drumOf = (world: World): Drum | undefined => {
   const body = drum === null ? undefined : world.get(drum, Body);
   return drum === null || !slung || !body ? undefined : { entity: drum, slung, body };
 };
+/** It has come down so hard that nobody would put a plate on it. The wire still runs off. */
+export const battered = ({ condition }: Pick<SlungData, 'condition'>): boolean => condition <= 0.5;
 /** It stands still, whether its line is in a hook or not. */
 export const stands = ({ slung }: Drum): boolean => !slung.up && slung.stood > 0.5;
 /** And nobody has hold of its line. */
@@ -41,15 +53,15 @@ export const bankOf = (d: Drum): Bank | undefined => (stands(d) ? bankAt(d.body.
 export const inCamp = (world: World, at: Point): boolean => far(world.define(PLACES, HOME), at) < CAMP;
 
 /** How far the player is from something, or a very long way if nobody plays. */
-const seenFrom = (world: World, at: Point): number => {
+export const seenFrom = (world: World, at: Point): number => {
   const you = playerCraft(world);
   return you ? far(world.need(you.entity, Body).p, at) : Infinity;
 };
 
 /** A whole one stands in the camp. */
-const kept = (world: World): boolean => {
+export const kept = (world: World): boolean => {
   const d = drumOf(world);
-  return d !== undefined && d.slung.condition > 0.5 && loose(d) && inCamp(world, d.body.p);
+  return d !== undefined && !battered(d.slung) && loose(d) && inCamp(world, d.body.p);
 };
 /** There is one in the camp, or somebody could put one there without being seen. */
 export const inStock = (world: World): boolean =>
@@ -189,11 +201,7 @@ export const besideEnd = (world: World, { body }: Drum, from: Point): Point & { 
   return { ...best, heading: toward(best, body.p) };
 };
 
-/** Where the wire comes off the drum, in the world: on the side that faces where it goes. */
-export const guideOf = (out: Vec3, { body }: Pick<Drum, 'body'>, to: Point): Vec3 => {
-  const at = toward(body.p, to);
-  out.x = body.p.x + Math.sin(at) * 0.42;
-  out.y = body.p.y + 0.86;
-  out.z = body.p.z - Math.cos(at) * 0.42;
-  return out;
-};
+/** Where the wire comes off the drum, in the world: over the top and between the cheeks, always towards the same side. */
+const GUIDE: Readonly<Vec3> = { x: 0, y: 1, z: -0.42 };
+export const guideOf = (out: Vec3, { body }: Pick<Drum, 'body'>): Vec3 =>
+  add3(out, rotate3(out, body.q, GUIDE), body.p);

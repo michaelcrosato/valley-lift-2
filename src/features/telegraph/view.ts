@@ -7,8 +7,8 @@ import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { shapeRange, solidsFor } from '#view/solid.ts';
+import { WireMesh } from '#view/wires.ts';
 import { nameOf, Telegraph, Wires } from './api.ts';
-import { WireMesh } from './view/wires.ts';
 
 /** Metres at which a pole turns into its simpler shapes, and where it is too thin to draw. For high quality. */
 const EDGES = [0, 48, 170, 1500] as const;
