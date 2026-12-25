@@ -376,6 +376,59 @@ def drystone(u, v):
     return c * r.shade(8, 0.040)[..., None], r.h + (grit * 0.004 + rough * 0.002) * ~dark, 0.5 + 0.08 * grit, size
 
 
+def squared(u, v):
+    """Squared stone in courses, its face as the hammer left it, in lime mortar that the rain has washed back a little.
+    Here and there one stone is as tall as two courses."""
+    rng = np.random.default_rng(191)
+    size, rows, joint = 2.4, 10, 0.0055
+    grit, pits, big = fbm(u, v, 22, 5, 192), fbm(u, v, 60, 3, 193), fbm(u, v, 7, 5, 194)
+    r = Relief(-0.016)
+    hues = np.array([[1.0, 0.965, 0.905], [0.975, 0.965, 0.935], [1.0, 0.94, 0.855], [0.945, 0.95, 0.94]])
+
+    def lay(x0, x1, y0, y1):
+        a, b = (x1 - x0) / 2 * size - joint, (y1 - y0) / 2 * size - joint
+        colour = hues[rng.choice(4, p=(0.46, 0.28, 0.13, 0.13))] * np.clip(rng.normal(0.82, 0.095), 0.60, 1.0)
+        wob, proud, lean, worn = rng.uniform(0, 6.28, 4), rng.uniform(0.35, 1.0), rng.normal(0, 0.035, 2), rng.uniform(0.012, 0.030)
+
+        def stone_(dx, dy):
+            x, y = dx * size, dy * size
+            x = x + 0.004 * np.sin(y * 23 + wob[0]) + 0.0025 * np.sin(y * 61 + wob[1])
+            y = y + 0.004 * np.sin(x * 14 + wob[2]) + 0.0025 * np.sin(x * 43 + wob[3])
+            # Metres in from the edge, with the corners worn round.
+            qx, qy = np.abs(x) - a + worn, np.abs(y) - b + worn
+            d = worn - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)
+            face = 0.013 * smooth(0, 0.022, d) + 0.017 * proud * smooth(0.0, 0.11, d)
+            return d > 0, face + lean[0] * x + lean[1] * y, np.broadcast_to(colour, (*dx.shape, 3))
+
+        r.lay((x0 + x1) / 2 % 1, (y0 + y1) / 2 % 1, max(x1 - x0, y1 - y0) / 2 * 1.02, stone_)
+
+    tops = np.cumsum(rng.uniform(0.75, 1.3, rows))
+    tops = np.concatenate([[0], tops / tops[-1]])
+    for j in range(0, rows, 2):
+        # Tall ones first, then what is left between them, in both courses.
+        at = np.sort((rng.random() + np.array([0, 0.5]) + rng.uniform(-0.12, 0.12, 2)) % 1)
+        tall = [(p, p + rng.uniform(0.19, 0.29)) for p in at]
+        for p, q in tall:
+            lay(p, q, tops[j], tops[j + 2])
+        for k in (j, j + 1):
+            for (_, p), (q, _) in zip(tall, (tall[1], (tall[0][0] + 1, 0))):
+                n = max(1, round((q - p) / rng.uniform(0.15, 0.25)))
+                w = np.cumsum(rng.uniform(0.6, 1.5, n))
+                w = p + (q - p) * np.concatenate([[0], w / w[-1]])
+                for x0, x1 in zip(w, w[1:]):
+                    lay(x0, x1, tops[k], tops[k + 1])
+    mortar = r.own < 0
+    c = np.where(mortar[..., None], np.array([0.74, 0.71, 0.64]) * (0.92 + 0.3 * grit)[..., None], r.c * (0.97 + 0.17 * grit + 0.10 * pits + 0.06 * big)[..., None])
+    pale = smooth(0.22, 0.46, fbm(u, v, 8, 5, 195) + 0.16 * grit)
+    rust = smooth(0.46, 0.66, fbm(u, v, 10, 4, 196) + 0.2 * grit) * ~mortar
+    soot = smooth(0.30, 0.62, fbm(u, v, 3, 5, 197) + 0.12 * grit)
+    c = mix(c, np.array([0.83, 0.82, 0.74]), (0.30 * pale)[..., None])
+    c = mix(c, np.array([0.66, 0.53, 0.37]), (0.26 * rust)[..., None])
+    c = mix(c, np.array([0.42, 0.40, 0.36]), (0.42 * soot)[..., None])
+    h = r.h + (big * 0.012 + grit * 0.0055 + pits * 0.002) * np.where(mortar, 0.25, 1)
+    return c * r.shade(4, 0.036)[..., None], h * 0.8, 0.5 + 0.09 * grit, size
+
+
 def boulder(u, v):
     """Weathered boulder: rough, a crack or two, and pale crusts of lichen."""
     big, mid, fine = fbm(u, v, 2, 6, 171, 0.55), fbm(u, v, 9, 5, 179), fbm(u, v, 34, 4, 172)
@@ -425,7 +478,7 @@ def hay(u, v):
     return c * r.shade(5, 0.018)[..., None] * (0.98 + 0.12 * lump)[..., None], r.h + lump * 0.006, 0.5 + 0.0 * u, 0.8
 
 
-ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn, timber, shingle, drystone, boulder, hay]
+ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn, timber, shingle, drystone, boulder, hay, squared]
 
 
 def main():

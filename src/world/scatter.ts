@@ -130,7 +130,8 @@ const woods = (t: Terrain, tx: number, tz: number, x0: number, z0: number): void
         (0.5 + 0.72 * Math.sqrt(age)) *
         (0.66 + 0.42 * smoothstep(0.1, 0.8, d)) *
         (1 - 0.38 * smoothstep(380, 660, y));
-      if (underLine(t, x, z) < LINE_CLEAR + TREE_SHAPES[kind].crown * scale * 0.7) continue;
+      if (underLine(t, x, z) < LINE_CLEAR + TREE_SHAPES[kind].crown * scale * 0.7 || !clear(t, x, z))
+        continue;
       grove.add(t, x, z, kind, scale, hash2(gx, gz, 507), hash2(gx, gz, 508));
     }
 };

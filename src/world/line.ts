@@ -1,7 +1,7 @@
 import { hash2 } from '#kernel/index.ts';
 import { war } from './front.ts';
 import { ROAD, WORLD_SIZE } from './layout.ts';
-import { samplePath } from './path.ts';
+import { deckAt, samplePath } from './path.ts';
 import { fromSite, type Site } from './site.ts';
 import { TREES, type Terrain } from './terrain.ts';
 
@@ -51,8 +51,9 @@ export const PINS = [-0.84, -0.46, 0.46, 0.84] as const;
 export const PIN_HEIGHT = 7.02;
 /** The arm is bolted to the front of the pole. */
 const FRONT = 0.115;
-/** Metres from the middle of the road to the poles. That is outside the poplars. */
+/** Metres from the middle of the road to the poles. That is outside the poplars. On a ledge they crowd the road. */
 export const LINE_OFF = 11.5;
+export const LINE_NEAR = 4.3;
 /** No branch grows this close to the wires. Somebody used to see to that. */
 export const LINE_CLEAR = 1.9;
 /** Least height of a wire over the ground: a loaded hay cart. */
@@ -101,14 +102,26 @@ export const endsOf = (
 /** Metres a wire hangs through. No two are pulled quite alike. */
 export const sagOf = (s: Span, k: number): number => s.sag * (0.86 + 0.28 * hash2(s.from, k, 651));
 
-/** Where the road is, `s` metres along it, and which way it goes. */
-const walker = (): { long: number; at: (s: number) => { x: number; z: number; dx: number; dz: number } } => {
+/** Where the road is, `s` metres along it, which way it goes, and from where to where it is on a bridge. */
+const walker = (): {
+  long: number;
+  at: (s: number) => { x: number; z: number; dx: number; dz: number };
+  bridges: readonly { readonly from: number; readonly to: number }[];
+} => {
   const road = samplePath(
     ROAD.points.map(([x = 0, z = 0]) => ({ x, z })),
     6,
   );
+  const bridges: { from: number; to: number }[] = [];
+  for (const [i, p] of road.entries()) {
+    if (deckAt(ROAD.points, p.t) === undefined) continue;
+    const last = bridges.at(-1);
+    if (last && last.to === road[i - 1]?.s) last.to = p.s;
+    else bridges.push({ from: p.s, to: p.s });
+  }
   return {
     long: road.at(-1)!.s,
+    bridges,
     at(s) {
       let lo = 0;
       let hi = road.length - 2;
@@ -150,9 +163,19 @@ const lay = (t: Terrain, sites: readonly Site[]): Line => {
   const poles: Pole[] = [];
   const spans: Span[] = [];
   const road = walker();
-  const spotAt = (s: number, side: number): Spot => {
+  const beside = (s: number, side: number, off = LINE_OFF): Spot => {
     const p = road.at(s);
-    return { x: p.x - p.dz * side * LINE_OFF, z: p.z + p.dx * side * LINE_OFF };
+    return { x: p.x - p.dz * side * off, z: p.z + p.dx * side * off };
+  };
+  /** How much higher or lower than the road a pole would stand there. */
+  const step = (s: number, q: Spot): number => {
+    const p = road.at(s);
+    return Math.abs(t.height(q.x, q.z) - t.height(p.x, p.z));
+  };
+  const spotAt = (s: number, side: number): Spot => {
+    let off = LINE_OFF;
+    while (off > LINE_NEAR && step(s, beside(s, side, off)) > 3) off = Math.max(LINE_NEAR, off - 1.2);
+    return beside(s, side, off);
   };
 
   /** Lowest a wire comes over the ground between two spots. */
@@ -177,9 +200,8 @@ const lay = (t: Terrain, sites: readonly Site[]): Line => {
     const cost = [-1, 1].map((side) => {
       let sum = side === (sides[n - 1] ?? side) ? 0 : 6;
       for (let s = n * STRETCH; s < (n + 1) * STRETCH; s += 40) {
-        const p = road.at(s);
-        const q = spotAt(s, side);
-        sum += Math.abs(t.height(q.x, q.z) - t.height(p.x, p.z)) + 3 * t.mask(TREES, q.x, q.z);
+        const q = beside(s, side);
+        sum += step(s, q) + 3 * t.mask(TREES, q.x, q.z);
       }
       return sum;
     });
@@ -192,16 +214,43 @@ const lay = (t: Terrain, sites: readonly Site[]): Line => {
 
   // ---- where they stand
   const spots: (Spot & { readonly gap: boolean })[] = [];
-  for (let s = 0; s < road.long;) {
-    const side = (q: number): number => sides[Math.min(sides.length - 1, Math.floor(q / STRETCH))]!;
-    const here = spotAt(s, side(s));
-    if (Math.max(Math.abs(here.x), Math.abs(here.z)) < EDGE && !inside(here)) {
-      const last = spots.at(-1);
-      spots.push({ ...here, gap: !last || Math.hypot(last.x - here.x, last.z - here.z) > STEP * 1.5 });
+  const side = (s: number): number => sides[Math.min(sides.length - 1, Math.floor(s / STRETCH))]!;
+  const stand = (here: Spot, gap = false): void => {
+    if (Math.max(Math.abs(here.x), Math.abs(here.z)) >= EDGE || inside(here)) return;
+    const last = spots.at(-1);
+    spots.push({
+      ...here,
+      gap: gap || !last || Math.hypot(last.x - here.x, last.z - here.z) > STEP * 1.5,
+    });
+  };
+  /** At either end of a bridge one stands on whichever side there is more ground. */
+  const firm = (s: number): Spot => {
+    const p = road.at(s);
+    const room = (q: Spot): number => Math.hypot(q.x - p.x, q.z - p.z);
+    const [a, b] = [spotAt(s, -1), spotAt(s, 1)] as const;
+    return room(a) > room(b) ? a : b;
+  };
+  /** How far on the next one stands: as far as the wires allow, or where they hang least low. */
+  const next = (s: number, here: Spot): number => {
+    let best = { far: 0, clear: -Infinity };
+    for (let far = STEP - 6 * hash2(Math.round(s), 0, 653); far > SHORT - 4; far -= 4) {
+      const clear = clearance(here, spotAt(s + far, side(s + far)));
+      if (clear >= LEAST) return far;
+      if (clear > best.clear) best = { far, clear };
     }
-    let step = STEP - 6 * hash2(Math.round(s), 0, 653);
-    while (step > SHORT && clearance(here, spotAt(s + step, side(s + step))) < LEAST) step -= 4;
-    s += step;
+    return best.far;
+  };
+  for (const [k, from] of [0, ...road.bridges.map((b) => b.to + 1)].entries()) {
+    const bridge = road.bridges[k];
+    const to = bridge ? bridge.from - 1 : road.long;
+    for (let s = from; s < to;) {
+      const here = k > 0 && s === from ? firm(s) : spotAt(s, side(s));
+      stand(here, k > 0 && s === from);
+      const far = next(s, here);
+      const left = to - s;
+      s += bridge && left < far * 1.5 ? (left > far ? left / 2 : left) : far;
+    }
+    if (bridge) stand(firm(to));
   }
 
   const put = (at: Spot, dx: number, dz: number, i: number, stay = false): number => {

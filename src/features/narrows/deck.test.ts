@@ -5,6 +5,7 @@ import { toSite } from '#world/site.ts';
 import { hoverAt, slingOn } from '#app/debug/hover.ts';
 import { Autopilot, byCommand } from '#app/debug/autopilot.ts';
 import { Hanging, playerCraft } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { loadOf } from '#features/hook/api.ts';
 import { board, engage, leave, walkTo, type PersonData } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
@@ -105,6 +106,50 @@ describe('the deck of Six Arch', () => {
       }
       const at = own(p);
       expect(Math.hypot(at.x - goal.x, at.z - goal.z)).toBeLessThan(0.7);
+    }
+  });
+
+  it('leads onto the road at both ends, for people and for wheels', async () => {
+    const sim = await start(0);
+    const { world } = sim;
+    const ground = world.use(Ground);
+    playerCraft(world)!.craft.engine = 'off';
+    sim.advance(1);
+    const p: PersonData = engage(world, 'emil', 'try')!;
+    /** So many degrees round the bend at one end, in the middle of the road. */
+    const round = (end: 0 | 1, degrees: number): { x: number; z: number } => {
+      const b = BRIDGE.bends[end]!;
+      const side = Math.sign(b.x);
+      const a = (degrees * Math.PI) / 180;
+      return { x: b.x - side * b.radius * Math.cos(a), z: b.z + side * b.radius * Math.sin(a) };
+    };
+    for (const end of [0, 1] as const) {
+      // Nothing to trip over where the deck ends in the land.
+      let last = ROAD;
+      for (let a = 0; a < 75; a += 1) {
+        const at = round(end, a);
+        const { x, z } = inBridge(at.x, at.z);
+        const y = ground.top(x, z, last);
+        expect(Math.abs(y - last)).toBeLessThan(0.2);
+        last = y;
+      }
+      // Past the blocks that stop a lorry, and round the bend. Nobody takes the short way, which is through the air.
+      Object.assign(p, { ...inBridge(0, end ? 42 : -66), y: ROAD });
+      const goal = round(end, 70);
+      walkTo(world, p, inBridge(goal.x, goal.z));
+      const { width } = BRIDGE;
+      for (let t = 0; t < 60; t += 0.25) {
+        sim.advance(0.25);
+        const at = own(p);
+        expect(p.y ?? ground.height(p.x, p.z)).toBeGreaterThan(BRIDGE.deck - 0.5);
+        const b = BRIDGE.bends[end]!;
+        const far = Math.hypot(at.x - b.x, at.z - b.z);
+        if (Math.abs(at.z) < Math.abs(b.z)) expect(Math.abs(at.x)).toBeLessThan(width / 2 - 0.3);
+        else if (Math.sign(b.x) * (at.x - b.x) < 0) expect(far).toBeGreaterThan(b.radius - width / 2 + 0.3);
+      }
+      const at = own(p);
+      expect(Math.hypot(at.x - goal.x, at.z - goal.z)).toBeLessThan(0.7);
+      expect(p.y).toBeNull();
     }
   });
 

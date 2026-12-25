@@ -43,11 +43,14 @@ export interface Site {
   readonly flower?: Flower;
 }
 
-/** A way across the land, as [x, z] in the world. */
+/** A way across the land, as [x, z] in the world. Points on a bridge have a third number, the height of its deck. */
 export interface Road {
   /** A road is made of gravel, with a ditch on either side. A track is two ruts in the grass. */
   readonly what: string;
-  /** Half the width of the ground made level for it, and how far the land on either side is eased to meet that. */
+  /**
+   * Half the width of the ground made level for it, and how far the land on either side is eased to meet that. Along the
+   * wall of a gorge it is a ledge cut into the rock, and both are less.
+   */
   readonly width: number;
   readonly shoulder: number;
   readonly points: readonly (readonly number[])[];

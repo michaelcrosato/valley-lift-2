@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { diskAsset } from '../../tests/support/headless.ts';
-import { endsOf, lineOf, LINE_OFF, PIN_HEIGHT, sagOf, WIRES, type Line } from './line.ts';
+import { endsOf, lineOf, LINE_NEAR, PIN_HEIGHT, sagOf, WIRES, type Line } from './line.ts';
 import { WORLD_SIZE } from './layout.ts';
 import { waterLevel } from './river.ts';
 import { TREE_SHAPES, TREE_STRIDE, TREE_TILE, treesInTile } from './scatter.ts';
@@ -56,7 +56,7 @@ describe('the telegraph', () => {
 
   it('keeps its poles off the road, out of the water and out of the middle of any place', () => {
     for (const [i, p] of line.poles.entries()) {
-      expect(land.way(p.x, p.z).road, `pole ${i} and the road`).toBeGreaterThan(LINE_OFF * 0.6);
+      expect(land.way(p.x, p.z).road, `pole ${i} and the road`).toBeGreaterThan(LINE_NEAR - 0.5);
       expect(waterLevel(p.x, p.z, p.y), `pole ${i} in the river`).toBeUndefined();
       for (const s of sites)
         if (s.pad) expect(Math.hypot(p.x - s.x, p.z - s.z), `pole ${i} on a pad`).toBeGreaterThan(s.pad + 24);

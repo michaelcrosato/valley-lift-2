@@ -14,11 +14,12 @@ import {
 import { WORLD_SIZE } from '#world/layout.ts';
 import type { Terrain } from '#world/terrain.ts';
 import { defineView } from '#view/feature.ts';
+import { GROUND_FRAGMENT } from '#view/glsl/earth.ts';
 import { GROUNDS } from '#view/glsl/ground.ts';
 import { LEAF, QUADS } from '#view/land.ts';
 import { ORDER } from '#view/order.ts';
 import { Pass, picture } from '#view/pass.ts';
-import { GROUND_FRAGMENT, GROUND_VERTEX } from './view/ground.glsl.ts';
+import { GROUND_VERTEX } from './view/ground.glsl.ts';
 
 const MAX_TILES = 900;
 /** The land is mirrored beyond its edge, so there are always more mountains. */

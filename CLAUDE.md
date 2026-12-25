@@ -99,6 +99,7 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **A delivery or a passenger**: an entry in `HAULS`. **Another kind of job**: an entry in `JOB_TYPES`. A delivery whose
   people do something with it, against the clock and in a field: read `src/features/hay`.
 - **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must spare.
+  `load` makes it a place for what hangs on the line.
 - **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). What
   they have to walk round goes into `ROUND`.
 - **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`.
@@ -118,6 +119,13 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   (`dry` in `lives`). What somebody wears in rain: `rain` in `PEOPLE`.
 - **A voice for a place in fog**: an entry in `CALLERS` (`earshot/api.ts`). **A reason to lie down**: one in `REASONS`
   (`rest/api.ts`).
+- **Something that hangs on a line**: an entry in `LOADS` (`hook/api.ts`) and a shape of that name in
+  `assets/places/slung.py`. `--sling reel` hangs it under the helicopter in `shots`, `film` and `sound`.
+- **Somewhere in the air to land and stand on**: entries in `FLOORS` (`ground/api.ts`), something solid under them, and
+  its edges in `ROUND`. Whoever asks the ground for a height near one says from how high: `top(x, z, from)`. See
+  `src/features/narrows/bridge.ts`. A road over a bridge has the height of the deck as a third number on its points.
+- **A surface for models**: a function in `assets/surfaces/surfaces.py`, and its name at the end of three lists: `ALL`
+  there, the constants in `assets/blender/solid.py`, `SURFACES` in `src/view/solid.ts`.
 - **A lamp**: `m.lamp(…)` in the script of a place, or `stage.lamps.hang(part, …)` in a view. A window that lights up:
   `WINDOWS` in `places/api.ts`. Somebody's bed and front door: `beds` and `door` in `layout.json`.
 - **Silence on the radio** while something else matters: an entry in `SILENCES`. To hear what is really said, in which order

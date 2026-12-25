@@ -20,17 +20,6 @@ FIELD, STRAW = "#a49c8c", "#e6d3ae"
 HAYS = ("#c3bca6", "#b9b39c", "#cbc4ae")
 
 
-def chip(m, size, at, r=None, seed=0, colour=FIELD, surf=ROCK, cut=0.22, **k):
-    """An angular stone: a box with every corner somewhere else."""
-    rng = np.random.default_rng(seed)
-    v = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], dtype=float)
-    v = v * (1 - rng.uniform(0, cut, (8, 3))) * np.array(size) / 2
-    f = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
-    r = np.eye(3) if r is None else r
-    m.add(v @ r.T + vec(*at), f, colour=shades(rng, colour, 0.1), surf=surf, rough=0.94, smooth=1, **k)
-    m.nodes[m.at]["chunks"][-1]["local"] = v + rng.uniform(0, 4, 3)
-
-
 def bumps(x, y, seed, by):
     """Small unevenness that is gone at both ends, so the next piece fits."""
     p = np.column_stack([x * 2.1 + seed * 7.3, y * 2.3 + seed, np.full(len(x), seed * 3.1)])

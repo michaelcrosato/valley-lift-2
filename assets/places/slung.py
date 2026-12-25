@@ -10,7 +10,7 @@ from solid import Model
 REACH = 0.9
 GROUND = 0.0
 
-# The reel: how high its axle is, how big its cheeks are, and where the line is made fast. Also in src/features/wire/reel.ts.
+# The reel: how high its axle is, how big its cheeks are, and where the line is made fast. Also in src/features/wire/sim.ts.
 AXLE, CHEEK, EYE = 0.68, 0.54, 1.47
 HALF = 0.27  # from the middle to the inside of a cheek
 SIDE = 0.40  # and to the frame

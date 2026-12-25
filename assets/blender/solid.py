@@ -16,7 +16,7 @@ import struct
 import numpy as np
 
 # Surfaces, in the order assets/surfaces/surfaces.py makes them.
-PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SACK, RUBBER, CLOTH, WORN, TIMBER, SHINGLE, DRYSTONE, ROCK, HAY = range(19)
+PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SACK, RUBBER, CLOTH, WORN, TIMBER, SHINGLE, DRYSTONE, ROCK, HAY, SQUARED = range(20)
 # The model brings its own picture instead of a repeating one.
 SKIN = 255
 

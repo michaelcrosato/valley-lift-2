@@ -44,6 +44,7 @@ const SURFACES = [
   ['drystone', 1.5],
   ['boulder', 2.2],
   ['hay', 0.8],
+  ['squared', 2.4],
 ] as const;
 
 const PLACE = /* glsl */ `

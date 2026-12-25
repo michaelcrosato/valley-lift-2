@@ -1,6 +1,8 @@
-import { Vector2 } from 'three';
+import { Mesh, Vector2, type BufferGeometry } from 'three';
 import { damp, dampAngle, headingToQuat, smoothstep, TAU, vec3 } from '#kernel/index.ts';
+import { ROAD } from '#world/layout.ts';
 import { windAt } from '#features/weather/api.ts';
+import { deckOf } from '#view/deck.ts';
 import { defineView } from '#view/feature.ts';
 import { Plume, puffsFor, smoke } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
@@ -15,12 +17,16 @@ export default defineView({
     const waves = { value: new Vector2(0, 1) };
     const { root, part } = solids.build(file, {
       reach: { near: true, mid: true, far: true },
+      only: ['bridge', 'flag', 'smoke-soup'],
       uniforms: { uFlag: waves },
     });
     root.position.set(BRIDGE.x, 0, BRIDGE.z);
     root.quaternion.copy(headingToQuat(BRIDGE.heading));
     root.updateMatrixWorld();
     stage.scene.add(root);
+    const road = file.scene.getObjectByName('road');
+    if (road instanceof Mesh)
+      stage.scene.add(deckOf(stage, road.geometry as BufferGeometry, root.matrixWorld, ROAD));
 
     // Ylva's soup.
     const pot = root.localToWorld(part('smoke-soup').position.clone());

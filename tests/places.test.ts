@@ -3,7 +3,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ROAD, WORLD_SIZE } from '#world/layout.ts';
-import { samplePath } from '#world/path.ts';
+import { deckAt, samplePath } from '#world/path.ts';
 import { fromSite, toSite, type Site } from '#world/site.ts';
 import { TREE_STRIDE, TREE_TILE, treesInTile } from '#world/scatter.ts';
 import { BARE, loadTerrain, type Terrain } from '#world/terrain.ts';
@@ -104,13 +104,41 @@ describe('the valley road', () => {
       if (!q || Math.max(Math.abs(p.x), Math.abs(p.z)) > WORLD_SIZE / 2 - 30) continue;
       const l = Math.hypot(q.x - p.x, q.z - p.z);
       const off = land.way(p.x, p.z).road;
-      // The bridge carries it over the gorge.
-      if (off === Infinity) continue;
+      const deck = deckAt(ROAD.points, p.t);
+      if (deck !== undefined) {
+        // The bridge carries it over the gorge and leaves the land alone.
+        expect(land.height(p.x, p.z)).toBeLessThan(deck + 0.1);
+        continue;
+      }
       found++;
       expect(off).toBeLessThan(1.2);
       expect(land.way(p.x - ((q.z - p.z) / l) * 6, p.z + ((q.x - p.x) / l) * 6).road).toBeCloseTo(6, -0.5);
       expect(trees(p.x, p.z, ROAD_HALF)).toEqual([]);
     }
     expect(found).toBeGreaterThan(line.length * 0.85);
+  });
+
+  it('comes to the bridge level with its deck, and never too steep for a cart', () => {
+    const line = samplePath(
+      ROAD.points.map(([x, z]) => ({ x: x!, z: z! })),
+      4,
+    ).filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < WORLD_SIZE / 2 - 60);
+    const deck = line.map((p) => deckAt(ROAD.points, p.t));
+    const high = line.map((p, i) => deck[i] ?? land.height(p.x, p.z));
+    let ends = 0;
+    for (let i = 1; i < line.length; i++) {
+      if ((deck[i] === undefined) === (deck[i - 1] === undefined)) continue;
+      ends++;
+      // The stone of the bridge reaches a few metres inland.
+      const ashore = deck[i] === undefined ? i + 1 : i - 2;
+      const on = deck[i] ?? deck[i - 1]!;
+      expect(Math.abs(high[ashore]! - on), `at ${line[i]!.x}, ${line[i]!.z}`).toBeLessThan(0.3);
+    }
+    expect(ends).toBe(2);
+    const STEPS = 6;
+    for (let i = STEPS; i < line.length; i++) {
+      const climb = Math.abs(high[i]! - high[i - STEPS]!) / (line[i]!.s - line[i - STEPS]!.s);
+      expect(climb, `at ${line[i]!.x}, ${line[i]!.z}`).toBeLessThan(0.17);
+    }
   });
 });

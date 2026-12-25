@@ -1,5 +1,5 @@
 /** Measures what the Heron can do, for docs/flight-model.md and for tuning. Usage: node tests/support/figures.ts */
-import { startLab, type LabOptions, type Stick } from './lab.ts';
+import { startLab, type Lab, type LabOptions, type Stick } from './lab.ts';
 
 const KNOTS = 1.944;
 const row = (what: string, value: string): void => console.log(`${what.padEnd(46)} ${value}`);
@@ -89,3 +89,42 @@ row(
   'engine out, lever down',
   `${out.craft.read.climb.toFixed(1)} m/s at ${(out.craft.read.speed * KNOTS).toFixed(0)} kt, rotor ${pct(out.craft.read.rotor)}, lowest ${pct(rotor)}`,
 );
+
+/** With something on a line of 10 m: how far from hanging straight down it is, in degrees. */
+const hangs = ({ body, load }: Lab): number =>
+  (Math.atan2(Math.hypot(load!.body.p.x - body.p.x, load!.body.p.z - body.p.z), body.p.y - load!.body.p.y) *
+    180) /
+  Math.PI;
+for (const [pitch, seconds] of [
+  [0.25, 6],
+  [0.55, 6],
+  [1, 12],
+] as const) {
+  const lab = await startLab({ height: 60, slung: 320 });
+  if (pitch === 0.25) row('a load on a line: hovering, power', pct(lab.craft.read.torque));
+  const high = lab.body.p.y;
+  let [swing, after, quiet, off] = [0, 0, 0, 0];
+  lab.fly(seconds, { pitch }, () => (swing = Math.max(swing, hangs(lab))));
+  const { speed } = lab.craft.read;
+  const at = { ...lab.body.p };
+  let t = 0;
+  lab.fly(45, {}, () => {
+    t += 0.1;
+    after = Math.max(after, hangs(lab));
+    off = Math.max(off, Math.abs(lab.body.p.y - high));
+    if (hangs(lab) > 4 || lab.craft.read.speed > 0.8) quiet = t;
+  });
+  const far = Math.hypot(lab.body.p.x - at.x, lab.body.p.z - at.z);
+  row(
+    `a load on a line: stick ${pitch} for ${seconds} s`,
+    `${speed.toFixed(1)} m/s, hangs back ${swing.toFixed(0)}°; let go: swings ${after.toFixed(0)}°, quiet after ${quiet.toFixed(0)} s and ${far.toFixed(0)} m, height within ${off.toFixed(1)} m`,
+  );
+}
+for (const slung of [320, 700]) {
+  const lab = await startLab({ height: 60, slung });
+  lab.fly(6, { climb: 1 });
+  row(
+    `a load on a line: ${slung} kg, straight up`,
+    `${lab.craft.read.climb.toFixed(1)} m/s at ${pct(lab.craft.read.torque)}`,
+  );
+}

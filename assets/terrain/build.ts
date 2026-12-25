@@ -13,7 +13,7 @@ import sharp from 'sharp';
 import { clamp01, fbm2, lerp, noise2, Rng, smoothstep } from '#kernel/index.ts';
 import { FRONT_LINE, HEIGHT_CELL, HEIGHT_GRID, RIVER, ROAD, WORLD_SIZE } from '#world/layout.ts';
 import { packGrid } from '#world/pack.ts';
-import { alongPath, samplePath } from '#world/path.ts';
+import { alongPath, deckAt, samplePath } from '#world/path.ts';
 import { plotAt, WOODLOT } from '#world/plots.ts';
 import { toSite, type Road, type Site } from '#world/site.ts';
 import { ANY, beside, packWay, ROADS, TRACKS, WAY_STEPS, WAYS } from '#world/ways.ts';
@@ -272,6 +272,9 @@ for (let i = 0; i < beyond.length; i++) beyond[i] = i % WAYS === ANY ? 0 : 1e9;
 /** Every line laid so far, by the map it is in. */
 const laid: { channel: number; line: readonly { x: number; z: number }[] }[] = [];
 
+/** Where the bed of a road is already. A track that comes to it leaves it as it is. */
+const bed = makeGrid(n);
+
 const layRoad = ({ what, points, width, shoulder }: Road): void => {
   const line = samplePath(
     points.map(([x, z]) => ({ x: x!, z: z! })),
@@ -284,39 +287,86 @@ const layRoad = ({ what, points, width, shoulder }: Road): void => {
     return at(z) * n + at(x);
   };
   // Where it would cross the river it simply stops being there.
-  const dryCell = (i: number): number =>
-    R.floor[i]! < 80
-      ? smoothstep(R.floor[i]! * 1.12, R.floor[i]! * 1.3, R.distance[i]!)
-      : smoothstep(R.half[i]! + 9, R.half[i]! + 26, R.distance[i]!);
+  const dryCell = (i: number): number => smoothstep(R.half[i]! + 9, R.half[i]! + 26, R.distance[i]!);
   const dryAt = (x: number, z: number): number => dryCell(cellAt(x, z));
-  // Over the gorge a road runs level on a bridge, from rim to rim, and leaves the ground below alone.
-  const gorge = (x: number, z: number): number => {
-    const i = cellAt(x, z);
-    return R.floor[i]! < 80 ? R.distance[i]! / R.floor[i]! : 9;
+  const last = line.length - 1;
+  /** The height of the bridge it runs over, where it does. */
+  const deck = line.map((p) => deckAt(points, p.t));
+  /** Metres along the road to the nearest end of a bridge, and how high that is. */
+  const rim = line.map(() => ({ far: Infinity, height: 0 }));
+  const look = (i: number, from: number): void => {
+    const step = Math.abs(line[i]!.s - line[from]!.s);
+    const height = deck[i] ?? deck[from];
+    const ends = (deck[i] === undefined) !== (deck[from] === undefined);
+    const best = ends ? { far: step / 2, height: height! } : { ...rim[from]!, far: rim[from]!.far + step };
+    if (best.far < rim[i]!.far) rim[i] = best;
   };
-  let profile = line.map((p) => h[cellAt(p.x, p.z)]!);
-  const over = line.map((p) => gorge(p.x, p.z) < 1.28);
-  for (let i = 1; i < over.length; i++) {
-    if (!over[i] || over[i - 1]) continue;
-    let end = i;
-    while (end < over.length && over[end]) end++;
-    const a = profile[i - 1]!;
-    const b = profile[Math.min(end, over.length - 1)]!;
-    for (let k = i; k < end; k++) profile[k] = lerp(a, b, (k - i + 1) / (end - i + 1));
-  }
+  for (let i = 1; i <= last; i++) look(i, i - 1);
+  for (let i = last - 1; i >= 0; i--) look(i, i + 1);
+
   // A road takes the easy way: smooth its height along its length.
-  for (let k = 0; k < 60; k++)
-    profile = profile.map(
-      (v, i) => (profile[Math.max(0, i - 2)]! + v * 2 + profile[Math.min(profile.length - 1, i + 2)]!) / 4,
-    );
+  let profile = line.map((p, i) => deck[i] ?? h[cellAt(p.x, p.z)]!);
+  const ease = (rounds: number): void => {
+    for (let k = 0; k < rounds; k++)
+      profile = profile.map(
+        (v, i) => deck[i] ?? (profile[Math.max(0, i - 2)]! + v * 2 + profile[Math.min(last, i + 2)]!) / 4,
+      );
+  };
+  ease(60);
+  // Where that is still too steep for a cart it goes halfway through the hill, and the rest is piled into the dip.
+  const steepest = what === 'road' ? 0.09 : 0.15;
+  const cut = profile.slice();
+  const fill = profile.slice();
+  const follow = (i: number, from: number): void => {
+    const most = Math.abs(line[i]!.s - line[from]!.s) * steepest;
+    cut[i] = Math.min(cut[i]!, cut[from]! + most);
+    fill[i] = Math.max(fill[i]!, fill[from]! - most);
+  };
+  for (let i = 1; i <= last; i++) follow(i, i - 1);
+  for (let i = last - 1; i >= 0; i--) follow(i, i + 1);
+  profile = profile.map((_, i) => (cut[i]! + fill[i]!) / 2);
+  // It comes to a bridge at the height of the bridge. Whatever rock is in the way there goes.
+  profile = profile.map((v, i) => {
+    const { far, height } = rim[i]!;
+    const free = far ** 2 * 0.0009;
+    return far > 400 ? v : Math.min(height + free, Math.max(height - free, v));
+  });
+  ease(8);
+
+  /** 0 in a field, 1 along the wall of a gorge. */
+  let steep = line.map((p, i) => {
+    const a = line[Math.max(0, i - 2)]!;
+    const b = line[Math.min(last, i + 2)]!;
+    const k = 14 / (Math.hypot(b.x - a.x, b.z - a.z) || 1);
+    const x = (a.z - b.z) * k;
+    const z = (b.x - a.x) * k;
+    const rise = h[cellAt(p.x + x, p.z + z)]! - h[cellAt(p.x - x, p.z - z)]!;
+    return smoothstep(0.25, 0.7, Math.abs(rise) / 28);
+  });
+  for (let k = 0; k < 12; k++)
+    steep = steep.map((v, i) => (steep[Math.max(0, i - 1)]! + v * 2 + steep[Math.min(last, i + 1)]!) / 4);
+
   for (let i = 0; i < n * n; i++) {
     const d = near.distance[i]!;
     if (d > width + shoulder) continue;
-    const target = profile[near.index[i]!]!;
+    const at = near.index[i]!;
+    if (deck[at] !== undefined) continue;
+    const k = steep[at]!;
+    const flat = lerp(width, Math.min(width, 4.4), k);
+    const on = (1 - smoothstep(flat, flat + lerp(shoulder, Math.min(shoulder, 9), k), d)) * (1 - bed[i]!);
     const dry = dryCell(i);
-    h[i] = lerp(h[i]!, target, (1 - smoothstep(width, width + shoulder, d)) * dry);
+    const { x, z } = pos(i, n);
+    // Blasted rock is rough.
+    const rough = fbm2(x / 9, z / 9, 3, 67) * 7 * on * (1 - on) * k;
+    h[i] = lerp(h[i]!, profile[at]! + rough, on * dry);
     // Says where there is a road at all. The map of distances says exactly where in it.
-    worn[i] = Math.max(worn[i]!, (1 - smoothstep(width * 0.8, width + 2.5, d)) * 0.26 * dry);
+    worn[i] = Math.max(worn[i]!, (1 - smoothstep(flat * 0.8, flat + 2.5, d)) * 0.26 * dry);
+  }
+
+  for (let i = 0; i < n * n; i++) {
+    const at = near.index[i]!;
+    if (deck[at] === undefined)
+      bed[i] = Math.max(bed[i]!, 1 - smoothstep(width, width + 5, near.distance[i]!));
   }
 
   // Tracks that run close to each other go into different maps.
@@ -334,7 +384,9 @@ const layRoad = ({ what, points, width, shoulder }: Road): void => {
     const { off, past } = beside(line, by.index[i]!, x, z);
     const o = i * WAYS;
     if (Math.abs(off) < Math.abs(beyond[o + channel]!)) beyond[o + channel] = off;
-    if (!past && Math.abs(off) < 14 && dryAt(x, z) > 0.5) beyond[o + ANY] = 1;
+    // The land that comes up to meet a bridge is road already.
+    const there = deck[by.index[i]!] === undefined || rim[by.index[i]!]!.far < 8;
+    if (!past && Math.abs(off) < 14 && dryAt(x, z) > 0.5 && there) beyond[o + ANY] = 1;
   }
 };
 layRoad(ROAD);

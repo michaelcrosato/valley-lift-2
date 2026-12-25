@@ -14,28 +14,162 @@ REACH = 5.0
 B = layout("narrows")
 D, W, R = B["deck"], B["width"], B["radius"]
 SPRING = D - B["crown"] - R
-STONEWORK, FRESH = "#c9c7bd", "#d8d4c8"
-BIG = {"surf": STONE, "rough": 0.95, "scale": 0.5}
+# The walls, the stones that were cut for a corner or an edge, and one stone by itself.
+STONEWORK, FRESH = "#cfc9bb", "#d9d3c5"
+WALL = {"surf": SQUARED, "rough": 0.94, "smooth": 20, "scale": 0.62}
+CUT = {"surf": CONCRETE, "rough": 0.95}
+RAW = {"surf": ROCK, "rough": 0.96}
+# How far the middle of a parapet is from the middle of the road, and how thick the outer walls are.
+OFF, THICK = W / 2 - 0.1, 0.7
 
 
 def weather(v):
     """Rain has run down it for a hundred years: dark under the ledge, green near the river."""
     run = noise3(v * [1.3, 0.10, 1.3], 41)
-    k = 0.92 + 0.22 * (noise3(v * 0.23, 40) - 0.5) + 0.14 * (noise3(v * 1.1, 43) - 0.5)
-    k = k * (1 - 0.42 * smooth(0.45, 0.85, run) * smooth(26, 2, D - v[:, 1]))
+    k = 0.94 + 0.22 * (noise3(v * 0.23, 40) - 0.5) + 0.12 * (noise3(v * 1.1, 43) - 0.5)
+    k = k * (1 - 0.36 * smooth(0.45, 0.85, run) * smooth(26, 2, D - v[:, 1]))
     k = k * (1 - 0.30 * smooth(76, 64, v[:, 1]))
     green = 0.6 * smooth(74, 62, v[:, 1]) * noise3(v * 0.6, 44)
     return k[:, None] * (1 - green[:, None] * (1 - np.array([0.78, 0.90, 0.60])))
 
 
+def aged(v):
+    """What stands in the open: a little uneven, and mossy at its foot."""
+    k = 0.96 + 0.20 * (noise3(v * 0.7, 46) - 0.5) + 0.14 * (noise3(v * 2.3, 47) - 0.5)
+    green = 0.55 * smooth(D + 0.42, D - 0.05, v[:, 1] + 0.35 * (noise3(v * 1.9, 48) - 0.5))
+    return k[:, None] * (1 - green[:, None] * (1 - np.array([0.74, 0.80, 0.52])))
+
+
 def soffit(dz):
-    return SPRING + math.sqrt(max(0.0, R * R - dz * dz))
+    """How high the underside of an arch is, metres along from its middle."""
+    return SPRING + np.sqrt(np.maximum(0.0, R * R - np.square(dz)))
 
 
-def upright(p):
-    """Courses of stone stay level on a wall whose lower edge follows an arch."""
+def upright(p, along=2):
+    """Courses of stone stay level on a wall whose lower edge follows an arch, and meet those of the next piece."""
     p = np.asarray(p, dtype=np.float64)
-    return np.dstack([p[:, :, 2], p[:, :, 1]])
+    return np.dstack([p[:, :, along], p[:, :, 1]])
+
+
+# ---- along a line
+
+
+class Line:
+    """The way a wall goes, seen from above: a list of (x, z)."""
+
+    def __init__(self, points, step=1.5):
+        out = [np.array(points[0], dtype=float)]
+        for a, b in zip(points, points[1:]):
+            a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+            n = max(1, math.ceil(np.linalg.norm(b - a) / step - 0.05))
+            out += [a + (b - a) * i / n for i in range(1, n + 1)]
+        self.p = np.array(out)
+        self.s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(self.p, axis=0), axis=1))])
+        way = unit(np.gradient(self.p, axis=0))
+        # A step to the right of someone who walks along it.
+        self.right = np.column_stack([-way[:, 1], way[:, 0]])
+        self.long = self.s[-1]
+
+    def at(self, s):
+        """Where one is after `s` metres, and which way one looks, degrees clockwise from -z."""
+        a, b = (np.array([np.interp(q, self.s, self.p[:, i]) for i in (0, 1)]) for q in (max(0, s - 0.2), min(self.long, s + 0.2)))
+        return np.array([np.interp(s, self.s, self.p[:, i]) for i in (0, 1)]), math.degrees(math.atan2(b[0] - a[0], a[1] - b[1]))
+
+    def face(self, off, y0, y1, rows=2):
+        """A sheet that stands along it, `off` metres to its right, with its courses level."""
+        q = self.p + self.right * off
+        ys = np.linspace(y0, y1, rows)
+        p = np.array([[(x, y, z) for x, z in q] for y in ys])
+        return p, np.dstack([np.tile(self.s, (rows, 1)), p[:, :, 1]])
+
+    def lid(self, a, b, y, cols=2):
+        """A sheet that lies along it."""
+        t = np.linspace(a, b, cols)
+        p = np.array([[(x + n[0] * o, y, z + n[1] * o) for o in t] for (x, z), n in zip(self.p, self.right)])
+        return p, np.dstack([np.tile(t, (len(self.p), 1)), np.tile(self.s[:, None], (1, cols))])
+
+
+def bend(b, r, a0, a1, step=5):
+    """A piece of a circle where the road turns off the bridge. The angle is 0 where it begins to turn."""
+    s = 1 if b["x"] > 0 else -1
+    n = max(1, math.ceil((a1 - a0) / step))
+    return [(b["x"] - s * r * math.cos(a), b["z"] + s * r * math.sin(a)) for a in np.radians(np.linspace(a0, a1, n + 1))]
+
+
+def parapet(m, points, seed, ends=(1, 1)):
+    """A wall along the road with a coping of long stones. `ends` says what is at either end of it: 0 a wall that was
+    knocked down, 1 nothing much, 2 a pillar."""
+    rng = np.random.default_rng(seed)
+    line = Line(points)
+    look = {"colour": STONEWORK, "tint": aged, **WALL, "scale": 0.8}
+    for off in (-0.23, 0.23):
+        p, uv = line.face(off, D - 0.12, D + 0.99, 4)
+        m.grid(p, uv=uv, **look)
+    p, uv = line.lid(-0.23, 0.23, D + 0.99)
+    m.grid(p, uv=uv, **look)
+    for end, s in zip(ends, (0, line.long)):
+        (x, z), turn = line.at(s)
+        out = 1 if s == 0 else -1
+        with m.put(x, D, z, turn):
+            if end == 2:
+                m.box((0.74, 1.5, 0.74), (0, 0.65, 0), None, 0.035, **{**look, "smooth": 50})
+                m.box((0.94, 0.16, 0.94), (0, 1.47, 0), None, 0.03, colour=shades(rng, FRESH, 0.05), **CUT)
+                m.box((0.78, 0.2, 0.78), (0, 1.64, 0), None, 0.02, 0.35, colour=shades(rng, FRESH, 0.05), least=0.7, **CUT)
+            else:
+                m.box((0.45, 1.09, 0.06), (0, 0.44, 0), None, 0, colour=STONEWORK, tint=aged, **RAW)
+            if end == 0:
+                # Each course ends somewhere else.
+                for j in range(3):
+                    n = rng.uniform(0.15, 0.95) * (1 - 0.24 * j)
+                    m.box((0.44, 0.325, n + 0.1), (rng.normal(0, 0.012), 0.165 + 0.33 * j, out * (n / 2 - 0.05)), rot(y=rng.normal(0, 2.5)), 0.03, colour=shades(rng, STONEWORK, 0.09), tint=aged, **RAW)
+    s = 0.0
+    curved = len(points) > 2
+    while s < line.long - 0.05:
+        n = min(rng.uniform(0.7, 0.95) if curved else rng.uniform(1.0, 1.75), line.long - s)
+        if line.long - s - n < 0.5:
+            n = line.long - s
+        (x, z), turn = line.at(s + n / 2)
+        luck = rng.random()
+        s += n
+        if luck < 0.05 or (n < 1.2 and 0 in ends and min(s, line.long - s) < 0.8):
+            continue
+        # A few have been pushed out of line. Lichen has not come back yet where they lay.
+        off, twist = (rng.normal(0, 0.05), rng.uniform(-7, 7)) if luck < 0.13 else (0, rng.normal(0, 0.2))
+        m.box((0.62, 0.17, n - 0.014), (x + off, D + 1.075, z), rot(y=-turn + twist), 0.028, colour=shades(rng, FRESH, 0.07), tint=lambda v: 0.86 + 0.26 * noise3(v * 2.1, 45), **CUT)
+
+
+def fallen(m, x0, x1, z0, z1, seed, count, big=0.5):
+    """Stones out of a wall, lying about on the road."""
+    rng = np.random.default_rng(seed)
+    for i in range(count):
+        s = rng.uniform(0.35, 1) * big
+        size = (s * rng.uniform(1.0, 1.7), s * rng.uniform(0.6, 0.9), s)
+        chip(m, size, (rng.uniform(x0, x1), D + 0.05 + size[1] * 0.36, rng.uniform(z0, z1)), rot(rng.normal(0, 9), rng.uniform(0, 360), rng.normal(0, 9)), seed * 100 + i, STONEWORK, ROCK, 0.18)
+
+
+def cornice(m, points, seed):
+    """The ledge the parapet stands on, and the stones that carry it."""
+    rng = np.random.default_rng(seed)
+    line = Line(points)
+    k = {"colour": FRESH, "tint": weather, **CUT, "smooth": 20}
+    for off, y0, y1 in ((-0.28, D - 0.37, D + 0.05), (0.48, D - 0.37, D + 0.03)):
+        p, uv = line.face(off, y0, y1)
+        m.grid(p, uv=uv, **k)
+    for a, b, y in ((-0.28, 0.48, D + 0.04), (0.1, 0.48, D - 0.37)):
+        p, uv = line.lid(a, b, y)
+        m.grid(p, uv=uv, **k)
+    for s in (0.06, line.long - 0.06):
+        (x, z), turn = line.at(s)
+        with m.put(x, D - 0.165, z, turn):
+            m.box((0.75, 0.415, 0.14), (0.1, 0, 0), None, 0.02, colour=shades(rng, FRESH, 0.05), tint=weather, **RAW)
+    n = round(line.long / 1.1)
+    for i in range(n):
+        (x, z), turn = line.at((i + 0.5) * line.long / n)
+        with m.put(x, D - 0.57, z, turn):
+            m.box((0.42, 0.42, 0.4), (0.12, 0, 0), None, 0, colour=shades(rng, STONEWORK, 0.05), tint=weather, **CUT)
+
+
+# ---- what carries the road
 
 
 def pier(m, z, base, top=None, seed=0):
@@ -43,29 +177,31 @@ def pier(m, z, base, top=None, seed=0):
     head = SPRING if top is None else top
     ys = cuts([base, head], 1.9)
     flare = lambda y: (SPRING - y) * 0.026
-    ragged = lambda a: 0.0 if top is None else 1.6 * noise3(np.array([[a * 1.7, z, 5.0]]), 3)[0] + 0.9 * math.sin(a * 2.7)
     for turn, wide, out in ((0, W, B["pier"] / 2), (180, W, B["pier"] / 2), (90, B["pier"], W / 2), (-90, B["pier"], W / 2)):
-        cols = 7 if wide > 5 else 5
-        p = []
-        for i, y in enumerate(ys):
-            f = flare(y)
-            row = []
-            for s in np.linspace(-1, 1, cols):
-                yy = y + (ragged(s * wide / 2 + turn) if i == len(ys) - 1 else 0)
-                row.append((s * (wide / 2 + f), yy, -(out + f)))
-            p.append(row)
+        p = [[(s * (wide / 2 + flare(y)), y, -(out + flare(y))) for s in np.linspace(-1, 1, 7 if wide > 5 else 5)] for y in ys]
         with m.put(0, 0, z, turn):
-            m.grid(p, colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
+            m.grid(p, uv=upright(p, 0), colour=STONEWORK, tint=weather, **WALL)
+            if top is not None:
+                # What still stands of the next courses.
+                n = round(wide / 0.62)
+                high = [0.0] * n
+                for j in range(5):
+                    for i in range(n):
+                        mid = math.sin((i + 0.5) / n * 9 + turn) * 1.4 + 1.6
+                        if high[i] >= j and rng.random() < smooth(j - 1.0, j + 1.2, mid):
+                            high[i] = j + 1
+                            m.box((wide / n - 0.012, 0.42, 0.55), (((i + 0.5) / n - 0.5) * wide, top + 0.21 + 0.43 * j, -(out + flare(top)) + 0.27), rot(y=rng.normal(0, 1.5)), 0.03, colour=shades(rng, STONEWORK, 0.09), tint=weather, **RAW)
     if top is None:
         for y in (SPRING, SPRING - 12):
             f = flare(y)
-            m.box((W + 2 * f + 0.7, 0.5, B["pier"] + 2 * f + 0.7), (0, y, z), None, 0.08, colour=FRESH, surf=CONCRETE, rough=0.95, tint=weather)
+            m.box((W + 2 * f + 0.7, 0.5, B["pier"] + 2 * f + 0.7), (0, y, z), None, 0.08, colour=FRESH, tint=weather, **CUT)
     else:
-        rubble(m, 0, z, 3.0, seed, 26)
-        # A heap of fallen stone inside the broken top.
-        for _ in range(26):
-            s = rng.uniform(0.5, 1.3)
-            m.box((s * 1.4, s, s), (rng.uniform(-3, 3), top + rng.uniform(-0.5, 0.7), z + rng.uniform(-1.6, 1.6)), rot(*rng.uniform(-30, 30, 3)), 0.07, colour=shades(rng, FRESH, 0.12), surf=CONCRETE, rough=0.97)
+        a, b = W / 2, B["pier"] / 2
+        p = [[(x, top + 0.9 * noise3(np.array([[x * 0.9, z, q * 0.9]]), 3)[0] - 0.2, z + q) for x in np.linspace(-a, a, 12)] for q in np.linspace(-b, b, 8)]
+        m.grid(p, colour="#9d9078", surf=DRYSTONE, rough=0.97, smooth=30)
+        for i in range(34):
+            s = rng.uniform(0.35, 0.95)
+            chip(m, (s * rng.uniform(1, 1.6), s * 0.8, s), (rng.uniform(-a + 0.6, a - 0.6), top + rng.uniform(0.2, 0.9), z + rng.uniform(-b + 0.5, b - 0.5)), rot(*rng.uniform(-30, 30, 3)), 700 + i, FRESH, ROCK, 0.2)
 
 
 def ring(m, z, a0, a1, seed=0):
@@ -76,93 +212,208 @@ def ring(m, z, a0, a1, seed=0):
         a = a0 + (i + 0.5) * (a1 - a0) / n
         c, s = math.cos(a), math.sin(a)
         for x in (-1, 1):
-            m.box((0.2, 1.05, (a1 - a0) / n * (R + 0.45) * 0.98), (x * (W / 2 + 0.03), SPRING + (R + 0.5) * s, z + (R + 0.5) * c), rot(x=math.degrees(math.atan2(c, s))), 0.035, colour=shades(rng, FRESH, 0.09), surf=CONCRETE, rough=0.95, tint=weather)
+            m.box((0.24, 1.05, (a1 - a0) / n * (R + 0.45) * 0.985), (x * (W / 2 + 0.01), SPRING + (R + 0.5) * s, z + (R + 0.5) * c), rot(x=math.degrees(math.atan2(c, s))), 0.035, colour=shades(rng, FRESH, 0.08), tint=weather, **CUT)
 
 
 def arch(m, z):
     a = np.linspace(0, math.pi, 25)
-    m.grid([[(x, SPRING + R * math.sin(q), z + R * math.cos(q)) for x in np.linspace(-W / 2, W / 2, 6)] for q in a], colour=STONEWORK, tint=weather, **BIG)
+    p = [[(x, SPRING + R * math.sin(q), z + R * math.cos(q)) for x in np.linspace(-W / 2, W / 2, 6)] for q in a]
+    m.grid(p, colour=STONEWORK, tint=weather, **WALL)
     ring(m, z, 0.02, math.pi - 0.02, int(z) + 200)
     half = B["pitch"] / 2
     zs = sorted({*np.round(R * np.cos(a), 4), *np.linspace(-half, -R, 3), *np.linspace(R, half, 3)})
     for x in (-1, 1):
         p = [[(x * W / 2, lo + (D - lo) * t, z + q) for t in np.linspace(0, 1, 6)] for q in zs for lo in (soffit(q) if abs(q) < R else SPRING,)]
-        m.grid(p, uv=upright(p), colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
+        m.grid(p, uv=upright(p), colour=STONEWORK, tint=weather, **WALL)
 
 
-def ledge(m, z0, z1, seed=0, broken=()):
-    """The cornice, its brackets, the parapet and the road."""
+# ---- where it was blown
+
+
+def torn(m, z, way, long, edge, seed):
+    """Where the next arch was. The outer walls stand out in steps, the arch between them ends stone by stone, and what
+    filled the space over it has run out. `edge` is how far the road goes, `long` how far the arch does."""
     rng = np.random.default_rng(seed)
-    long, mid = z1 - z0, (z0 + z1) / 2
-    road = lambda v: 0.86 + 0.3 * (noise3(v * [0.9, 1, 0.35], 71) - 0.5) - 0.25 * smooth(1.6, 3.2, np.abs(v[:, 0]))
-    zs = cuts([z0, z1], 1.5)
-    m.grid([[(x, D + 0.02 + 0.05 * math.cos(x * 0.45), z) for x in np.linspace(-W / 2, W / 2, 7)] for z in zs], colour="#a39a86", surf=PLASTER, rough=0.97, tint=road)
+    low = lambda d: soffit(R - np.clip(d, 0, R))
+    # The upper side of the arch stones, and how far out they are at a height.
+    over = lambda d: SPRING + math.sqrt(max(0.0, (R + 1.02) ** 2 - (R - d) ** 2))
+    out = lambda y: R - math.sqrt(max(0.0, (R + 1.02) ** 2 - max(0.0, y - SPRING) ** 2))
+    at = lambda x, y, d: (x, y, z + way * d)
+    whole = edge - 0.35
+
     for s in (-1, 1):
-        m.box((0.75, 0.42, long), (s * (W / 2 + 0.1), D - 0.16, mid), None, 0.05, colour=FRESH, surf=CONCRETE, rough=0.95, tint=weather)
-        for i in range(round(long / 1.1)):
-            m.box((0.4, 0.42, 0.42), (s * (W / 2 + 0.16), D - 0.56, z0 + (i + 0.5) * long / round(long / 1.1)), None, 0, colour=STONEWORK, surf=CONCRETE, rough=0.95, tint=weather)
-        z = z0
-        while z < z1 - 0.3:
-            n = min(rng.uniform(1.5, 2.3), z1 - z)
-            c = z + n / 2
-            if not any(a < c < b for a, b in broken) and rng.random() > 0.05:
-                h = 1.0 if rng.random() > 0.08 else rng.uniform(0.35, 0.8)
-                m.box((0.46, h, n - 0.03), (s * (W / 2 - 0.1), D + h / 2, c), None, 0.03, colour=shades(rng, STONEWORK, 0.07), tint=weather, **BIG)
-                if h == 1.0:
-                    m.box((0.62, 0.16, n - 0.02), (s * (W / 2 - 0.1), D + 1.06, c), None, 0.03, colour=shades(rng, FRESH, 0.07), surf=CONCRETE, rough=0.95)
-            z += n
+        ds = np.linspace(0, whole, 7)
+        p = [[at(s * W / 2, low(d) + (D - low(d)) * t, d) for t in np.linspace(0, 1, 7)] for d in ds]
+        m.grid(p, uv=upright(p), colour=STONEWORK, tint=weather, **WALL)
+        y, j, lean = D - 0.38, 0, rng.uniform(-0.25, 0.25)
+        while y > over(whole) - 0.3:
+            h = rng.uniform(0.33, 0.45)
+            y -= h
+            # It leans out toward the arch, because the lower stones had more to hold on to.
+            t = (D - y) / (D - over(long))
+            reach = edge + 0.15 + lean + (long - edge - 0.35) * t + (0.27 if j % 2 else -0.24) + rng.uniform(-0.17, 0.17)
+            reach = min(reach, out(y) + 0.15)
+            a = whole - 0.3
+            while a < reach - 0.12:
+                n = min(rng.uniform(0.42, 0.9), reach - a)
+                if reach - a - n < 0.25:
+                    n = reach - a
+                last = a + n > reach - 0.01
+                m.box((THICK, h - 0.014, n - 0.012), at(s * (W / 2 - THICK / 2), y + h / 2, a + n / 2), rot(y=rng.normal(0, 2.2 if last else 0.3), x=rng.normal(0, 1.6 if last else 0.2)), 0.035, colour=shades(rng, STONEWORK, 0.09), tint=weather, **RAW)
+                a += n
+            j += 1
 
-
-def stub(m, z, way, long, seed):
-    """What still hangs over the gap: the foot of a lost arch."""
-    rng = np.random.default_rng(seed)
+    # The underside, then the stones of the arch, one row further out here than there.
+    reach = lambda d: math.acos(1 - d / R)
+    a1 = reach(long - 0.6)
+    p = [[at(x, SPRING + R * math.sin(a), R - R * math.cos(a)) for x in np.linspace(-W / 2, W / 2, 6)] for a in np.linspace(0, a1, 9)]
+    m.grid(p, colour=STONEWORK, tint=weather, **WALL)
+    step = 0.56 / (R + 0.5)
+    cols = 9
+    for i in range(cols):
+        side = i in (0, cols - 1)
+        for k in range(int(rng.integers(2 if side else 1, 5 if side else 4))):
+            a = a1 + (k + 0.5) * step
+            hang = rng.normal(0, 2.0) if k > 1 else 0
+            m.box((W / cols - 0.014, 1.0, 0.545), at(((i + 0.5) / cols - 0.5) * W, SPRING + (R + 0.5) * math.sin(a), R - (R + 0.5) * math.cos(a)), rot(x=-way * (90 - math.degrees(a)) + hang, z=hang * 0.6), 0.035, colour=shades(rng, FRESH if side else STONEWORK, 0.08), tint=weather, **RAW)
     mid = z + way * R
-    rows, cols = 12, 7
-    end = lambda t, x=0.0: long * (0.42 + 0.58 * t) + 1.15 * (noise3(np.array([[t * 7.0, x * 0.5, seed]]), seed)[0] - 0.5) + 0.35 * math.sin(t * 17 + x * 1.3)
-    low = lambda d: soffit(R - min(max(d, 0), R))
-    edge = {}
-    for x in (-1, 1):
-        p = []
-        for t in np.linspace(0, 1, rows):
-            e = max(0.25, end(t, x * W / 2))
-            row = []
-            for u in np.linspace(0, 1, cols):
-                d = e * u
-                y = low(d) + (D - low(d)) * t
-                row.append((x * W / 2, y, z + way * d))
-            p.append(row)
-            edge[(x, round(t, 4))] = row[-1]
-        m.grid(p, uv=upright(p), colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
-    # The torn face, fresh stone.
+    ring(m, mid, *((math.pi - a1, math.pi - 0.02) if way > 0 else (0.02, a1)), seed)
+
+    # What filled the space between: stones and earth, thrown in a hundred years ago.
+    bottom, foot = long - 0.45, over(long - 0.45) - 0.15
+    rows, columns = 15, 13
     face = []
     for t in np.linspace(0, 1, rows):
-        a, b = np.array(edge[(-1, round(t, 4))]), np.array(edge[(1, round(t, 4))])
         row = []
-        for u in np.linspace(0, 1, 9):
-            q = a + (b - a) * u
-            if 0 < u < 1:
-                q = q + vec(0, 0, way * (1.5 * (noise3(np.array([[u * 5.1, t * 6.3, seed]]), seed + 4)[0] - 0.62)))
-            if t == 0:
-                q = vec(q[0], low(abs(q[2] - z)), q[2])
-            row.append(q)
+        for x in np.linspace(-1, 1, columns):
+            e = brink(x * (W / 2 - 0.35), edge, seed)
+            d = e + (bottom - e) * t**1.4 - 0.35 * math.sin(t * math.pi) * (1 - x * x)
+            y = D - 0.02 + (foot - D) * t
+            wild = min(1, t * 8)
+            q = np.array([[x * 5.3, t * 6.1, seed]])
+            row.append(at(x * (W / 2 - 0.35), y + wild * 0.3 * (noise3(q * 1.7, seed + 2)[0] - 0.5), d + wild * 0.7 * (noise3(q, seed + 3)[0] - 0.5)))
         face.append(row)
-    m.grid(face, colour=FRESH, surf=PLASTER, rough=0.97, smooth=12, tint=lambda v: 0.62 + 0.5 * noise3(v * 1.9, 9))
-    # The underside runs out to the foot of the torn face.
-    reach = [abs(q[2] - z) for q in face[0]]
-    m.grid([[(q[0], low(e * u), z + way * e * u) for q, e in zip(face[0], reach)] for u in np.linspace(0, 1, 6)], colour=STONEWORK, tint=weather, **BIG)
-    ring(m, mid, *((math.pi - 0.72, math.pi - 0.02) if way > 0 else (0.02, 0.6)), seed)
-    m.grid([[(x, D + 0.02, z + way * d) for x in np.linspace(-W / 2, W / 2, 5)] for d in np.linspace(0, max(0.5, end(1) - 0.5), 4)], colour="#a39a86", surf=PLASTER, rough=0.97)
-    for _ in range(12):
-        s = rng.uniform(0.35, 0.9)
-        m.box((s * 1.4, s, s), (rng.uniform(-3.2, 3.2), D + s * 0.3, z + way * rng.uniform(-1.5, long * 0.7)), rot(*rng.uniform(-30, 30, 3)), 0.05, colour=shades(rng, FRESH, 0.14), surf=CONCRETE, rough=0.97)
+
+    def soil(v):
+        """Earth has run down over the stones below it."""
+        run = smooth(3.4, 1.0, D - v[:, 1] + 1.6 * (noise3(v * [2.2, 0.35, 2.2], 11) - 0.5))
+        k = (0.70 + 0.5 * noise3(v * 1.9, 9))[:, None]
+        return k * (1 - 0.8 * run[:, None] * (1 - np.array([0.66, 0.54, 0.40])))
+
+    face = np.array(face)
+    m.grid(face, uv=np.dstack([face[:, :, 0] + 0.3 * face[:, :, 2], face[:, :, 1]]), colour="#b3a78f", surf=DRYSTONE, rough=0.98, smooth=24, scale=0.8, tint=soil)
+    # On top of it the earth that the road lay on, with an edge that hangs over.
+    rng2 = np.random.default_rng(seed + 90)
+    crust = []
+    deep = 0.75 + 0.75 * noise3(np.column_stack([np.linspace(0, 9, 25), np.full(25, seed), np.zeros(25)]), 12)
+    for i, t in enumerate(np.linspace(0, 1, 10)):
+        row = []
+        for j, x in enumerate(np.linspace(-1, 1, 41)):
+            e = brink(x * (W / 2 - 0.35), edge, seed)
+            q = np.array([[x * 9, t * 2.2, seed]])
+            lump = 0.30 * (noise3(q, 13)[0] - 0.5) + 0.24 * (noise3(q * [2.7, 2.7, 1], 15)[0] - 0.5)
+            row.append(at(x * (W / 2 - 0.35), D + 0.01 - np.interp(j / 40, np.linspace(0, 1, 25), deep) * t, e + 0.02 - 0.45 * t**4 + lump * min(1, t * 6)))
+        crust.append(row)
+    m.grid(crust, colour="#75664f", surf=CONCRETE, rough=0.98, smooth=24, scale=1.6, tint=lambda v: 0.55 + 0.8 * noise3(v * 4.3, 14))
+    for i in range(110):
+        j, s = int(rng2.integers(1, 40)), rng2.uniform(0.05, 0.12) if i % 4 else rng2.uniform(0.12, 0.26)
+        q = np.array(crust[int(rng2.integers(0, 9))][j])
+        chip(m, (s * rng2.uniform(1.0, 1.5), s * rng2.uniform(0.6, 0.9), s), q + rng2.normal(0, 0.03, 3), rot(rng2.normal(0, 24), rng2.uniform(0, 360), rng2.normal(0, 24)), seed * 100 + 300 + i, "#a89a84", ROCK, 0.2)
+    for i in range(90):
+        r, c = rng.integers(1, rows - 1), rng.integers(0, columns)
+        s = rng.uniform(0.16, 0.5) * (0.7 + 0.5 * r / rows)
+        chip(m, (s * rng.uniform(1.0, 1.6), s * rng.uniform(0.6, 0.9), s), np.array(face[r][c]) + rng.normal(0, 0.12, 3) + vec(0, 0, way * s * 0.12), rot(rng.normal(0, 24), rng.uniform(0, 360), rng.normal(0, 24)), seed * 100 + i, (STONEWORK, FRESH)[int(rng.integers(2))], ROCK, 0.2, tint=soil)
+
+
+def brink(x, edge, seed):
+    """How far out the road ends at x."""
+    q = np.column_stack([np.atleast_1d(x) * 0.9, np.full(np.size(x), seed * 1.7), np.zeros(np.size(x))])
+    fine = np.column_stack([np.atleast_1d(x) * 2.9, np.full(np.size(x), seed * 0.7), np.zeros(np.size(x))])
+    out = edge + 0.95 * (noise3(q, seed) - 0.5) + 0.4 * (noise3(fine, seed + 1) - 0.5)
+    return out if np.ndim(x) else float(out[0])
+
+
+def road(m):
+    """The surface of the road, which the game draws as it draws the ground (src/view/deck.ts). Red says how broken it is."""
+    was = m.at
+    m.node("road")
+    camber = lambda x: D + 0.055 - 0.035 * (np.asarray(x) / 3.4) ** 2
+    look = {"surf": PAINT, "rough": 1}
+    xs = np.array([-3.5, -3.0, -2.3, -1.5, -0.75, 0, 0.75, 1.5, 2.3, 3.0, 3.5])
+    post = np.array([B["post"]["x"] - 3, B["post"]["z"] - 3])
+
+    def broken(v):
+        gap = np.maximum(0, np.where(v[:, 2] > 0, v[:, 2] - B["floors"][1]["from"], B["floors"][0]["to"] - v[:, 2]))
+        here = np.maximum(smooth(2.6, 0.2, gap), 0.75 * smooth(6.5, 3.0, np.hypot(v[:, 0] - post[0], (v[:, 2] - post[1]) * 0.7)))
+        return np.column_stack([np.clip(here, 0, 1), np.zeros(len(v)), np.zeros(len(v))])
+
+    for b, stub in zip(sorted(B["bends"], key=lambda b: b["z"]), sorted(B["stubs"], key=lambda s: s["z"])):
+        s = 1 if b["x"] > 0 else -1
+        edge = abs(stub["z"] - (B["floors"][1]["from"] if s > 0 else B["floors"][0]["to"]))
+        # From the brink to where it begins to turn, close together where it crumbles.
+        ends = stub["z"] + stub["way"] * brink(xs, edge + 0.12, 5 if s < 0 else 6)
+        back = [0, 0.18, 0.5, 1.0, 1.8, 3.0]
+        first = stub["z"] + stub["way"] * edge + s * 4.5
+        p = [[(x, camber(x) - (0.10, 0.03, 0, 0, 0, 0)[i], e + s * q) for x, e in zip(xs, ends)] for i, q in enumerate(back)]
+        p += [[(x, camber(x), z) for x in xs] for z in cuts([first, b["z"]], 2.0)[::s]]
+        m.grid(p, colour=(1, 1, 1), tint=broken, **look)
+        # Round the bend it widens, until the land takes over.
+        p = []
+        for a in np.linspace(0, b["land"] + 18, 15):
+            q = math.radians(a)
+            inner, outer = b["radius"] - 3.5, min((b["radius"] + 3.5) / math.cos(q), b["radius"] + 7)
+            sink = 0.5 * smooth(b["land"] - 4, b["land"] + 20, a)
+            p.append([(b["x"] - s * r * math.cos(q), D + 0.045 - sink, b["z"] + s * r * math.sin(q)) for r in np.linspace(inner, outer, 9)])
+        m.grid(p, colour=(1, 1, 1), tint=broken, **look)
+    m.at = was
+
+
+def tufts(m, places, seed, tall=0.3):
+    """Grass that has found a crack: a few blades at each place, both sides drawn."""
+    rng = np.random.default_rng(seed)
+    v, n, f, c = [], [], [], []
+    for x, y, z in places:
+        size, hue = tall * rng.uniform(0.5, 1.25), rng.random()
+        base = hexc("#8f8650") * (1 - hue) + hexc("#6f7a3a") * hue
+        for _ in range(int(rng.integers(5, 10))):
+            a, lean = rng.uniform(0, 2 * math.pi), rng.uniform(0.15, 0.75)
+            way = vec(math.cos(a), 0, math.sin(a))
+            wide = vec(-way[2], 0, way[0]) * rng.uniform(0.007, 0.013)
+            foot = vec(x, y - 0.02, z) + way * rng.uniform(0, 0.06)
+            h = size * rng.uniform(0.6, 1.1)
+            tip = foot + way * h * lean + vec(0, h, 0)
+            knee = foot + way * h * lean * 0.35 + vec(0, h * 0.6, 0)
+            for side in (1, -1):
+                i = len(v)
+                v += [foot - wide, foot + wide, knee + wide * 0.7, knee - wide * 0.7, tip]
+                n += [unit(vec(0, 0.8, 0) + np.cross(wide, vec(0, 1, 0)) / np.linalg.norm(wide) * 0.6 * side)] * 5
+                f += [(i, i + 1, i + 2, i + 3), (i + 3, i + 2, i + 4)]
+                c += [base * 0.55, base * 0.55, base * 0.95, base * 0.95, base * 1.25]
+    m.add(np.array(v), f, n=np.array(n), colour=np.clip(np.array(c), 0, 1), surf=CLOTH, rough=0.95, flag="cloth", least=0.55)
 
 
 def boulders(m, x, z, y, r, seed, count, big=1.6):
+    """A heap of what came down."""
     rng = np.random.default_rng(seed)
-    for _ in range(count):
+    for i in range(count):
         a, d = rng.uniform(0, 2 * math.pi), r * rng.random() ** 0.6
         s = rng.uniform(0.4, big) * (1.2 - 0.6 * d / r)
-        m.box((s * rng.uniform(1.0, 1.9), s, s * rng.uniform(0.8, 1.3)), (x + d * math.cos(a), y + (1 - d / r) * r * 0.22 + s * 0.1, z + d * math.sin(a)), rot(*rng.uniform(-45, 45, 3)), s * 0.09, colour=shades(rng, (STONEWORK, FRESH)[int(rng.integers(2))], 0.14), surf=CONCRETE if rng.random() < 0.5 else PLASTER, rough=0.97, tint=weather)
+        chip(m, (s * rng.uniform(1.0, 1.9), s, s * rng.uniform(0.8, 1.3)), (x + d * math.cos(a), y + (1 - d / r) * r * 0.22 + s * 0.1, z + d * math.sin(a)), rot(*rng.uniform(-45, 45, 3)), seed * 100 + i, (STONEWORK, FRESH)[int(rng.integers(2))], ROCK, 0.2, tint=weather)
+
+
+def lumps(m):
+    """Pieces that came down whole: a stretch of arch, and walls with their courses still on them."""
+    for x, y, z, tilt, n, seed in ((-4.6, 63.6, 11.5, (24, 40, 62), 6, 81), (5.4, 64.6, -16.5, (-18, 200, 48), 5, 82)):
+        rng = np.random.default_rng(seed)
+        with m.put(x, y, z, r=rot(*tilt)):
+            for i in range(n):
+                a = math.pi / 2 + (i - (n - 1) / 2) * 0.078
+                for q in range(3):
+                    if i in (0, n - 1) and rng.random() < 0.4:
+                        continue
+                    m.box((0.93, 1.05, 0.93), ((q - 1) * 0.95, (R + 0.5) * (math.sin(a) - 1), (R + 0.5) * math.cos(a)), rot(x=90 - math.degrees(a)), 0.04, colour=shades(rng, FRESH, 0.08), tint=weather, **CUT)
+    for i, (x, y, z, size, tilt) in enumerate((((3.2, 62.6, 8.4, (3.4, 2.2, 1.1), (62, 30, 8))), ((-5.4, 65.3, -19.5, (2.6, 2.9, 1.2), (-38, 80, 14))), ((1.2, 61.8, -6.3, (2.9, 1.9, 1.2), (71, -35, 5))), ((-7.2, 66.4, 21.5, (2.3, 1.8, 0.9), (28, 120, 0))))):
+        chip(m, size, (x, y, z), rot(*tilt), 860 + i, STONEWORK, SQUARED, 0.16, tint=weather)
 
 
 def star(r, inner=0.40):
@@ -292,34 +543,85 @@ def build():
         pier(m, p["z"], p["base"], p.get("top"), i)
     for z in B["arches"]:
         arch(m, z)
-    for i, s in enumerate(B["stubs"]):
-        stub(m, s["z"], s["way"], s["long"], 5 + i)
-    # The blocks above the piers next to the gap, where only one arch leans on them now.
-    for s in (-1, 1):
-        z0, z1 = sorted((s * 25.8, s * 30.2))
+    near, far = B["floors"][0]["to"], B["floors"][1]["from"]
+    for s, edge, seed in ((B["stubs"][0], near, 5), (B["stubs"][1], far, 6)):
+        torn(m, s["z"], s["way"], s["long"], abs(s["z"] - edge), seed)
+        # The blocks above the pier next to the gap, where only one arch leans on them now.
+        z0, z1 = sorted((s["z"], s["z"] - s["way"] * B["pier"]))
         for x in (-1, 1):
-            m.grid([[(x * W / 2, y, z) for z in (z0, (z0 + z1) / 2, z1)] for y in np.linspace(SPRING, D, 8)], colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
-    for e in B["ends"]:
-        for x in (-1, 1):
-            m.grid([[(x * W / 2, y, z) for z in cuts([e["from"], e["to"]], 2.0)] for y in cuts([e["base"], D], 2.0)], colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
-        for z in (e["from"], e["to"]):
-            m.grid([[(x, y, z) for x in np.linspace(-W / 2, W / 2, 5)] for y in cuts([e["base"], D], 2.0)], colour=STONEWORK, tint=weather, **{**BIG, "smooth": 20})
-    ledge(m, B["ends"][0]["from"], -26.6, 1, [(-34, -26)])
-    ledge(m, 26.4, B["ends"][1]["to"], 2, [(26, 31.5)])
+            p = [[(x * W / 2, y, z) for z in (z0, (z0 + z1) / 2, z1)] for y in np.linspace(SPRING, D, 8)]
+            m.grid(p, uv=upright(p), colour=STONEWORK, tint=weather, **WALL)
+
+    # Where it meets the rock. The road turns there, and the wall on the inside of the bend turns with it.
+    turns = {}
+    for e, b in zip(B["ends"], B["bends"]):
+        s = 1 if b["x"] > 0 else -1
+        turns[s] = b
+        start, last = (e["from"], e["to"]) if s > 0 else (e["to"], e["from"])
+        for points in ([(-s * W / 2, start), (-s * W / 2, last)], [(s * W / 2, start), (s * W / 2, b["z"]), *bend(b, b["radius"] - W / 2, 0, b["to"] + 6)[1:]]):
+            line = Line(points, 2.0)
+            p, uv = line.face(0, e["base"], D, 9)
+            m.grid(p, uv=uv, colour=STONEWORK, tint=weather, **WALL)
+        # Walked so that the open air is to the right.
+        gap = s * (abs(far if s > 0 else near) + 0.6)
+        inside = [(s * W / 2, gap), (s * W / 2, b["z"]), *bend(b, b["radius"] - W / 2, 0, b["to"] + 4)[1:]]
+        cornice(m, inside[::-1], 21 + s)
+        cornice(m, [(-s * W / 2, gap), (-s * W / 2, last)], 24 + s)
+    for i, p in enumerate(B["parapets"]):
+        side, a, b = p["side"], p["from"], p["to"]
+        points, ends = [(side * OFF, a), (side * OFF, b)], [0, 0]
+        if a < -95:
+            ends[0] = 2
+        if b > 85:
+            ends[1] = 2
+        t = turns[side]
+        if t["z"] in (a, b):
+            points = [(side * OFF, a if t["z"] == b else b), *bend(t, t["radius"] - OFF, 0, t["to"])]
+            ends = [0, 2]
+        parapet(m, points, 60 + i, ends)
+    # Where it was knocked down, stones lie about.
+    for x0, x1, z0, z1, seed, count, big in ((-3.6, -1.9, -67.6, -63.0, 71, 9, 0.5), (-3.6, -2.0, 43.4, 46.6, 72, 8, 0.5), (2.2, 3.6, 62.2, 66.0, 73, 9, 0.5), (-3.65, -3.2, -34, -23.2, 74, 13, 0.42), (3.3, 3.65, 24.2, 31.4, 75, 9, 0.45), (-3.65, -3.2, 24.4, 31.4, 76, 10, 0.45), (-3.2, 3.2, 24.0, 25.6, 77, 7, 0.4), (-3.0, 1.0, -24.4, -22.9, 78, 7, 0.4)):
+        fallen(m, x0, x1, z0, z1, seed, count, big)
+
     for x, z, y, r, n, big in ((1.5, -21, 66.2, 7.0, 44, 2.0), (-2.0, 20.5, 65.8, 6.0, 38, 1.8), (2.5, -7.5, 62.2, 4.6, 22, 1.7), (-3.0, 7.0, 61.8, 4.6, 22, 1.7), (0.0, -14.5, 65.0, 4.5, 20, 1.5)):
         boulders(m, x, z, y, r, int(abs(z) * 3), n, big)
+    lumps(m)
     # The last lorry to try it, and what the army left to stop the next one.
-    with m.put(1.1, D + 0.02, -36.5, 176):
+    with m.put(1.1, D + 0.04, -36.5, 176):
         truck(m, "#6b4634", seed=31)
     rng = np.random.default_rng(12)
     for z in (-60, 48):
         for i in range(3):
-            m.box((1.7, 0.85, 0.6), (-2.3 + i * 2.3, D + 0.42, z + rng.uniform(-0.3, 0.3)), rot(y=rng.uniform(-14, 14)), 0.05, colour="#b5b1a6", surf=CONCRETE, rough=0.95)
-        with m.put(0, D, z + 1.6, 4):
+            m.box((1.7, 0.85, 0.6), (-2.45 + i * 1.9, D + 0.44, z + rng.uniform(-0.3, 0.3)), rot(y=rng.uniform(-14, 14)), 0.05, colour="#b5b1a6", surf=CONCRETE, rough=0.95)
+        with m.put(-0.3, D + 0.02, z + 1.6, 4):
             for s in (-1, 1):
                 m.box((0.1, 1.1, 0.1), (s * 1.9, 0.55, 0), None, 0, colour="#b9b2a0", surf=PLANKS)
             for i in range(9):
                 m.box((0.46, 0.22, 0.04), (-1.84 + i * 0.46, 0.95, -0.07), None, 0, colour=("#b93424", "#e6e0d0")[i % 2], surf=WORN, rough=0.6)
+
+    # Grass along the foot of the walls, on the brink and in the rubble under it.
+    rng = np.random.default_rng(83)
+    grown = []
+    for p in B["parapets"]:
+        n = int((p["to"] - p["from"]) / 1.7)
+        grown += [(p["side"] * (OFF - 0.23 - abs(rng.normal(0, 0.10))), D + 0.02, rng.uniform(p["from"], p["to"])) for _ in range(n)]
+    for edge, s, seed in ((near, -1, 5), (far, 1, 6)):
+        z = B["stubs"][0 if s < 0 else 1]["z"]
+        for _ in range(16):
+            x = rng.uniform(-3.4, 3.4)
+            grown.append((x, D + 0.01, z - s * (brink(x, abs(z - edge), seed) - rng.uniform(0.02, 0.4))))
+    # And in the corner where no wheel goes, so that the meadow does not begin with a line.
+    for b in B["bends"]:
+        s = 1 if b["x"] > 0 else -1
+        for _ in range(150):
+            a, off = math.radians(rng.uniform(8, b["land"] + 6)), 3.1 + 3.6 * rng.random() ** 0.8
+            r = b["radius"] + off
+            x, z = b["x"] - s * r * math.cos(a), b["z"] + s * r * math.sin(a)
+            if -s * x < W / 2 - 0.3 and s * z < abs(b["z"]) + 11:
+                grown.append((x, D - 0.02 - 0.5 * smooth(b["land"] - 4, b["land"] + 20, math.degrees(a)), z))
+    tufts(m, grown, 84)
+    road(m)
+
     flag(m, picket(m), 2.5, 1.55)
     m.node("smoke-soup", (0.35, D + 0.85, B["post"]["z"] - 0.4))
     return m

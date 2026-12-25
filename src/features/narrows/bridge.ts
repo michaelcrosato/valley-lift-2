@@ -37,12 +37,37 @@ export const POST = {
 /** How tall a parapet is, how thick, and how far its middle is from the middle of the road. */
 const PARAPET = { tall: 1.1, thick: 0.5, off: layout.width / 2 - 0.1 };
 const SLICES = 10;
+const DEGREE = Math.PI / 180;
 
 const block = (from: number, to: number, base: number, top: number, wide: number = BRIDGE.width): Piece => ({
   y: (base + top) / 2,
   z: (from + to) / 2,
   size: [wide, top - base, Math.abs(to - from)],
 });
+
+/**
+ * Something that follows the bends where the road turns off the bridge, as short straight pieces: `wide` metres of it,
+ * with the middle `off` metres to the outside of the middle of the road.
+ */
+const round = (
+  upTo: 'to' | 'land',
+  off: number,
+  wide: number,
+): { x: number; z: number; turn: number; size: readonly [wide: number, long: number] }[] =>
+  layout.bends.flatMap((b) => {
+    const step = b[upTo] / 4;
+    const r = b.radius + off;
+    const side = Math.sign(b.x);
+    return Array.from({ length: 4 }, (_, i) => {
+      const a = (i + 0.5) * step;
+      return {
+        x: b.x - side * r * Math.cos(a * DEGREE),
+        z: b.z + side * r * Math.sin(a * DEGREE),
+        turn: -a,
+        size: [wide, 2 * (r + wide / 2) * Math.tan((step / 2) * DEGREE)] as const,
+      };
+    });
+  });
 
 /** Underside of an arch, metres along from its middle. */
 const under = (dz: number): number =>
@@ -62,12 +87,20 @@ export const PIECES: readonly Piece[] = [
   ),
   ...BRIDGE.stubs.map((s) => block(s.z, s.z + s.way * s.long, under(BRIDGE.radius - s.long * 0.5), ROAD)),
   ...BRIDGE.ends.map((e) => block(e.from, e.to, e.base, ROAD)),
-  ...BRIDGE.parapets.flatMap((p) =>
-    [-1, 1].map((side) => ({
-      ...block(p.from, p.to, ROAD, BRIDGE.deck + PARAPET.tall, PARAPET.thick),
-      x: side * PARAPET.off,
-    })),
-  ),
+  ...round('land', 0, BRIDGE.width).map(({ size: [wide, long], ...at }) => ({
+    ...at,
+    y: ROAD - 2,
+    size: [wide, 4, long] as const,
+  })),
+  ...BRIDGE.parapets.map((p) => ({
+    ...block(p.from, p.to, ROAD, BRIDGE.deck + PARAPET.tall, PARAPET.thick),
+    x: p.side * PARAPET.off,
+  })),
+  ...round('to', -PARAPET.off, PARAPET.thick).map(({ size: [wide, long], ...at }) => ({
+    ...at,
+    y: BRIDGE.deck + PARAPET.tall / 2,
+    size: [wide, PARAPET.tall, long] as const,
+  })),
 ];
 
 /** What stands on the road. */
@@ -77,20 +110,38 @@ export const THINGS: readonly Piece[] = layout.things.map(({ x, z, turn, size: [
 }));
 
 /** What is left of the road, to stand on and to land on. */
-export const FLOOR: readonly Floor[] = layout.floors.map(({ from, to }) => ({
-  ...inBridge(0, (from + to) / 2),
-  ...{ y: ROAD, heading: site.heading, wide: layout.width, long: to - from, kind: 'gravel' },
+export const FLOOR: readonly Floor[] = [
+  ...layout.floors.map(({ from, to }) => ({
+    ...{ x: 0, z: (from + to) / 2, turn: 0 },
+    size: [layout.width, to - from] as const,
+  })),
+  ...round('land', 0, layout.width),
+].map(({ x, z, turn, size: [wide, long] }) => ({
+  ...inBridge(x, z),
+  ...{ y: ROAD, heading: site.heading + turn * DEGREE, wide, long, kind: 'gravel' },
 }));
 
 /** So wide is the nothing beside the road, for people who look for a way. Metres. */
 const NOTHING = 8;
 const wall = (x: number, z: number, wide: number, long: number, turn = 0): Wall => ({
   ...inBridge(x, z),
-  ...{ wide, long, heading: site.heading + (turn * Math.PI) / 180 },
+  ...{ wide, long, heading: site.heading + turn * DEGREE },
 });
-/** What people on the bridge walk round: the things on it, the parapets, and above all the edges. */
+/** From the middle of the road to the middle of the nothing beside it. */
+const BESIDE = PARAPET.off - PARAPET.thick / 2 + NOTHING / 2;
+/**
+ * What people on the bridge walk round: the things on it, the parapets, and above all the edges. On the outside of a
+ * bend the wall goes on as far as the rock, on the inside it turns with the road.
+ */
 export const EDGES: readonly Wall[] = [
-  ...[-1, 1].map((side) => wall(side * (PARAPET.off - PARAPET.thick / 2 + NOTHING / 2), -5, NOTHING, 194)),
+  ...layout.bends.flatMap((b, i) => {
+    const side = Math.sign(b.x);
+    const { from, to } = layout.ends[i]!;
+    return [[side, b.z] as const, [-side, side < 0 ? from : to] as const].map(([x, end]) =>
+      wall(x * BESIDE, end / 2, NOTHING, Math.abs(end)),
+    );
+  }),
+  ...round('to', -BESIDE, NOTHING).map(({ x, z, turn, size: [wide, long] }) => wall(x, z, wide, long, turn)),
   wall(0, 0.6, 2 * NOTHING, 2 * 23),
   ...THINGS.map(({ x = 0, z, size: [wide, , long], turn }) => wall(x, z, wide, long, turn)),
 ];

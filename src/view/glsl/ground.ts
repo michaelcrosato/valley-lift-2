@@ -65,12 +65,27 @@ struct Ground {
   vec2 lean;       // furrows: slope to east and to south
   vec2 rows;       // where this is along and across its field, for scans that have rows
   bool turned;
+  float fine;      // how much smaller the stones of the gravel are than by the river
 };
 
+// How wet ruts stay by themselves: mud. It takes rain to make puddles of them.
+#define MUD 0.45
 uniform sampler2D uWays, uYard;
 uniform vec3 uYardAt;   // north-west corner of the ground painted in detail, and 1 / its side
 
-/** Roads and tracks, drawn from the distance to their middle. 'foot' is the size of a pixel on the ground in metres. */
+/** The valley road, 'r' metres from its middle. 'foot' is the size of a pixel on the ground in metres. */
+float roadAt(float r, float foot, float wander, inout Ground g) {
+  float edge = foot * 0.5 + 0.35, road = smoothstep(ROAD_HALF + edge, ROAD_HALF - edge, r + wander * 1.1);
+  // Wheels keep two lines clean and push the loose stones to the middle and the sides.
+  float lines = smoothstep(0.62 + foot, 0.2, abs(r - 1.12) + wander * 0.4);
+  g.pressed = max(g.pressed, road * lines);
+  return road;
+}
+
+/** How much of a road is the earth its stones lie in. */
+float bedded(float road, float patches, Ground g) { return road * mix(0.33 + 0.12 * smoothstep(0.4, 0.65, patches), 0.6, g.pressed); }
+
+/** Roads and tracks, drawn from the distance to their middle. */
 void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float road, out float ruts) {
   vec4 way = texture(uWays, uv);
   road = ruts = 0.0;
@@ -79,11 +94,7 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
   vec3 off = (way.rgb * 255.0 - 127.5) / WAY_STEPS;
 
   float r = abs(off.r);
-  float edge = foot * 0.5 + 0.35;
-  road = here * smoothstep(ROAD_HALF + edge, ROAD_HALF - edge, r + wander * 1.1);
-  // Wheels keep two lines clean and push the loose stones to the middle and the sides.
-  float lines = smoothstep(0.62 + foot, 0.2, abs(r - 1.12) + wander * 0.4);
-  g.pressed = max(g.pressed, road * lines);
+  road = here * roadAt(r, foot, wander, g);
   // A ditch on either side stays wet, and the grass there is kept off the road.
   g.wet = max(g.wet, here * smoothstep(1.0, 0.2, abs(r - DITCH) + wander * 0.8) * 0.4 * step(foot, 1.0));
   g.kept = max(g.kept, here * smoothstep(ROAD_HALF + 2.6, ROAD_HALF + 0.6, r + wander * 1.6) * 0.8);
@@ -93,7 +104,7 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
     float rut = smoothstep(RUT * 1.9 + foot * 0.5, RUT * 0.6, abs(t - WHEELS) + wander * 0.26) * min(1.0, 1.0 / (0.6 + foot));
     ruts = max(ruts, here * max(rut, 0.35 * smoothstep(1.7, 1.0, t + wander)));
     g.pressed = max(g.pressed, here * rut);
-    if (foot < 1.0) g.wet = max(g.wet, here * rut * smoothstep(0.62, 0.8, noiseOver(xz / 31.0 + 0.2, foot / 31.0).g));
+    if (foot < 1.0) g.wet = max(g.wet, MUD * here * rut * smoothstep(0.62, 0.8, noiseOver(xz / 31.0 + 0.2, foot / 31.0).g));
     g.kept = max(g.kept, here * smoothstep(2.6, 1.3, t + wander) * mix(0.5, 1.0, rut));
   }
   ruts *= 1.0 - road;
@@ -149,7 +160,7 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
     g.w[DIRT] += worn;
     left -= worn;
     g.pressed = max(g.pressed, farmed * rut);
-    g.wet = max(g.wet, farmed * rut * smoothstep(0.62, 0.8, n1) * step(foot, 1.0));
+    g.wet = max(g.wet, MUD * farmed * rut * smoothstep(0.62, 0.8, n1) * step(foot, 1.0));
     g.kept = max(g.kept, farmed * smoothstep(2.6, 1.3, t + wander * 0.6) * mix(0.5, 1.0, rut));
   }
   float x = f.at.x, y = f.at.y + (n4 - 0.5) * 0.5;
@@ -228,18 +239,53 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
   left -= rank * 0.75;
 }
 
+/** Ground with nothing on it yet. */
+Ground nothingAt(vec2 xz) {
+  Ground g;
+  for (int i = 0; i < 9; i++) g.w[i] = 0.0;
+  g.mask = g.tint = g.paint = vec4(0.0);
+  g.wet = g.kept = g.pressed = 0.0;
+  g.shade = g.rough = g.tall = 1.0;
+  g.lean = g.stripe = vec2(0.0);
+  g.rows = xz;
+  g.turned = false;
+  g.fine = 1.0;
+  return g;
+}
+// What people bring in a cart is finer than what the river leaves.
+#define CARTED 2.4
+// From the top layer down. Each takes its share of what the ones above have left.
+#define LAY(i, a) { float c = sat(a) * left; g.w[i] += c; left -= c; }
+
+/**
+ * What lies on a bridge: the road, and grass where no wheel goes. 'deck' is how far from the middle of the road that is,
+ * how broken it is there, and how open to the sky.
+ */
+Ground deckAt(vec3 p, vec3 deck, float foot) {
+  Ground g = nothingAt(p.xz);
+  g.tint.r = deck.z;
+  g.kept = 0.7;
+  g.rough = 0.4;
+  float n2 = texture(uNoise, p.xz / 13.7 + 0.3).g, n4 = texture(uNoise, p.xz / 5.3 + 0.1).b, left = 1.0;
+  float r = abs(deck.x), worn = smoothstep(0.25, 0.6, deck.y + (n4 - 0.5) * 0.5);
+  float road = roadAt(r, foot, n4 - 0.5, g);
+  g.fine = CARTED;
+  LAY(DIRT, max(bedded(road, n2, g), worn * smoothstep(0.35, 0.6, n4 * 0.6 + n2 * 0.4)));
+  LAY(GRAVEL, max(road, worn));
+  LAY(DIRT, smoothstep(0.42, 0.6, n4) * 0.6);
+  LAY(DRY, smoothstep(0.3, 0.7, n2 + 0.3 * n4));
+  g.w[MEADOW] += left;
+  // Moss in the shade of the walls.
+  g.paint = vec4(mix(vec3(0.085, 0.095, 0.030), vec3(0.150, 0.130, 0.055), n4), 0.55 * smoothstep(0.75, 0.45, deck.z + (n2 - 0.5) * 0.4) * (1.0 - road));
+  return g;
+}
+
 /** What lies at a spot. Pass 0 for 'foot' where there are no pixels. */
 Ground groundAt(vec3 p, vec2 slope, float foot) {
-  Ground g;
+  Ground g = nothingAt(p.xz);
   vec2 uv = landUv(p.xz);
   g.mask = texture(uMasks, uv);
   g.tint = texture(uTint, uv);
-  g.wet = g.kept = g.pressed = 0.0;
-  g.paint = vec4(0.0);
-  g.shade = g.rough = g.tall = 1.0;
-  g.lean = g.stripe = vec2(0.0);
-  g.rows = p.xz;
-  g.turned = false;
   float n1 = texture(uNoise, p.xz / 61.0).r, n2 = texture(uNoise, p.xz / 13.7 + 0.3).g, n3 = texture(uNoise, p.xz / 340.0 + 0.7).r;
   float n4 = texture(uNoise, p.xz / 5.3 + 0.1).b;
   float steep = length(slope);
@@ -260,13 +306,11 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
   float road, ruts;
   waysAt(p.xz, uv, foot, n4, g, road, ruts);
 
-  // From the top layer down. Each takes its share of what the ones above have left.
-  for (int i = 0; i < 9; i++) g.w[i] = 0.0;
+  if (max(road, laid) > 0.0) g.fine = CARTED;
   float left = 1.0;
-  #define LAY(i, a) { float c = sat(a) * left; g.w[i] += c; left -= c; }
   LAY(SNOW, smoothstep(690.0, 830.0, p.y + (n1 - 0.5) * 150.0 + (n2 - 0.5) * 60.0 - steep * 130.0 + slope.y * 60.0) * smoothstep(1.35, 0.85, steep));
   LAY(ROCK, smoothstep(0.7, 0.98, steep + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.16));
-  LAY(DIRT, road * g.pressed * 0.55);
+  LAY(DIRT, bedded(road, n2, g));
   LAY(GRAVEL, max(road, laid));
   LAY(DIRT, max(max(ruts, bare), smoothstep(0.3, 0.62, g.mask.g + (n2 - 0.5) * 0.5)));
   LAY(SCREE, smoothstep(0.35, 0.7, g.mask.a + (n2 - 0.5) * 0.5));

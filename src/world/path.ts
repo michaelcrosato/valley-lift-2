@@ -38,6 +38,17 @@ export const samplePath = (points: readonly { x: number; z: number }[], step: nu
   return out;
 };
 
+/**
+ * How high the bridge is that carries a road at `t`, if one does. Two points in a row that say how high they are have a
+ * bridge between them.
+ */
+export const deckAt = (points: readonly (readonly number[])[], t: number): number | undefined => {
+  const i = Math.min(points.length - 2, Math.floor(t));
+  const a = points[i]?.[2];
+  const b = points[i + 1]?.[2];
+  return a === undefined || b === undefined ? undefined : a + (b - a) * (t - i);
+};
+
 /** Reads a value set at each hand-placed point, eased between them. */
 export const alongPath = (values: readonly number[], t: number): number => {
   const i = Math.min(values.length - 2, Math.max(0, Math.floor(t)));

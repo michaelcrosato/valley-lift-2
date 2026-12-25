@@ -3,6 +3,26 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 25 December 2026, later: a line under the helicopter, and a bridge to land on
+
+The parts for the next job, _A wire for Six Arch_. The job itself is not there yet, so nothing in the game uses them.
+
+- **A load on a line** (`src/features/hook`). It swings, drags, breaks when it is dropped and snaps its line before it pulls
+  anybody down. The flying help moves with it and calms it; the camera, the landing lamp, the landing aid and the blur of
+  speed know about it; the line sags, slaps and creaks. Figures are in `flight-model.md`.
+- **Floors in the air** (`FLOORS` in `ground/api.ts`): the helicopter, a load and people can stand on what is left of Six
+  Arch, and the landing aid draws the edge of it.
+- **The road reaches the bridge.** It used to run past it, up a cliff in one place. Now it is a ledge along the gorge, comes
+  level onto the deck on both sides, and is nowhere steeper than a cart can take. The camp's track winds up to it. The
+  telegraph follows, and no tree stands on a road any more.
+- **Six Arch from close by.** Walls of squared stone, parapets that turn with the road, and broken ends one can read: outer
+  walls in steps, arch stones, rubble, and the earth the road lay on. The road over it is drawn by the shader of the
+  ground (`src/view/deck.ts`), so there is no seam. People walk off it at both ends.
+- Roads have fine gravel set in earth and two lines worn by wheels, where they had stones as big as fists. Ruts are muddy
+  in dry weather, and only rain makes puddles of them.
+- Looked at by day, in evening rain and at night, on a machine without a graphics card. Nobody has flown a load with a real
+  controller, and nobody has listened to it.
+
 ## 25 December 2026: hay that has to stay dry
 
 - **Hats for Sorrel's hay** (`src/features/hay`), a job in which the weather is the problem. Sorrel's hay is still out, its

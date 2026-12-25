@@ -112,6 +112,27 @@ and down and to the side), `wash` and `blow` (how hard the rotor blows on the gr
   up 75 m from a pad, as it always does. Further out one goes by ear. A rotor that hangs just over the fog opens a hole in
   it in about a quarter of a minute.
 
+## With something on a line
+
+What hangs under it (`src/features/hook`) is a body of its own, held by a line that can only pull. It weighs as much as
+the same thing in the cabin would, and it is where it is: it stays behind when you set off, comes past when you stop, and
+pushes you about while it does. Full help knows it is there. It leans less, brakes more gently, moves with the load when
+that swings and calms it down. Anybody can fly it. Whoever wants to do it well does less.
+
+Measured with 320 kg on a line of 10 m, full help. It takes 70% of the power to hover, and climbs at 7.3 m/s with 85%.
+
+| Stick, and for how long | Speed    | Hangs back | Let go: swings | Quiet after    | Height kept within |
+| ----------------------- | -------- | ---------- | -------------- | -------------- | ------------------ |
+| 0.25 for 6 s            | 3.2 m/s  | 7°         | 12°            | 7 s and 3 m    | 0.2 m              |
+| 0.55 for 6 s            | 8.2 m/s  | 16°        | 17°            | 9 s and 31 m   | 0.4 m              |
+| All the way for 12 s    | 30.9 m/s | 31°        | 17°            | 19 s and 263 m | 0.8 m              |
+
+- **Lifting.** Straight up, wherever the machine stands. It goes over the load by itself and takes up the slack gently.
+- **Setting down.** Straight down with the control held down. It slows for the load as it does for its skids, and stops with
+  two metres of line hanging loose, so nobody sits down on it. Then the hook opens at a touch of the button; higher up
+  only if the button is held.
+- **Too much.** The line breaks at 24,000 N, long before it could pull the machine down. A load forgives 2.2 m/s.
+
 ## Bent, but flying
 
 `craft.condition` is how much of it is in order, from 1 to 0, and `hurt` is the only thing that lowers it. Nothing stops
