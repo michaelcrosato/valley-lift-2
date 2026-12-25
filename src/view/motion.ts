@@ -35,14 +35,17 @@ uniform sampler2D uDepth;
 uniform vec2 uLens;     // turns depth into one over the metres ahead
 uniform vec3 uMoved;    // how far the eye goes while the film is exposed: right and up in half pictures at one metre, ahead
 uniform mat4 uRiding;   // from the picture into the box that travels along
+uniform int uTows;      // something else travels along behind it, in a box of its own
+uniform mat4 uTowed;
 uniform float uWide;    // width of the picture over its height
 #define MOST ${MOST}
 float nearness(vec2 uv) { return uLens.x + uLens.y * texture(uDepth, uv).r; }
 /** Which way things go here, and how far each way if they were a metre away. */
 vec2 flow(vec2 uv) { return ((uv * 2.0 - 1.0) * uMoved.z - uMoved.xy) * 0.25; }
 bool rides(vec2 uv, float near) {
-  vec4 at = uRiding * vec4(uv * 2.0 - 1.0, 1.0, near);
-  return all(lessThan(abs(at.xyz), vec3(near)));
+  vec4 p = vec4(uv * 2.0 - 1.0, 1.0, near);
+  if (all(lessThan(abs((uRiding * p).xyz), vec3(near)))) return true;
+  return uTows > 0 && all(lessThan(abs((uTowed * p).xyz), vec3(near)));
 }
 `;
 
@@ -102,6 +105,8 @@ export class Motion {
       uLens: { value: new Vector2() },
       uMoved: { value: new Vector3() },
       uRiding: { value: new Matrix4() },
+      uTows: { value: 0 },
+      uTowed: { value: new Matrix4() },
       uWide: { value: 1 },
     };
     // The smear of something close reaches beyond its edges. This finds, at a quarter of the size, the longest that gets to
@@ -144,13 +149,17 @@ export class Motion {
     else this.speed.lerp(this.#now, 1 - Math.exp(-dt / EASE));
   }
 
-  /** Call after the picture is drawn and before the film looks at it. */
+  /**
+   * Call after the picture is drawn and before the film looks at it. `riding` is what the eye follows, and `towed` what
+   * that pulls behind it.
+   */
   work(
     renderer: WebGLRenderer,
     depth: DepthTexture,
     camera: PerspectiveCamera,
     aside: number,
     riding: Riding | undefined,
+    towed?: Riding,
   ): void {
     const u = this.uniforms;
     if (this.shutter === 0) {
@@ -169,20 +178,26 @@ export class Motion {
     );
     (u.uLens!.value as Vector2).set(1 / camera.near, 1 / camera.far - 1 / camera.near);
     u.uDepth!.value = depth;
-    if (riding) {
-      const { min, max } = riding.box;
-      // From the picture to the eye's own axes, to the world, to the thing, to its box from −1 to 1.
-      this.#lens.set(wide, 0, -2 * aside * wide, 0, 0, tall, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1);
-      (u.uRiding!.value as Matrix4)
-        .makeScale(2 / (max.x - min.x), 2 / (max.y - min.y), 2 / (max.z - min.z))
-        .multiply(
-          this.#into.makeTranslation(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -(min.z + max.z) / 2),
-        )
-        .multiply(this.#into.copy(riding.of.matrixWorld).invert())
-        .multiply(camera.matrixWorld)
-        .multiply(this.#lens);
-    } else (u.uRiding!.value as Matrix4).makeScale(1e9, 1e9, 1e9);
+    this.#lens.set(wide, 0, -2 * aside * wide, 0, 0, tall, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1);
+    this.#follow(u.uRiding!.value as Matrix4, riding, camera);
+    this.#follow(u.uTowed!.value as Matrix4, towed, camera);
+    u.uTows!.value = towed ? 1 : 0;
     this.#longest.draw(renderer, this.#reach!);
+  }
+
+  /** From the picture to the eye's own axes, to the world, to the thing, to its box from −1 to 1. */
+  #follow(out: Matrix4, thing: Riding | undefined, camera: PerspectiveCamera): void {
+    if (!thing) {
+      out.makeScale(1e9, 1e9, 1e9);
+      return;
+    }
+    const { min, max } = thing.box;
+    out
+      .makeScale(2 / (max.x - min.x), 2 / (max.y - min.y), 2 / (max.z - min.z))
+      .multiply(this.#into.makeTranslation(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -(min.z + max.z) / 2))
+      .multiply(this.#into.copy(thing.of.matrixWorld).invert())
+      .multiply(camera.matrixWorld)
+      .multiply(this.#lens);
   }
 
   dispose(): void {

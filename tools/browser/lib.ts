@@ -2,6 +2,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { createServer, preview } from 'vite';
+import type * as Hover from '#app/debug/hover.ts';
 import type * as Story from '#app/debug/story.ts';
 import type { Game } from '#app/game.ts';
 import type { Clock } from '#features/clock/api.ts';
@@ -95,6 +96,16 @@ export interface Weather {
   /** How many metres of fog lie over the river, 0 for none. */
   readonly fog?: string | undefined;
 }
+
+/** Hangs a load on the hook of the helicopter, by its name in LOADS. Nothing without a name. */
+export const slingOn = async (page: Page, kind: string | undefined): Promise<void> => {
+  if (!kind) return;
+  await page.evaluate(async (kind) => {
+    const path = '/src/app/debug/hover.ts';
+    const { slingOn } = (await import(/* @vite-ignore */ path)) as typeof Hover;
+    slingOn((window as unknown as { lift: Game }).lift.sim, kind);
+  }, kind);
+};
 
 /** Makes that weather, at the hour it is now. The land is as wet as it would be by then. */
 export const makeWeather = async (page: Page, { rain, fog, spot }: Weather): Promise<void> => {

@@ -277,6 +277,8 @@ export class Stage {
   shutter = 0;
   /** What travels with the eye, so that speed does not smear it. */
   riding: Riding | undefined;
+  /** And what hangs on a line under that. */
+  towed: Riding | undefined;
 
   /**
    * Hours go by like seconds. All the light is worked out as it is in every single picture, and clouds race. That costs
@@ -342,7 +344,8 @@ export class Stage {
     renderer.render(scene, camera);
     if (this.#motion) {
       this.#motion.shutter = this.shutter;
-      this.#motion.work(renderer, this.#target!.depthTexture!, camera, this.aside, this.riding);
+      const depth = this.#target!.depthTexture!;
+      this.#motion.work(renderer, depth, camera, this.aside, this.riding, this.towed);
     }
     this.post.draw(renderer, this.#target!, this.scale < 0.98 ? 0.5 : 0.18, light.day.w);
   }

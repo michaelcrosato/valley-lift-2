@@ -1,16 +1,14 @@
 import {
-  add3,
   clamp,
   defineComponent,
   defineRegistry,
   defineState,
   smoothstep,
-  vec3,
   type Entity,
   type Vec3,
   type World,
 } from '#kernel/index.ts';
-import { Body, push } from '#features/physics/api.ts';
+import { Body } from '#features/physics/api.ts';
 
 /** A spot on its skin that opens up, and where somebody stands on the ground to get at it. In the craft's own axes. */
 export interface Panel {
@@ -243,15 +241,19 @@ export const Craft = defineComponent<CraftData>('flight.craft', {
 });
 
 /**
- * What pulls on a craft from outside, such as a load on a line: the sum of it in this tick, N, in world axes. Whoever pulls
- * says so with `tug`, and the flying help reckons with it a moment later.
+ * Something that hangs from a craft on a line, as its pilot feels it and its flying help reckons with it. Whoever hangs it
+ * there pushes the craft and says so here, anew in every tick.
  */
-export const Tugged = defineComponent<Vec3>('flight.tugged', { transient: true });
-export const tug = (world: World, e: Entity, force: Vec3, at: Vec3): void => {
-  push(world.need(e, Body), force, at);
-  const sum = world.get(e, Tugged) ?? world.add(e, Tugged, vec3());
-  add3(sum, sum, force);
-};
+export interface HangingData {
+  /** What it pulls with, N, where it is, m, and how fast it moves, m/s, both seen from the hook. World axes. */
+  readonly pull: Vec3;
+  readonly off: Vec3;
+  readonly swing: Vec3;
+  /** Metres of clear air under it, and of line that is still slack. */
+  low: number;
+  slack: number;
+}
+export const Hanging = defineComponent<HangingData>('flight.hanging', { transient: true });
 
 /** Which craft the player flies. */
 export const Pilot = defineState<{ craft: Entity | null; assist: Assist }>('flight.pilot', () => ({

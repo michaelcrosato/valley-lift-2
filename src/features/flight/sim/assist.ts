@@ -9,9 +9,10 @@ import {
   unrotate3,
   vec3,
   wrapAngle,
+  type Vec3,
 } from '#kernel/index.ts';
 import type { BodyData } from '#features/physics/api.ts';
-import { newHold, totalMass, type Airframe, type CraftData } from '../api.ts';
+import { newHold, totalMass, type Airframe, type CraftData, type HangingData } from '../api.ts';
 import { downwash, pitchFor, thrustFor, type Push } from './rotor.ts';
 
 /** What the assist knows about the air and ground around it. */
@@ -24,6 +25,9 @@ export interface Senses {
   readonly standing: number;
   /** Any skid is on the ground. */
   readonly touching: boolean;
+  /** What hangs under it, and what the help believes that to pull with, N in world axes. */
+  readonly hangs: HangingData | undefined;
+  readonly felt: Vec3;
 }
 
 const G = 9.81;
@@ -34,6 +38,18 @@ const G = 9.81;
 const FEELS = 1.1;
 /** The same for the engine's pull on the nose. */
 const TURNS = 0.2;
+/** And how soon it knows what a load on a line weighs, 1/s. When one lets go of it, the machine jumps up. */
+export const LIFTS = 2.2;
+/** With something on the hook it leans no further than this, and brakes no harder. Whatever it leans, the load swings. */
+const LADEN = { pitch: 0.32, roll: 0.42, brake: 0.16 } as const;
+/**
+ * It takes the swing out of a load by going after it a little: so many m/s2 for each metre the load is off, and for each
+ * m/s it moves. While it does, it holds its own spot less firmly, or the two would rock each other. These three were worked
+ * out together, for lines of 7 to 16 m and loads up to a quarter of the machine.
+ */
+const AFTER = { off: 0.2, swing: 0.3, spot: 0.22 } as const;
+/** It does not come down on what stands at the end of its line: so many metres stay between the hook and that. */
+const CLEAR = 2;
 const up = vec3();
 const spin = vec3();
 const own = vec3();
@@ -58,7 +74,12 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   const { stick, lever, hold: h, rotor } = c;
   const { handling } = a;
   const mass = totalMass(a, c);
-  const weight = mass * G;
+  // A load on a line weighs on the rotor, but the machine is no heavier for it: it does not have to be turned or stopped.
+  const { hangs } = s;
+  const stands = hangs !== undefined && hangs.low < 0.1;
+  const hung = Math.max(0, -s.felt.y);
+  const weight = mass * G + hung;
+  const laden = Math.min(1, (hung / weight) * 9);
 
   // Directions and speeds as the pilot sees them.
   const heading = c.read.heading;
@@ -107,6 +128,9 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     // Stop, then stay over the same spot.
     if (freeP * freeR > 0.98 && speed < 1.2) h.spot ??= { x: b.p.x, z: b.p.z };
     else h.spot = null;
+    // What stands on the ground is lifted from right above. On the way up it goes there by itself.
+    if (hangs && stands && stick.climb > 0.05 && freeP * freeR > 0.98 && s.height > 1.5)
+      h.spot = { x: b.p.x + hangs.off.x, z: b.p.z + hangs.off.z };
     let backF = 0;
     let backR = 0;
     if (h.spot) {
@@ -116,8 +140,10 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       backR = clamp(-dx * fz + dz * fx, -4, 4);
     }
     // A light touch works against this, so it means a walking pace: enough to line up with a pad.
-    pullP = clamp((backF * 0.55 - forward) / (G * 1.5) + stick.pitch * 0.25, -0.23, 0.23) * slow * freeP;
-    pullR = clamp((backR * 0.55 - right) / (G * 1.4) + stick.roll * 0.25, -0.22, 0.22) * slow * freeR;
+    const firm = lerp(0.55, AFTER.spot, laden);
+    const hard = lerp(0.23, LADEN.brake, laden);
+    pullP = clamp((backF * firm - forward) / (G * 1.5) + stick.pitch * 0.25, -hard, hard) * slow * freeP;
+    pullR = clamp((backR * firm - right) / (G * 1.4) + stick.roll * 0.25, -hard, hard) * slow * freeR;
     // The wind keeps its direction when the nose turns, so what was learned about it has to turn the other way.
     const swung = yawRate * dt;
     const before = h.forwardSum;
@@ -138,9 +164,19 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     h.rightSum = damp(h.rightSum, 0, standing ? 0.6 : 0.25, dt);
   }
 
+  if (full && hangs && laden > 0 && !standing) {
+    const x = (hangs.off.x * AFTER.off + hangs.swing.x * AFTER.swing) / G;
+    const z = (hangs.off.z * AFTER.off + hangs.swing.z * AFTER.swing) / G;
+    // At speed the load trails behind, and there is no spot to stay over.
+    const calm = laden * lerp(0.35, 1, slow);
+    pullP += clamp(x * fx + z * fz, -0.12, 0.12) * calm * lerp(0.6, 1, freeP);
+    pullR += clamp(-x * fz + z * fx, -0.12, 0.12) * calm * lerp(0.6, 1, freeR);
+  }
+
   // Let go at speed and it brakes with the nose up, but not so much that it floats upwards.
   const floats = smoothstep(0.4, 3.2, b.v.y - h.climb);
-  const ease = full && !standing ? 0.16 * smoothstep(8, 20, forward) * freeP * freeR * (1 - floats) : 0;
+  const gently = lerp(0.16, LADEN.brake, laden);
+  const ease = full && !standing ? gently * smoothstep(8, 20, forward) * freeP * freeR * (1 - floats) : 0;
   // Forward, but not further than the engine can hold it up.
   const ahead = stick.pitch > 0 ? stick.pitch * (1 - h.back) : stick.pitch;
 
@@ -148,8 +184,8 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   const loose = 1 - smoothstep(0.1, 0.8, s.standing);
   // Close to the ground there is no room to lean: the tail is long and the blades are longer.
   const room = full ? lerp(0.13, 1, smoothstep(0.4, 7, s.height)) : 1;
-  const leanP = clamp(ahead * handling.pitchMax + pullP - ease, -room, room);
-  const leanR = clamp(stick.roll * handling.rollMax + pullR, -room, room);
+  const leanP = clamp(ahead * (hangs ? LADEN.pitch : handling.pitchMax) + pullP - ease, -room, room);
+  const leanR = clamp(stick.roll * (hangs ? LADEN.roll : handling.rollMax) + pullR, -room, room);
   const wantP = (levelP + leanP + h.forwardSum) * loose;
   const wantR = (levelR + leanR + h.rightSum) * loose;
   [h.pitch, h.pitchRate] = follow(h.pitch, h.pitchRate, wantP, 5.2, dt);
@@ -223,6 +259,10 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     // Slow down before the ground, and do not sink into its own downwash. That is slower the lighter it is.
     if (climb < 0) {
       climb = Math.max(climb, -(1.05 + 0.5 * Math.max(0, s.height)));
+      // What hangs under it gets there first. Once that stands, there is no hurry, and it does not sit down on it.
+      if (hangs && !stands) climb = Math.max(climb, -(0.7 + 0.45 * hangs.low));
+      else if (hangs && Math.hypot(hangs.off.x, hangs.off.z) < 4)
+        climb = Math.max(climb, clamp((CLEAR + hangs.off.y) * 0.8, -0.6, 0));
       climb = Math.max(climb, -0.43 * downwash(a.rotor, s.density, weight) - 5 * smoothstep(7, 15, speed));
     }
     if (dead) {
@@ -234,6 +274,8 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       if (h.height !== null) climb = clamp((h.height - b.p.y) * 0.9, -2.5, 2.5);
     } else h.height = null;
   } else h.height = null;
+  // A line that goes taut with a jerk breaks. Take up the last of it slowly, and the load comes off the ground softly.
+  if (full && hangs && hangs.low < 0.25) climb = Math.min(climb, 0.9 + 0.8 * hangs.slack);
   const was = h.climb;
   h.climb = approach(h.climb, climb, (climb > h.climb ? 6 : 7) * dt);
   // What the hand asks for it gives at once. What the air does it only leans against.
@@ -255,7 +297,7 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   } else {
     h.light = clamp(rotor.thrust / weight, 0.12, 1.1);
     const err = clamp(asked + (h.climb - b.v.y) * 1.15, -5.5, 5.5);
-    thrust = (mass * (G + err)) / tilt;
+    thrust = (mass * (G + err) + hung) / tilt;
   }
   if (dead && s.height > 12) {
     // No engine. The air it falls through keeps the blades turning if they are flat enough. What speed they have is

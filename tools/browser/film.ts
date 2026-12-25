@@ -13,7 +13,7 @@
  *            --rate 60       frames a second the game runs at between the pictures
  *            --hour 17.6     what time it is: 6 is sunrise, 18 is sunset
  *            --story 3       after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
- *            --rain 0.9 --fog 40   as in shots.ts
+ *            --rain 0.9 --fog 40 --sling reel   as in shots.ts
  *            --hud  --clear  --condition 0.4  --quality low  --size 640x360  --columns 4  --out out/film  --name film
  *
  * Beside the sheet it writes a .json with where the helicopter was in the picture at every single frame.
@@ -47,6 +47,7 @@ const { values: o } = parseArgs({
     fog: { type: 'string' },
     view: { type: 'string', default: 'chase' },
     condition: { type: 'string', default: '1' },
+    sling: { type: 'string' },
     hud: { type: 'boolean', default: false },
     clear: { type: 'boolean', default: false },
     quality: { type: 'string', default: 'low' },
@@ -69,7 +70,7 @@ if (o.hour)
 await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
 
 await g.page.evaluate(
-  async ({ job, hover, condition, view, clouds }) => {
+  async ({ job, hover, sling, condition, view, clouds }) => {
     const { lift, autopilot, settle } = window as unknown as {
       lift: Game;
       autopilot: () => Promise<Autopilot>;
@@ -89,13 +90,12 @@ await g.page.evaluate(
         lift.frame(50);
       }
     }
-    if (hover) {
-      const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
-      const [x = 0, z = 0, up = 3, heading = 0, speed = 0] = hover;
-      hoverAt(lift.sim, x, z, up, (heading * Math.PI) / 180, speed);
-      // Let it find its balance before anybody watches.
-      if (speed === 0) for (let i = 0; i < 180; i++) lift.frame(1000 / 60);
-    }
+    const { hoverAt, slingOn } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
+    const [x = 0, z = 0, up = 3, heading = 0, speed = 0] = hover ?? [];
+    if (hover) hoverAt(lift.sim, x, z, up, (heading * Math.PI) / 180, speed);
+    if (sling) slingOn(lift.sim, sling);
+    // Let it find its balance before anybody watches.
+    if (hover && speed === 0) for (let i = 0; i < 180; i++) lift.frame(1000 / 60);
     const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
     playerCraft(lift.sim.world)!.craft.condition = condition;
     stage.drawing = true;
@@ -107,6 +107,7 @@ await g.page.evaluate(
   {
     job: Number(o.job),
     hover: o.hover?.split(',').map(Number),
+    sling: o.sling,
     condition: Number(o.condition),
     view: o.view,
     clouds: !o.clear,

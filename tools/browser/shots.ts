@@ -11,6 +11,7 @@
  *            --who hedda        --at is in this person's own axes and goes along with them: -z is ahead, y 0 the ground
  *            --hover=x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
  *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long
+ *            --sling reel       this hangs on a line under the helicopter, or stands ahead of it hooked on: a name in LOADS
  *            --condition 0.4    this much of the helicopter is in order, the rest is broken
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --until hay:begun+9,landmark:in/gorge   the same, up to so many seconds after an event, perhaps one with this word
@@ -36,7 +37,7 @@ import type * as PeopleApi from '#features/people/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
-import { folder, makeWeather, open, passTo, tellStory } from './lib.ts';
+import { folder, makeWeather, open, passTo, slingOn, tellStory } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -71,6 +72,7 @@ const { values: o, positionals } = parseArgs({
     job: { type: 'string', default: '0' },
     until: { type: 'string' },
     view: { type: 'string', default: 'chase' },
+    sling: { type: 'string' },
     site: { type: 'string' },
     craft: { type: 'boolean', default: false },
     who: { type: 'string' },
@@ -231,6 +233,7 @@ if (o.hover)
     const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
     hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
   }, o.hover.split(',').map(Number));
+await slingOn(g.page, o.sling);
 
 const waits = o.wait.split(',').map(Number);
 let made = 0;

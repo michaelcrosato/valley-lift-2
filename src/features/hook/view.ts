@@ -1,0 +1,113 @@
+import { Box3, Matrix4, Quaternion, Vector3, type Group } from 'three';
+import { quat, rotate3, vec3, type Entity } from '#kernel/index.ts';
+import { AIRFRAMES, Craft, Pilot } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { between, Body } from '#features/physics/api.ts';
+import { windAt } from '#features/weather/api.ts';
+import { defineView } from '#view/feature.ts';
+import { solidsFor, type Built } from '#view/solid.ts';
+import { LOADS, Slung } from './api.ts';
+import { coil, Rope } from './view/rope.ts';
+
+/** Metres of rope beside a load that nobody has hooked on. */
+const BESIDE = 1.25;
+
+interface Shown {
+  readonly model: Built;
+  readonly rope: Rope;
+  readonly ring: Group;
+  /** How big it is, in its own axes. */
+  readonly box: Box3;
+}
+
+const p = vec3();
+const q = quat();
+const eye = vec3();
+const top = vec3();
+const wind = vec3();
+const air = vec3();
+const side = vec3();
+const x = new Vector3();
+const y = new Vector3();
+const z = new Vector3();
+const turn = new Matrix4();
+const held = new Quaternion();
+
+/** Loads, and the ropes they hang on. A load is the part of places/slung.glb that has its name. */
+export default defineView({
+  id: 'hook',
+  order: 63,
+  async create({ stage, assets }) {
+    const [solids, file] = await Promise.all([solidsFor(stage, assets), assets.model('places/slung.glb')]);
+    const shown = new Map<Entity, Shown>();
+
+    const drop = (e: Entity, s: Shown): void => {
+      stage.drop(s.model.root);
+      stage.drop(s.ring);
+      stage.drop(s.rope.mesh);
+      shown.delete(e);
+    };
+
+    return {
+      reset() {
+        for (const [e, s] of shown) drop(e, s);
+      },
+      event(e) {
+        if (e.type === 'hook:taut') shown.get(e.data.load)?.rope.pluck(e.data.speed);
+      },
+      frame({ dt, alpha, world }) {
+        const ground = world.use(Ground);
+        const floor = (x: number, z: number): number => ground.height(x, z);
+        for (const [e, s] of shown) if (!world.exists(e)) drop(e, s);
+        const pilots = world.state(Pilot).craft;
+        stage.towed = undefined;
+        for (const [e, slung, body] of world.query(Slung, Body)) {
+          const load = world.define(LOADS, slung.kind);
+          between(body, alpha, p, q);
+          rotate3(eye, q, load.eye);
+          eye.x += p.x;
+          eye.y += p.y;
+          eye.z += p.z;
+
+          let s = shown.get(e);
+          if (!s) {
+            const model = solids.build(file, { only: [slung.kind] });
+            const ring = solids.build(file, { only: ['ring'] }).root;
+            const rope = new Rope(stage, load.line);
+            s = { model, ring, rope, box: new Box3().setFromObject(model.root).expandByScalar(0.12) };
+            stage.scene.add(model.root, ring);
+            rotate3(side, q, { x: BESIDE, y: 0, z: 0.2 });
+            rope.lay(coil(eye, { x: p.x + side.x, z: p.z + side.z }, load.line, floor));
+            shown.set(e, s);
+          }
+          s.model.root.position.set(p.x, p.y, p.z);
+          s.model.root.quaternion.set(q.x, q.y, q.z, q.w);
+
+          windAt(wind, world, eye);
+          air.x = wind.x - body.v.x;
+          air.z = wind.z - body.v.z;
+          const craft = slung.craft === null ? undefined : world.get(slung.craft, Craft);
+          const by = craft && world.define(AIRFRAMES, craft.airframe).hook;
+          if (by) {
+            if (slung.craft === pilots) stage.towed = { of: s.model.root, box: s.box };
+            between(world.need(slung.craft!, Body), alpha, p, q);
+            rotate3(top, q, by);
+            top.x += p.x;
+            top.y += p.y;
+            top.z += p.z;
+            s.rope.frame(dt, eye, top, floor, air);
+          } else s.rope.frame(dt, eye, undefined, floor, wind);
+
+          // The ring goes on where the rope ends, in the hook or on the grass.
+          const [end, before] = [s.rope.points.at(-1)!, s.rope.points.at(-2)!];
+          y.subVectors(end, before).normalize();
+          x.set(1, 0, 0).applyQuaternion(held.set(q.x, q.y, q.z, q.w));
+          z.crossVectors(x, y).normalize();
+          x.crossVectors(y, z);
+          s.ring.quaternion.setFromRotationMatrix(turn.makeBasis(x, y, z));
+          s.ring.position.copy(end);
+        }
+      },
+    };
+  },
+});

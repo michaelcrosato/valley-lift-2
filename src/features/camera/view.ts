@@ -11,7 +11,7 @@ import {
   wrapAngle,
   type World,
 } from '#kernel/index.ts';
-import { mine, playerCraft } from '#features/flight/api.ts';
+import { Hanging, mine, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body } from '#features/physics/api.ts';
 import { aside, closeUp } from '#ui/aside.ts';
@@ -31,6 +31,14 @@ const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: 
   chase: { back: 15.2, up: 3.5, aim: 1.5, fov: 50 },
   close: { back: 10.8, up: 3.1, aim: 0.9, fov: 58 },
 };
+/**
+ * With something on a line under the machine the picture has to hold both. In lengths of the line: how far back the eye
+ * goes, and how far down the line it looks. The load then stays clear of what is written along the bottom.
+ */
+const SLUNG = { chase: 2.6, close: 2, down: 0.6 } as const;
+/** Where the third eye goes then, once it is a matter of centimetres: before the hook, looking down along the line. */
+const BELLY = { y: -1.42, z: -0.62 } as const;
+const STRAIGHT = 1.53;
 /** Metres around the machine that trees keep out of when they stand in front of it. */
 const ROOM = 5.5;
 /** So many times as high, to look over the machine at something further away. */
@@ -65,6 +73,9 @@ export default defineView({
     let lean = 0;
     let speedy = 0;
     let lift = 0;
+    /** Metres down to what hangs under it, and how much of the look goes there. */
+    let deep = 0;
+    let belly = 0;
     let orbitX = 0;
     let orbitY = 0;
     let dragX = 0;
@@ -219,7 +230,7 @@ export default defineView({
         const want = rests ?? behind;
         if (fresh) {
           yaw = want;
-          turning = slope = lean = speedy = near = above = lift = 0;
+          turning = slope = lean = speedy = near = above = lift = deep = belly = 0;
           parked = read.landed ? 1 : 0;
           tow.reset(p, b.v);
         }
@@ -235,10 +246,15 @@ export default defineView({
         const roll = Math.asin(clamp(rotate3(v, q, { x: 1, y: 0, z: 0 }).y, -1, 1));
         lean = damp(lean, roll * lerp(0.13, 0.24, speedy), 4, dt);
         parked = damp(parked, read.landed && read.landedFor > 1 ? 1 : 0, 1.1, dt);
+        // What hangs under it is what has to be put down somewhere.
+        const hangs = world.get(craft.entity, Hanging);
+        const down = hangs ? Math.max(0, -hangs.off.y) : 0;
+        deep = fresh ? down : damp(deep, down, down > deep ? 2.4 : 0.9, dt);
+        const height = hangs ? Math.min(read.height, hangs.low) : read.height;
         // Low and slow, it rises and looks down, so the pad and the skids are in view. Whoever pushes forward is not
         // landing and wants to see what is ahead.
         const landing =
-          (1 - smoothstep(5, 24, read.height)) *
+          (1 - smoothstep(5, 24, height)) *
           (1 - smoothstep(6, 17, speed)) *
           (1 - smoothstep(0.25, 0.75, stick.pitch)) *
           (1 - parked);
@@ -246,8 +262,8 @@ export default defineView({
         // Standing still higher up, it climbs and looks down on what the machine stands over: the pad one wants to get to,
         // or the hole it blows into fog. A strip of the sky stays in the picture.
         const standing =
-          smoothstep(9, 26, read.height) *
-          (1 - smoothstep(70, 150, read.height)) *
+          smoothstep(9, 26, height) *
+          (1 - smoothstep(70, 150, height)) *
           (1 - smoothstep(4, 11, speed)) *
           (1 - smoothstep(0.2, 0.6, Math.abs(stick.pitch))) *
           (1 - parked);
@@ -271,21 +287,26 @@ export default defineView({
         const from = view === 'nose' && wrecked ? 'chase' : view;
         if (from === 'nose') {
           // Bolted under the nose: nothing between you and the ground.
-          rotate3(v, q, { x: 0, y: -0.35, z: -4.35 });
+          const looks = hangs ? smoothstep(3, 6, down) * Math.max(near, above) : 0;
+          belly = fresh ? looks : damp(belly, looks, 2.2, dt);
+          const b = smoothstep(0, 1, belly);
+          rotate3(v, q, { x: 0, y: lerp(-0.35, BELLY.y, b), z: lerp(-4.35, BELLY.z, b) });
           camera.position.set(p.x + v.x + jx * still * 0.012, p.y + v.y + jy * still * 0.012, p.z + v.z);
           camera.quaternion.set(q.x, q.y, q.z, q.w);
           camera.rotateY(-lookX - kx * 0.05);
-          camera.rotateX(-lookY - lerp(0.12, 0.42, Math.max(near, above)) + ky * 0.08);
+          camera.rotateX(-lookY - lerp(lerp(0.12, 0.42, Math.max(near, above)), STRAIGHT, b) + ky * 0.08);
           camera.rotateX(-nod);
           camera.rotateZ(kx * 0.08 + tilt);
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
         } else {
           const c = CHASE[from];
-          // Where the camera thinks it is.
+          // Where the camera thinks it is. With a load, that is somewhere on the line.
           const { lag } = tow;
-          const o = { x: p.x - lag.x, y: p.y - lag.y, z: p.z - lag.z };
+          const o = { x: p.x - lag.x, y: p.y - lag.y - deep * SLUNG.down, z: p.z - lag.z };
+          const laden = smoothstep(1.5, 5, deep);
           const flank = Math.abs(beside.swing) * (1 - beside.over);
-          const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy) * lerp(1, 0.86, flank);
+          const far = Math.max(c.back, deep * SLUNG[from]);
+          const back = far * lerp(1, 1.1, near) * lerp(1, 1.06, speedy) * lerp(1, 0.86, flank);
           const low = parked * (1 - beside.over);
           const up =
             c.up *
@@ -293,7 +314,8 @@ export default defineView({
             lerp(1, 0.72, low) *
             lerp(1, 0.6, flank) *
             lerp(1, HIGHER, beside.over);
-          const tip = Math.atan2(up, back) + above * 0.21 - slope * 0.4 * (1 - above) + lookY;
+          const tip =
+            Math.atan2(up, back) + above * lerp(0.21, 0.1, laden) - slope * 0.4 * (1 - above) + lookY;
           const facing = yaw + lookX;
           const reach = Math.hypot(back, up);
           const flat = Math.cos(tip) * reach;
@@ -313,7 +335,7 @@ export default defineView({
           // From the side the whole of it is wanted, tail and all.
           const front = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
           const lead = lerp(front, -0.9, Math.min(1, Math.abs(beside.swing)));
-          const over = lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy);
+          const over = lerp(c.aim, -0.4, Math.max(near, laden)) + lerp(-0.7, 0.2, speedy * (1 - laden));
           const aim = {
             x: o.x + Math.sin(yaw) * lead + beside.gaze.x,
             y: o.y + over,
@@ -330,7 +352,7 @@ export default defineView({
         }
         camera.updateProjectionMatrix();
         stage.focus.set(p.x, p.y, p.z);
-        stage.subject.set(p.x, p.y, p.z, from === 'nose' ? 0 : ROOM);
+        stage.subject.set(p.x, p.y - deep * 0.5, p.z, from === 'nose' ? 0 : ROOM + deep * 0.4);
         stage.lens.bare = from === 'nose';
         fresh = false;
       },

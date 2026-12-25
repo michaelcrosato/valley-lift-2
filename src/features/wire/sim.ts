@@ -1,0 +1,34 @@
+import { defineSim, vec3 } from '#kernel/index.ts';
+import { LOADS } from '#features/hook/api.ts';
+import { SHAPES } from '#features/physics/api.ts';
+import { REEL } from './api.ts';
+
+/** How long, how wide and how high its frame is. */
+const [LONG, WIDE, HIGH] = [1.36, 0.92, 1.36];
+
+export default defineSim({
+  id: 'wire',
+  requires: ['hook', 'physics'],
+  content: [
+    SHAPES.entry(REEL, ({ ColliderDesc }) => [
+      ColliderDesc.cuboid(WIDE / 2, HIGH * 0.47, 0.54)
+        .setTranslation(0, HIGH * 0.52, 0)
+        .setFriction(0.6),
+      ...[-1, 1].map((s) =>
+        ColliderDesc.cuboid(0.055, 0.045, LONG / 2)
+          .setTranslation(s * 0.4, 0.045, 0)
+          .setFriction(0.8),
+      ),
+    ]),
+    LOADS.entry(REEL, {
+      mass: 320,
+      inertia: vec3(62, 48, 52),
+      com: vec3(0, 0.66, 0),
+      shape: REEL,
+      feet: [-1, 1].flatMap((x) => [-1, 1].map((z) => vec3((x * WIDE) / 2, 0, (z * LONG) / 2))),
+      eye: vec3(0, 1.52, 0),
+      line: 6.5,
+      drag: 1.3,
+    }),
+  ],
+});

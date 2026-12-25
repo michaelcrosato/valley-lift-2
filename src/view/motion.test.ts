@@ -27,10 +27,11 @@ const flow = (x: number, y: number): { x: number; y: number } => {
 };
 const rides = (s: { x: number; y: number; depth: number }): boolean => {
   const near = nearness(s.depth);
-  const at = new Vector4(s.x * 2 - 1, s.y * 2 - 1, 1, near).applyMatrix4(
-    motion.uniforms.uRiding!.value as Matrix4,
-  );
-  return Math.max(Math.abs(at.x), Math.abs(at.y), Math.abs(at.z)) < near;
+  const u = motion.uniforms;
+  return [u.uRiding!, ...(u.uTows!.value ? [u.uTowed!] : [])].some((m) => {
+    const at = new Vector4(s.x * 2 - 1, s.y * 2 - 1, 1, near).applyMatrix4(m.value as Matrix4);
+    return Math.max(Math.abs(at.x), Math.abs(at.y), Math.abs(at.z)) < near;
+  });
 };
 /** Flies there at this speed for a second. */
 const fly = (eye: Vector3, speed: Vector3): void => {
@@ -91,6 +92,27 @@ describe('the smear of what rushes past', () => {
     expect(at(1.7, 0, 2)).toBe(false);
     expect(at(0, 0, 9.8)).toBe(false);
     expect(at(0, 0, -30)).toBe(false);
+  });
+
+  it('leaves out what hangs under it as well, and nothing between the two', () => {
+    const craft = new Object3D();
+    craft.position.set(0, 3, -16).applyMatrix4(camera.matrixWorld);
+    craft.updateMatrixWorld();
+    const load = new Object3D();
+    load.position.copy(craft.position).add(new Vector3(0, -9, 2));
+    load.rotation.set(0.4, 1, 0);
+    load.updateMatrixWorld();
+    const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
+    fly(eye, new Vector3(0, 0, -40));
+    const at = (x: number, y: number, z: number, of: Object3D): boolean =>
+      rides(seen(of.localToWorld(new Vector3(x, y, z)), eye));
+    motion.work(renderer, depth, camera, ASIDE, { of: craft, box }, { of: load, box });
+    expect(at(0, 0, 0, craft)).toBe(true);
+    expect(at(0.9, -0.9, 0.9, load)).toBe(true);
+    expect(at(0, 0, 1.2, load)).toBe(false);
+    expect(at(0, -4, 0, craft)).toBe(false);
+    motion.work(renderer, depth, camera, ASIDE, { of: craft, box });
+    expect(at(0, 0, 0, load)).toBe(false);
   });
 
   it('forgets the speed when the camera jumps, and keeps it while the game is paused', () => {

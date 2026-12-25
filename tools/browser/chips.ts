@@ -33,7 +33,7 @@ const CHIPS: Record<string, { name: string; units: number; ghz: number; reads: n
 /** Most reads look at two sizes of a texture and mix them. */
 const READ = 1.5;
 /** Numbers that are the same for the whole picture and decide whether something is worked out at all. */
-const SWITCHES = ['uVeils', 'uRains', 'uRained', 'uRoofs', 'uHoled', 'uFog', 'uBeads'];
+const SWITCHES = ['uVeils', 'uRains', 'uRained', 'uRoofs', 'uHoled', 'uFog', 'uBeads', 'uTows'];
 /** How many programs may be compiled at the same time. */
 const HANDS = 4;
 

@@ -25,6 +25,7 @@ import {
   AIRFRAMES,
   crash,
   Craft,
+  Hanging,
   hurt,
   Pilot,
   playerCraft,
@@ -34,7 +35,7 @@ import {
   type CraftData,
   type CrashCause,
 } from './api.ts';
-import { flyLevers } from './sim/assist.ts';
+import { flyLevers, LIFTS } from './sim/assist.ts';
 import { newPush, stepRotor, type Air, type Push } from './sim/rotor.ts';
 import { clearance, stepSkids, type Footing } from './sim/skids.ts';
 
@@ -55,6 +56,8 @@ interface Scratch {
   /** When the wreck last hit something, and how hard. */
   struck: number;
   blow: number;
+  /** What the help believes a load on a line to pull with. */
+  felt: Vec3 | null;
 }
 const scratches = new WeakMap<World, Map<Entity, Scratch>>();
 const scratch = (world: World, e: Entity): Scratch => {
@@ -74,6 +77,7 @@ const scratch = (world: World, e: Entity): Scratch => {
       slide: 0,
       struck: -1,
       blow: 0,
+      felt: null,
     };
     map.set(e, s);
   }
@@ -99,6 +103,7 @@ const a1 = vec3();
 const a2 = vec3();
 const a3 = vec3();
 const wind = vec3();
+const NOTHING: Readonly<Vec3> = vec3();
 
 /** Fuel, starting, stopping, and the governor that keeps the rotor at its speed. */
 const engine = (world: World, dt: number): void =>
@@ -160,8 +165,14 @@ const weigh = (world: World): void =>
   });
 
 const levers = (world: World, dt: number): void =>
-  each(world, (_e, c, b, a, s) => {
+  each(world, (e, c, b, a, s) => {
     if (c.wrecked) return;
+    const hangs = world.get(e, Hanging);
+    const { felt } = s;
+    const { x, y, z } = hangs?.pull ?? NOTHING;
+    if (felt) set3(felt, damp(felt.x, x, LIFTS, dt), damp(felt.y, y, LIFTS, dt), damp(felt.z, z, LIFTS, dt));
+    // In a game that was saved in the air it is there from the start.
+    else if (hangs) s.felt = vec3(x, y, z);
     if (c.engine === 'off') {
       c.lever.collective = damp(c.lever.collective, a.rotor.pitchMin, 3, dt);
       c.lever.forward = damp(c.lever.forward, 0, 3, dt);
@@ -178,6 +189,8 @@ const levers = (world: World, dt: number): void =>
         height: s.height,
         standing: clamp(s.foot.load / (b.mass * 9.81), 0, 1),
         touching: s.foot.touching > 0,
+        hangs,
+        felt: s.felt ?? NOTHING,
       },
       dt,
     );
@@ -470,7 +483,7 @@ const shatter = (world: World, e: Entity): void => {
 export default defineSim({
   id: 'flight',
   requires: ['physics', 'ground', 'weather'],
-  components: [Craft],
+  components: [Craft, Hanging],
   states: [Pilot],
   milestones: ['flight:landed'],
   systems: [

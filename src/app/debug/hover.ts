@@ -1,6 +1,7 @@
-import { headingToQuat, vec3, type Simulation } from '#kernel/index.ts';
+import { headingToQuat, quatToHeading, vec3, type Simulation } from '#kernel/index.ts';
 import { AIRFRAMES, newHold, parkedHeight, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
+import { addLoad, hookOf, hookOn, LOADS } from '#features/hook/api.ts';
 import { Body, placeBody } from '#features/physics/api.ts';
 
 /**
@@ -33,4 +34,27 @@ export const hoverAt = (
   craft.hold = { ...newHold(), wash: craft.rotor.inflow / still };
   // The assistant steers by the instruments, so they have to be right from the start.
   Object.assign(craft.read, { heading, landed: false, landedFor: 0, airborneFor: 10 });
+};
+
+/**
+ * Hangs a load on the hook of the player's helicopter: right under it and as fast as it is, or on the ground ahead of it
+ * where there is not that much room.
+ */
+export const slingOn = (sim: Simulation, kind: string): void => {
+  const { world } = sim;
+  const { entity } = playerCraft(world)!;
+  const body = world.need(entity, Body);
+  const { line, eye } = world.define(LOADS, kind);
+  const at = hookOf(vec3(), world, entity)!;
+  at.y -= line + eye.y;
+  const ground = world.use(Ground);
+  const heading = quatToHeading(body.q);
+  if (at.y < ground.top(at.x, at.z)) {
+    at.x += Math.sin(heading) * line * 0.85;
+    at.z -= Math.cos(heading) * line * 0.85;
+    at.y = ground.top(at.x, at.z);
+  }
+  const load = addLoad(world, kind, at, heading);
+  if (at.y > ground.top(at.x, at.z)) Object.assign(world.need(load, Body).v, body.v);
+  if (!hookOn(world, entity, load)) throw new Error(`The line of "${kind}" does not reach the hook.`);
 };
