@@ -30,7 +30,7 @@ uniform vec3 uShift[2];
 uniform vec3 uSlide[2]; // how far it goes past the camera while a picture is taken
 uniform float uHard;    // how hard it rains here, 0 to 1
 flat out vec4 vColour;
-out vec2 vAt;
+centroid out vec2 vAt;
 void main() {
   float luck = aSpot.w;
   int big = luck > 0.55 ? 1 : 0;
@@ -64,8 +64,15 @@ void main() {
   vec3 q = p + half_ * position.x + normalize(cross(half_, to) + vec3(1e-5)) * position.y * wide;
   // A drop turns the picture behind it upside down: what one sees in it is mostly the sky.
   float sun = farLight(p);
+  // A lamp behind it shines through. One on the eye's own side is hardly thrown back, or the landing light would be blinding.
+  vec3 lit = vec3(0.0);
+  if (uLamps > 0) for (int i = 0; i < LAMPS; i++) {
+    if (i >= uLamps) break;
+    vec3 l, light = lampAt(i, p, l);
+    lit += min(light, 12.0) * (0.10 + 1.5 * pow(0.5 - 0.5 * dot(l, to), 6.0));
+  }
   vec3 c = ambientAt(vec3(0.0, 1.0, 0.0)) * 0.62 + ambientAt(vec3(-to.x, 0.0, -to.z)) * 0.5
-    + uSunLight * sun * (0.12 + 2.2 * pow(max(dot(-to, uSun), 0.0), 9.0)) + lampsOn(p, to, 1.0) * 1.6;
+    + uSunLight * sun * (0.12 + 2.2 * pow(max(dot(-to, uSun), 0.0), 9.0)) + lit;
   vAt = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
   vec4 air = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);
@@ -75,10 +82,11 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 flat in vec4 vColour;
-in vec2 vAt;
+centroid in vec2 vAt; // thinner than a pixel: in the middle of one it could be far outside, and take light away
 void main() {
+  vec2 q = min(vAt * vAt, 1.0);
   // It fades toward both ends, as it was there for a shorter time.
-  float a = vColour.a * (1.0 - vAt.y * vAt.y) * (1.0 - vAt.x * vAt.x * vAt.x * vAt.x);
+  float a = vColour.a * (1.0 - q.y) * (1.0 - q.x * q.x);
   o = vec4(vColour.rgb * a, a);
 }
 `;
