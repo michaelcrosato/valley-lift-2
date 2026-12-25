@@ -49,6 +49,9 @@ def loft(m, rings, sides=14, folds=0.0, seed=0, caps=True, **k):
             m.add([v[a] for a in q], [tuple(range(sides)) if i == 0 else tuple(range(sides))[::-1]], **{**k, "smooth": 1})
 
 
+APRON = "#d9d2bf"
+
+
 def rifle(m, at, r):
     """An old bolt rifle, lying along y in the frame of r, muzzle up."""
     q = lambda *p: vec(*at) + r @ vec(*p)
@@ -280,13 +283,12 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         ys = [0.40, 0.58, 0.80, 0.96, 1.03, 1.16, 1.27, 1.36]
         deep = [0.205, 0.190, 0.162, 0.135, 0.124, 0.126, 0.134, 0.128]
         wide = [0.235, 0.225, 0.205, 0.180, 0.166, 0.174, 0.190, 0.200]
-        for y0, y1, half, rows in ((0.50, 1.02, 0.155, 6), (1.02, 1.36, 0.105, 5)):
-            sheet = []
-            for y in np.linspace(y0, y1, rows):
-                # Over the pockets of what she wears under it.
-                d, w = np.interp(y, ys, deep) * b + np.interp(y, [1.02, 1.12], [0.014, 0.030]), np.interp(y, ys, wide) * b + 0.03
-                sheet.append([(x, y, 0.004 - d * math.sqrt(1 - (x / w) ** 2)) for x in np.linspace(-half, half, 7)])
-            m.grid(sheet, both=True, colour="#d9d2bf", **cloth)
+        sheet = []
+        for y in np.linspace(1.02, 1.36, 5):
+            # Over the pockets of what she wears under it.
+            d, w = np.interp(y, ys, deep) * b + np.interp(y, [1.02, 1.12], [0.014, 0.030]), np.interp(y, ys, wide) * b + 0.03
+            sheet.append([(x, y, 0.004 - d * math.sqrt(1 - (x / w) ** 2)) for x in np.linspace(-0.105, 0.105, 7)])
+        m.grid(sheet, both=True, colour=APRON, **cloth)
         loft(m, [(0, 1.005, 0, 0.180 * b, 0.140 * b), (0, 1.040, 0, 0.180 * b, 0.140 * b)], 18, 0, caps=False, colour="#cdc5b0", **cloth)
     if "satchel" in extra:
         strap = [(-0.120, 1.440, 0.03), (-0.085, 1.415, -0.090 * b), (0.02, 1.27, -0.142 * b), (0.135 * b, 1.10, -0.110 * b), (0.190 * b, 1.00, -0.02)]
@@ -347,10 +349,27 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         loft(m, [(0, 0.965, 0.0, 0.176 * b, 0.132 * b), (0, 1.0, 0.0, 0.180 * b, 0.135 * b), (0, 1.05, 0.0, 0.173 * b, 0.128 * b)], 18, 0.03, seed + 5, caps=False, colour=np.asarray(hexc(top)) * 0.85, **cloth)
 
 
-def skirt(m, name, colour, b, seed):
-    m.node(f"{name}.hips")
-    loft(m, [(0, 0.40, 0.01, 0.235 * b, 0.205 * b), (0, 0.58, 0.01, 0.225 * b, 0.190 * b), (0, 0.80, 0.008, 0.205 * b, 0.162 * b), (0, 0.96, 0.004, 0.180 * b, 0.135 * b), (0, 1.03, 0, 0.166 * b, 0.122 * b)], 22, 0.055, seed, caps=False, colour=colour, surf=CLOTH, rough=0.95)
-    loft(m, [(0, 1.02, 0, 0.165 * b, 0.121 * b), (0, 0.96, 0.004, 0.178 * b, 0.133 * b), (0, 0.58, 0.01, 0.222 * b, 0.187 * b), (0, 0.40, 0.01, 0.232 * b, 0.202 * b)], 22, 0.055, seed, caps=False, colour=np.asarray(hexc(colour)) * 0.5, surf=CLOTH, rough=0.95)
+def skirt(m, name, colour, b, seed, apron=None):
+    """Hangs from the hips. Each half of it goes with the leg that is inside it: src/view/figure.ts sees to that. An apron
+    lies on it, so it has the same corners as the skirt has in front, and the two never cut through each other."""
+    m.node(f"{name}.skirt")
+    rings = [(0.40, 0.01, 0.235, 0.205), (0.58, 0.01, 0.225, 0.190), (0.80, 0.008, 0.205, 0.162), (0.96, 0.004, 0.180, 0.135), (1.03, 0.0, 0.166, 0.122)]
+    sides, folds = 22, 0.055
+    cloth = {"surf": CLOTH, "rough": 0.95, "smooth": 75}
+
+    def at(i, j, out):
+        y, z, wide, deep = rings[i]
+        t = 2 * math.pi * j / sides
+        f = 1 + folds * math.sin(j % sides * 2.3 + i * 1.9 + seed) * math.sin(i * 1.3 + (j % sides) * 0.7 + seed * 2)
+        return vec((wide * b * f + out) * math.cos(t), y, z + (deep * b * f + out) * math.sin(t))
+
+    around = [[at(i, j, 0) for j in range(sides + 1)] for i in range(len(rings))]
+    m.grid(around, flip=True, colour=colour, **cloth)
+    m.grid([[at(i, j, -0.004) for j in range(sides + 1)] for i in range(len(rings))], colour=np.asarray(hexc(colour)) * 0.5, **cloth)
+    if apron:
+        front = range(14, 20)
+        high = lambda i, k, out: [at(i, j, out) * (1 - k) + at(i + 1, j, out) * k for j in front]
+        m.grid([high(0, 0.55, 0.013), high(1, 0, 0.013), high(2, 0, 0.013), high(3, 0, 0.013), high(3, 0.86, 0.013)], both=True, colour=apron, **cloth)
 
 
 def build():
@@ -365,7 +384,7 @@ def build():
     # Tilda is eleven and wears somebody else's jersey.
     person(m, "tilda", "#e6bfa2", "#a4532c", "#c9953a", "#4b5a6b", "#a3372a", "plaits", "long", 0.86, 6, ("jacket",), head=1.16)
     person(m, "hedda", "#d6a88a", "#8d8880", "#6f4a52", "#54484a", "#352b25", "bun", "rolled", 1.14, 7, ("scarf", "apron"), wear="#8c4a3a")
-    skirt(m, "hedda", "#4d5563", 1.14, 7)
+    skirt(m, "hedda", "#4d5563", 1.14, 7, APRON)
     # Casper Teske, her son, nineteen: as he comes, in the coat of the wrong side, and as he is at home, in his father's
     # jacket and a hat off the same needles as his sister's.
     person(m, "casper", "#e0b598", "#93754a", "#5e6772", "#45484d", "#2d2723", "shaggy", "long", 0.95, 9, ("issue",))
@@ -376,5 +395,5 @@ def build():
     person(m, "ylva-coat", "#e3b99c", "#c9a56a", "#4f5638", "#4f4a40", "#33291f", "braid", "long", 1.04, 4, ("oilskin", "hood", "gloves", "rifle", "band"), wear="#4f5638")
     person(m, "oleg-coat", "#dcae8f", "#6e655a", "#33423f", "#50503f", "#352b25", "short", "long", 1.14, 5, ("oilskin", "souwester", "gloves", "beard"), wear="#2c3230")
     person(m, "yara-coat", "#8f5d40", "#221a17", "#3f566b", "#454b4a", "#352b25", "bald", "long", 1.02, 8, ("oilskin", "hood", "gloves"), wear="#3f566b")
-    person(m, "yara", "#8f5d40", "#221a17", "#7a5a3a", "#454b4a", "#352b25", "bun", "long", 0.95, 8, ("gloves", "muffler", "pockets"), wear="#3f6f73")
+    person(m, "yara", "#8f5d40", "#221a17", "#5c6b48", "#454b4a", "#352b25", "bun", "long", 0.95, 8, ("gloves", "muffler", "pockets"), wear="#3f6f73")
     return m

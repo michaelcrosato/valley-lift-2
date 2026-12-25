@@ -16,6 +16,13 @@ import { SIGHTS, type Spot } from './api.ts';
 
 /** Radians from behind the tail to where one flank and what happens beside it are in view. */
 const ROUND = 0.9;
+/**
+ * Something this many metres off is not at the machine any more. It is watched from the other side and from higher up,
+ * over the machine, until it comes as near as the second number.
+ */
+const OFF = { from: 14, until: 7 };
+/** As far round as it goes for something behind the tail. It has to be back before you fly. */
+const FURTHEST = 2.4;
 /** Seconds the camera stays once there is nothing left to see. The next crate may be on its way. */
 const STAYS = 1.8;
 /** Metres up: the eyes of somebody who has walked up to other people, and what they look at. */
@@ -33,6 +40,9 @@ export class Parked {
   readonly gaze = { x: 0, z: 0 };
   /** How far it has walked up to something small, 0 to 1. */
   close = 0;
+  /** How much it looks over the machine at something further away, 0 to 1. */
+  over = 0;
+  #off = false;
   #walking = 0;
   /** Which way round the machine it goes there: 1 is clockwise, seen from above. */
   #way = 0;
@@ -44,7 +54,8 @@ export class Parked {
 
   reset(): void {
     this.swing = this.#turning = this.#side = this.#want = this.gaze.x = this.gaze.z = 0;
-    this.close = this.#walking = this.#way = 0;
+    this.close = this.over = this.#walking = this.#way = 0;
+    this.#off = false;
     this.#seen = 99;
   }
 
@@ -61,22 +72,30 @@ export class Parked {
         const at = toSite({ x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) }, x, z);
         // Whoever goes round the nose does not take the camera along until they are clearly on the other side.
         if (this.#side === 0 || Math.abs(at.x) > 0.8) this.#side = at.x < 0 ? -1 : 1;
-        this.#want = -this.#side * (ROUND + 0.4 * smoothstep(1.5, 5, -at.z));
+        this.#off = !spot.from && Math.hypot(at.x, at.z) > (this.#off ? OFF.until : OFF.from);
+        this.#want = this.#off
+          ? clamp(this.swing + wrapAngle(Math.atan2(at.x, -at.z) - this.swing), -FURTHEST, FURTHEST)
+          : -this.#side * (ROUND + 0.4 * smoothstep(1.5, 5, -at.z));
         this.#seen = 0;
-      } else if ((this.#seen += dt) > STAYS) this.#want = 0;
+      } else if ((this.#seen += dt) > STAYS) {
+        this.#want = 0;
+        this.#off = false;
+      }
     } else {
       this.#want = 0;
+      this.#off = false;
       this.#seen = 99;
     }
+    this.over = damp(this.over, this.#off ? 1 : 0, stands ? 1.1 : 3, dt);
     if (this.#want === 0 && Math.abs(this.swing) < 0.05) this.#side = 0;
 
     const most = Math.min(dt, 0.05);
     if (stands && own) this.#turning = damp(this.#turning, 0, 4, dt);
     else {
-      const stiff = stands ? 1.7 : 3.8;
+      const stiff = stands ? (this.#off ? 1.2 : 1.7) : 3.8;
       this.#turning += ((this.#want - this.swing) * stiff * stiff - this.#turning * 2 * stiff) * most;
     }
-    this.swing = clamp(this.swing + this.#turning * most, -1.6, 1.6);
+    this.swing = clamp(this.swing + this.#turning * most, -FURTHEST, FURTHEST);
     const reach = spot
       ? Math.min(0.32, 3.4 / Math.max(1, Math.hypot(spot.x - body.p.x, spot.z - body.p.z)))
       : 0;

@@ -16,8 +16,9 @@ let view: Parked;
 /** Two people in the grass, or nobody. */
 let small: Spot | undefined;
 beforeAll(async () => {
-  const meeting = defineSim({ id: 'meeting', content: [SIGHTS.entry('meeting', () => small)] });
-  features = [...(await allFeatures()), meeting];
+  // Entries come in the order of the alphabet, and this one is not to be outdone by whoever loads the first job.
+  const meeting = defineSim({ id: 'a-meeting', content: [SIGHTS.entry('meeting', () => small)] });
+  features = [meeting, ...(await allFeatures())];
 });
 beforeEach(async () => {
   small = undefined;
@@ -63,6 +64,38 @@ describe('the camera at a parked helicopter', () => {
     expect(widest).toBeLessThan(-0.6);
     expect(lifts).toHaveLength(1);
     expect(Math.abs(lifts[0]!)).toBeLessThan(0.12);
+  });
+
+  it('looks over the machine at people who are far off, wherever they are', () => {
+    const { world } = sim;
+    const { p, q } = world.need(playerCraft(world)!.entity, Body);
+    const at = { x: p.x, z: p.z, heading: quatToHeading(q) };
+    // At the door on the left first, and it shows that side.
+    small = fromSite(at, -2.5, -1);
+    watch(6);
+    expect(view.swing).toBeGreaterThan(0.8);
+    expect(view.over).toBe(0);
+    // Out into the field on the left: from here on it stands on the right and looks to the left.
+    small = fromSite(at, -30, -8);
+    watch(9);
+    expect(view.swing).toBeCloseTo(-Math.atan2(30, 8), 1);
+    expect(view.over).toBeGreaterThan(0.95);
+    // One of them comes back a part of the way. That is no reason to go round again.
+    small = fromSite(at, -9, 0);
+    watch(3);
+    expect(view.swing).toBeLessThan(-1.2);
+    // Behind the tail they go from one side to the other, and it does not turn right round after them.
+    small = fromSite(at, -4, 30);
+    watch(8);
+    const there = view.swing;
+    small = fromSite(at, 4, 30);
+    watch(1);
+    expect(Math.abs(view.swing - there)).toBeLessThan(0.2);
+    // Whoever wants to fly has it behind the tail again.
+    small = undefined;
+    playerCraft(world)!.craft.stick.climb = 1;
+    for (let i = 0; i < 60; i++) view.step(world, playerCraft(world)!, FRAME, false);
+    expect(Math.abs(view.swing)).toBeLessThan(0.05);
   });
 
   it('walks up to people, round the machine and not through it, and is back before you fly', () => {

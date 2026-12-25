@@ -171,8 +171,17 @@ void main() {
 
 const SHADOW_VERTEX = /* glsl */ `
 ${PLACE}
+#ifdef RANGE
+uniform vec4 uRange;
+#endif
 void main() {
   mat4 m = place();
+  #ifdef RANGE
+  // While one shape turns into another, both are drawn, but only one casts a shadow. Otherwise the simpler one, which is
+  // a little smaller here and there, would lie in the shadow of the finer one.
+  float away = distance(m[3].xyz, uEye);
+  if (away < uRange.y || away >= uRange.z) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
+  #endif
   vec3 own = normal, at = fly(position, own);
   #ifdef SKIN
   at = kink(at, own);
@@ -403,10 +412,10 @@ export class Solids {
         ...(o.skin
           ? { ...this.#whole, uSkinColour: { value: o.skin.colour }, uSkinShape: { value: o.skin.shape } }
           : {}),
-        ...(o.range ? { uRange: { value: o.range } } : {}),
+        ...ranged(o),
         ...o.uniforms,
       },
-      defines: { ...defines(o), ...(o.range ? { RANGE: 1 } : {}) },
+      defines: defines(o),
     });
   }
 
@@ -431,7 +440,7 @@ export class Solids {
       name: 'solid',
       vertex: SHADOW_VERTEX,
       defines: defines(o),
-      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...o.uniforms },
+      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...ranged(o), ...o.uniforms },
     });
   }
 
@@ -496,19 +505,22 @@ export class Solids {
 
   /**
    * Many copies of one part of a model, each with its own place. The last number of the first three columns of a copy's
-   * matrix makes it redder, greener or bluer than the model: 0 leaves it as it is, 0.1 is a tenth more.
+   * matrix makes it redder, greener or bluer than the model: 0 leaves it as it is, 0.1 is a tenth more. With a `range`,
+   * which shadow maps it is drawn into follows from that.
    */
-  many(model: GLTF, part: string, count: number, reach?: Reach, range?: Vector4): InstancedMesh {
+  many(
+    model: GLTF,
+    part: string,
+    count: number,
+    { range, reach = range && mapsFor(range) }: { readonly reach?: Reach; readonly range?: Vector4 },
+  ): InstancedMesh {
     const from = model.scene.getObjectByName(part);
     if (!(from instanceof Mesh)) throw new Error(`The model has no shape called "${part}".`);
     const geometry = from.geometry as BufferGeometry;
-    const mesh = new InstancedMesh(
-      geometry,
-      this.material({ instanced: true, ...(range ? { range } : {}) }),
-      count,
-    );
+    const o: SolidOptions = { instanced: true, ...(range ? { range } : {}) };
+    const mesh = new InstancedMesh(geometry, this.material(o), count);
     mesh.frustumCulled = false;
-    const twin = new InstancedMesh(geometry, this.shadow({ instanced: true }), 0);
+    const twin = new InstancedMesh(geometry, this.shadow(o), 0);
     twin.instanceMatrix = mesh.instanceMatrix;
     twin.frustumCulled = false;
     this.#stage.cast(twin, mesh, reach);
@@ -521,10 +533,25 @@ export class Solids {
   }
 }
 
+/**
+ * Distances for one of the shapes of a thing that gets simpler further away: all there before the finer one starts to go,
+ * and going between `ends` of the way and the whole of it.
+ */
+export const shapeRange = (from: number, to: number, ends = 0.93): Vector4 =>
+  new Vector4(from > 0 ? from * 0.86 : -2, from > 0 ? from * 0.93 : -1, to * ends, to);
+
+/** Whatever is as close as this to the eye may be in the closest shadow map, or in the middle one. See shadows.ts. */
+const CLOSEST = 34;
+const MIDDLE = 130;
+const mapsFor = ({ y }: Vector4): Reach => ({ near: y < CLOSEST, mid: y < MIDDLE, far: true });
+
+const ranged = (o: SolidOptions): Uniforms => (o.range ? { uRange: { value: o.range } } : {});
+
 const defines = (o: SolidOptions): Record<string, string | number> => ({
   ...(o.skin ? { SKIN: 1 } : {}),
   ...(o.instanced ? { INSTANCED: 1 } : {}),
   ...(o.bones ? { BONES: o.bones } : {}),
+  ...(o.range ? { RANGE: 1 } : {}),
 });
 
 const made = new WeakMap<Stage, Promise<Solids>>();

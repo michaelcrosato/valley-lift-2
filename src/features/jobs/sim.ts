@@ -1,4 +1,5 @@
 import { defineSim, type World } from '#kernel/index.ts';
+import { rushing } from '#features/clock/api.ts';
 import { remember, standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
@@ -62,6 +63,8 @@ const run = (world: World): void => {
     else if (end === 'failed') over(world, 'crash');
     return;
   }
+  // Nobody comes with anything new, or takes it back, while you sleep.
+  if (rushing(world)) return;
   const open = s.offer ?? s.coming;
   if (open && world.define(JOB_TYPES, open.type).stands?.(world, open) === false) {
     s.offer = null;
@@ -107,7 +110,7 @@ const makeNext = (world: World, s: JobsData): Job | null => {
 
 export default defineSim({
   id: 'jobs',
-  requires: ['factions', 'outfit', 'flight', 'places'],
+  requires: ['factions', 'outfit', 'flight', 'places', 'clock'],
   states: [Jobs],
   milestones: ['jobs:accepted', 'jobs:paid', 'jobs:failed'],
   systems: [{ id: 'jobs.run', phase: 'story', every: 0.1, run }],

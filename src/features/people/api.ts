@@ -10,13 +10,13 @@ import {
 } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
 import { hourOf } from '#features/clock/api.ts';
-import { AIRFRAMES, carry, Craft, Pilot, type Cabin } from '#features/flight/api.ts';
+import { AIRFRAMES, carry, Craft, Pilot, type Cabin, type CraftData } from '#features/flight/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place, type Spot } from '#features/places/api.ts';
 import { climbed, doorways, goesThrough, hides, type Doorway } from './doors.ts';
 import { gapTo, route, type Point, type Wall } from './route.ts';
 
-export type { Point, Wall } from './route.ts';
+export { gapTo, type Point, type Wall } from './route.ts';
 
 /** Where somebody lives. The spots are the ones the place has in its layout.json. */
 export interface Lodging {
@@ -365,13 +365,18 @@ const walls = (world: World, p: Point): Wall[] => {
     }
     out.push(...own);
   }
-  for (const [, craft, body] of world.query(Craft, Body)) {
-    if (Math.hypot(body.p.x - p.x, body.p.z - p.z) > 200 || craft.read.height > 12) continue;
-    const at = { x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) };
-    for (const k of world.define(AIRFRAMES, craft.airframe).keepOff)
-      out.push({ ...fromSite(at, 0, k.z), heading: at.heading, wide: k.wide, long: k.long });
-  }
+  for (const [, craft, body] of world.query(Craft, Body))
+    if (Math.hypot(body.p.x - p.x, body.p.z - p.z) < 200) out.push(...hullOf(world, craft, body));
   return out;
+};
+/** What a craft takes up on the ground. Nothing, while it is so high that one can walk under it. */
+export const hullOf = (world: World, craft: CraftData, body: Readonly<BodyData>): Wall[] => {
+  if (craft.read.height > 12) return [];
+  const at = { x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) };
+  return world.define(AIRFRAMES, craft.airframe).keepOff.map((k) => ({
+    ...fromSite(at, 0, k.z),
+    ...{ heading: at.heading, wide: k.wide, long: k.long },
+  }));
 };
 
 /** Nothing stands within so many metres of a spot, and nobody does or is about to, except perhaps these. */

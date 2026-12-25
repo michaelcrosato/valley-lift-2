@@ -61,7 +61,7 @@ export default defineView({
     const piles = new Map<string, InstancedMesh>();
     for (const { name: kind } of file.scene.children) {
       if (TOOLS.includes(kind)) continue;
-      const mesh = solids.many(file, kind, MANY, { near: true, mid: true });
+      const mesh = solids.many(file, kind, MANY, { reach: { near: true, mid: true } });
       mesh.count = 0;
       stage.scene.add(mesh);
       piles.set(kind, mesh);

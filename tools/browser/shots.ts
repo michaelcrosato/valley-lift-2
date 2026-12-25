@@ -8,10 +8,13 @@
  *   npm run browser:shots -- "--at=x,y,z,tx,ty,tz" somewhere else; several with ; between them
  *   options: --site larkspur    --at is in this place's own axes, with y above its pad
  *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
+ *            --who hedda        --at is in this person's own axes and goes along with them: -z is ahead, y 0 the ground
  *            --hover=x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
  *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long
  *            --condition 0.4    this much of the helicopter is in order, the rest is broken
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
+ *            --until hay:begun+9,landmark:in/gorge   the same, up to so many seconds after an event, perhaps one with this word
+ *                               in it. With --story and --hour the autopilot plays whatever job there is by then
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
@@ -28,6 +31,8 @@ import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
 import type * as Hover from '#app/debug/hover.ts';
 import type * as FlightApi from '#features/flight/api.ts';
+import type * as GroundApi from '#features/ground/api.ts';
+import type * as PeopleApi from '#features/people/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
@@ -64,9 +69,11 @@ const { values: o, positionals } = parseArgs({
     hud: { type: 'boolean', default: false },
     wait: { type: 'string', default: '0' },
     job: { type: 'string', default: '0' },
+    until: { type: 'string' },
     view: { type: 'string', default: 'chase' },
     site: { type: 'string' },
     craft: { type: 'boolean', default: false },
+    who: { type: 'string' },
     hover: { type: 'string' },
     condition: { type: 'string' },
     hour: { type: 'string' },
@@ -138,20 +145,62 @@ await g.page.evaluate(
     .map((s) => s.split('=')),
 );
 
+/** A second of the game, or so long after an event. `word` has to be somewhere in what the event says. */
+interface Moment {
+  readonly label: string;
+  readonly after: number;
+  readonly event?: string;
+  readonly word?: string;
+}
+interface Played {
+  /** When what happened first, by the name of the event and what it says. */
+  played?: [string, number][];
+}
+const moments: Moment[] = o.until
+  ? o.until.split(',').map((s) => {
+      const [, event = '', word, after = '0'] = /^([^/+]+)(?:\/([^+]+))?(?:\+(.+))?$/.exec(s) ?? [];
+      return { label: s.replace(/[:/]/g, '-'), event, after: Number(after), ...(word ? { word } : {}) };
+    })
+  : o.job.split(',').map((s) => ({ label: s, after: Number(s) }));
+if (o.until)
+  await g.page.evaluate(() => {
+    const { lift } = window as unknown as Tool;
+    const played: [string, number][] = ((window as unknown as Played).played = []);
+    lift.sim.listen((e) => played.push([`${e.type} ${JSON.stringify(e.data)}`, lift.sim.world.time]));
+  });
+
+/** Longer than any job takes. */
+const PATIENCE = 900;
 /** Plays without drawing. People, doors and smoke move with the picture, so they still need their frames. */
-const playTo = (time: number): Promise<void> =>
-  g.page.evaluate(async (time) => {
-    const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
-    if (time <= 0) return;
-    const pilot = await autopilot();
-    const { stage } = lift;
-    stage.drawing = false;
-    while (lift.sim.world.time < time) {
-      pilot.work();
-      lift.frame(50);
-    }
-    stage.drawing = true;
-  }, time);
+const playTo = (moment: Moment): Promise<void> =>
+  g.page.evaluate(
+    async ({ event, word, after, most }) => {
+      const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
+      const { world } = lift.sim;
+      const { played = [] } = window as unknown as Played;
+      const end = world.time + most;
+      const due = (): boolean => {
+        if (event === undefined) return world.time >= after;
+        const at = played.find(([e]) => e.startsWith(`${event} `) && (!word || e.includes(`"${word}`)));
+        return at !== undefined && world.time >= at[1] + after;
+      };
+      const pilot = await autopilot();
+      // It leaves what is on the screen there for as long as somebody needs to read it.
+      if (event !== undefined) pilot.patience = 5;
+      const { stage } = lift;
+      stage.drawing = false;
+      while (!due()) {
+        if (world.time > end) {
+          const seen = new Set(played.map(([e]) => e.slice(0, e.indexOf(' '))));
+          throw new Error(`${event ?? after} never came. These did: ${[...seen].join(', ')}`);
+        }
+        pilot.work();
+        lift.frame(50);
+      }
+      stage.drawing = true;
+    },
+    { ...moment, most: PATIENCE },
+  );
 
 if (o.sky)
   await g.page.evaluate(() => {
@@ -186,12 +235,11 @@ if (o.hover)
     hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
   }, o.hover.split(',').map(Number));
 
-const times = o.job.split(',').map(Number);
 const waits = o.wait.split(',').map(Number);
 let made = 0;
 /** Seconds that go by while a picture is taken. */
 const TAKES = 0.067;
-for (const [time, wait, from, hour] of times.flatMap((t) =>
+for (const [moment, wait, from, hour] of moments.flatMap((t) =>
   waits.flatMap((w, i) =>
     (hours.length > 0 ? hours : [undefined]).map(
       (h) => [t, w, i > 0 ? waits[i - 1]! + TAKES : 0, h] as const,
@@ -203,7 +251,7 @@ for (const [time, wait, from, hour] of times.flatMap((t) =>
   was = hour;
   if (later || made++ === 0) await weather();
   if (from === 0) {
-    await playTo(time);
+    await playTo(moment);
     if (o.condition)
       await g.page.evaluate(async (condition) => {
         const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -213,7 +261,7 @@ for (const [time, wait, from, hour] of times.flatMap((t) =>
   }
   for (const [name, view] of wanted) {
     const r = await g.page.evaluate(
-      async ({ view, fov, wait, clouds, craft }) => {
+      async ({ view, fov, wait, clouds, craft, who }) => {
         const { lift, settle } = window as unknown as Tool;
         const { stage } = lift;
         const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0, lens = fov] = view ?? [];
@@ -225,6 +273,12 @@ for (const [time, wait, from, hour] of times.flatMap((t) =>
               ...((await load('/src/features/physics/api.ts')) as typeof PhysicsApi),
             }
           : undefined;
+        const people = who
+          ? {
+              ...((await load('/src/features/people/api.ts')) as typeof PeopleApi),
+              ...((await load('/src/features/ground/api.ts')) as typeof GroundApi),
+            }
+          : undefined;
         const pose: Game['pose'] = (camera) => {
           camera.position.set(x, y, z);
           camera.up.set(0, 1, 0);
@@ -234,6 +288,14 @@ for (const [time, wait, from, hour] of times.flatMap((t) =>
           if (body) {
             for (const v of [camera.position, stage.focus]) v.applyQuaternion(body.q).add(body.p);
             camera.up.applyQuaternion(body.q);
+          }
+          const one = people?.findPerson(world, who ?? '');
+          if (people && one) {
+            const floor = one.y ?? world.use(people.Ground).height(one.x, one.z);
+            const cos = Math.cos(one.heading);
+            const sin = Math.sin(one.heading);
+            for (const v of [camera.position, stage.focus])
+              v.set(one.x + v.x * cos - v.z * sin, floor + v.y, one.z + v.x * sin + v.z * cos);
           }
           camera.lookAt(stage.focus);
           camera.fov = lens;
@@ -251,11 +313,18 @@ for (const [time, wait, from, hour] of times.flatMap((t) =>
         const { calls, triangles } = stage.renderer.info.render;
         return { calls, triangles, eye: stage.post.reading(stage.renderer) };
       },
-      { view, fov: Number(o.fov), wait: Math.max(0, wait - from), clouds: !o.clear, craft: o.craft },
+      {
+        view,
+        fov: Number(o.fov),
+        wait: Math.max(0, wait - from),
+        clouds: !o.clear,
+        craft: o.craft,
+        who: o.who,
+      },
     );
     const file = [
       name,
-      ...(times.length > 1 ? [time] : []),
+      ...(moments.length > 1 ? [moment.label] : []),
       ...(waits.length > 1 ? [wait] : []),
       ...(hours.length > 1 ? [`${hour}h`] : []),
     ].join('-');

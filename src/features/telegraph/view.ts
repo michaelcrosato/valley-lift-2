@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, Vector3, Vector4 } from 'three';
+import { DynamicDrawUsage, Vector3 } from 'three';
 import { add3, hash2, quat, rotate3, vec3, type Vec3 } from '#kernel/index.ts';
 import { endsOf, sagOf, WIRES, type Pole, type Span } from '#world/line.ts';
 import { Body, between } from '#features/physics/api.ts';
@@ -6,18 +6,13 @@ import { Ground, type GroundService } from '#features/ground/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
-import type { Reach } from '#view/stage.ts';
-import { solidsFor } from '#view/solid.ts';
+import { shapeRange, solidsFor } from '#view/solid.ts';
 import { nameOf, Telegraph, Wires } from './api.ts';
 import { WireMesh } from './view/wires.ts';
 
 /** Metres at which a pole turns into its simpler shapes, and where it is too thin to draw. For high quality. */
 const EDGES = [0, 48, 170, 1500] as const;
-const LEVELS: readonly { name: string; shadow: Reach }[] = [
-  { name: 'near', shadow: { near: true, mid: true, far: true } },
-  { name: 'mid', shadow: { mid: true, far: true } },
-  { name: 'far', shadow: { far: true } },
-];
+const LEVELS = ['near', 'mid', 'far'] as const;
 /** Wires are drawn this far off. */
 const WIRE_REACH = 850;
 /** Metres the eye can go before the lists are made again. */
@@ -60,21 +55,12 @@ export default defineView({
       const from = edges[i]!;
       const to = edges[i + 1]!;
       if (to <= from) return [];
-      const range = new Vector4(
-        from > 0 ? from * 0.86 : -2,
-        from > 0 ? from * 0.93 : -1,
-        to * (i === 2 ? 0.75 : 0.93),
-        to,
-      );
+      const range = shapeRange(from, to, i === 2 ? 0.75 : 0.93);
       return [false, true].map((broken) => {
         const poles = line.poles.filter((p) => p.broken === broken);
-        const mesh = solids.many(
-          file,
-          `pole${broken ? '-broken' : ''}-${l.name}`,
-          Math.max(1, poles.length),
-          l.shadow,
+        const mesh = solids.many(file, `pole${broken ? '-broken' : ''}-${l}`, Math.max(1, poles.length), {
           range,
-        );
+        });
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         mesh.count = 0;
         mesh.visible = false;

@@ -163,9 +163,16 @@ describe('resting at the camp', () => {
     while (!world.state(Jobs).offer && world.time < 60) sim.advance(1);
     const offer = world.state(Jobs).offer?.about;
     expect(offer).toBeDefined();
+    // Something more urgent comes up at noon and is over by the evening. Whoever sleeps hears nothing of it.
+    const news: string[] = [];
+    sim.listen((e) => {
+      if (e.type === 'jobs:offered' || e.type === 'jobs:withdrawn')
+        news.push(`${e.type} ${e.data.job.about}`);
+    });
     sim.send('rest:begin', {});
     sleep();
     expect(world.state(Jobs).offer?.about).toBe(offer);
+    expect(news).toEqual([]);
   });
 
   it('brings the same wind to whoever sleeps and whoever waits', async () => {

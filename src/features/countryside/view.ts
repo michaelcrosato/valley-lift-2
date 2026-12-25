@@ -1,13 +1,13 @@
-import { DynamicDrawUsage, Vector3, Vector4, type InstancedMesh } from 'three';
-import { vec3 } from '#kernel/index.ts';
+import { DynamicDrawUsage, Vector3, type InstancedMesh } from 'three';
+import { clamp01, lerp, vec3 } from '#kernel/index.ts';
 import { FARM_KINDS, FARM_STRIDE } from '#world/farm.ts';
 import { Body } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
-import type { Reach } from '#view/stage.ts';
-import { solidsFor } from '#view/solid.ts';
-import { Countryside, SOFT, type CountrysideService, type Cover } from './api.ts';
+import { shapeRange, solidsFor } from '#view/solid.ts';
+import { Countryside, COVERS, SOFT, type CountrysideService, type Cover } from './api.ts';
+import { FlownCloths } from './view/flown.ts';
 
 /** What is left lying where hay has been, and what people have laid over it. Models of their own. */
 const STREWN = ['haycock-strewn', 'stook-strewn'] as const;
@@ -54,14 +54,13 @@ interface Level {
   readonly name: 'near' | 'mid' | 'far';
   /** The camera can go this many metres before the lists are made again. */
   readonly slack: number;
-  readonly shadow: Reach;
   /** The most copies of one kind. */
   readonly most: number;
 }
 const LEVELS: readonly Level[] = [
-  { name: 'near', slack: 3, shadow: { near: true, mid: true, far: true }, most: 320 },
-  { name: 'mid', slack: 8, shadow: { mid: true, far: true }, most: 2400 },
-  { name: 'far', slack: 30, shadow: { far: true }, most: Infinity },
+  { name: 'near', slack: 3, most: 320 },
+  { name: 'mid', slack: 8, most: 2400 },
+  { name: 'far', slack: 30, most: Infinity },
 ];
 
 /**
@@ -78,6 +77,10 @@ interface Look {
 const WHOLE: Look = { wide: 1, tall: 1, over: false, spoilt: false, cloth: false };
 /** Hay that has been rained on goes dark and grey, and hangs lower. */
 const SPOILT = { light: -0.46, warm: -0.05, wide: 1.03, tall: 0.92 } as const;
+
+/** Seconds in which a cloth comes down over a haycock, and how many can do so at once. */
+const COMES = 0.34;
+const AT_ONCE = 8;
 
 const wind = vec3();
 
@@ -118,14 +121,8 @@ export default defineView({
         const from = edges[i]!;
         const to = edges[i + 1]!;
         if (count === 0 || to <= from) return undefined;
-        // A simpler shape is all there before the finer one starts to go.
-        const range = new Vector4(
-          from > 0 ? from * 0.86 : -2,
-          from > 0 ? from * 0.93 : -1,
-          to * (i === 2 ? 0.8 : 0.93),
-          to,
-        );
-        const mesh = solids.many(file, `${shape}-${l.name}`, count, l.shadow, range);
+        const range = shapeRange(from, to, i === 2 ? 0.8 : 0.93);
+        const mesh = solids.many(file, `${shape}-${l.name}`, count, { range });
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         mesh.count = 0;
         mesh.visible = false;
@@ -133,6 +130,17 @@ export default defineView({
         return { mesh, from: Math.max(0, from * 0.86 - l.slack), to: to + l.slack, count: 0 };
       }),
     }));
+
+    /** Cloths that are being pulled over a haycock, which are not in the lists yet. */
+    const falling: { readonly i: number; readonly on: number; readonly since: number }[] = [];
+    const pulled = OVER.map((shape) => {
+      const mesh = solids.many(file, `${shape}-near`, AT_ONCE, { range: shapeRange(0, 700) });
+      mesh.count = 0;
+      mesh.visible = false;
+      stage.scene.add(mesh);
+      return mesh;
+    });
+    const flown = new FlownCloths(stage, solids, file);
 
     const look: Look = { ...WHOLE };
     /** Writes down which copies are at the right distance for a level, and where they stand. */
@@ -170,7 +178,7 @@ export default defineView({
           look.tall *= SPOILT.tall;
         }
         show(kind, o, away, look);
-        if (on === 0) continue;
+        if (on === 0 || falling.some((f) => f.i === i)) continue;
         look.cloth = true;
         show(FIRST_OVER + on - 1, o, away, look);
       }
@@ -226,6 +234,29 @@ export default defineView({
       m[i + 15] = 1;
     };
 
+    /** Held together over the top of it at first, it opens on its way down. */
+    const pull = (left: Float32Array, time: number): void => {
+      for (const mesh of pulled) mesh.count = 0;
+      for (const f of falling) {
+        const mesh = pulled[f.on - 1]!;
+        if (mesh.count >= AT_ONCE) continue;
+        const k = clamp01((time - f.since) / COMES);
+        const still = left[f.i]!;
+        look.cloth = true;
+        look.over = look.spoilt = false;
+        look.wide = (0.45 + 0.55 * still) * lerp(0.45, 1, k * k);
+        look.tall = 0.25 + 0.75 * still;
+        const m = mesh.instanceMatrix.array as Float32Array;
+        const at = mesh.count++ * 16;
+        write(m, at, f.i * FARM_STRIDE, look);
+        m[at + 13]! += 0.62 * (1 - k) * (1 + k);
+      }
+      for (const mesh of pulled) {
+        mesh.visible = mesh.count > 0;
+        if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+      }
+    };
+
     const puffs = puffsFor(stage);
     const chance = (): number => puffs.chance();
     const share = puffs.max / 900;
@@ -233,11 +264,15 @@ export default defineView({
     let seen = -1;
 
     return {
-      frame({ world }) {
+      frame({ world, dt }) {
         const now = world.use(Countryside);
         const { changes } = now;
         const eye = stage.camera.position;
-        const anew = changes !== seen;
+        const lies = falling.findIndex((f) => world.time - f.since < COMES);
+        const ends = falling.splice(0, lies < 0 ? falling.length : lies).length > 0;
+        pull(now.left, world.time);
+        flown.frame(world, dt);
+        const anew = changes !== seen || ends;
         seen = changes;
         for (const l of levels) {
           if (!anew && l.drawnFrom.distanceToSquared(eye) < l.slack * l.slack) continue;
@@ -246,6 +281,10 @@ export default defineView({
         }
       },
       event(e) {
+        const { time } = ctx.sim.world;
+        if (e.type === 'countryside:covered')
+          falling.push({ i: e.data.i, on: COVERS.indexOf(e.data.what) + 1, since: time });
+        else if (e.type === 'countryside:bared') flown.add(e.data.what, e.data.x, e.data.y, e.data.z, time);
         if (e.type !== 'countryside:loose') return;
         const { what, x, y, z, lost, hit, craft } = e.data;
         const b = ctx.sim.world.get(craft, Body);
@@ -287,6 +326,8 @@ export default defineView({
         }
       },
       reset() {
+        falling.length = 0;
+        flown.clear();
         seen = -1;
       },
     };

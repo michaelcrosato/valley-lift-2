@@ -1,6 +1,6 @@
 import { defineRegistry, type World } from '#kernel/index.ts';
 import type { Crate } from '#features/cargo/api.ts';
-import type { Line, SlipLine } from '#features/jobs/api.ts';
+import type { Line, Objective, SlipLine } from '#features/jobs/api.ts';
 import type { Lodging } from '#features/people/api.ts';
 
 /** Somebody who comes along. What they hold in their arms has to arrive whole, like the crates. */
@@ -43,7 +43,7 @@ export interface Haul {
   /** What the paper says about the extras before they are earned. */
   readonly terms?: Line;
   /** Words of its own for what to do next, by the stage it is at. Without them it says what every haul says. */
-  readonly goal?: (world: World, stage: string) => (Line & { readonly progress?: number }) | undefined;
+  readonly goal?: (world: World, stage: string) => Objective | undefined;
   /** They start loading as soon as you have heard about it, before you have said yes. */
   readonly early?: true;
   /** Offered only once. */

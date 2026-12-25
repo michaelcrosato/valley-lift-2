@@ -1,4 +1,4 @@
-import { clamp, smoothstep, unrotate3, vec3, wrapAngle, type Simulation } from '#kernel/index.ts';
+import { clamp, lerp, smoothstep, unrotate3, vec3, wrapAngle, type Simulation } from '#kernel/index.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
@@ -102,9 +102,11 @@ export class Autopilot {
 
       // The highest thing ahead. A tree counts from 20 m below its tip, so it is passed with room to spare.
       let top = -Infinity;
+      // The more it carries, the longer it takes to climb over something, and the earlier it has to begin.
+      const step = lerp(1.1, 1.9, clamp((craft.load - 650) / 150, 0, 1));
       for (let t = 0; t <= 7; t++) {
-        const x = b.p.x + b.v.x * t * 1.1;
-        const z = b.p.z + b.v.z * t * 1.1;
+        const x = b.p.x + b.v.x * t * step;
+        const z = b.p.z + b.v.z * t * step;
         top = Math.max(top, ground.top(x, z));
         for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - 20);
       }
@@ -112,8 +114,8 @@ export class Autopilot {
       const landing = goal.land && away < 260;
       // Straight up until it is clear of the trees, then away.
       if (!landing) stick.pitch *= smoothstep(8, 26, craft.read.height);
-      // A hill it will not clear: slow down and climb first.
-      if (over < 12 && ahead > 18) stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
+      // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
+      if (over < 24 && ahead > 18) stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
       if (landing) {
         // Down a slope to the pad, and only settle once it is overhead and still.
         const still = away < 3.2 && craft.read.speed < 1.2;

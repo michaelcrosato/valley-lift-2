@@ -270,7 +270,7 @@ def nut(m, at, r):
     m.lathe([(0.010, -0.008), (0.020, -0.008), (0.020, 0.008), (0.010, 0.008), (0.010, -0.008)], at, r, 6, colour="#8b8a84", surf=METAL, metal=0.75, rough=0.42, smooth=20)
 
 
-def folded(m, count, w, l, thick, seed, lies=None, colour="#86845f", **more):
+def folded(m, count, w, l, thick, seed, lies=None, colour="#b4b08e", **more):
     """A pile of squares of cloth, each folded in eight, with the folds towards the front and the back. Returns how high it
     is. `lies` takes each point to where it comes to be when the pile does not lie flat."""
     rng = np.random.default_rng(seed)

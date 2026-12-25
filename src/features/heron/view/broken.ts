@@ -44,7 +44,7 @@ export class Pieces {
 
   constructor(stage: Stage, solids: Solids, file: GLTF) {
     for (const [name, k] of Object.entries(PIECES)) {
-      const mesh = solids.many(file, name, k.many, { near: true });
+      const mesh = solids.many(file, name, k.many, { reach: { near: true } });
       mesh.count = 0;
       mesh.visible = false;
       stage.scene.add(mesh);

@@ -77,11 +77,20 @@ export const haycocks = (world: World, x: number, z: number, reach: number): Hay
 export const thingOf = (
   world: World,
   kind: FarmKind,
-): { readonly x: number; readonly y: number; readonly z: number; readonly heading: number } | undefined => {
+):
+  | {
+      readonly x: number;
+      readonly y: number;
+      readonly z: number;
+      readonly heading: number;
+      readonly scale: number;
+    }
+  | undefined => {
   const t = world.use(Countryside).farm.things;
   const k = FARM_KINDS.indexOf(kind);
   for (let o = 0; o < t.length; o += FARM_STRIDE)
-    if (t[o + 3] === k) return { x: t[o]!, y: t[o + 1]!, z: t[o + 2]!, heading: -t[o + 4]! };
+    if (t[o + 3] === k)
+      return { x: t[o]!, y: t[o + 1]!, z: t[o + 2]!, heading: -t[o + 4]!, scale: t[o + 5]! };
   return undefined;
 };
 

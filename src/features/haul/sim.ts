@@ -204,8 +204,9 @@ const haul: JobType = {
   },
 
   objective(world, job) {
-    const own = world.define(HAULS, job.about).goal?.(world, job.stage);
-    if (job.stage === GIVEN) return own ?? { text: 'haul.goal.given' };
+    const next = (stage: string): Objective | undefined =>
+      world.define(HAULS, job.about).goal?.(world, stage);
+    if (job.stage === GIVEN) return next(GIVEN) ?? { text: 'haul.goal.given' };
     const d = data(job);
     const at = playerAt(world);
     const place = goalOf(world, job.to).name;
@@ -226,22 +227,24 @@ const haul: JobType = {
           progress: (done + moving) / d.count,
         };
       const last = riders(world, job).find((p) => !seated(p, at.entity));
-      return { text: 'haul.goal.board', params: { who: last?.name ?? '' } };
+      if (last) return { text: 'haul.goal.board', params: { who: last.name } };
     }
-    if (job.stage === 'fly') {
+    // Everything is in, so it goes on to the next stage at any moment.
+    if (job.stage === 'load' || job.stage === 'fly') {
       const ahead = (world.define(HAULS, job.about).via ?? []).slice(d.passed).flatMap((id) => {
         const l = world.content(LANDMARKS).get(id);
         return l ? [l] : [];
       });
-      const [next] = ahead;
+      const [first] = ahead;
       const by = ahead.find((l) => l.name !== undefined)?.name;
       return {
         text: by === undefined ? 'haul.goal.land' : 'haul.goal.via',
         params: { place, by: by ?? '' },
-        ...own,
-        target: next ? { x: next.x, z: next.z } : spot(world, job.to),
+        ...next('fly'),
+        target: first ? { x: first.x, z: first.z } : spot(world, job.to),
       };
     }
+    const own = next(job.stage);
     if (own) return own;
     return d.crates.length > 0
       ? {

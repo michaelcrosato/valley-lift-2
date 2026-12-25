@@ -500,7 +500,7 @@ def cloth(m, at, us, bands, look, both=True):
             m.add(p.reshape(-1, 3), f if side > 0 else [q[::-1] for q in f], uv=uv.reshape(-1, 2), n=side * n.reshape(-1, 3), colour=colour, **look)
 
 
-TENT, LINEN, STRIPE = "#86845f", "#efece3", "#a5473c"
+TENT, LINEN, STRIPE = "#b4b08e", "#efece3", "#a5473c"
 
 
 def hat_(m, level):

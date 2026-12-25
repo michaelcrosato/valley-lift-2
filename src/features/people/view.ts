@@ -238,6 +238,7 @@ export default defineView({
           doing.push = who.push ? 1 : 0;
           doing.brace = blown * (who.push || full ? 0.4 : 0.7) * (1 - doing.drape);
           doing.wave = waves ? 1 : 0;
+          doing.steady = who.holds?.shouldered && !waves && doing.drape === 0 ? 1 : 0;
           // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart.
           const lit = dark && !who.push && !full && !litUp(world, who);
           const both =
@@ -248,6 +249,8 @@ export default defineView({
           const under =
             who.wet > world.time &&
             rainwear(world, who.who).umbrella === true &&
+            // Nor for somebody who is running about with something to do.
+            (who.busy === null || (who.way.length === 0 && who.holds === null)) &&
             !who.push &&
             !full &&
             !lit &&

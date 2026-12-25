@@ -33,6 +33,8 @@ const CHASE: Record<Exclude<ViewName, 'nose'>, { back: number; up: number; aim: 
 };
 /** Metres around the machine that trees keep out of when they stand in front of it. */
 const ROOM = 5.5;
+/** So many times as high, to look over the machine at something further away. */
+const HIGHER = 1.25;
 /** The lens when it has walked up to somebody. */
 const PORTRAIT = 33;
 /** Seconds the film is exposed for each picture. Longer smears more. */
@@ -282,9 +284,15 @@ export default defineView({
           // Where the camera thinks it is.
           const { lag } = tow;
           const o = { x: p.x - lag.x, y: p.y - lag.y, z: p.z - lag.z };
-          const flank = Math.abs(beside.swing);
+          const flank = Math.abs(beside.swing) * (1 - beside.over);
           const back = c.back * lerp(1, 1.1, near) * lerp(1, 1.06, speedy) * lerp(1, 0.86, flank);
-          const up = c.up * lerp(1, 1.45, near) * lerp(1, 0.72, parked) * lerp(1, 0.6, flank);
+          const low = parked * (1 - beside.over);
+          const up =
+            c.up *
+            lerp(1, 1.45, near) *
+            lerp(1, 0.72, low) *
+            lerp(1, 0.6, flank) *
+            lerp(1, HIGHER, beside.over);
           const tip = Math.atan2(up, back) + above * 0.21 - slope * 0.4 * (1 - above) + lookY;
           const facing = yaw + lookX;
           const reach = Math.hypot(back, up);
@@ -304,7 +312,7 @@ export default defineView({
           // the tail and the skids stay clear of what is written along the bottom.
           // From the side the whole of it is wanted, tail and all.
           const front = lerp(2.5, 9, speedy) * Math.cos(lookX) * (1 - near * 0.8);
-          const lead = lerp(front, -0.9, Math.min(1, flank));
+          const lead = lerp(front, -0.9, Math.min(1, Math.abs(beside.swing)));
           const over = lerp(c.aim, -0.4, near) + lerp(-0.7, 0.2, speedy);
           const aim = {
             x: o.x + Math.sin(yaw) * lead + beside.gaze.x,
