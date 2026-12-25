@@ -20,6 +20,20 @@ export const BED = /* glsl */ `
 ${GROUND_GLSL}
 ${PACK}
 out uvec4 o;
+uniform int uPresses;
+uniform vec4 uPress[PRESSES];     // the middle of something that lies on the grass, and which way it points
+uniform vec2 uPressHalf[PRESSES]; // half as wide and half as long as it is
+
+/** How much of what grows here still stands up. The blades of a tuft spread over more than its own cell. */
+float upright(vec2 xz) {
+  float left = 1.0;
+  for (int i = 0; i < uPresses; i++) {
+    vec2 d = xz - uPress[i].xy, way = uPress[i].zw;
+    vec2 q = abs(vec2(dot(d, way), dot(d, vec2(-way.y, way.x)))) - uPressHalf[i];
+    left = min(left, smoothstep(0.1, 0.1 + 0.8 * uBed.z, max(q.x, q.y)));
+  }
+  return left;
+}
 
 /** Height of the ground, and how steeply it rises to the east and to the south right here. */
 vec3 landLie(vec2 xz) {
@@ -44,7 +58,7 @@ void main() {
   Sward sw = swardAt(xz, vec2(0.3, 0.0), vec2(0.0, 0.3));
   tall *= g.tall * mix(0.45 + 1.1 * patchy * wide + 0.35 * wide, 0.42 + 1.5 * sw.height * sw.height + 0.4 * wide, open_);
   tall *= g.kept > 1.1 ? 0.0 : 1.0 - 0.72 * min(g.kept, 1.0);
-  tall *= smoothstep(0.75, 0.35, length(slope));
+  tall *= smoothstep(0.75, 0.35, length(slope)) * upright(xz);
   if (tall < 0.05 || lie.x - riverLevel(xz) < 0.3) return;
   vec3 tone = groundTone(g) * groundPatch(xz) * mix(vec3(1.0), sw.colour, open_ * 0.8);
   float dry = w[DRY] * 0.75 + w[FIELD] * 0.8 + 0.25 * patchy;

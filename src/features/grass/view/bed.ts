@@ -8,6 +8,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { FRAME, LAND, NOISE } from '#view/glsl/common.ts';
+import { PRESSES } from '#view/land.ts';
 import { Pass } from '#view/pass.ts';
 import type { Stage } from '#view/stage.ts';
 import { BED } from './plants.glsl.ts';
@@ -49,10 +50,8 @@ export class Bed {
       generateMipmaps: false,
     });
     this.uniforms = { uPlants: { value: this.#target.texture }, uBed: { value: new Vector3(0, 0, cell) } };
-    this.#pass = new Pass('bed', FRAME + NOISE + LAND + BED, {
-      ...stage.uniforms,
-      uBed: this.uniforms.uBed,
-    });
+    const uniforms = { ...stage.uniforms, uBed: this.uniforms.uBed };
+    this.#pass = new Pass('bed', FRAME + NOISE + LAND + BED, uniforms, { PRESSES });
   }
 
   /** Metres along a block. */

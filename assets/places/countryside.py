@@ -577,17 +577,31 @@ def flown_(m, level):
     cloth(m, at, lines, [(lines, TENT)], {"surf": CANVAS, "rough": 0.96, "flag": "cloth"}, both=True)
 
 
+def cobble(m, size, at, r, seed, level, colour="#b3aa9b"):
+    """A stone out of the river: worn round, flatter on some sides."""
+    rng = np.random.default_rng(seed)
+    d, f = ico((2, 1)[level])
+    n = unit(rng.normal(0, 1, (6, 3)))
+    o = rng.uniform(0.74, 0.96, 6)
+    reach = np.where(d @ n.T > 0.05, o / np.maximum(d @ n.T, 0.05), 9.0).min(1)
+    # Halfway between the ball and its flat sides, because the river has taken off the edges.
+    p = d * (0.45 + 0.55 * np.minimum(reach, 1.0))[:, None] * (1 + 0.10 * (noise3(d * 1.9 + 5, seed) - 0.5))[:, None]
+    c = np.asarray(hexc(colour)) * (0.88 + 0.24 * noise3(d * 2.6, seed + 7))[:, None]
+    m.add(p * np.array(size) / 2 @ r.T + vec(*at), f, colour=np.clip(c, 0, 1), surf=ROCK, rough=0.88, smooth=50)
+    m.nodes[m.at]["chunks"][-1]["local"] = p + rng.uniform(0, 4, 3)
+
+
 def weights_(m, level):
     """What keeps the sheet there: three stones, and a clog, because there were only three."""
     rng = np.random.default_rng(91)
     x, z = SHEET[0] - 0.13, SHEET[1] - 0.13
     for i, (a, b) in enumerate(((-1, -1), (1, -1), (1, 1))):
         r = rot(y=rng.uniform(0, 360), x=rng.uniform(-8, 8))
-        size = (0.30 * rng.uniform(0.85, 1.2), 0.19, 0.24 * rng.uniform(0.85, 1.2))
-        if level == 0:
-            chip(m, size, (a * x, 0.13, b * z), r, 95 + i)
+        size = (0.32 * rng.uniform(0.85, 1.2), 0.19, 0.26 * rng.uniform(0.85, 1.2))
+        if level < 2:
+            cobble(m, size, (a * x, 0.10, b * z), r, 95 + i, level)
         else:
-            m.box(size, (a * x, 0.13, b * z), r, 0, colour=FIELD, surf=ROCK, rough=0.94)
+            m.box(size, (a * x, 0.10, b * z), r, 0, colour="#b3aa9b", surf=ROCK, rough=0.94)
     if level:
         return
     wood = {"colour": "#b98f56", "surf": TIMBER, "rough": 0.7, "smooth": 60}

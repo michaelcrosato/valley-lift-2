@@ -11,8 +11,8 @@ import { SHEET, spotIn } from './meadow.ts';
 
 /** Where the radio stands on the wagon, in its own axes: right, up, and to the back. */
 const RADIO = { x: -0.3, up: 0.825, z: -1.02, turn: -1.03 } as const;
-/** Metres above the ground at which the stalks of the mown grass hold the sheet. */
-const STUBBLE = 0.08;
+/** Metres above the ground at which the sheet lies on what is pressed flat under it. */
+const LIES = 0.03;
 /** Metres at which the sheet turns into its simpler shape, into its simplest, and where it is gone. */
 const REACH = [38, 160, 2400] as const;
 
@@ -54,7 +54,7 @@ export default defineView({
     const q = headingToQuat(spot.heading);
     turn.multiply(new Quaternion(q.x, q.y, q.z, q.w));
     const at = new Matrix4().compose(
-      new Vector3(spot.x, ground.height(spot.x, spot.z) + STUBBLE, spot.z),
+      new Vector3(spot.x, ground.height(spot.x, spot.z) + LIES, spot.z),
       turn,
       one,
     );
@@ -71,9 +71,12 @@ export default defineView({
     radio.visible = false;
     stage.scene.add(radio);
 
+    const flat = { x: spot.x, z: spot.z, heading: spot.heading, wide: SHEET.wide, long: SHEET.long };
     const show = (world: World): void => {
       const s = world.state(Hay);
       const out = s.stage === 'waits' || s.stage === 'works' || s.stage === 'over';
+      // It does not get up again at once when somebody picks up the sheet.
+      stage.land.press('hay.sheet', out ? flat : undefined);
       for (const m of sheet) m.visible = out && s.sheet === 'grass';
       for (const m of stones) m.visible = out;
       radio.visible = out && wagon !== undefined;

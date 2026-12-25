@@ -106,6 +106,17 @@ const HURRY = 0.05;
 /** How many metres light falls on a metre of its way. Lower than this, and shade would be longer than the map is wide. */
 const steepness = ({ x, y, z }: Vector3): number => Math.max(-0.06, y / Math.hypot(x, z));
 
+/** So many things can lie on the grass at once. */
+export const PRESSES = 4;
+/** Something flat that lies on the grass: its middle, the compass heading of its long side, and its size in metres. */
+export interface Lies {
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly wide: number;
+  readonly long: number;
+}
+
 /** The land as the graphics card sees it: heights, slopes, masks, the river's level and the shade of the hills. */
 export class Land {
   readonly terrain: Terrain;
@@ -127,6 +138,7 @@ export class Land {
   place: Site | undefined;
   /** Counts how often the ground was painted anew, for whatever keeps a copy of what lies on it. */
   painted = 0;
+  readonly #pressed = new Map<string, Lies>();
   /** The place being painted, and how many of its marks are done. */
   #yard: { site: Site; done: number; pixels: Uint8Array<ArrayBuffer> } | undefined;
 
@@ -158,6 +170,9 @@ export class Land {
     uniforms.uYard = { value: maskTexture(new Uint8Array(4), 1) };
     uniforms.uYardAt = { value: new Vector3() };
     uniforms.uFlowerAt = { value: new Vector4() };
+    uniforms.uPresses = { value: 0 };
+    uniforms.uPress = { value: Array.from({ length: PRESSES }, () => new Vector4()) };
+    uniforms.uPressHalf = { value: Array.from({ length: PRESSES }, () => new Vector2()) };
     uniforms.uFlowerLow = { value: new Vector3() };
     uniforms.uFlowerHigh = { value: new Vector3() };
 
@@ -225,6 +240,21 @@ export class Land {
     const cell = { CELL: (WORLD_SIZE / m).toFixed(1) };
     this.#first = new Pass('shade of the hills', LAND + SHADE, own, { ...cell, FIRST: 1 });
     this.#further = new Pass('shade of the hills, further', LAND + SHADE, own, cell);
+  }
+
+  /** Nothing stands upright under this, as long as it is there. `undefined` lets the grass come up again. */
+  press(id: string, what: Lies | undefined): void {
+    if (this.#pressed.get(id) === what) return;
+    if (what) this.#pressed.set(id, what);
+    else this.#pressed.delete(id);
+    const u = this.#uniforms;
+    const all = [...this.#pressed.values()].slice(0, PRESSES);
+    u.uPresses!.value = all.length;
+    all.forEach(({ x, z, heading, wide, long }, i) => {
+      (u.uPress!.value as Vector4[])[i]!.set(x, z, Math.cos(heading), Math.sin(heading));
+      (u.uPressHalf!.value as Vector2[])[i]!.set(wide / 2, long / 2);
+    });
+    this.painted++;
   }
 
   /**
