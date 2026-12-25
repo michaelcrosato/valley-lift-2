@@ -28,6 +28,28 @@
   stroke-width: 3;
   opacity: 0.8;
 }
+/* A sheet in the grass, what the wind must not reach, and how far that reaches from this height. */
+.pad-aid .mark {
+  fill: var(--ink);
+}
+.pad-aid .spare {
+  fill: var(--yellow);
+}
+.pad-aid .spare.hit {
+  fill: var(--red);
+}
+.pad-aid .wind {
+  fill: rgb(244 237 218 / 0.07);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+  opacity: 0.75;
+}
+.pad-aid .wind.hit {
+  fill: rgb(255 107 74 / 0.16);
+  stroke: var(--red);
+  opacity: 1;
+}
 .pad-aid .own {
   fill: none;
   stroke: var(--ink);

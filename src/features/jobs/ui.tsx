@@ -96,7 +96,11 @@ export default defineUi({
               t('jobs.unpaid')
             )}
           </div>
-          {job.bonus > 0 && <div class="more">{t('jobs.bonus', { amount: job.bonus })}</div>}
+          {job.terms ? (
+            <div class="more">{say(job.terms.text, job.terms.params)}</div>
+          ) : (
+            job.bonus > 0 && <div class="more">{t('jobs.bonus', { amount: job.bonus })}</div>
+          )}
           <div class="choices">
             {offered ? (
               <>
@@ -231,7 +235,7 @@ export default defineUi({
             : {
                 text: 'jobs.home',
                 params: { place: home.name },
-                target: { x: home.x, z: home.z, place: HOME },
+                target: { x: home.x, z: home.z, land: true },
               });
         // Redraw only when the words change. The bar moves by itself.
         const key = JSON.stringify([next?.text, next?.params, next?.progress === undefined]);

@@ -16,6 +16,8 @@ import { PLACES, standAt, type Place, type Spot } from '#features/places/api.ts'
 import { climbed, doorways, goesThrough, hides, type Doorway } from './doors.ts';
 import { gapTo, route, type Point, type Wall } from './route.ts';
 
+export type { Point, Wall } from './route.ts';
+
 /** Where somebody lives. The spots are the ones the place has in its layout.json. */
 export interface Lodging {
   readonly place: string;
@@ -33,7 +35,7 @@ export interface Post extends Point {
   readonly heading: number;
 }
 
-/** Something in somebody's arms. */
+/** Something in somebody's arms, or over their left shoulder, so that they have both hands free. */
 export interface Held {
   /** Which model of assets/places/freight.py, and the message `cargo.<kind>`. */
   readonly kind: string;
@@ -42,6 +44,7 @@ export interface Held {
   readonly fragile: number;
   /** 1 is whole, 0 is ruined. */
   condition: number;
+  readonly shouldered?: true;
 }
 
 /** Somebody with a body. Whoever also speaks on the radio has the same id among the SPEAKERS. */
@@ -68,6 +71,10 @@ export interface Rainwear {
   readonly stays?: boolean;
 }
 export const PEOPLE = defineRegistry<Someone>('people');
+
+/** What else people walk round on their way from one spot to another, besides what stands in the places. */
+export const ROUND =
+  defineRegistry<(world: World, from: Point, to: Point) => readonly Wall[]>('people.round');
 
 export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain'> {
   readonly who: string;
@@ -98,6 +105,8 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   hammer: 'carried' | { readonly high: number; readonly next: number } | null;
   /** What that is, if it is no hammer: a model of assets/places/freight.py. */
   tool: string | null;
+  /** They pull something over what stands before them: how high its top is, and when they are done. */
+  drapes: { readonly high: number; readonly until: number } | null;
   /** They wave until then. */
   waves: number;
   /** They have both arms round whoever stands before them until then. */
@@ -123,6 +132,7 @@ export const Person = defineComponent<PersonData>('people.person', {
     const since = {
       hammer: null,
       tool: null,
+      drapes: null,
       hugs: 0,
       lamp: null,
       up: 0,
@@ -163,9 +173,10 @@ export const letGo = (world: World, who: string, by: string): void => {
   p.order = null;
   Object.assign(p, nothingInHand());
 };
-const nothingInHand = (): Pick<PersonData, 'hammer' | 'tool' | 'hugs' | 'lamp' | 'looks'> => ({
+const nothingInHand = (): Pick<PersonData, 'hammer' | 'tool' | 'drapes' | 'hugs' | 'lamp' | 'looks'> => ({
   hammer: null,
   tool: null,
+  drapes: null,
   hugs: 0,
   lamp: null,
   looks: null,
@@ -185,9 +196,11 @@ export const walkTo = (
 ): void => {
   const out = doorOf(world, p, p);
   const into = doorOf(world, p, to);
+  const [from, end] = [out ?? p, into ?? to];
+  const about = [...world.content(ROUND).values()].flatMap((find) => find(world, from, end));
   p.way = [
     ...(out ? [out] : []),
-    ...route(out ?? p, into ?? to, walls(world, p)),
+    ...route(from, end, [...walls(world, p), ...about]),
     ...(into ? [{ x: to.x, z: to.z }] : []),
   ];
   p.face = to.heading ?? null;

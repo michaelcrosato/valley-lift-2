@@ -15,6 +15,13 @@ export interface Shower {
   /** Metres from the middle to the edge at its widest, and how hard it rains in the middle then, 0 to 1. */
   readonly wide: number;
   readonly hard: number;
+  /**
+   * It gathers where it is and stands there, however long that is, until this hour. Null while nobody knows yet when that
+   * will be. Without this it goes at once.
+   */
+  readonly waits?: number | null;
+  /** One with a name takes the place of an earlier one with the same name. */
+  readonly name?: string;
 }
 
 /** One as it is at a moment. The cloud it falls from is ahead of it. */
@@ -27,13 +34,21 @@ export interface Falling extends Rain {
 const GATHERS = 0.24;
 const DIES = 0.32;
 
+/** Hours by an hour that have been added to its life because it stood still when it could have gone. */
+const stood = ({ from, lasts, waits }: Shower, hours: number): number =>
+  waits === undefined ? 0 : Math.max(0, Math.min(hours, waits ?? Infinity) - (from + GATHERS * lasts));
+
+/** When its last drop has fallen, as far as anybody knows at this hour. */
+export const endOf = (s: Shower, hours: number): number =>
+  s.waits === null ? Infinity : s.from + s.lasts + stood(s, Math.max(hours, s.waits ?? 0));
+
 /** What there is of a shower at an hour, or nothing. */
 export const rainFrom = (s: Shower, hours: number): Falling | undefined => {
-  const age = (hours - s.from) / s.lasts;
+  const age = (hours - s.from - stood(s, hours)) / s.lasts;
   if (age <= 0 || age >= 1) return undefined;
   const full = smoothstep(0, GATHERS, age) * (1 - smoothstep(1 - DIES, 1, age));
   if (full < 0.005) return undefined;
-  const gone = (hours - s.from) * HOUR;
+  const gone = Math.max(0, hours - (s.waits === undefined ? s.from : (s.waits ?? Infinity))) * HOUR;
   return {
     x: s.x + s.vx * gone,
     z: s.z + s.vz * gone,

@@ -10,6 +10,7 @@ import {
   type Fact,
   type Job,
   type JobType,
+  type Objective,
   type SlipLine,
 } from '#features/jobs/api.ts';
 import { isAt, LANDMARKS } from '#features/landmarks/api.ts';
@@ -25,7 +26,7 @@ import {
   sendHome,
   type PersonData,
 } from '#features/people/api.ts';
-import { playerAt, PLACES } from '#features/places/api.ts';
+import { goalOf, playerAt, PLACES } from '#features/places/api.ts';
 import { HAULS, NIGHT, type Haul } from './api.ts';
 
 interface HaulData {
@@ -42,6 +43,11 @@ interface HaulData {
   there: string[];
 }
 const data = (job: Job): HaulData => job.data as unknown as HaulData;
+const hand = (d: HaulData, crate: number, condition: number): void => {
+  if (!d.crates.includes(crate)) return;
+  d.crates = d.crates.filter((id) => id !== crate);
+  d.handed.push(condition);
+};
 const by = (job: Job): string => `haul:${job.id}`;
 
 type Choice = readonly [id: string, haul: Haul];
@@ -80,16 +86,22 @@ const facts = (world: World, h: Haul): Fact[] =>
       label: 'haul.fact.aboard',
       lines: (h.riders ?? []).map((r) => ({ text: r.note ?? world.define(PEOPLE, r.who).name })),
     },
-    { label: 'haul.fact.to', lines: [{ text: world.define(PLACES, h.to).name }] },
+    { label: 'haul.fact.to', lines: [{ text: goalOf(world, h.to).name }] },
     { label: 'haul.fact.risk', lines: h.risk === undefined ? [] : [{ text: h.risk }] },
   ].filter((f) => f.lines.length > 0);
 
 const riders = (world: World, job: Job): PersonData[] =>
   (world.define(HAULS, job.about).riders ?? []).flatMap((r) => findPerson(world, r.who) ?? []);
 
-const spot = (world: World, place: string): { x: number; z: number; place: string } => {
-  const { x, z } = world.define(PLACES, place);
-  return { x, z, place };
+const spot = (world: World, id: string): NonNullable<Objective['target']> => {
+  const { x, z } = goalOf(world, id);
+  return { x, z, land: true };
+};
+
+/** It stands where the job ends. */
+const arrived = (world: World, job: Job, at: NonNullable<ReturnType<typeof playerAt>>): boolean => {
+  const goal = goalOf(world, job.to);
+  return at.craft.read.landed && Math.hypot(at.x - goal.x, at.z - goal.z) <= goal.radius;
 };
 
 const haul: JobType = {
@@ -101,7 +113,7 @@ const haul: JobType = {
     const kg = crates.reduce((n, c) => n + c.mass, 0);
     // People who trust you pay a little more.
     const pay = Math.round((h.pay * (1 + 0.25 * Math.max(0, standing(world, h.client)))) / 5) * 5;
-    const place = world.define(PLACES, h.to).name;
+    const place = goalOf(world, h.to).name;
     return {
       about,
       client: h.client,
@@ -112,6 +124,7 @@ const haul: JobType = {
       to: h.to,
       pay,
       bonus: h.bonus,
+      ...(h.terms && { terms: h.terms }),
       facts: facts(world, h),
       stage: 'load',
       data: { from, count: crates.length, passed: 0, crates: [], handed: [], there: [] },
@@ -151,11 +164,7 @@ const haul: JobType = {
     if (!at) return undefined;
     const d = data(job);
     // Whatever lies there has been handed over, also what somebody flew in before they had said yes.
-    for (const c of depot(world, job.to))
-      if (d.crates.includes(c.id)) {
-        d.crates = d.crates.filter((id) => id !== c.id);
-        d.handed.push(c.condition);
-      }
+    for (const c of depot(world, job.to)) hand(d, c.id, c.condition);
     if (job.stage === 'load') {
       const hold = world.get(at.entity, Hold)?.crates ?? [];
       const coming = riders(world, job);
@@ -166,7 +175,7 @@ const haul: JobType = {
         job.stage = 'fly';
       return undefined;
     }
-    const there = at.place === job.to && at.craft.read.landed;
+    const there = arrived(world, job, at);
     if (job.stage === 'fly') {
       pass(world, job, at);
       if (there) job.stage = 'unload';
@@ -195,10 +204,11 @@ const haul: JobType = {
   },
 
   objective(world, job) {
-    if (job.stage === GIVEN) return { text: 'haul.goal.given' };
+    const own = world.define(HAULS, job.about).goal?.(world, job.stage);
+    if (job.stage === GIVEN) return own ?? { text: 'haul.goal.given' };
     const d = data(job);
     const at = playerAt(world);
-    const place = world.define(PLACES, job.to).name;
+    const place = goalOf(world, job.to).name;
     const moving = at?.place === undefined ? 0 : underway(world, at.place);
     if (job.stage === 'load') {
       if (at?.place !== d.from)
@@ -228,9 +238,11 @@ const haul: JobType = {
       return {
         text: by === undefined ? 'haul.goal.land' : 'haul.goal.via',
         params: { place, by: by ?? '' },
+        ...own,
         target: next ? { x: next.x, z: next.z } : spot(world, job.to),
       };
     }
+    if (own) return own;
     return d.crates.length > 0
       ? {
           text: 'haul.goal.unload',
@@ -252,7 +264,8 @@ const haul: JobType = {
         ? { text: 'haul.slip.care', amount: job.bonus }
         : { text: 'haul.slip.broken', amount: state < 0.8 ? -Math.round(job.pay * (0.85 - state) * 0.5) : 0 },
     ];
-    return [...lines.filter((l) => l.amount !== 0), ...(h.extras ?? [])];
+    const extras = typeof h.extras === 'function' ? h.extras(world) : (h.extras ?? []);
+    return [...lines, ...extras].filter((l) => l.amount !== 0);
   },
 
   end(world, job) {
@@ -270,7 +283,7 @@ const pass = (world: World, job: Job, at: { readonly x: number; readonly z: numb
   const id = world.define(HAULS, job.about).via?.[d.passed];
   const next = id === undefined ? undefined : world.content(LANDMARKS).get(id);
   if (id === undefined) return;
-  const goal = world.define(PLACES, job.to);
+  const goal = goalOf(world, job.to);
   const left = (p: { readonly x: number; readonly z: number }): number =>
     Math.hypot(goal.x - p.x, goal.z - p.z);
   if (!next || isAt(world, id) || left(at) < left(next) - 60) d.passed++;
@@ -280,4 +293,11 @@ export default defineSim({
   id: 'haul',
   requires: ['jobs', 'cargo', 'people', 'landmarks', 'clock'],
   content: [JOB_TYPES.entry('haul', haul)],
+  on: {
+    // Where there is no cart nothing is left lying: somebody has walked off with it.
+    'cargo:unloaded'({ crate, condition, place }, world) {
+      const { active } = world.state(Jobs);
+      if (active?.type === 'haul' && active.to === place) hand(data(active), crate, condition);
+    },
+  },
 });

@@ -7,7 +7,7 @@ import { playerCraft } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { said } from '#features/talk/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
-import { Countryside, Loose, SOFT } from './api.ts';
+import { cover, Countryside, haycocks, Kept, Loose, nameOf, renew, SOFT, spoil } from './api.ts';
 
 let features: SimFeature[];
 beforeAll(async () => {
@@ -99,5 +99,54 @@ describe('hay under a helicopter', () => {
 
   it('knows how tall everything soft is', () => {
     for (const s of Object.values(SOFT)) expect(s.tall).toBeGreaterThan(s.wide);
+  });
+});
+
+describe('a haycock with something over it', () => {
+  const gone = (sim: Simulation): string[] => {
+    const list: string[] = [];
+    sim.listen((e) => {
+      if (e.type === 'countryside:bared') list.push(e.data.what);
+    });
+    return list;
+  };
+
+  it('keeps its hat when you pass well clear, and loses it before any hay to a low hover', async () => {
+    const sim = await startSim(features);
+    const { i, x, z } = pick(sim, 'haycock');
+    const { over } = sim.world.use(Countryside);
+    const lost = gone(sim);
+    cover(sim.world, i, 'hat');
+    // Hay without a hat would feel this.
+    hoverAt(sim, x + 18.5, z, 4);
+    flyFor(sim, 5);
+    expect(over[i]).toBe(1);
+    expect(still(sim, i)).toBe(1);
+
+    hoverAt(sim, x + 7, z, 4);
+    for (let t = 0; t < 40 && over[i] === 1; t++) sim.advance(0.1);
+    expect(over[i]).toBe(0);
+    expect(lost).toEqual(['hat']);
+    // The hat went in one piece, and the hay under it has hardly begun to.
+    expect(still(sim, i)).toBeGreaterThan(0.9);
+    flyFor(sim, 8);
+    expect(still(sim, i)).toBe(0);
+  });
+
+  it('is the same in a game that is loaded: hats, wet hay, and what was put up again', async () => {
+    const sim = await startSim(features);
+    const { x, z } = pick(sim, 'haycock');
+    const [a, b, c] = haycocks(sim.world, x, z, 40).map((h) => h.i);
+    cover(sim.world, a!, 'sheet');
+    spoil(sim.world, b!);
+    cover(sim.world, c!, 'hat');
+    spoil(sim.world, c!);
+    renew(sim.world, c!);
+    const save = JSON.parse(JSON.stringify(sim.save())) as SaveData;
+    const { world } = await startSim(features, { save });
+    const now = world.use(Countryside);
+    expect([a, b, c].map((i) => now.over[i!])).toEqual([2, 0, 0]);
+    expect([a, b, c].map((i) => now.spoilt[i!])).toEqual([0, 1, 0]);
+    expect(world.state(Kept).over).toEqual({ [nameOf(now.farm.things, a! * FARM_STRIDE)]: 'sheet' });
   });
 });

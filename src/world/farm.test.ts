@@ -54,7 +54,10 @@ const is =
 describe('what people have put on their land', () => {
   it('has a bit of everything, and not too much of anything', () => {
     const count = (kind: FarmKind): number => all.filter(is(kind)).length;
-    for (const kind of FARM_KINDS) expect(count(kind), kind).toBeGreaterThan(8);
+    for (const kind of FARM_KINDS.filter((k) => k !== 'wagon-lame'))
+      expect(count(kind), kind).toBeGreaterThan(8);
+    // The one that Sorrel would need today.
+    expect(count('wagon-lame')).toBe(1);
     expect(count('barn')).toBeGreaterThan(30);
     expect(count('barn')).toBeLessThan(120);
     for (const kind of ['haycock', 'stook', 'wall', 'fence'] as const)

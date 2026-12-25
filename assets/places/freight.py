@@ -265,6 +265,97 @@ def umbrella(m):
     m.tube(crook, 0.0115, 8, colour="#6a3f22", surf=PAINT, rough=0.35)
 
 
+def nut(m, at, r):
+    """Half an inch across, on a bit of twine, sewn into the corner of a cloth."""
+    m.lathe([(0.010, -0.008), (0.020, -0.008), (0.020, 0.008), (0.010, 0.008), (0.010, -0.008)], at, r, 6, colour="#8b8a84", surf=METAL, metal=0.75, rough=0.42, smooth=20)
+
+
+def folded(m, count, w, l, thick, seed, lies=None, colour="#86845f", **more):
+    """A pile of squares of cloth, each folded in eight, with the folds towards the front and the back. Returns how high it
+    is. `lies` takes each point to where it comes to be when the pile does not lie flat."""
+    rng = np.random.default_rng(seed)
+    lies = lies or (lambda p: p)
+    y = 0.0
+    # Going round one of them, from the front: how far along its length, and how far up from its middle.
+    way = [(0.5 - 0.5 * (1 - math.cos(q)) * k, math.sin(q)) for q, k in zip(np.linspace(0, math.pi / 2, 4), (0, 0.05, 0.06, 0.07))]
+    way += [(-p, q) for p, q in way[::-1]]
+    way += [(-p, -q) for p, q in way[1:]]
+    x = np.linspace(-1, 1, 5 if more.pop("flat", True) else 17)
+    x = np.sort(np.concatenate([x, more.pop("lines", [])]))
+    for i in range(count):
+        t = thick * rng.uniform(0.85, 1.12)
+        a, b = w * rng.uniform(0.95, 1.03), l * rng.uniform(0.95, 1.03)
+        dx, dz = rng.uniform(-0.012, 0.012, 2)
+        turn = rot(y=rng.uniform(-2.5, 2.5))
+        look = {"colour": shades(rng, colour, 0.12), "surf": CANVAS, "rough": 0.96, "smooth": 75, "least": 0.42, **more}
+        ring = [[lies((turn @ vec(a / 2 * u + dx, 0, b * p + dz)) + vec(0, y + t / 2 + t / 2 * q * (1 - 0.10 * u * u), 0)) for u in x] for p, q in way]
+        m.grid(ring, flip=True, **look)
+        # At its ends one sees that it is eight layers.
+        for s, k in ((-1, 0), (1, len(x) - 1)):
+            for j in range(3):
+                n = len(way) // 2
+                q = [ring[j][k], ring[n - 1 - j][k], ring[n - 2 - j][k], ring[j + 1][k]]
+                m.add(q, [(0, 1, 2, 3)[::-s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.82 if j % 2 else 1)})
+                q = [ring[-1 - j][k], ring[n - 1 + j][k], ring[n + j][k], ring[-2 - j][k]]
+                m.add(q, [(0, 1, 2, 3)[::s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.70 if j % 2 else 0.92)})
+        y += t * 0.95
+    return y
+
+
+def hats(m):
+    """Seventeen hats for haycocks, tied up like the washing."""
+    rng = np.random.default_rng(41)
+    h = folded(m, 11, 0.60, 0.56, 0.044, 40)
+    cord = {"colour": "#cfc6a6", "surf": SACK, "rough": 0.95}
+    for across in (0, 1):
+        a, b = (0.315, 0.285) if across else (0.285, 0.315)
+        loop = [(-b, 0.02, 0), (-b, h * 0.5, 0), (-b * 0.96, h, 0), (0, h - 0.012, 0), (b * 0.96, h, 0), (b, h * 0.5, 0), (b, 0.02, 0)]
+        m.tube([(z, y, x) if across else (x, y, z) for x, y, z in loop], 0.007, 5, **cord)
+    m.ball((0.022, 0.014, 0.018), (0.0, h + 0.004, 0.0), None, 5, 8, **cord)
+    for s in (-1, 1):
+        m.tube([(0, h + 0.01, 0), (s * 0.05, h + 0.022, 0.03), (s * 0.075, h + 0.006, 0.06), (s * 0.03, h + 0.004, 0.02)], 0.005, 4, **cord)
+    # What is in it, on a luggage label.
+    m.box((0.10, 0.003, 0.055), (0.13, h + 0.010, 0.09), rot(y=24, z=4), 0, colour="#d8c59a", surf=PAINT, rough=0.8)
+    # Every square has four of them, and not all of them stayed inside.
+    for i in range(16):
+        s = -1 if i % 2 else 1
+        y = h * (0.14 + 0.80 * rng.random())
+        if i < 9:
+            at, r = (s * 0.328, y, rng.uniform(-0.24, 0.24)), rot(z=90)
+        else:
+            at, r = (rng.uniform(-0.26, 0.26), y, s * 0.300), rot(x=90)
+        nut(m, at, r)
+        m.tube([(at[0] * 0.95, at[1] + 0.045, at[2] * 0.95), (at[0], at[1] + 0.012, at[2])], 0.003, 4, caps=False, **cord)
+
+
+def shouldered(p):
+    """Over a shoulder: what is along x goes up in front, over, and down behind. The top of the shoulder is at nought."""
+    r = 0.112
+    q = max(-math.pi / 2, min(math.pi / 2, p[0] / r))
+    rest = max(0.0, abs(p[0]) - r * math.pi / 2)
+    side = 1 if p[0] > 0 else -1
+    # In front it leans on the chest, and behind it swings a little free.
+    return vec(-p[2], math.cos(q) * (r + p[1]) - r - rest, math.sin(q) * (r + p[1]) + side * rest * (0.10 if side > 0 else 0.02))
+
+
+def armful(m):
+    """As many hats as somebody runs with, over their shoulder."""
+    rng = np.random.default_rng(43)
+    h = folded(m, 4, 0.92, 0.25, 0.030, 42, lies=shouldered, flat=False)
+    for i in range(7):
+        s = -1 if i % 2 else 1
+        at = shouldered(vec(s * 0.455, h * rng.uniform(0.2, 0.9), rng.uniform(-0.10, 0.10)))
+        nut(m, (at[0], at[1] - 0.055, at[2]), rot(x=90, y=rng.uniform(-30, 30)))
+        m.tube([(at[0], at[1] + 0.02, at[2]), (at[0], at[1] - 0.045, at[2])], 0.003, 4, caps=False, colour="#cfc6a6", surf=SACK)
+
+
+def sheetful(m):
+    """The best sheet of the house, over a shoulder, with one of its stripes at either end."""
+    stripe = lambda p: 1 - np.outer(abs(p[:, 1] + 0.33) < 0.024, [0.31, 0.70, 0.74])
+    lines = [s * (0.804 + q) for s in (-1, 1) for q in (-0.054, -0.046, 0.046, 0.054)]
+    folded(m, 3, 0.98, 0.27, 0.026, 44, lies=shouldered, flat=False, lines=lines, colour="#efece3", surf=CLOTH, tint=stripe)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -285,6 +376,12 @@ def build():
     lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)
     m.node("hammer")
     hammer(m)
+    m.node("hats")
+    hats(m)
+    m.node("armful")
+    armful(m)
+    m.node("sheetful")
+    sheetful(m)
     m.node("radio")
     radio(m)
     m.node("batteries")

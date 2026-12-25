@@ -458,6 +458,147 @@ def haycock_(m, level):
             pole(m, (-0.62 * math.cos(b), 0.34, -0.62 * math.sin(b)), (0.62 * math.cos(b), 0.40, 0.62 * math.sin(b)), 0.018, 5, DARKWOOD, caps=False)
 
 
+# A haycock from the tip of its pole outwards and down: radius and height. What lies on it follows this.
+OVER = [(0.0, 2.385), (0.045, 2.37), (0.07, 2.22), (0.14, 2.07), (0.31, 1.84), (0.48, 1.54), (0.62, 1.22), (0.73, 0.88), (0.77, 0.54), (0.78, 0.0)]
+
+
+def draped(folds, loose, seed):
+    """Where each point of a cloth comes to lie when somebody throws it over a haycock with its middle on the pole."""
+
+    def at(u, v):
+        s, b = math.hypot(u, v), math.atan2(v, u)
+        gone = 0.0
+        for (r0, y0), (r1, y1) in zip(OVER, OVER[1:]):
+            step = math.hypot(r1 - r0, y1 - y0)
+            t = min(1.0, (s - gone) / step)
+            r, y = r0 + (r1 - r0) * t, y0 + (y1 - y0) * t
+            gone += step
+            if gone >= s:
+                break
+        # The hay under it has bumps of its own. See haycock_.
+        bump = (noise3(np.array([[math.cos(b) * 1.6 + 4, y * 1.9, math.sin(b) * 1.6 + 4]]), 6)[0] - 0.5) * smooth(0.12, 0.5, s)
+        # There is too much of it for a cone, so it stands away in folds. The deepest run down to the four corners.
+        fold = 0.5 + 0.34 * math.cos(folds * b) + 0.16 * math.sin(3 * b + seed)
+        r = r * (1 + 0.34 * bump) + 0.022 + loose * smooth(0.15, 1.0, s) * fold
+        return vec(r * math.cos(b), y + 0.10 * bump + 0.012, r * math.sin(b))
+
+    return at
+
+
+def cloth(m, at, us, bands, look, both=True):
+    """A cloth through `at(u, v)`, where u and v are metres on the cloth itself. Each band is one colour across it, with
+    the places of its rows of corners."""
+    d = 0.01
+    for rows, colour in bands:
+        steps = len(rows) - 1
+        p = np.array([[at(u, v) for u in us] for v in rows])
+        n = np.array([[unit(np.cross(at(u, v + d) - at(u, v - d), at(u + d, v) - at(u - d, v))) for u in us] for v in rows])
+        uv = np.array([[(u, v) for u in us] for v in rows])
+        for side in (1, -1) if both else (1,):
+            w = len(us)
+            f = [(i * w + j, (i + 1) * w + j, (i + 1) * w + j + 1, i * w + j + 1) for i in range(steps) for j in range(w - 1)]
+            m.add(p.reshape(-1, 3), f if side > 0 else [q[::-1] for q in f], uv=uv.reshape(-1, 2), n=side * n.reshape(-1, 3), colour=colour, **look)
+
+
+TENT, LINEN, STRIPE = "#86845f", "#efece3", "#a5473c"
+
+
+def hat_(m, level):
+    """A square cut out of an old mess tent, with a nut sewn into every corner so that the wind leaves it where it is."""
+    half = 0.78
+    look = {"surf": CANVAS, "rough": 0.96, "flag": "cloth", "tint": lambda p: 0.82 + 0.34 * noise3(p * 3.7, 15) - 0.10 * smooth(1.75, 1.45, p[:, 1])}
+    at = draped((8, 4, 4)[level], (0.15, 0.13, 0.10)[level], 2.0)
+    n = (16, 6, 2)[level]
+    lines = np.linspace(-half, half, n + 1)
+    cloth(m, at, lines, [(lines, TENT)], look, both=level == 0)
+    if level:
+        return
+    for a in (-1, 1):
+        for b in (-1, 1):
+            q = at(a * (half - 0.03), b * (half - 0.03))
+            out = unit(vec(a, 0, b))
+            m.tube([q + 0.004 * out, q + 0.016 * out + vec(0, -0.045, 0)], 0.004, 4, caps=False, colour="#cfc6a6", surf=SACK)
+            m.lathe([(0.013, -0.011), (0.028, -0.011), (0.028, 0.011), (0.013, 0.011), (0.013, -0.011)], q + 0.026 * out + vec(0, -0.070, 0), rot(y=-math.degrees(math.atan2(b, a))) @ rot(z=90), 6, colour="#8b8a84", surf=METAL, metal=0.75, rough=0.42, smooth=20)
+
+
+# The best sheet of the house: two stripes at either end. On the grass, or over a haycock.
+SHEET = (1.08, 1.24)
+BANDS = [((-1.24, -1.12), LINEN), ((-1.12, -1.03), STRIPE), ((-1.03, -0.97), LINEN), ((-0.97, -0.94), STRIPE)]
+
+
+def banded(rows):
+    """The bands of the sheet from one end to the other, with these rows between the stripes."""
+    return [*BANDS, (rows, LINEN), *[((-b, -a), c) for (a, b), c in BANDS[::-1]]]
+
+
+def sheeted_(m, level):
+    """The same, but white and too large, so that it looks like somebody playing ghost."""
+    look = {"surf": CLOTH, "rough": 0.94, "flag": "cloth"}
+    at = draped((8, 4, 4)[level], (0.17, 0.15, 0.12)[level], 4.0)
+    n = (16, 6, 2)[level]
+    bands = banded(np.linspace(-0.94, 0.94, (15, 7)[level])) if level < 2 else [((-1.24, 0, 1.24), LINEN)]
+    cloth(m, at, np.linspace(-SHEET[0], SHEET[0], n + 1), bands, look, both=level == 0)
+
+
+def sheet_(m, level):
+    """It lies on the grass to show where to land. One can see where it has been folded in the cupboard."""
+    ups, rows = (-0.36, 0.36), (-0.62, 0.0, 0.62)
+    # A line of corners along every fold, and one to either side.
+    lines = lambda steps, end, folds: np.array(sorted({round(float(q), 4) for q in [*np.linspace(-end, end, steps + 1), *[a + k * 0.05 for a in folds for k in (-1, 0, 1)]]}))
+
+    def at(u, v):
+        p = np.array([[u * 1.7 + 3, 0.4, v * 1.7], [u * 5 + 9, 2.4, v * 5]])
+        q = noise3(p, 17)
+        crease = sum(0.022 * max(0, 1 - abs(u - a) / 0.05) for a in ups) + sum(0.022 * max(0, 1 - abs(v - a) / 0.05) for a in rows)
+        # Its edges hang down into the grass, and under the stones it lies flat.
+        edge = max(abs(u) / SHEET[0], abs(v) / SHEET[1])
+        low = 1 - 0.8 * smooth(0.86, 1.0, edge)
+        return vec(u, (0.075 + 0.07 * (q[0] - 0.4) + 0.035 * (q[1] - 0.5) + crease) * low, v)
+
+    look = {"surf": CLOTH, "rough": 0.94, "flag": "cloth"}
+    if level == 0:
+        cloth(m, at, lines(12, SHEET[0], ups), banded(lines(12, 0.94, rows)), look, both=False)
+    elif level == 1:
+        cloth(m, at, np.linspace(-SHEET[0], SHEET[0], 7), banded(np.linspace(-0.94, 0.94, 7)), look, both=False)
+    else:
+        cloth(m, at, (-SHEET[0], SHEET[0]), [((-1.24, 1.24), LINEN)], look, both=False)
+
+
+def flown_(m, level):
+    """A hat on its own way: a square of tent as the wind has it, with folds from corner to corner."""
+    half = 0.76
+
+    def at(u, v):
+        q = noise3(np.array([[u * 1.3 + 5, 0.7, v * 1.3], [u * 3.1 + 2, 1.9, v * 3.1]]), 19)
+        a, b = (u + v) / half, (u - v) / half
+        return vec(u * 0.88, 0.14 + 0.10 * math.sin(2.3 * a + 0.6) + 0.06 * math.sin(3.4 * b) + 0.24 * (q[0] - 0.5) + 0.10 * (q[1] - 0.5), v * 0.88)
+
+    lines = np.linspace(-half, half, (13, 6, 3)[level])
+    cloth(m, at, lines, [(lines, TENT)], {"surf": CANVAS, "rough": 0.96, "flag": "cloth"}, both=True)
+
+
+def weights_(m, level):
+    """What keeps the sheet there: three stones, and a clog, because there were only three."""
+    rng = np.random.default_rng(91)
+    x, z = SHEET[0] - 0.13, SHEET[1] - 0.13
+    for i, (a, b) in enumerate(((-1, -1), (1, -1), (1, 1))):
+        r = rot(y=rng.uniform(0, 360), x=rng.uniform(-8, 8))
+        size = (0.30 * rng.uniform(0.85, 1.2), 0.19, 0.24 * rng.uniform(0.85, 1.2))
+        if level == 0:
+            chip(m, size, (a * x, 0.13, b * z), r, 95 + i)
+        else:
+            m.box(size, (a * x, 0.13, b * z), r, 0, colour=FIELD, surf=ROCK, rough=0.94)
+    if level:
+        return
+    wood = {"colour": "#b98f56", "surf": TIMBER, "rough": 0.7, "smooth": 60}
+    with m.put(-x, 0.06, z, 118):
+        # Heel to toe along -z, open on top.
+        rings = [(0.115, 0.036, 0.050), (0.10, 0.044, 0.075), (0.04, 0.045, 0.078), (-0.02, 0.047, 0.074), (-0.07, 0.049, 0.070), (-0.115, 0.043, 0.062), (-0.15, 0.028, 0.058), (-0.168, 0.008, 0.066)]
+        a = np.linspace(0, 2 * math.pi, 15)
+        m.grid([[(w * math.cos(q), 0.03 + h * (0.5 + 0.5 * math.sin(q)), y) for q in a] for y, w, h in rings], both=True, **wood)
+        m.ball((0.034, 0.006, 0.060), (0, 0.030 + 0.077, 0.055), None, 5, 12, colour="#2b2017", surf=PAINT, rough=0.95)
+
+
 def stook_(m, level):
     """Eight sheaves of straw leaning against each other, and a ninth over them as a hat against the rain."""
     rng = np.random.default_rng(63)
@@ -667,13 +808,15 @@ def trough_(m, level):
             chip(m, (0.34, 0.14, 0.28), (rng.uniform(-1.5, 1.7), 0.01, rng.uniform(0.3, 0.6) * rng.choice([-1, 1])), rot(y=rng.uniform(0, 90)), 560 + i)
 
 
-def wagon_(m, level):
-    """A hay cart with ladder sides, left half loaded. The shafts point at -z."""
+def wagon_(m, level, lame=False):
+    """A hay cart with ladder sides, left half loaded. The shafts point at -z. A lame one has lost a wheel."""
     rng = np.random.default_rng(77)
     wood = {"surf": TIMBER, "rough": 0.92, "tint": grime(0, 1.0, 0.3, 0.14, 13)}
     sides = (7, 4, 3)[level]
     for z, r in ((-1.25, 0.44), (1.2, 0.52)):
         for s in (-1, 1):
+            if lame and s > 0 and z > 0:
+                continue
             at = (s * 0.82, r, z)
             if level == 0:
                 rim = [(r - 0.075, -0.035), (r, -0.04), (r, 0.04), (r - 0.075, 0.035), (r - 0.075, -0.035)]
@@ -690,6 +833,28 @@ def wagon_(m, level):
                     m.add([vec(*at) + vec(side * 0.035, r * math.cos(q), r * math.sin(q)) for q in np.linspace(0, 2 * math.pi, n + 1)[:-1]], [tuple(range(n))[::side]], colour="#4d453b", n=np.tile([side, 0, 0], (n, 1)), **wood)
         if level < 2:
             m.tube([(-0.84, r, z), (0.84, r, z)], 0.045, sides, colour=DARKWOOD, **wood)
+    if lame:
+        # A chopping block holds the axle up, and the wheel leans beside it with three spokes and a piece of its rim gone.
+        m.lathe([(0.20, -0.05), (0.19, 0.08), (0.185, 0.46), (0.0, 0.47)], (0.74, 0, 1.2), rot(y=20), (11, 7, 5)[level], colour="#8d7c62", surf=TIMBER, rough=0.95, smooth=50)
+        r = 0.52
+        lean = rot(y=6) @ rot(z=76)
+        at = vec(1.02, r * 0.97, 0.28)
+        on = lambda q, w: at + lean @ vec(w * math.sin(q), 0, w * math.cos(q))
+        if level == 0:
+            arc = np.linspace(0.95, 2 * math.pi, 18)
+            m.tube([on(q, r - 0.035) for q in arc], 0.040, 5, colour="#6d6252", **wood)
+            m.tube([on(q, r + 0.004) for q in arc], 0.036, 4, colour="#4c3f36", surf=WORN, rough=0.7, metal=0.4)
+            m.lathe([(0, -0.12), (0.07, -0.11), (0.085, 0), (0.07, 0.11), (0, 0.12)], at, lean, 9, colour="#6d6252", **wood)
+            for i in range(10):
+                q = i * math.pi / 5 + 0.2
+                if q > 1.0:
+                    m.tube([on(q, 0.07), on(q, r - 0.06)], 0.019, 4, caps=False, colour="#746957", **wood)
+            # One of the spokes lies in the grass.
+            m.tube([(1.62, 0.035, 0.72), (1.95, 0.05, 0.44)], 0.019, 5, colour="#8b7f6a", **wood)
+        else:
+            n = (0, 9, 5)[level]
+            for side in (-1, 1):
+                m.add([on(q, r) + lean @ vec(0, side * 0.035, 0) for q in np.linspace(0, 2 * math.pi, n + 1)[:-1]], [tuple(range(n))[::side]], colour="#4d453b", n=np.tile(lean @ vec(0, side, 0), (n, 1)), **wood)
     m.box((0.10, 0.10, 3.6), (0, 0.66, -0.05), None, 0, colour=DARKWOOD, **wood)
     m.box((1.15, 0.05, 3.5), (0, 0.80, 0), None, 0, along=2, colour="#837764", surf=PLANKS, rough=0.93)
     for s in (-1, 1):
@@ -776,9 +941,16 @@ KINDS = {
     "wagon": wagon_,
     "scarecrow": scarecrow_,
     "trunks": trunks_,
+    "wagon-lame": lambda m, n: wagon_(m, n, True),
     # Not in farm.ts: what is left of a haycock and of a stook.
     "haycock-strewn": strewn_,
     "stook-strewn": scattered_,
+    # What people have put over a haycock, one that the wind has taken again, and where the sheet was before.
+    "haycock-hat": hat_,
+    "hat-flown": flown_,
+    "haycock-sheet": sheeted_,
+    "sheet": sheet_,
+    "sheet-stones": weights_,
 }
 
 

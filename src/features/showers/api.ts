@@ -4,7 +4,7 @@ import { Ground } from '#features/ground/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
 import { rainOf, RAINS } from '#world/weather.ts';
 import { showersOn } from './plan.ts';
-import { rainFrom, type Falling, type Shower } from './shower.ts';
+import { endOf, rainFrom, type Falling, type Shower } from './shower.ts';
 
 export type { Falling, Shower } from './shower.ts';
 export { showersOn, spotIn } from './plan.ts';
@@ -19,14 +19,35 @@ export interface ShowersData {
 }
 export const Showers = defineState<ShowersData>('showers', () => ({ own: [], none: false, now: [] }));
 
-/** All that rain somewhere at an hour, hardest first. */
-export const rainsAt = (world: World, hours: number): Falling[] => {
+/** Lets one more shower come. One with a name takes the place of an earlier one with the same name. */
+export const letRain = (world: World, shower: Shower): void => {
+  const s = world.state(Showers);
+  s.own = [...s.own.filter((o) => o.name === undefined || o.name !== shower.name), shower];
+};
+/** One that somebody asked for, by its name. */
+export const namedRain = (world: World, name: string): Shower | undefined =>
+  world.state(Showers).own.find((o) => o.name === name);
+/** The same as it is now, or nothing before its first drops and after its last. */
+export const namedFalling = (world: World, name: string): Falling | undefined => {
+  const s = namedRain(world, name);
+  return s && rainFrom(s, hoursAt(world));
+};
+/** Forgets those whose puddles have dried too. */
+export const tidyRain = (world: World, hours: number): void => {
+  const s = world.state(Showers);
+  if (s.own.some((o) => endOf(o, hours) < hours - BACK))
+    s.own = s.own.filter((o) => endOf(o, hours) >= hours - BACK);
+};
+
+/** All that rain somewhere at an hour, hardest first. Leaves out those with these names. */
+export const rainsAt = (world: World, hours: number, but: readonly string[] = []): Falling[] => {
   const { own, none } = world.state(Showers);
   const day = Math.floor(hours / 24) + 1;
   // Yesterday's may not be over yet.
   const planned = none ? [] : [...showersOn(day - 1, world.seed), ...showersOn(day, world.seed)];
   const list: Falling[] = [];
   for (const s of [...planned, ...own]) {
+    if (s.name !== undefined && but.includes(s.name)) continue;
     const r = rainFrom(s, hours);
     if (r) list.push(r);
   }
@@ -49,9 +70,24 @@ export const rainy =
     return p !== undefined && rainAt(world, p.x, p.z) > least;
   };
 
+/**
+ * Condition: it stays dry at these places for so many hours from now, whatever the showers with these names do. For work
+ * that rain would spoil.
+ */
+export const staysDry =
+  (places: readonly string[], hours: number, but: readonly string[] = []) =>
+  (world: World): boolean => {
+    const spots = places.map((id) => world.define(PLACES, id));
+    const now = hoursAt(world);
+    for (let h = 0; h <= hours; h += 0.1)
+      for (const r of rainsAt(world, now + h, but))
+        if (spots.some((p) => rainOf(r, p.x, p.z) > 0.05)) return false;
+    return true;
+  };
+
 /** Hours in which wet ground dries to a third, and how far back it is worth looking. */
 const DRIES = 0.55;
-export const BACK = 1.5;
+const BACK = 1.5;
 const LOOKS = 12;
 /** What has rained lately, and how much of it is still there. */
 export interface Fallen {

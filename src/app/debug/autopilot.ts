@@ -138,8 +138,7 @@ export class Autopilot {
     if (!p || p.craft.wrecked) return;
     if (p.craft.engine === 'off' && (active || this.goal)) this.#hands.startEngine();
     const target = active ? objective(world)?.target : undefined;
-    if (active)
-      this.goal = target ? { x: target.x, z: target.z, land: target.place !== undefined } : undefined;
+    if (active) this.goal = target ? { x: target.x, z: target.z, land: target.land === true } : undefined;
     else if (world.state(Jobs).done.length > 0) {
       const { x, z } = world.define(PLACES, HOME);
       const at = world.need(p.entity, Body).p;

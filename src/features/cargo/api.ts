@@ -127,6 +127,14 @@ export const removeCrates = (world: World, ids: readonly number[]): void => {
   }
 };
 
+/** Somebody takes a crate out of a craft by hand, where there is no cart, and it is theirs. */
+export const takeOut = (world: World, craft: Entity, id: number, place: string): void => {
+  const c = world.get(craft, Hold)?.crates.find((q) => q.id === id);
+  if (!c) return;
+  removeCrates(world, [id]);
+  world.emit('cargo:unloaded', { craft, crate: id, place, condition: c.condition });
+};
+
 /** Where the load sits, metres behind the mast. */
 const FLOOR = -0.35;
 

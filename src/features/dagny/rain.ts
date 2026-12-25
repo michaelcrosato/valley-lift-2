@@ -3,7 +3,7 @@ import { dayOf } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { idle, Jobs, workedBefore, working } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
-import { playerAt, PLACES } from '#features/places/api.ts';
+import { goalOf, playerAt, PLACES } from '#features/places/api.ts';
 import { rainAt, rainy } from '#features/showers/api.ts';
 import { remark } from '#features/talk/api.ts';
 import { AIR } from '#features/weather/api.ts';
@@ -24,7 +24,7 @@ const across = (world: World): boolean => {
   const you = flying(world);
   const to = world.state(Jobs).active?.to;
   if (!you || to === undefined || onYou(world) > 0.05) return false;
-  const goal = world.define(PLACES, to);
+  const goal = goalOf(world, to);
   const [dx, dz] = [goal.x - you.x, goal.z - you.z];
   const far = Math.hypot(dx, dz);
   for (let d: number = SEEN[0]; d < Math.min(far, SEEN[1]); d += 125)

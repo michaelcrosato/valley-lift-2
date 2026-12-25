@@ -9,7 +9,7 @@ import { unlit } from '#features/lights/api.ts';
 import '#features/mend/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
 import { PEOPLE } from '#features/people/api.ts';
-import { playerAt, PLACES } from '#features/places/api.ts';
+import { goalOf, playerAt, PLACES } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { remark, unsaid } from '#features/talk/api.ts';
@@ -62,7 +62,7 @@ const near =
     const to = world.state(Jobs).active?.to;
     const at = playerAt(world);
     if (to === undefined || !at) return false;
-    const goal = world.define(PLACES, to);
+    const goal = goalOf(world, to);
     return Math.hypot(goal.x - at.x, goal.z - at.z) < metres;
   };
 const atHome = (world: World): boolean => playerAt(world)?.place === HOME;

@@ -1,5 +1,6 @@
 import {
   add3,
+  defineService,
   defineSim,
   rotate3,
   set3,
@@ -10,7 +11,7 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { eachNear, FARM_KINDS, FARM_STRIDE, farmOf, type FarmKind } from '#world/farm.ts';
-import { AIRFRAMES, Craft, type Airframe } from '#features/flight/api.ts';
+import { AIRFRAMES, Craft, washOn, type Airframe } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import {
   Body,
@@ -21,8 +22,10 @@ import {
   type Rapier,
   type SolidKind,
 } from '#features/physics/api.ts';
+import { ROUND } from '#features/people/api.ts';
 import { PLACES } from '#features/places/api.ts';
-import { Countryside, Loose, SOFT } from './api.ts';
+import { cover, Countryside, COVERS, Kept, Loose, nameOf, SOFT } from './api.ts';
+import { round } from './round.ts';
 
 /** Boxes in the thing's own axes: middle, then half sizes. Its front is -z. */
 type Box = readonly [x: number, y: number, z: number, hx: number, hy: number, hz: number];
@@ -58,6 +61,13 @@ const SHAPES: Partial<Record<FarmKind, Shape>> = {
   cairn: { kind: 'building', boxes: [[0, 0.28, 0, 1.15, 0.38, 0.9]] },
   trough: { kind: 'prop', boxes: [[0, 0.3, 0, 1.35, 0.32, 0.3]] },
   wagon: { kind: 'prop', boxes: [[0, 1, 0.1, 0.85, 0.9, 1.9]] },
+  'wagon-lame': {
+    kind: 'prop',
+    boxes: [
+      [0, 1, 0.1, 0.85, 0.9, 1.9],
+      [1.05, 0.5, 0.28, 0.2, 0.5, 0.52],
+    ],
+  },
   trunks: { kind: 'prop', boxes: [[0, 0.6, 0, 2.3, 0.62, 0.8]] },
 };
 
@@ -108,8 +118,8 @@ const spot = vec3();
 const arm = vec3();
 const shove = vec3();
 
-/** The name something soft is saved under. */
-const nameOf = (t: Float32Array, o: number): string => `${Math.round(t[o]!)},${Math.round(t[o + 2]!)}`;
+/** What a cloth with a nut in every corner stands, in m/s, and how quickly it is gone in a stronger wind. */
+const HOLDS = { stands: 6.5, gives: 0.12 } as const;
 
 /** Whether the body of a craft is in something soft whose top is here. */
 const touches = (b: Readonly<BodyData>, a: Airframe, top: Readonly<Vec3>, wide: number): boolean => {
@@ -123,11 +133,15 @@ const touches = (b: Readonly<BodyData>, a: Airframe, top: Readonly<Vec3>, wide: 
   );
 };
 
+/** How far the wind has got with what lies over a haycock. It starts again with every game that is loaded. */
+const Tugged = defineService<{ readonly tugged: Map<number, number> }>('countryside.tugged');
+
 /** Hay gives way. A rotor strips it, bit by bit, and a helicopter that runs into it takes all of it along. */
 const loosen = (world: World, dt: number): void => {
   const here = world.use(Countryside);
-  const { farm, left } = here;
+  const { farm, left, over } = here;
   const loose = world.state(Loose);
+  const { tugged } = world.use(Tugged);
   for (const [e, c, b] of world.query(Craft, Body)) {
     if (c.read.height > WASH) continue;
     const a = world.define(AIRFRAMES, c.airframe);
@@ -144,11 +158,21 @@ const loosen = (world: World, dt: number): void => {
       const scale = t[o + 5]!;
       set3(spot, x, t[o + 1]! + soft.tall * scale, z);
 
-      // The same wind as washAt() in src/view/glsl/common.ts, but it also blows straight down on what is under the hub.
       const above = Math.max(hub.y - spot.y, 0);
-      const wind = 11 * c.read.blow * Math.exp(-r2 / 520) * Math.exp((-above * above) / 330);
-      let lost = soft.gives * Math.max(0, wind - soft.stands) ** 2 * dt;
+      const wind = washOn(c.read.blow, r2, above);
       const hit = touches(b, a, spot, soft.wide * scale);
+      const on = COVERS[over[i]! - 1];
+      if (on) {
+        // What lies over it goes first. Until then nothing happens to the hay.
+        const pulled = (tugged.get(i) ?? 0) + HOLDS.gives * Math.max(0, wind - HOLDS.stands) ** 2 * dt;
+        if (hit || pulled > 1) {
+          tugged.delete(i);
+          cover(world, i, null);
+          world.emit('countryside:bared', { craft: e, what: on, i, x, y: t[o + 1]!, z });
+        } else if (pulled > 0) tugged.set(i, pulled);
+        if (!hit) return;
+      }
+      let lost = soft.gives * Math.max(0, wind - soft.stands) ** 2 * dt;
       if (hit) {
         lost = left[i]!;
         // It takes some push to get it out of the way.
@@ -173,27 +197,38 @@ const loosen = (world: World, dt: number): void => {
 export default defineSim({
   id: 'countryside',
   requires: ['ground', 'places', 'flight'],
-  states: [Loose],
+  states: [Loose, Kept],
   setup(world) {
     const { terrain } = world.use(Ground);
     const sites = [...world.content(PLACES).values()].map((p) => p.site);
     const farm = farmOf(terrain, sites);
+    const count = farm.things.length / FARM_STRIDE;
     world.provide(Countryside, {
       farm,
-      left: new Float32Array(farm.things.length / FARM_STRIDE).fill(1),
+      left: new Float32Array(count).fill(1),
+      over: new Uint8Array(count),
+      spoilt: new Uint8Array(count),
       changes: 0,
     });
+    world.provide(Tugged, { tugged: new Map() });
   },
   resume(world) {
-    const { farm, left } = world.use(Countryside);
+    const { farm, left, over, spoilt } = world.use(Countryside);
     const known = world.state(Loose).left;
+    const kept = world.state(Kept);
     for (let i = 0; i < left.length; i++) {
       const o = i * FARM_STRIDE;
-      if (SOFT[FARM_KINDS[farm.things[o + 3]!]!]) left[i] = known[nameOf(farm.things, o)] ?? 1;
+      if (!SOFT[FARM_KINDS[farm.things[o + 3]!]!]) continue;
+      const name = nameOf(farm.things, o);
+      const on = kept.over[name];
+      left[i] = known[name] ?? 1;
+      over[i] = on ? COVERS.indexOf(on) + 1 : 0;
+      spoilt[i] = kept.spoilt[name] ?? 0;
     }
   },
   systems: [{ id: 'countryside.loosen', phase: 'push', every: 0.05, run: loosen }],
   content: [
+    ROUND.entry('farm', round),
     STANDING.entry('farm', (world, x, z) => {
       const near: Standing[] = [];
       eachNear(world.use(Countryside).farm, x, z, REACH, (t, o) => {

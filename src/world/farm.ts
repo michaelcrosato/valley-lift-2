@@ -21,7 +21,7 @@ import {
 } from './plots.ts';
 import { waterLevel } from './river.ts';
 import { TREE_STRIDE, TREE_TILE, treesInTile, VERGE } from './scatter.ts';
-import { fromSite, type Site } from './site.ts';
+import { fromSite, toSite, type Site } from './site.ts';
 import { SCREE, TREES, type Terrain } from './terrain.ts';
 
 /**
@@ -48,6 +48,7 @@ export const FARM_KINDS = [
   'wagon',
   'scarecrow',
   'trunks',
+  'wagon-lame',
 ] as const;
 export type FarmKind = (typeof FARM_KINDS)[number];
 
@@ -125,6 +126,19 @@ class Yard {
 /** Up on the terraces the fields are full of stones, so that is what people build with. Down by the river it is wood. */
 const stony = (y: number): number => smoothstep(64, 88, y);
 
+/** Whether a spot is inside a line of corners that comes back to where it began. */
+const within = (corners: readonly (readonly number[])[], x: number, z: number): boolean => {
+  let inside = false;
+  let last = corners.at(-1)!;
+  for (const c of corners) {
+    const [ax = 0, az = 0] = last;
+    const [bx = 0, bz = 0] = c;
+    if (az > z !== bz > z && x < ax + ((bx - ax) * (z - az)) / (bz - az)) inside = !inside;
+    last = c;
+  }
+  return inside;
+};
+
 /** Turns something so that its front, -z, looks this way. */
 const facing = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
@@ -142,6 +156,12 @@ const lay = (t: Terrain, sites: readonly Site[]): Farm => {
     const { road, track } = t.way(x, z);
     return road > VERGE.road + more && track > VERGE.track + more && t.mask(TREES, x, z) < 0.3;
   };
+  /** Somebody has been here with a wagon. */
+  const cleared = (x: number, z: number): boolean =>
+    sites.some((s) => {
+      const own = toSite(s, x, z);
+      return s.cleared !== undefined && within(s.cleared, own.x, own.z);
+    });
 
   /**
    * Pieces of a wall or a fence, end to end. `at` says where the line runs, from 0 to 1 along it, and `what` decides
@@ -238,7 +258,7 @@ const lay = (t: Terrain, sites: readonly Site[]): Farm => {
           if (along > long - TURNING || along > TURNING + (long - 2 * TURNING) * done) break;
           if (i * row < edge || hash2(h, id, 1574 + r) < 0.05) continue;
           const p = on(back ? long - along : along, i * row + (hash2(h, id, 2574 + r) - 0.5) * 1.3);
-          if (!good(p.x, p.z)) continue;
+          if (!good(p.x, p.z) || cleared(p.x, p.z)) continue;
           const own = hash2(h, id, 3574 + r);
           yard.put(
             p.x,
@@ -256,7 +276,7 @@ const lay = (t: Terrain, sites: readonly Site[]): Farm => {
         const across = wide * (0.3 + 0.4 * luck(576));
         const p = on(back ? long - along : along, across);
         const { dx, dz } = run(along, across);
-        if (good(p.x, p.z) && tilt(p.x, p.z, 2.5) < 0.05)
+        if (good(p.x, p.z) && tilt(p.x, p.z, 2.5) < 0.05 && !cleared(p.x, p.z))
           yard.put(
             p.x,
             t.height(p.x, p.z),
@@ -518,7 +538,7 @@ const made = new WeakMap<Terrain, Map<string, Farm>>();
 export const farmOf = (t: Terrain, sites: readonly Site[] = []): Farm => {
   let farms = made.get(t);
   if (!farms) made.set(t, (farms = new Map<string, Farm>()));
-  const key = JSON.stringify(sites.map((s) => [s.x, s.z, s.heading, s.farm]));
+  const key = JSON.stringify(sites.map((s) => [s.x, s.z, s.heading, s.farm, s.cleared]));
   let f = farms.get(key);
   if (!f) farms.set(key, (f = lay(t, sites)));
   return f;

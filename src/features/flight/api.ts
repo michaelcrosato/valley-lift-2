@@ -244,6 +244,18 @@ export const Pilot = defineState<{ craft: Entity | null; assist: Assist }>('flig
   assist: 'full',
 }));
 
+/** The wind under a rotor: m/s in the middle of it, and how it gets less to the side and further down. */
+const WASH = { speed: 11, wide: 520, deep: 330 } as const;
+/**
+ * How hard a rotor blows on something, m/s, by `blow` of its craft, how far that is from under the hub, squared, and how
+ * far below the hub. The same as washAt() in src/view/glsl/common.ts.
+ */
+export const washOn = (blow: number, away2: number, below: number): number =>
+  WASH.speed * blow * Math.exp(-away2 / WASH.wide - (below * below) / WASH.deep);
+/** Metres from under the hub within which it blows harder than that on something so far below it. 0 is nowhere. */
+export const washReaches = (blow: number, below: number, least: number): number =>
+  Math.sqrt(WASH.wide * Math.max(0, Math.log((WASH.speed * blow) / least) - (below * below) / WASH.deep));
+
 /** How loud helicopters are at a spot, 0 to 1. For whatever holds its breath while one is near. */
 export const dinAt = (world: World, x: number, z: number): number => {
   let loud = 0;

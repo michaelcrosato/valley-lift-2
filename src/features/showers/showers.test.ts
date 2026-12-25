@@ -5,7 +5,19 @@ import { Ground } from '#features/ground/api.ts';
 import { sightAt, windAt } from '#features/weather/api.ts';
 import { vec3, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
-import { rainAt, rainsAt, Showers, showersOn, spotIn, wetAt, type Shower } from './api.ts';
+import {
+  letRain,
+  namedFalling,
+  namedRain,
+  rainAt,
+  rainsAt,
+  Showers,
+  showersOn,
+  spotIn,
+  staysDry,
+  wetAt,
+  type Shower,
+} from './api.ts';
 
 let features: SimFeature[];
 beforeAll(async () => {
@@ -103,6 +115,36 @@ describe('showers', () => {
     sim.advance(HOUR);
     expect(wetAt(world, CAMP.x, CAMP.z)).toBeLessThan(0.3 * after);
   });
+
+  it('can wait until somebody is ready for one, and then comes as hard as ever', async () => {
+    const sim = await alone();
+    const { world } = sim;
+    const from = hoursAt(world);
+    const one: Shower = { from, lasts: 4, x: CAMP.x, z: -1200, vx: 0, vz: 10, wide: 600, hard: 1 };
+    letRain(world, { ...one, name: 'ours', waits: null });
+    const here = (): ReturnType<typeof namedFalling> => namedFalling(world, 'ours');
+    // It gathers, and then stands there for longer than it would otherwise live.
+    sim.advance(1.2 * HOUR);
+    const full = here()!;
+    expect(full.hard).toBeGreaterThan(0.95);
+    sim.advance(5 * HOUR);
+    expect(here()).toEqual(full);
+    expect(staysDry(['larkspur'], 2)(world)).toBe(true);
+
+    letRain(world, { ...namedRain(world, 'ours')!, waits: hoursAt(world) });
+    expect(world.state(Showers).own).toHaveLength(1);
+    expect(staysDry(['larkspur'], 2)(world)).toBe(false);
+    expect(staysDry(['larkspur'], 2, ['ours'])(world)).toBe(true);
+    sim.advance(100);
+    expect(here()!.z).toBeCloseTo(-200, -1);
+    expect(here()!.hard).toBeGreaterThan(0.95);
+    expect(rainAt(world, CAMP.x, CAMP.z)).toBe(0);
+    sim.advance(120);
+    expect(rainAt(world, CAMP.x, CAMP.z)).toBeGreaterThan(0.9);
+    // And nobody has to remember it for ever.
+    sim.advance(6 * HOUR);
+    expect(world.state(Showers).own).toHaveLength(0);
+  }, 60_000);
 
   it('knows the way up the valley', () => {
     const camp = spotIn(-1344, 367);

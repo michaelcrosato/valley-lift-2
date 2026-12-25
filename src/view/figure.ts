@@ -90,6 +90,8 @@ export interface Doing {
   umbrella: number;
   /** Both arms round somebody close by, who stands with their right side to them. */
   hug: number;
+  /** Both hands up over something as tall as they are, and then down along its sides, pulling. `job` says how far. */
+  drape: number;
 }
 const nothing = (): Doing => ({
   push: 0,
@@ -106,6 +108,7 @@ const nothing = (): Doing => ({
   aloft: 0,
   umbrella: 0,
   hug: 0,
+  drape: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
@@ -136,6 +139,9 @@ const CLANGS = held(new Vector3(-0.84, 0.44, -0.3), new Vector3(-0.8, -0.2, 0.55
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
+/** Where something lies that hangs over the left shoulder. */
+const SHOULDER = [-0.132, 1.462, 0.012] as const;
+
 /** One person. Tell them where to be and what to do; they work out their own steps. */
 export class Figure {
   readonly root = new Object3D();
@@ -145,8 +151,13 @@ export class Figure {
   readonly tool = new Object3D();
   /** Hangs from the left hand, or stands up in it, always upright. */
   readonly light = new Object3D();
+  /** Over the left shoulder, whose top is at its middle. */
+  readonly shoulder = new Object3D();
   readonly doing: Doing = nothing();
-  /** For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. */
+  /**
+   * For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. For
+   * `drape` how high the top of it is, and how far down their hands have come.
+   */
   readonly job = { high: 1.3, blow: 0 };
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
@@ -155,6 +166,8 @@ export class Figure {
   readonly #now: Doing = nothing();
   readonly #joints: Record<Joint, Object3D>;
   readonly #body: Object3D;
+  /** The shoulder, from the middle of the chest. */
+  readonly #over: Vector3;
   readonly #bones: Matrix4[];
   #step = 0;
   #speed = 0;
@@ -173,7 +186,7 @@ export class Figure {
     // A child does not carry a smaller radio.
     this.arms.scale.setScalar(1 / size);
     this.light.scale.setScalar(1 / size);
-    this.root.add(this.arms, this.tool, this.light);
+    this.root.add(this.arms, this.tool, this.light, this.shoulder);
     this.#joints = Object.fromEntries(
       JOINTS.map((j) => {
         const o = new Object3D();
@@ -182,6 +195,7 @@ export class Figure {
       }),
     ) as Record<Joint, Object3D>;
     this.#body = this.#joints.hips;
+    this.#over = new Vector3(...SHOULDER).sub(pivots.hips).sub(pivots.chest);
     for (const j of JOINTS) {
       const p = PARENT[j];
       if (p) this.#joints[p].add(this.#joints[j]);
@@ -295,6 +309,9 @@ export class Figure {
       'YXZ',
     );
 
+    // Up on their toes, and back down into the knees.
+    if (now.drape > 0.01) j.hips.position.y += now.drape * lerp(0.03, -0.05, this.job.blow);
+
     // Arms swing against the legs unless they have something to do.
     for (const [side, s, a] of [
       ['l', -1, phase],
@@ -340,6 +357,18 @@ export class Figure {
       lerp(-0.2, -0.46, blow),
       0.7,
     );
+    const wide = lerp(0.17, 0.36, blow);
+    const down = lerp(Math.min(high + 0.05, 2.06), 1.02, blow);
+    for (const side of ['l', 'r'] as const)
+      this.#hand(
+        side,
+        now.drape,
+        side === 'l' ? -wide : wide,
+        down,
+        lerp(-0.42, -0.5, blow),
+        0.8,
+        down > 1.45,
+      );
     // The pan gives way a little under every blow.
     this.#hand('l', now.bang, -0.15 - 0.02 * blow, high - 0.27, -0.37, 0.75);
     this.#hand(
@@ -353,6 +382,8 @@ export class Figure {
 
     this.#body.updateMatrixWorld(true);
     JOINTS.forEach((k, i) => this.#bones[i]!.copy(j[k].matrixWorld));
+    this.shoulder.position.copy(this.#over).applyMatrix4(j.chest.matrixWorld);
+    this.shoulder.quaternion.setFromRotationMatrix(m1.extractRotation(j.chest.matrixWorld));
     // It swings a little with every step, and turns round when somebody lifts it.
     this.light.position.set(0, -LOWER - 0.03, 0).applyMatrix4(j['fore-l'].matrixWorld);
     this.light.rotation.set(

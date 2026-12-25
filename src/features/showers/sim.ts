@@ -2,7 +2,7 @@ import { defineSim } from '#kernel/index.ts';
 import { hoursAt } from '#features/clock/api.ts';
 import { AIR, HAZE } from '#features/weather/api.ts';
 import { RAIN_TAKES } from '#world/weather.ts';
-import { BACK, rainAt, rainsAt, Showers } from './api.ts';
+import { letRain, rainAt, rainsAt, Showers, tidyRain } from './api.ts';
 import { burst } from './shower.ts';
 
 export default defineSim({
@@ -26,14 +26,13 @@ export default defineSim({
         const s = world.state(Showers);
         const hours = hoursAt(world);
         s.now = rainsAt(world, hours);
-        // Its puddles outlive it.
-        if (s.own.length > 0) s.own = s.own.filter((o) => o.from + o.lasts > hours - BACK);
+        if (s.own.length > 0) tidyRain(world, hours);
       },
     },
   ],
   commands: {
     'showers:add': (shower, world) => {
-      world.state(Showers).own.push(shower);
+      letRain(world, shower);
     },
     'showers:none': ({ none }, world) => {
       world.state(Showers).none = none;

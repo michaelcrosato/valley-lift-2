@@ -12,7 +12,8 @@ export interface Line {
 
 /** What to do next, for the screen, and a spot to head for. */
 export interface Objective extends Line {
-  readonly target?: { readonly x: number; readonly z: number; readonly place?: string };
+  /** With `land` the helicopter is wanted on the ground there. */
+  readonly target?: { readonly x: number; readonly z: number; readonly land?: true };
   /** 0 to 1 while something is being done, such as loading. */
   readonly progress?: number;
 }
@@ -45,6 +46,8 @@ export interface Job {
   readonly to: string;
   readonly pay: number;
   readonly bonus: number;
+  /** What else is paid, in words, where the paper would otherwise promise the bonus. */
+  readonly terms?: Line;
   readonly facts: readonly Fact[];
   stage: string;
   /** When this stage began. */

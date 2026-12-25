@@ -121,7 +121,7 @@ export default defineUi({
         const m: Moment = {
           world,
           craft,
-          away: target?.place ? Math.hypot(target.x - x, target.z - z) : Infinity,
+          away: target?.land ? Math.hypot(target.x - x, target.z - z) : Infinity,
         };
         const h = now.value;
         shown += dt;

@@ -7,11 +7,12 @@ import { defineView } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import type { Reach } from '#view/stage.ts';
 import { solidsFor } from '#view/solid.ts';
-import { Countryside, SOFT } from './api.ts';
+import { Countryside, SOFT, type CountrysideService, type Cover } from './api.ts';
 
-/** What is left lying where hay has been. Models of their own. */
+/** What is left lying where hay has been, and what people have laid over it. Models of their own. */
 const STREWN = ['haycock-strewn', 'stook-strewn'] as const;
-const SHAPES = [...FARM_KINDS, ...STREWN] as const;
+const OVER = ['haycock-hat', 'haycock-sheet'] as const satisfies readonly `haycock-${Cover}`[];
+const SHAPES = [...FARM_KINDS, ...STREWN, ...OVER] as const;
 type Shape = (typeof SHAPES)[number];
 
 /**
@@ -36,9 +37,13 @@ const REACH: Record<Shape, readonly [mid: number, far: number, gone: number]> = 
   wagon: [55, 200, 1400],
   scarecrow: [45, 150, 700],
   trunks: [55, 200, 1400],
+  'wagon-lame': [55, 200, 1400],
   'haycock-strewn': [40, 120, 420],
   'stook-strewn': [40, 120, 420],
+  'haycock-hat': [42, 170, 1500],
+  'haycock-sheet': [42, 170, 1500],
 };
+const FIRST_OVER = SHAPES.indexOf(OVER[0]);
 const HAYCOCK = FARM_KINDS.indexOf('haycock');
 const STOOK = FARM_KINDS.indexOf('stook');
 const IS_HAY = FARM_KINDS.map((k) => k === 'haycock' || k === 'stook');
@@ -59,13 +64,20 @@ const LEVELS: readonly Level[] = [
   { name: 'far', slack: 30, shadow: { far: true }, most: Infinity },
 ];
 
-/** How a copy differs from the whole thing: how wide and how tall it still is, and whether it has fallen over. */
+/**
+ * How a copy differs from the whole thing: how wide and how tall it still is, whether it has fallen over, and whether the
+ * rain has spoilt it. `cloth` is for what lies over it, which is not as many colours as hay.
+ */
 interface Look {
   wide: number;
   tall: number;
   over: boolean;
+  spoilt: boolean;
+  cloth: boolean;
 }
-const WHOLE: Look = { wide: 1, tall: 1, over: false };
+const WHOLE: Look = { wide: 1, tall: 1, over: false, spoilt: false, cloth: false };
+/** Hay that has been rained on goes dark and grey, and hangs lower. */
+const SPOILT = { light: -0.46, warm: -0.05, wide: 1.03, tall: 0.92 } as const;
 
 const wind = vec3();
 
@@ -83,6 +95,8 @@ export default defineView({
     for (let o = 3; o < things.length; o += FARM_STRIDE) total[things[o]!]!++;
     total[SHAPES.indexOf('haycock-strewn')] = Math.min(600, total[HAYCOCK]!);
     total[SHAPES.indexOf('stook-strewn')] = Math.min(600, total[STOOK]!);
+    total[SHAPES.indexOf('haycock-hat')] = 160;
+    total[SHAPES.indexOf('haycock-sheet')] = 4;
     const { treeNear, treeMid } = stage.quality;
     const close = treeNear / 80;
     const wide = treeMid / 260;
@@ -122,7 +136,8 @@ export default defineView({
 
     const look: Look = { ...WHOLE };
     /** Writes down which copies are at the right distance for a level, and where they stand. */
-    const fill = ({ shelves }: (typeof levels)[number], eye: Vector3, left: Readonly<Float32Array>): void => {
+    const fill = ({ shelves }: (typeof levels)[number], eye: Vector3, now: CountrysideService): void => {
+      const { left, over, spoilt } = now;
       for (const s of shelves) if (s) s.count = 0;
       const show = (shape: number, o: number, away: number, how: Readonly<Look>): void => {
         const s = shelves[shape];
@@ -133,11 +148,13 @@ export default defineView({
         const kind = things[o + 3]!;
         const away = Math.hypot(things[o]! - eye.x, things[o + 1]! - eye.y, things[o + 2]! - eye.z);
         const still = left[i]!;
-        if (still === 1) {
+        const on = over[i]!;
+        if (still === 1 && on === 0 && spoilt[i] === 0) {
           show(kind, o, away, WHOLE);
           continue;
         }
-        look.over = false;
+        look.over = look.cloth = false;
+        look.spoilt = spoilt[i] === 1;
         if (kind === HAYCOCK || (kind === STOOK && still === 0)) {
           // What has come down lies around the pole. It is there from the start, hidden inside what still hangs.
           look.wide = 0.4 + 0.6 * Math.sqrt(1 - still);
@@ -148,7 +165,14 @@ export default defineView({
         look.over = still === 0;
         look.wide = kind === HAYCOCK ? 0.45 + 0.55 * still : 1;
         look.tall = kind === HAYCOCK ? 0.25 + 0.75 * still : 1;
+        if (look.spoilt) {
+          look.wide *= SPOILT.wide;
+          look.tall *= SPOILT.tall;
+        }
         show(kind, o, away, look);
+        if (on === 0) continue;
+        look.cloth = true;
+        show(FIRST_OVER + on - 1, o, away, look);
       }
       for (const s of shelves) {
         if (!s) continue;
@@ -181,8 +205,9 @@ export default defineView({
       const lean = hay ? 0.13 : 0;
       const up = how.over ? 0.1 : 1;
       const back = how.over ? 0.995 : 0;
-      const light = (hay ? 0.34 : 0.2) * (third - 0.5);
-      const warm = (hay ? 0.12 : 0.06) * (second - 0.5);
+      const spoilt = how.spoilt && !how.cloth;
+      const light = (how.cloth ? 0.16 : hay ? 0.34 : 0.2) * (third - 0.5) + (spoilt ? SPOILT.light : 0);
+      const warm = (how.cloth ? 0.04 : hay ? 0.12 : 0.06) * (second - 0.5) + (spoilt ? SPOILT.warm : 0);
       m[i] = c * scale;
       m[i + 1] = rise * scale;
       m[i + 2] = -s * scale;
@@ -209,14 +234,15 @@ export default defineView({
 
     return {
       frame({ world }) {
-        const { left, changes } = world.use(Countryside);
+        const now = world.use(Countryside);
+        const { changes } = now;
         const eye = stage.camera.position;
         const anew = changes !== seen;
         seen = changes;
         for (const l of levels) {
           if (!anew && l.drawnFrom.distanceToSquared(eye) < l.slack * l.slack) continue;
           l.drawnFrom.copy(eye);
-          fill(l, eye, left);
+          fill(l, eye, now);
         }
       },
       event(e) {

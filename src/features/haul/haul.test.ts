@@ -1,20 +1,22 @@
 /** Work that cannot wait, work in the dark, and work nobody pays for. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, type SimFeature, type Simulation } from '#kernel/index.ts';
-import { depot } from '#features/cargo/api.ts';
+import { depot, Hold, takeOut } from '#features/cargo/api.ts';
 import { hoverAt } from '#app/debug/hover.ts';
 import { crash, playerCraft } from '#features/flight/api.ts';
 import { GIVEN, Jobs, objective, type SlipLine } from '#features/jobs/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { findPerson, indoors, PEOPLE } from '#features/people/api.ts';
-import { PLACES } from '#features/places/api.ts';
+import { goalOf, LANDINGS, PLACES } from '#features/places/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { play } from '../../../tests/support/journey.ts';
 import { HAULS } from './api.ts';
 
 /** What can be done at the moment, and whether whoever gets it is content. */
-const now = { is: false, guest: false, content: false };
+const now = { is: false, guest: false, content: false, field: false, dry: 0 };
+/** The empty mown field behind Sorrel. */
+const FIELD = 'errand-field';
 const nowhere = { client: 'sorrel', to: HOME, crates: [], bonus: 0, once: true } as const;
 /** Two errands that are done as soon as they are begun, because they go from the camp to the camp, and one real one. */
 const errands = defineSim({
@@ -37,6 +39,24 @@ const errands = defineSim({
       when: () => now.guest,
       ends: () => now.content,
     }),
+    LANDINGS.entry(FIELD, {
+      ...{ name: 'errand.field', by: 'sorrel', at: { x: 20, z: -140, turn: 0 }, radius: 40 },
+      when: () => now.field,
+    }),
+    HAULS.entry('errand.field', {
+      ...{ client: 'sorrel', to: FIELD, pay: 100, bonus: 0, urgent: true, once: true },
+      crates: [
+        { kind: 'flour', mass: 60, fragile: 0 },
+        { kind: 'flour', mass: 60, fragile: 0 },
+      ],
+      when: () => now.field,
+      terms: { text: 'errand.terms' },
+      goal: (_, stage) => (stage === 'unload' ? { text: 'errand.goal' } : undefined),
+      extras: () => [
+        { text: 'errand.dry', params: { n: now.dry }, amount: now.dry * 6 },
+        { text: 'errand.nothing', amount: 0 },
+      ],
+    }),
   ],
 });
 let features: SimFeature[];
@@ -46,7 +66,7 @@ beforeAll(async () => {
 
 /** At the camp at this hour, with the first job behind you and the next one offered. */
 const offered = async (hour: number): Promise<Simulation> => {
-  Object.assign(now, { is: false, guest: false, content: false });
+  Object.assign(now, { is: false, guest: false, content: false, field: false, dry: 0 });
   const sim = await startSim(features);
   const { world } = sim;
   const s = world.state(Jobs);
@@ -162,6 +182,42 @@ describe('a haul', () => {
       expect(indoors(world, guest)).toBe(true);
     }, 60_000);
   });
+
+  it('can end in a field, where somebody takes the crates out by hand', async () => {
+    const sim = await offered(12);
+    const { world } = sim;
+    const s = world.state(Jobs);
+    now.field = true;
+    sim.advance(1);
+    expect(s.offer).toMatchObject({ about: 'errand.field', terms: { text: 'errand.terms' } });
+    play(sim, () => s.active?.stage === 'fly');
+    const goal = goalOf(world, FIELD);
+    expect(objective(world)).toMatchObject({ target: { x: goal.x, z: goal.z, land: true } });
+    hoverAt(sim, goal.x + 60, goal.z, 20, 1.9);
+    play(sim, () => s.active?.stage === 'unload');
+    expect(objective(world)).toEqual({ text: 'errand.goal' });
+
+    // Nothing happens by itself, and what is still aboard when you leave has to come back.
+    const { entity } = playerCraft(world)!;
+    const [first, second] = world.need(entity, Hold).crates.map((c) => c.id);
+    sim.advance(20);
+    takeOut(world, entity, first!, FIELD);
+    sim.advance(1);
+    expect(s.active?.stage).toBe('unload');
+    hoverAt(sim, goal.x + 90, goal.z, 30);
+    sim.advance(1);
+    expect(s.active?.stage).toBe('fly');
+    play(sim, () => s.active?.stage === 'unload');
+    now.dry = 7;
+    takeOut(world, entity, second!, FIELD);
+    sim.advance(1);
+    // What comes to nothing is not on the slip.
+    expect(s.slip?.lines).toEqual([
+      { text: 'haul.slip.fee', amount: 100 },
+      { text: 'errand.dry', params: { n: 7 }, amount: 42 },
+    ]);
+    expect(depot(world, FIELD)).toHaveLength(0);
+  }, 60_000);
 
   it('is worth a fifth more in the dark', async () => {
     const pay = async (hour: number): Promise<readonly SlipLine[]> => {

@@ -64,6 +64,43 @@ export const PLACES = defineRegistry<Place>('places');
  */
 export const WINDOWS = defineRegistry<(world: World) => number>('windows');
 
+/**
+ * Somewhere to land that has no pad: a field, a road, a bank of gravel. There is no cart, and people come on foot. All of
+ * it is given in the axes of a place nearby, like the spots there.
+ */
+export interface Landing {
+  /** Message id of its name. */
+  readonly name: string;
+  readonly by: string;
+  /** Where to touch down, which way that looks best, and how many metres from there it still counts. */
+  readonly at: Pick<Spot, 'x' | 'z' | 'turn'>;
+  readonly radius: number;
+  /** While this holds there is a reason to land there. */
+  readonly when: (world: World) => boolean;
+  /** What lies there to show the way: something flat, so many metres wide and long. */
+  readonly mark?: { readonly wide: number; readonly long: number };
+  /** What the wind of a rotor would harm there: where that is in the world, how tall it is, and the m/s it stands. */
+  readonly spares?: {
+    readonly all: (world: World) => readonly { readonly x: number; readonly z: number }[];
+    readonly tall: number;
+    readonly stands: number;
+  };
+}
+export const LANDINGS = defineRegistry<Landing>('places.landings');
+
+/** Somewhere a helicopter can be sent, in the world. */
+export type Goal = Pick<Place, 'name' | 'x' | 'z' | 'heading' | 'radius'>;
+export const landingAt = (world: World, l: Landing): Goal => ({
+  name: l.name,
+  radius: l.radius,
+  ...standAt(world.define(PLACES, l.by), l.at),
+});
+/** A place, or a landing without a pad, by its id. */
+export const goalOf = (world: World, id: string): Goal => {
+  const l = world.content(LANDINGS).get(id);
+  return l ? landingAt(world, l) : world.define(PLACES, id);
+};
+
 /** Where a place is, from its site.json. */
 export const onSite = (site: Site): Pick<Place, 'x' | 'z' | 'heading' | 'radius' | 'site'> => ({
   x: site.x,
