@@ -9,7 +9,7 @@ import { Jobs, perJob, working } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
 import { unlit } from '#features/lights/api.ts';
 import { onNet } from '#features/net/api.ts';
-import { PEOPLE } from '#features/people/api.ts';
+import { livesAt, PEOPLE } from '#features/people/api.ts';
 import { onSite, playerAt, PLACES } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { rainy } from '#features/showers/api.ts';
@@ -40,11 +40,18 @@ const white = (world: World): boolean => blind(world, 'sorrel');
 const clear = (world: World): boolean => !white(world);
 const wet = rainy('sorrel');
 const light = (world: World): boolean => !isDark(world);
+/** The tower stands behind the pad, and its bell hangs over the roofs. */
+const BELL = { place: 'sorrel', spot: 'tower-in', strikes: 'bell', from: { x: 4.5, y: 15, z: 47 } } as const;
 type Call = GameEvents['earshot:begin'];
 const struck =
   (strikes: Call['strikes']) =>
   (_: World, e: Call): boolean =>
     e.place === 'sorrel' && e.strikes === strikes;
+
+const by =
+  (who: string) =>
+  (_: World, e: Call): boolean =>
+    e.who === who;
 
 /** Past the bedtime of an eleven-year-old, and of nearly everybody else. */
 const late = between(21.4, 4.8);
@@ -105,6 +112,17 @@ export default defineSim({
       spot: 'stall-front',
       strikes: 'pan',
       when: (world) => !mended(world),
+    }),
+    // Whoever mends a tower clock may ring the bell. When he is away, whoever has the longest arms may.
+    CALLERS.entry('emil', {
+      ...BELL,
+      who: 'emil',
+      when: (world) => mended(world) && livesAt('emil', 'sorrel')(world),
+    }),
+    CALLERS.entry('oleg', {
+      ...BELL,
+      who: 'oleg',
+      when: (world) => mended(world) && !livesAt('emil', 'sorrel')(world),
     }),
 
     HAULS.entry('sorrel.flour', {
@@ -260,14 +278,21 @@ export default defineSim({
     remark('sorrel.bell', {
       on: 'earshot:begin',
       who: 'tilda',
-      when: [struck('bell'), calls, unsaid('sorrel.bell')],
+      when: [struck('bell'), calls, by('emil'), unsaid('sorrel.bell')],
       once: true,
     }),
     remark('sorrel.bell.again', {
       on: 'earshot:begin',
       who: 'tilda',
       ways: 2,
-      when: [struck('bell'), calls],
+      when: [struck('bell'), calls, by('emil')],
+      every: 300,
+      urgency: 'chat',
+    }),
+    remark('sorrel.bell.oleg', {
+      on: 'earshot:begin',
+      who: 'tilda',
+      when: [struck('bell'), calls, by('oleg')],
       every: 300,
       urgency: 'chat',
     }),

@@ -221,6 +221,53 @@ describe('saves', () => {
     expect(after.world.state(Diary).pages).toEqual(['day one', 'day two']);
   });
 
+  it('puts aside what is of a kind that nobody knows any more, and gives it back whole', async () => {
+    const Kinds = defineRegistry<{ legs: number }>('kinds');
+    const Animal = defineComponent<{ kind: string }>('animal', { needs: (a) => [Kinds, a.kind] });
+    const Name = defineComponent<string>('name');
+    const zoo = defineSim({ id: 'zoo', components: [Animal], content: [Kinds.entry('dog', { legs: 4 })] });
+    const names = defineSim({ id: 'names', components: [Name] });
+    let [dog, spider] = [0, 0] as [number, number];
+    const spiders = defineSim({
+      id: 'spiders',
+      requires: ['zoo', 'names'],
+      content: [Kinds.entry('spider', { legs: 8 })],
+      start(world) {
+        for (const [kind, name] of [
+          ['dog', 'Rex'],
+          ['spider', 'Ada'],
+        ] as const) {
+          const e = world.spawn();
+          world.add(e, Animal, { kind });
+          world.add(e, Name, name);
+          if (kind === 'dog') dog = e;
+          else spider = e;
+        }
+      },
+    });
+    const legs = ({ world }: Simulation): [number, string | undefined, number][] =>
+      [...world.query(Animal)].map(([e, a]) => [e, world.get(e, Name), world.define(Kinds, a.kind).legs]);
+
+    const all = await boot([zoo, names, spiders]);
+    const both = legs(all);
+    expect(both).toEqual([
+      [dog, 'Rex', 4],
+      [spider, 'Ada', 8],
+    ]);
+    // First nobody knows spiders, then nobody knows names either, and then only the names are back.
+    const without = await boot([zoo, names], all.save());
+    expect(legs(without)).toEqual([[dog, 'Rex', 4]]);
+    expect(without.world.spawn()).toBeGreaterThan(spider);
+    const less = await boot([zoo], without.save());
+    expect(legs(less)).toEqual([[dog, undefined, 4]]);
+    const more = await boot([zoo, names], less.save());
+    expect(legs(more)).toEqual([[dog, 'Rex', 4]]);
+    expect(legs(await boot([zoo, names, spiders], more.save()))).toEqual(both);
+    // With the names gone first, hers must not get lost on the way.
+    const nameless = await boot([zoo], all.save());
+    expect(legs(await boot([zoo, names, spiders], nameless.save()))).toEqual(both);
+  });
+
   it('upgrades old data and refuses data from the future', async () => {
     const V1 = defineState('fuel', () => ({ litres: 80 }));
     const V2 = defineState('fuel', () => ({ kg: 0 }), {

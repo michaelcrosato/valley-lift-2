@@ -13,6 +13,8 @@ interface Tie {
 /** Membership in the high half, what it meets in the low half. */
 const groups = (member: number, meets: number): number => ((member << 16) | meets) >>> 0;
 const EVERYTHING = 0xffff;
+/** For asking about whatever is fixed and stands on the ground. */
+const THINGS = groups(EVERYTHING, SOLID_BITS.building | SOLID_BITS.prop | SOLID_BITS.tree);
 
 /** Slowest change of speed worth telling anyone about, in m/s. */
 const QUIET = 0.45;
@@ -57,10 +59,12 @@ export default defineSim({
           q,
           new RAPIER.Cylinder(thickness / 2, radius),
           undefined,
-          groups(EVERYTHING, SOLID_BITS.building | SOLID_BITS.prop | SOLID_BITS.tree),
+          THINGS,
         );
         return hit ? (kinds.get(hit.handle) ?? 'prop') : undefined;
       },
+      clear: (at, radius) =>
+        r.intersectionWithShape(at, NO_TURN, new RAPIER.Ball(radius), undefined, THINGS) === null,
     });
   },
   systems: [{ id: 'physics.move', phase: 'move', run: (world) => move(world) }],

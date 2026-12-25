@@ -10,7 +10,11 @@ export interface Wall extends Point {
   readonly heading: number;
   readonly wide: number;
   readonly long: number;
+  /** It is no wall, but nothing at all: the drop beside a bridge. Whoever has come too close goes no further in. */
+  readonly drop?: true;
 }
+/** Somebody so far inside a drop is not on the bridge, but somewhere below it. Metres. */
+const BELOW = 1.2;
 
 /** A wall seen from inside itself, grown by the room somebody needs beside it. */
 interface Box {
@@ -22,8 +26,13 @@ interface Box {
   readonly l: number;
 }
 
-/** Room left beside a wall, metres. */
-const ROOM = 0.5;
+/**
+ * Room left beside a wall, metres. People go sideways where there is no other way, or where that saves them a good part
+ * of a long way round.
+ */
+const ROOMS = [0.5, 0.32, 0.2] as const;
+const SAVES = 0.6;
+const LONG = 1.6;
 
 const across = (b: Box, p: Point): number => (p.x - b.x) * b.cos + (p.z - b.z) * b.sin;
 const down = (b: Box, p: Point): number => (p.z - b.z) * b.cos - (p.x - b.x) * b.sin;
@@ -62,10 +71,27 @@ const cuts = (b: Box, from: Point, to: Point): boolean => {
 
 /**
  * The shortest way from one spot to another round every wall, as the corners to walk to. The last is the end itself. A
- * wall that one of the ends is inside of is not in the way: that is somebody in a tent. When there is no way, it is a
- * straight line.
+ * wall that one of the ends is inside of is not in the way, unless it is a drop: that is somebody in a tent. When there is
+ * no way, it is a straight line.
  */
 export const route = (from: Point, to: Point, walls: readonly Wall[]): Point[] => {
+  let best: Point[] | undefined;
+  let least = Infinity;
+  for (const room of ROOMS) {
+    const way = search(from, to, walls, room);
+    const long = way ? lengthOf([from, ...way]) : Infinity;
+    if (long < least * SAVES) [best, least] = [way, long];
+    if (least < LONG * Math.hypot(to.x - from.x, to.z - from.z) + 1) break;
+  }
+  return best ?? [to];
+};
+const lengthOf = (way: readonly Point[]): number =>
+  way.reduce(
+    (n, p, i) => n + Math.hypot(p.x - way[Math.max(0, i - 1)]!.x, p.z - way[Math.max(0, i - 1)]!.z),
+    0,
+  );
+
+const search = (from: Point, to: Point, walls: readonly Wall[], wide: number): Point[] | undefined => {
   const boxes: Box[] = [];
   const spots: Point[] = [from, to];
   for (const w of walls) {
@@ -81,8 +107,8 @@ export const route = (from: Point, to: Point, walls: readonly Wall[]): Point[] =
     const gap = Math.min(
       ...[from, to].map((p) => Math.max(Math.abs(across(b, p)) - b.w, Math.abs(down(b, p)) - b.l)),
     );
-    if (gap <= 0) continue;
-    const room = Math.min(ROOM, gap * 0.98);
+    if (gap <= 0 && !(w.drop && gap > -BELOW)) continue;
+    const room = Math.min(wide, gap > 0 ? gap * 0.98 : gap - 0.02);
     boxes.push({ ...b, w: b.w + room, l: b.l + room });
     for (const [i, k] of [
       [-1, -1],
@@ -115,7 +141,7 @@ export const route = (from: Point, to: Point, walls: readonly Wall[]): Point[] =
         next = i;
       }
     }
-    if (next < 0) return [to];
+    if (next < 0) return undefined;
     if (next === 1) break;
     done[next] = true;
     for (let i = 1; i < spots.length; i++) {

@@ -59,6 +59,47 @@ describe('a way on foot', () => {
     expect(inside(from, way, wall)).toBeLessThan(0);
   });
 
+  it('is narrower where that saves a long way round, and only there', () => {
+    // A gap of 0.8 m in a long wall, and one of 2 m a few steps further.
+    const at = (from: number, to: number): Wall => ({
+      ...{ x: (from + to) / 2, z: 0, heading: 0, wide: to - from, long: 1 },
+    });
+    const from = { x: 0, z: 3 };
+    const to = { x: 0, z: -3 };
+    const far = [at(-40, -0.4), at(0.4, 40)];
+    expect(route(from, to, far)).toEqual([to]);
+    const near = [at(-40, -0.4), at(0.4, 2), at(4, 40)];
+    expect(route(from, to, near)[0]!.x).toBeGreaterThan(2.4);
+  });
+
+  it('never leads over an edge, not even for somebody who has come too close to it', () => {
+    // A road 6.7 m wide between two drops, with a helicopter on it.
+    const edges: Wall[] = [-1, 1].map((s) => ({
+      x: s * 7.35,
+      z: 0,
+      heading: 0,
+      wide: 8,
+      long: 90,
+      drop: true,
+    }));
+    for (let i = 0; i < 60; i++) {
+      const hull: Wall = {
+        x: ((i * 7) % 30) / 10 - 1.5,
+        z: 0,
+        heading: 0.3 - (i % 7) * 0.1,
+        wide: 2.4,
+        long: 5,
+      };
+      const from = { x: -3.6 + ((i * 13) % 72) / 10, z: 5 };
+      const to = { x: 3.6 - ((i * 29) % 72) / 10, z: -5 };
+      let a = from;
+      for (const b of route(from, to, [...edges, hull])) {
+        for (let t = 0; t <= 1; t += 0.05) expect(Math.abs(a.x + (b.x - a.x) * t)).toBeLessThan(3.7);
+        a = b;
+      }
+    }
+  });
+
   it('is quick, however many walls there are', () => {
     const walls = Array.from({ length: 34 }, (_, i): Wall => ({
       x: ((i * 37) % 70) - 35,

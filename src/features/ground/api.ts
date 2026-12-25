@@ -1,6 +1,6 @@
 import { defineRegistry, defineService, type Vec3, type World } from '#kernel/index.ts';
 import type { GroundKind, Terrain } from '#world/terrain.ts';
-import type { ColliderDesc, Rapier, SolidKind } from '#features/physics/api.ts';
+import { Physics, type ColliderDesc, type Rapier, type SolidKind } from '#features/physics/api.ts';
 
 export interface TreeSpot {
   readonly x: number;
@@ -32,6 +32,15 @@ export interface GroundService {
   trees(x: number, z: number, reach: number): readonly TreeSpot[];
 }
 export const Ground = defineService<GroundService>('ground');
+
+/** Whether somebody has room to stand at a spot of this height: level for a step around it, and nothing fixed there. */
+export const footing = (world: World, { x, y, z }: Readonly<Vec3>, room = 0.4): boolean => {
+  const ground = world.use(Ground);
+  const level = (i: number, k: number): boolean =>
+    Math.abs(ground.height(x + i * room, z + k * room, y + 1) - y) < 0.4;
+  if (!level(0, 0) || !level(1, 0) || !level(-1, 0) || !level(0, 1) || !level(0, -1)) return false;
+  return world.use(Physics).clear({ x, y: y + 0.75, z }, room);
+};
 
 /** Something flat and level in the air that one can stand on and land on: what is left of a bridge. */
 export interface Floor {

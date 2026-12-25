@@ -42,7 +42,7 @@ export interface BodyData {
   t: Vec3;
 }
 
-export const Body = defineComponent<BodyData>('physics.body');
+export const Body = defineComponent<BodyData>('physics.body', { needs: (b) => [SHAPES, b.shape] });
 
 /** Where a body is between the last two ticks. `alpha` comes with every frame. */
 export const between = (b: Readonly<BodyData>, alpha: number, p: Vec3, q: Quat): void => {
@@ -84,6 +84,8 @@ export interface PhysicsService {
   addSolid(kind: SolidKind, shapes: readonly ColliderDesc[]): () => void;
   /** Whether a flat disc touches anything fixed other than the ground. For rotors. */
   discHits(at: Vec3, q: Quat, radius: number, thickness: number): SolidKind | undefined;
+  /** Whether there is nothing fixed but the ground within so many metres of a spot. */
+  clear(at: Vec3, radius: number): boolean;
 }
 export const Physics = defineService<PhysicsService>('physics');
 

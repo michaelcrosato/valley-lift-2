@@ -109,6 +109,37 @@ describe('the deck of Six Arch', () => {
     }
   });
 
+  it('has an edge that nobody goes over, wherever they are sent', async () => {
+    const sim = await start(0);
+    const { world } = sim;
+    const { craft, entity } = playerCraft(world)!;
+    craft.engine = 'off';
+    sim.advance(1);
+    const p: PersonData = engage(world, 'emil', 'try')!;
+    for (const [x, z] of [
+      [-9, 27],
+      [2, 12],
+    ] as const) {
+      Object.assign(p, { ...inBridge(-2, 28), y: ROAD });
+      walkTo(world, p, inBridge(x, z));
+      sim.advance(12);
+      expect(p.y).toBe(ROAD);
+      expect(own(p).z).toBeGreaterThan(23.5);
+    }
+    // Not even out of a door that is over nothing.
+    const at = inBridge(-2.3, 30);
+    hoverAt(sim, at.x, at.z, 0, BRIDGE.heading);
+    craft.engine = 'off';
+    Object.assign(p, { ...inBridge(0.2, 29), y: ROAD });
+    board(p, entity);
+    sim.advance(12);
+    expect(p.aboard?.inside).toBe(1);
+    leave(p, inBridge(-9, 29));
+    sim.advance(6);
+    expect(p.aboard).toBeNull();
+    expect(p.y).toBe(ROAD);
+  });
+
   it('leads onto the road at both ends, for people and for wheels', async () => {
     const sim = await start(0);
     const { world } = sim;

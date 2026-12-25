@@ -1,9 +1,11 @@
 import {
+  approach,
   defineComponent,
   defineRegistry,
   hashString,
   lerp,
   quatToHeading,
+  TICK,
   wrapAngle,
   type Entity,
   type Vec3,
@@ -125,7 +127,10 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   /** Who they look at. Without anybody it is the helicopter. */
   looks: string | null;
   /** What they were asked to do with a craft. */
-  order: { readonly to: 'board'; readonly craft: Entity } | { readonly to: 'leave' } | null;
+  order:
+    | { readonly to: 'board'; readonly craft: Entity }
+    | { readonly to: 'leave'; readonly toward?: Point }
+    | null;
   /** The craft they are in. `inside` is 0 at the door and 1 in the seat, `side` the door they use: -1 left, 1 right. */
   aboard: { readonly craft: Entity; readonly seat: number; side: -1 | 1; inside: number } | null;
 }
@@ -198,6 +203,12 @@ export const handOf = (p: PersonData, y: number, hand: Vec3 = p.hand ?? HANGS): 
 };
 /** A hand beside the hip. */
 export const HANGS: Vec3 = { x: 0.26, y: 0.86, z: -0.24 };
+/** Brings their right hand closer to a spot in their own axes. It does not jump: call it every tick. m/s. */
+export const reachTo = (p: PersonData, to: Vec3, pace = 1.7): void => {
+  const { x, y, z } = p.hand ?? HANGS;
+  const step = pace * TICK;
+  p.hand = { x: approach(x, to.x, step), y: approach(y, to.y, step), z: approach(z, to.z, step) };
+};
 
 export const halt = (p: PersonData, face: number | null = null): void => {
   p.way = [];
@@ -228,9 +239,12 @@ export const walkTo = (
 export const board = (p: PersonData, craft: Entity): void => {
   p.order = { to: 'board', craft };
 };
-/** Tells somebody to get out as soon as the craft stands still. They stay by the door until they hear more. */
-export const leave = (p: PersonData): void => {
-  if (p.aboard) p.order = { to: 'leave' };
+/**
+ * Tells somebody to get out as soon as the craft stands still, by the door on the side `toward` which they want to go.
+ * They stay there until they hear more.
+ */
+export const leave = (p: PersonData, toward?: Point): void => {
+  if (p.aboard) p.order = { to: 'leave', ...(toward && { toward: { x: toward.x, z: toward.z } }) };
 };
 /** In the seat, not halfway through the door. */
 export const seated = (p: PersonData, craft: Entity): boolean =>
@@ -282,6 +296,13 @@ export const rouse = (world: World, who: string, seconds: number): void => {
 /** Everybody who lives somewhere, wherever they are now. */
 export const locals = (world: World, place: string): PersonData[] =>
   [...world.query(Person)].flatMap(([, p]) => ('place' in p.lives && p.lives.place === place ? [p] : []));
+/** Condition: that is where they live at the moment. */
+export const livesAt =
+  (who: string, place: string) =>
+  (world: World): boolean => {
+    const lives = findPerson(world, who)?.lives;
+    return lives !== undefined && 'place' in lives && lives.place === place;
+  };
 /** Something keeps people there out of bed. */
 export const astir = (world: World, place: string): boolean =>
   locals(world, place).some((p) => p.up > world.time);
@@ -325,8 +346,12 @@ export const wave = (world: World, who: string, seconds: number): void => {
 };
 
 /** Puts somebody back home at once, or to bed, as if they had walked there while nobody was looking. */
-export const sendHome = (world: World, p: PersonData): void => {
-  const at = homeOf(world, p, asleep(world, p.who) ? 'bed' : 'home');
+export const sendHome = (
+  world: World,
+  p: PersonData,
+  spot: 'home' | 'bed' = asleep(world, p.who) ? 'bed' : 'home',
+): void => {
+  const at = homeOf(world, p, spot);
   if (!at) return;
   const { x, y, z, heading } = at;
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });

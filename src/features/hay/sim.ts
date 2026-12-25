@@ -7,7 +7,7 @@ import { HAULS } from '#features/haul/api.ts';
 import { finished, perJob, workingOn, type Objective } from '#features/jobs/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { HOME } from '#features/outfit/api.ts';
-import { findPerson } from '#features/people/api.ts';
+import { findPerson, locals } from '#features/people/api.ts';
 import { LANDINGS, playerAt } from '#features/places/api.ts';
 import { rainAt, staysDry } from '#features/showers/api.ts';
 import { remark, said } from '#features/talk/api.ts';
@@ -140,6 +140,8 @@ export default defineSim({
         onNet(TOWN)(world) &&
         between(12, 15.6)(world) &&
         dayOf(world) > world.state(Hay).day &&
+        // With fewer than four pairs of hands it cannot be done.
+        locals(world, TOWN).filter((p) => p.who !== 'tilda').length >= 4 &&
         staysDry([HOME, TOWN], 2, [RAIN])(world),
       ends: (world) => {
         const s = world.state(Hay);

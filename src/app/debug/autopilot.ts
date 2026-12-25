@@ -1,11 +1,20 @@
-import { clamp, lerp, smoothstep, unrotate3, vec3, wrapAngle, type Simulation } from '#kernel/index.ts';
+import {
+  clamp,
+  lerp,
+  smoothstep,
+  unrotate3,
+  vec3,
+  wrapAngle,
+  type Simulation,
+  type World,
+} from '#kernel/index.ts';
 import { Hanging, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import '#features/player/api.ts';
-import { PLACES } from '#features/places/api.ts';
+import { landingAt, LANDINGS, PLACES } from '#features/places/api.ts';
 import { Radio } from '#features/radio/api.ts';
 import type { Input } from '#input/input.ts';
 
@@ -48,6 +57,19 @@ export const byInput = (game: { readonly sim: Simulation; readonly input: Input 
   drop: () => game.input.tap('drop', false),
 });
 
+/** A landing without a pad says itself how far off one may be. */
+const roomAt = (world: World, at: Pick<Aim, 'x' | 'z'>): number | undefined => {
+  for (const l of world.content(LANDINGS).values()) {
+    if (!l.when(world)) continue;
+    const { x, z, radius } = landingAt(world, l);
+    if (Math.hypot(x - at.x, z - at.z) < 0.5) return radius * 0.7;
+  }
+  return undefined;
+};
+
+/** Metres from the skids to the lower end of a load, more than its line is long. */
+const TALL = 1.2;
+
 /** `heading` is which way it has to stand, where there is only one way. */
 export interface Aim {
   readonly x: number;
@@ -55,6 +77,8 @@ export interface Aim {
   readonly land: boolean;
   readonly set?: boolean;
   readonly heading?: number | undefined;
+  /** How exactly, where there is little room: so many metres off at most. */
+  readonly within?: number | undefined;
 }
 
 /**
@@ -70,6 +94,7 @@ export class Autopilot {
   /** Seconds it lets a question stand before it answers, as someone reading it would. */
   patience = 0;
   #asked: number | undefined;
+  #rests = false;
   readonly #hands: Hands;
   readonly #v = vec3();
 
@@ -93,6 +118,8 @@ export class Autopilot {
       const dx = goal.x - b.p.x;
       const dz = goal.z - b.p.z;
       const away = Math.hypot(dx, dz);
+      // On a pad there is room. Beside a load, or with one, there may be a wall, or an edge.
+      const near = Math.min(sets ? 1.1 : 3.2, goal.within ?? Infinity);
       const turn = wrapAngle(Math.atan2(dx, -dz) - craft.read.heading);
       unrotate3(this.#v, b.q, b.v);
       const ahead = -this.#v.z;
@@ -113,11 +140,19 @@ export class Autopilot {
         const s = Math.sin(craft.read.heading);
         const fwd = dx * s - dz * c;
         const right = dx * c + dz * s;
-        stick.pitch = clamp((clamp(fwd * 0.3, -2.5, 2.5) - ahead) * 0.2, -0.4, 0.4);
-        stick.roll = clamp((clamp(right * 0.3, -2.5, 2.5) - side) * 0.2, -0.4, 0.4);
+        const exact = near < 2;
+        const quick = exact ? 0.45 : 0.3;
+        // Near enough, it takes its hand off the stick. The help holds a spot better, and learns what the wind does there.
+        if (!exact || away > near) this.#rests = false;
+        else if (away < near * 0.5 && craft.read.speed < 0.8) this.#rests = true;
+        if (!this.#rests) {
+          stick.pitch = clamp((clamp(fwd * quick, -2.5, 2.5) - ahead) * 0.2, -0.4, 0.4);
+          stick.roll = clamp((clamp(right * quick, -2.5, 2.5) - side) * 0.2, -0.4, 0.4);
+        }
       }
 
-      // The highest thing ahead. A tree counts from 20 m below its tip, so it is passed with room to spare.
+      // The highest thing ahead. A tree counts from 20 m below its tip, so it is passed with room to spare. For something
+      // that swings about below, it counts nearly whole.
       let top = -Infinity;
       // The more it carries, the longer it takes to climb over something, and the earlier it has to begin.
       const step = lerp(1.1, 1.9, clamp((craft.load - 650) / 150, 0, 1));
@@ -126,19 +161,28 @@ export class Autopilot {
         const z = b.p.z + b.v.z * t * step;
         // Over a bridge, not under it.
         top = Math.max(top, ground.top(x, z, Infinity));
-        for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - 20);
+        for (const tree of ground.trees(x, z, 10))
+          top = Math.max(top, tree.y + tree.height - (tows ? 6 : 20));
       }
-      const over = b.p.y - 1.75 - top;
+      // What hangs under it has to clear that too.
+      const hangs = tows ? TALL - tows.off.y : 0;
+      const over = b.p.y - 1.75 - hangs - top;
       const landing = (goal.land || sets) && away < 260;
       // Straight up until it is clear of the trees, then away.
       if (!landing) stick.pitch *= smoothstep(8, 26, craft.read.height);
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
       if (over < 24 && ahead > 18) stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
+      // What stands on the ground has to come off it first, or it is dragged along.
+      if (tows && tows.low < 0.4 && !(sets && away < near)) {
+        stick.pitch = 0;
+        stick.roll = 0;
+      }
       if (landing) {
         // Down a slope to the pad, and only settle once it is overhead and still.
-        const still = away < 3.2 && craft.read.speed < 1.2;
+        // A load that hangs down beside a bridge would pull it onto the road.
+        const beside = sets && over < -0.6;
+        const still = away < near && craft.read.speed < 1.2 && !beside;
         const low = sets ? tows.low : craft.read.height;
-        const line = sets ? craft.read.height - low : 0;
         const h = still ? -4 : clamp((away - 10) * 0.16, 5, this.height);
         const calm = !sets || Math.hypot(tows.off.x, tows.off.z) < 1;
         stick.climb = still
@@ -147,7 +191,7 @@ export class Autopilot {
               ? -0.32
               : -0.13
             : 0
-          : clamp((h - Math.min(over - line, low)) * 0.16, -0.75, 1);
+          : clamp((h - Math.min(over, low)) * 0.16, -0.75, 1);
         if (sets && tows.low < 0.05 && still && tows.slack > 0.1) this.#hands.drop();
       } else stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, 1);
     }
@@ -170,7 +214,7 @@ export class Autopilot {
     if (active)
       this.goal = target && {
         ...{ x: target.x, z: target.z, heading: target.heading },
-        ...{ land: target.land === true, set: target.set === true },
+        ...{ land: target.land === true, set: target.set === true, within: roomAt(world, target) },
       };
     else if (world.state(Jobs).done.length > 0) {
       const { x, z } = world.define(PLACES, HOME);

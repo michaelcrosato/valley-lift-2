@@ -2,7 +2,7 @@ import { clamp, dampAngle, defineSim, lerp, type Entity, type World } from '#ker
 import { SIGHTS } from '#features/camera/api.ts';
 import '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
-import { Ground } from '#features/ground/api.ts';
+import { Ground, type GroundService } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 import { rainAt } from '#features/showers/api.ts';
@@ -46,6 +46,8 @@ const LANDS = [45, 150] as const;
 const UNSEEN = 170;
 /** Seconds to climb in or out. */
 const CLIMB = 2.4;
+/** Nobody steps down further than that, metres. */
+const FALLS = 0.8;
 
 const between = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, from.z - to.z);
@@ -235,19 +237,38 @@ const ride = (world: World, p: PersonData, a: NonNullable<PersonData['aboard']>,
   if (a.inside >= 1) {
     if (!settled(craft)) return;
     const open = craft.doors.cargo;
-    const out = waiting(world, body.p) ?? homeOf(world, p) ?? body.p;
+    const out = p.order.toward ?? waiting(world, body.p) ?? homeOf(world, p) ?? body.p;
     a.side = open === -1 || open === 1 ? open : nearSide(body, out);
   }
   a.inside = clamp(a.inside - dt / CLIMB, 0, 1);
   if (a.inside > 0) return;
-  const at = stepOf(body, cabin, a.side);
-  Object.assign(p, { x: at.x, z: at.z, x0: at.x, z0: at.z, heading: at.heading + Math.PI });
-  p.y = world.use(Ground).floor(at.x, at.z, body.p.y)?.y ?? null;
+  const step = stepOf(body, cabin, a.side);
+  const ground = world.use(Ground);
+  // Beside the edge of a bridge they climb down closer to it than usual.
+  let at: Point = step;
+  if (ground.floor(body.p.x, body.p.z, body.p.y))
+    for (let k = 0.1; k < 0.5 && !ground.floor(at.x, at.z, body.p.y); k += 0.1)
+      at = { x: lerp(step.x, body.p.x, k), z: lerp(step.z, body.p.z, k) };
+  Object.assign(p, { x: at.x, z: at.z, x0: at.x, z0: at.z, heading: step.heading + Math.PI });
+  p.y = ground.floor(at.x, at.z, body.p.y)?.y ?? null;
   halt(p);
   p.order = null;
   p.aboard = null;
   weigh(world, a.craft);
   world.emit('people:left', { who: p.who, craft: a.craft, place: placeAt(world, at.x, at.z) });
+};
+
+/** Puts one foot before the other. Off the end of a bridge onto the road, but not off its side: there they stay. */
+const stepTo = (ground: GroundService, p: PersonData, x: number, z: number, look: boolean): boolean => {
+  if (look) {
+    const earth = ground.height(x, z);
+    const y = ground.floor(x, z, p.y ?? earth)?.y ?? null;
+    if (y === null && p.y !== null && p.y - earth > FALLS) return false;
+    p.y = y;
+  }
+  p.x = x;
+  p.z = z;
+  return true;
 };
 
 const walk = (world: World, dt: number): void => {
@@ -266,18 +287,18 @@ const walk = (world: World, dt: number): void => {
     }
     const far = between(p, next);
     const step = p.pace * dt;
-    // Off the end of a bridge, and onto the next one.
-    if (p.y !== null || world.tick % 12 === 0)
-      p.y = ground.floor(p.x, p.z, p.y ?? ground.height(p.x, p.z))?.y ?? null;
+    const look = p.y !== null || world.tick % 12 === 0;
     if (far > step) {
       const h = toward(p, next);
-      p.x += Math.sin(h) * step;
-      p.z -= Math.cos(h) * step;
-      p.heading = dampAngle(p.heading, h, 8, dt);
+      if (stepTo(ground, p, p.x + Math.sin(h) * step, p.z - Math.cos(h) * step, look))
+        p.heading = dampAngle(p.heading, h, 8, dt);
+      else halt(p);
       continue;
     }
-    p.x = next.x;
-    p.z = next.z;
+    if (!stepTo(ground, p, next.x, next.z, look)) {
+      halt(p);
+      continue;
+    }
     p.way.shift();
     if (p.way.length === 0) world.emit('people:arrived', { who: p.who });
   }

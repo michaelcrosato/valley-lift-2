@@ -148,8 +148,11 @@ it from a texture with a quadtree of detail levels.
 ### Saves
 
 A save is JSON. Every component and state is its own block with its own version number, so changing one feature cannot
-break the rest. Data from a feature that is switched off is kept and written back. Saves go in IndexedDB, because
-localStorage is small and blocks the frame while it writes.
+break the rest. Data from a feature that is switched off is kept and written back. So is a thing of a kind that nobody
+knows any more, such as a load whose feature is gone: a component says with `needs` which definition it is nothing without.
+A job about something that has left the game is forgotten (`knows` in its type). `tests/features.test.ts` takes every
+feature out of a game that is under way, and puts it back. Saves go in IndexedDB, because localStorage is small and blocks
+the frame while it writes.
 
 ### Screens and HUD
 

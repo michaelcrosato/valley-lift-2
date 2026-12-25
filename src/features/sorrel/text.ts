@@ -116,6 +116,10 @@ const text = defineText({
     'Emil says slow is far and fast is near. My arms would fall off. Over.',
     'Emil pulls the rope of the bell faster the closer the helicopter comes.',
   ],
+  'sorrel.bell.oleg': [
+    'Oleg is on the rope today. Hedda says he rings it like a man who wants his dinner. Over.',
+    'Emil, who usually rings the bell in the fog, is away. The bell guides the pilot.',
+  ],
   'sorrel.fog.seen': [
     'You made a hole! I can see the sky, and you’re in it! Over!',
     'The wind from the rotor has blown a hole into the fog over the town.',

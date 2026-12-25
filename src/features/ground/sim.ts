@@ -1,4 +1,4 @@
-import { defineSim, set3, type World } from '#kernel/index.ts';
+import { defineSim, set3, type Entity, type World } from '#kernel/index.ts';
 import { HEIGHT_CELL, WORLD_SIZE } from '#world/layout.ts';
 import { plotAt, PLOUGHED, ROOTS, SPROUTING } from '#world/plots.ts';
 import { waterLevel } from '#world/river.ts';
@@ -15,7 +15,7 @@ import {
   type Terrain,
 } from '#world/terrain.ts';
 import { ROAD_HALF, RUT, WHEELS } from '#world/ways.ts';
-import { Body, Physics } from '#features/physics/api.ts';
+import { Body, Physics, type BodyData } from '#features/physics/api.ts';
 import {
   FLOORS,
   Ground,
@@ -134,18 +134,35 @@ const trunk = (t: TreeSpot): Standing => ({
   },
 });
 
+/** The first of the four squares around a body, as one number. */
+const squareOf = ({ p }: Readonly<BodyData>): number =>
+  Math.floor((p.z + WORLD_SIZE / 2) / TILE - 0.5) * 1000 + Math.floor((p.x + WORLD_SIZE / 2) / TILE - 0.5);
+
+/** Whatever is new, or was put somewhere else, needs ground under it before it falls. */
+const arrive = (world: World): void => {
+  const { over } = near.get(world)!;
+  for (const [e, b] of world.query(Body))
+    if (over.get(e) !== squareOf(b)) {
+      solidify(world);
+      return;
+    }
+};
+
 /** Keeps a solid piece of ground, and whatever stands on it, around everything that moves. */
 const solidify = (world: World): void => {
   const ground = world.use(Ground);
   const physics = world.use(Physics);
   const { rapier } = physics;
-  const { solid, standing } = near.get(world)!;
+  const { solid, standing, over } = near.get(world)!;
+  over.clear();
   const wantTiles = new Set<number>();
   const wantThings = new Set<string>();
 
-  for (const [, b] of world.query(Body)) {
-    const i = Math.floor((b.p.x + WORLD_SIZE / 2) / TILE - 0.5);
-    const j = Math.floor((b.p.z + WORLD_SIZE / 2) / TILE - 0.5);
+  for (const [e, b] of world.query(Body)) {
+    const square = squareOf(b);
+    over.set(e, square);
+    const j = Math.floor(square / 1000);
+    const i = square - j * 1000;
     // The four squares around it, so there is always ground ahead.
     for (const [a, c] of [
       [i, j],
@@ -190,7 +207,13 @@ const forget = <K>(made: Map<K, () => void>, want: ReadonlySet<K>): void => {
     }
 };
 
-const near = new WeakMap<World, { solid: Map<number, () => void>; standing: Map<string, () => void> }>();
+interface Near {
+  readonly solid: Map<number, () => void>;
+  readonly standing: Map<string, () => void>;
+  /** The square that each body was last seen in. */
+  readonly over: Map<Entity, number>;
+}
+const near = new WeakMap<World, Near>();
 
 export default defineSim({
   id: 'ground',
@@ -200,9 +223,12 @@ export default defineSim({
     let floors: readonly Floor[] | undefined;
     const all = (): readonly Floor[] => (floors ??= [...world.content(FLOORS).values()].flat());
     world.provide(Ground, makeGround(await loadTerrain(env.asset), all));
-    near.set(world, { solid: new Map(), standing: new Map() });
+    near.set(world, { solid: new Map(), standing: new Map(), over: new Map() });
   },
   start: solidify,
   resume: solidify,
-  systems: [{ id: 'ground.solidify', phase: 'sense', every: 0.2, run: solidify }],
+  systems: [
+    { id: 'ground.solidify', phase: 'sense', every: 0.2, run: solidify },
+    { id: 'ground.arrive', phase: 'push', run: arrive },
+  ],
 });

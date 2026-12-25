@@ -232,6 +232,7 @@ export interface Readings {
 
 export const Craft = defineComponent<CraftData>('flight.craft', {
   version: 2,
+  needs: (c) => [AIRFRAMES, c.airframe],
   // The first version's assistant knew everything about the air at once and had nothing to remember about it. Nor did
   // anybody feel a gust.
   migrate: (old) => {

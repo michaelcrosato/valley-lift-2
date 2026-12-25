@@ -20,6 +20,11 @@ interface Saved<T> {
 /** Data attached to entities. Plain JSON only: no classes, functions, Maps or typed arrays. */
 export interface ComponentType<T> extends Saved<T> {
   readonly __component?: T;
+  /**
+   * The definition without which it means nothing, such as the shape of a body. When the feature that has it is switched
+   * off, a saved game puts the whole entity aside until it is back.
+   */
+  needs?(data: T): readonly [list: RegistryType<unknown>, id: string];
 }
 
 /** One block of game-wide data owned by a feature, such as the accounts. Plain JSON only. */
@@ -47,7 +52,10 @@ export interface ContentEntry {
 
 type Options<T> = { version?: number; migrate?: Migrate<T>; transient?: boolean };
 
-export const defineComponent = <T>(id: string, o: Options<T> = {}): ComponentType<T> => ({
+export const defineComponent = <T>(
+  id: string,
+  o: Options<T> & Pick<ComponentType<T>, 'needs'> = {},
+): ComponentType<T> => ({
   version: 1,
   ...o,
   id,

@@ -103,7 +103,10 @@ const run = (world: World): void => {
   const s = world.state(Earshot);
   const you = playerAt(world);
   if (you?.craft.read.landed) s.from = you.place ?? null;
-  else if (you && s.from !== null && away(world.define(PLACES, s.from), you) > LEFT) s.from = null;
+  else if (you && s.from !== null) {
+    const from = world.content(PLACES).get(s.from);
+    if (!from || away(from, you) > LEFT) s.from = null;
+  }
   for (const [id, c] of world.content(CALLERS)) {
     const place = world.content(PLACES).get(c.place);
     if (!place) continue;

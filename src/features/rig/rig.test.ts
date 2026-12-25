@@ -1,12 +1,13 @@
 /** Somebody who walks up and hangs a load into the hook. */
 import { describe, expect, it } from 'vitest';
-import type { Entity, SaveData, Simulation, World } from '#kernel/index.ts';
+import { defineSim, type Entity, type SaveData, type Simulation, type World } from '#kernel/index.ts';
 import { hoverAt } from '#app/debug/hover.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { addLoad, loadOf, LOADS, Slung } from '#features/hook/api.ts';
 import { engage, findPerson, letGo } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
+import { reel } from '#features/wire/reel.ts';
 import { allFeatures, only, startSim } from '../../../tests/support/headless.ts';
 import { rigging, rigOff, rigOn } from './api.ts';
 
@@ -24,7 +25,9 @@ interface Scene {
 /** The helicopter on its pad, and a drum so far to its left. */
 const scene = async (x: number, z: number, save?: SaveData): Promise<Scene> => {
   const all = await allFeatures();
-  const sim = await startSim(only(all, 'rig', 'wire', 'larkspur', 'dagny'), save ? { save } : {});
+  const drum = defineSim({ id: 'drum', requires: ['hook'], content: [...reel] });
+  const some = [...only(all, 'rig', 'larkspur', 'dagny'), drum];
+  const sim = await startSim(some, save ? { save } : {});
   const { world } = sim;
   const heard: string[] = [];
   const gaps: number[] = [];

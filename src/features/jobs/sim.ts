@@ -5,7 +5,7 @@ import { playerCraft } from '#features/flight/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt } from '#features/places/api.ts';
-import { GIVEN, JOB_TYPES, Jobs, type Job, type JobsData } from './api.ts';
+import { GIVEN, JOB_TYPES, Jobs, type Job, type JobsData, type JobType } from './api.ts';
 
 /** Seconds on the ground at home before anybody comes to you with something new. */
 const BREATHER = 6;
@@ -31,7 +31,7 @@ const pay = (world: World, job: Job): void => {
   world.emit('jobs:paid', { slip: s.slip });
 };
 
-const over = (world: World, how: 'crash' | 'dropped' | 'done'): void => {
+const over = (world: World, how: 'crash' | 'dropped' | 'lost' | 'done'): void => {
   const s = world.state(Jobs);
   const job = s.active;
   if (!job) return;
@@ -60,7 +60,7 @@ const run = (world: World): void => {
       world.emit('jobs:stage', { job, stage: job.stage, before });
     }
     if (end === 'done') over(world, 'done');
-    else if (end === 'failed') over(world, 'crash');
+    else if (end === 'failed') over(world, 'lost');
     return;
   }
   // Nobody comes with anything new, or takes it back, while you sleep.
@@ -89,6 +89,14 @@ const run = (world: World): void => {
 const presses = (world: World, but: Job | null): boolean =>
   [...world.content(JOB_TYPES).values()].some((t) => t.presses?.(world, but) === true);
 
+/** Every type of job: those with something that cannot wait, the one that went wrong last, and then the others. */
+const inOrder = (world: World, s: JobsData): (readonly [type: string, t: JobType])[] => {
+  const all = [...world.content(JOB_TYPES)];
+  const presses = all.filter(([, t]) => t.presses?.(world, null));
+  const again = all.filter((e) => !presses.includes(e) && e[0] === s.again?.type);
+  return [...presses, ...again, ...all.filter((e) => !presses.includes(e) && !again.includes(e))];
+};
+
 /** The next job there is, with everything it needs in its place. */
 const makeNext = (world: World, s: JobsData): Job | null => {
   if (s.aside && !presses(world, null)) {
@@ -96,16 +104,27 @@ const makeNext = (world: World, s: JobsData): Job | null => {
     s.aside = null;
     return job;
   }
-  for (const [type, t] of world.content(JOB_TYPES)) {
-    if (s.again && s.again.type !== type) continue;
+  for (const [type, t] of inOrder(world, s)) {
     const made = t.make(world);
     if (!made) continue;
     const job = { ...made, id: s.next++, type, since: world.time };
-    s.again = null;
+    if (s.again?.type === type) s.again = null;
     t.prepare?.(world, job);
     return job;
   }
   return null;
+};
+
+/** Forgets every job whose kind has gone out of the game since it was saved. Another one will come up. */
+const forget = (world: World): void => {
+  const s = world.state(Jobs);
+  for (const which of ['active', 'offer', 'coming', 'aside', 'again'] as const) {
+    const job = s[which];
+    const type = job && world.content(JOB_TYPES).get(job.type);
+    if (!job || (type && type.knows?.(world, job) !== false)) continue;
+    s[which] = null;
+    if (which !== 'again') type?.end?.(world, job);
+  }
 };
 
 export default defineSim({
@@ -114,6 +133,7 @@ export default defineSim({
   states: [Jobs],
   milestones: ['jobs:accepted', 'jobs:paid', 'jobs:failed'],
   systems: [{ id: 'jobs.run', phase: 'story', every: 0.1, run }],
+  resume: forget,
   commands: {
     'jobs:accept'(_, world) {
       const s = world.state(Jobs);

@@ -90,13 +90,15 @@ export interface JobType {
   offered?(world: World, job: Job): void;
   /** You said yes. */
   begin?(world: World, job: Job): void;
-  /** Called ten times a second. Change `job.stage` as it goes on. */
+  /** Called ten times a second. Change `job.stage` as it goes on. It has failed when what it is about is lost. */
   step(world: World, job: Job): 'done' | 'failed' | undefined;
   objective(world: World, job: Job): Objective | undefined;
   /** What gets paid, line by line, when it is done. */
   slip(world: World, job: Job): SlipLine[];
   /** Clears up when it is over, however it ended. */
   end?(world: World, job: Job): void;
+  /** Whether everything it is about is still part of the game. A saved one of which that is not true is forgotten. */
+  knows?(world: World, job: Job): boolean;
 }
 export const JOB_TYPES = defineRegistry<JobType>('jobs.types');
 
@@ -204,7 +206,7 @@ declare module '#kernel/events.ts' {
     'jobs:accepted': { job: Job };
     'jobs:stage': { job: Job; stage: string; before: string };
     'jobs:paid': { slip: Slip };
-    'jobs:failed': { job: Job; why: 'crash' | 'dropped' };
+    'jobs:failed': { job: Job; why: 'crash' | 'dropped' | 'lost' };
   }
   interface GameCommands {
     'jobs:accept': Record<string, never>;

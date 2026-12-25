@@ -4,6 +4,7 @@ import {
   defineRegistry,
   dist3,
   headingToQuat,
+  quatToHeading,
   rotate3,
   vec3,
   type Entity,
@@ -12,7 +13,7 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, Hanging } from '#features/flight/api.ts';
-import { Ground } from '#features/ground/api.ts';
+import { footing, Ground } from '#features/ground/api.ts';
 import { Body, makeBody, type BodyData, type SolidKind } from '#features/physics/api.ts';
 
 /** Something that can hang on a line under a helicopter. */
@@ -57,26 +58,29 @@ export interface SlungData {
   ring: Vec3;
   held: boolean;
 }
-export const Slung = defineComponent<SlungData>('hook.slung');
+export const Slung = defineComponent<SlungData>('hook.slung', { needs: (s) => [LOADS, s.kind] });
 
-/** Where the ring lies beside a load that nobody has touched yet, in its own axes. */
-const BESIDE = [vec3(1.25, 0, 0.2), vec3(-1.25, 0, 0.2)] as const;
+/** Where the ring lies beside a load that nobody has touched yet, in its own axes, and where else it could. */
+const BESIDE = [
+  ...[vec3(1.25, 0, 0.2), vec3(-1.25, 0, 0.2), vec3(0.2, 0, 1.45), vec3(-0.2, 0, -1.45)],
+  ...[vec3(1.2, 0, 1), vec3(-1.2, 0, 1), vec3(1.2, 0, -1), vec3(-1.2, 0, -1)],
+] as const;
 /** A ring that lies further below or above the load than this went over an edge, or onto something. Metres. */
 const LEVEL = 0.8;
 
-/** Somebody lets go of the ring of a load, or a hook does. It comes to lie under where it was, but not on the load. */
+/** Somebody lets go of the ring of a load, or a hook does. It comes to lie where one can get at it, but not on the load. */
 export const dropRing = (world: World, load: Entity, from: Vec3): void => {
   const slung = world.need(load, Slung);
   const { p, q } = world.need(load, Body);
   const { line } = world.define(LOADS, slung.kind);
   const ground = world.use(Ground);
   const far = Math.hypot(from.x - p.x, from.z - p.z);
-  const spots = [from, ...BESIDE.map((at) => add3(vec3(), rotate3(vec3(), q, at), p))].map((at) =>
-    vec3(at.x, ground.height(at.x, at.z, p.y + LEVEL), at.z),
-  );
+  const spots = [
+    ...(far > 1 && far < line ? [from] : []),
+    ...BESIDE.map((at) => add3(vec3(), rotate3(vec3(), q, at), p)),
+  ].map((at) => vec3(at.x, ground.height(at.x, at.z, p.y + LEVEL), at.z));
   slung.held = false;
-  slung.ring =
-    spots.find((at, i) => (i > 0 || (far > 1 && far < line)) && Math.abs(at.y - p.y) < LEVEL) ?? spots[1]!;
+  slung.ring = spots.find((at) => Math.abs(at.y - p.y) < LEVEL && footing(world, at)) ?? spots[0]!;
 };
 
 /** Puts a load somewhere. `at` is where its middle is. */
@@ -121,6 +125,17 @@ export const hookOf = (
 export const loadOf = (world: World, craft: Entity): { entity: Entity; slung: SlungData } | undefined => {
   for (const [entity, slung] of world.query(Slung)) if (slung.craft === craft) return { entity, slung };
   return undefined;
+};
+
+/** What a load takes up on the ground, seen from above. */
+export const footprint = (
+  world: World,
+  load: Entity,
+): { x: number; z: number; heading: number; wide: number; long: number } => {
+  const { p, q } = world.need(load, Body);
+  const { feet } = world.define(LOADS, world.need(load, Slung).kind);
+  const most = (axis: 'x' | 'z'): number => 2 * Math.max(...feet.map((f) => Math.abs(f[axis])));
+  return { x: p.x, z: p.z, heading: quatToHeading(q), wide: most('x'), long: most('z') };
 };
 
 const a = vec3();

@@ -156,7 +156,8 @@ Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view
   a place's own axes, −z is ahead.
 - The simulation steps 120 times a second and must give the same answer every time: use `world.rng(name)` and
   `world.time`. State is plain JSON, because it is saved. Change the shape of a saved state only with a new `version` and
-  a `migrate`.
+  a `migrate`. A component that names a definition of some other feature says so with `needs`, so that a saved game
+  outlives that feature.
 - Views never change the world. `ctx.sim` changes when a game is loaded, so read it each time and never keep it.
 - Imports use `#kernel/`, `#world/`, `#features/`, `#view/`, `#ui/`, `#input/`, `#audio/`, `#text/`, with the file ending.
 - World shaders end in `finish(colour, distance)`, and get light, shadow, wind and rotor wash from

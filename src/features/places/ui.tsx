@@ -18,6 +18,8 @@ const LOADED = 14;
 /** Metres from the middle of the picture to its edge, far out and close in. Where the wind does harm one sees it all. */
 const REACH = [46, 15] as const;
 const REACH_WIND = [46, 31] as const;
+/** Somebody waits for you at a landing without a pad, so it goes before a pad that is so many metres closer. */
+const WANTED = 12;
 /** From the skids up to the middle of the body, metres. */
 const SKIDS = 1.75;
 /** Metres. A haycock drawn as large as it is would be a dot nobody sees. */
@@ -111,12 +113,15 @@ export default defineUi({
         let best: Goal | undefined;
         let open: Landing | undefined;
         let far = NEAR;
+        let least = NEAR;
         const hangs = world.get(p.entity, Hanging);
         /** What has to come down in the right spot. */
         const down = { x: b.p.x + (hangs?.off.x ?? 0), z: b.p.z + (hangs?.off.z ?? 0) };
         const nearer = (q: Goal, l?: Landing): void => {
           const d = Math.hypot(q.x - down.x, q.z - down.z);
-          if (d < far && b.p.y > (q.y ?? -Infinity)) [best, open, far] = [q, l, d];
+          const cost = d - (l ? WANTED : 0);
+          if (d < NEAR && cost < least && b.p.y > (q.y ?? -Infinity))
+            [best, open, far, least] = [q, l, d, cost];
         };
         for (const [, q] of world.content(PLACES)) nearer(q);
         for (const [, l] of world.content(LANDINGS))

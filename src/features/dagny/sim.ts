@@ -3,7 +3,7 @@ import '#features/cargo/api.ts';
 import { between, dayOf, hoursAt, isDark, strikes } from '#features/clock/api.ts';
 import '#features/countryside/api.ts';
 import { CALLERS } from '#features/earshot/api.ts';
-import { AIRFRAMES, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
+import { AIRFRAMES, Hanging, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
 import { unlit } from '#features/lights/api.ts';
 import '#features/mend/api.ts';
@@ -186,7 +186,8 @@ export default defineSim({
       on: 'flight:liftoff',
       who: 'dagny',
       ways: 4,
-      when: [working('fly')],
+      // With something on the hook she is not done watching yet.
+      when: [(world, e) => working('fly')(world) && !world.has(e.craft, Hanging)],
       once: perJob,
     }),
     remark('dagny.slow', {

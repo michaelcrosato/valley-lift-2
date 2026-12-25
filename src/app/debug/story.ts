@@ -1,8 +1,9 @@
 import type { Simulation } from '#kernel/index.ts';
-import { Jobs } from '#features/jobs/api.ts';
+import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { findPerson, sendHome } from '#features/people/api.ts';
 import { Talk } from '#features/talk/api.ts';
+import { Wire } from '#features/wire/api.ts';
 
 /** What has been said by then, as far as it is only said once. */
 const HEARD = [
@@ -37,6 +38,12 @@ export const storySoFar = (
 ): void => {
   const { world } = sim;
   const jobs = world.state(Jobs);
+  // The first job has been got ready already, and that was long ago.
+  for (const at of ['coming', 'offer', 'aside'] as const) {
+    const job = jobs[at];
+    if (job) world.define(JOB_TYPES, job.type).end?.(world, job);
+    jobs[at] = null;
+  }
   for (const about of done)
     jobs.done.push({
       id: jobs.next++,
@@ -54,6 +61,7 @@ export const storySoFar = (
     sendHome(world, emil);
     joinNet(world, 'sorrel');
   }
+  if (world.hasState(Wire) && done.includes('sorrel.pump')) world.state(Wire).pumped = 0;
   const talk = world.state(Talk);
   talk.later = [];
   for (const id of said) talk.told[id] = { at: world.time };

@@ -26,7 +26,7 @@ import {
   sendHome,
   type PersonData,
 } from '#features/people/api.ts';
-import { goalOf, playerAt, PLACES } from '#features/places/api.ts';
+import { goalOf, LANDINGS, playerAt, PLACES } from '#features/places/api.ts';
 import { HAULS, NIGHT, type Haul } from './api.ts';
 
 interface HaulData {
@@ -55,10 +55,20 @@ type Choice = readonly [id: string, haul: Haul];
 const times = (world: World, id: string): number =>
   world.state(Jobs).done.filter((d) => d.about === id).length;
 
+/** Both of its ends are part of the game, and so is everybody who comes along. */
+const whole = (world: World, { from = HOME, to, riders = [] }: Haul): boolean => {
+  const places = world.content(PLACES);
+  return (
+    places.has(from) &&
+    (places.has(to) || world.content(LANDINGS).has(to)) &&
+    riders.every((r) => findPerson(world, r.who))
+  );
+};
+
 /** Everything that could be done now. */
 const open = (world: World): Choice[] =>
   [...world.content(HAULS)].filter(
-    ([id, h]) => !(h.once && times(world, id) > 0) && (h.when?.(world) ?? true),
+    ([id, h]) => whole(world, h) && !(h.once && times(world, id) > 0) && (h.when?.(world) ?? true),
   );
 
 /** What cannot wait, or what went wrong, or something that has not been done, or not lately. */
@@ -101,7 +111,7 @@ const facts = (world: World, h: Haul): Fact[] =>
   ].filter((f) => f.lines.length > 0);
 
 const riders = (world: World, job: Job): PersonData[] =>
-  (world.define(HAULS, job.about).riders ?? []).flatMap((r) => findPerson(world, r.who) ?? []);
+  (world.content(HAULS).get(job.about)?.riders ?? []).flatMap((r) => findPerson(world, r.who) ?? []);
 
 const spot = (world: World, id: string): NonNullable<Objective['target']> => {
   const { x, z } = goalOf(world, id);
@@ -141,6 +151,10 @@ const haul: JobType = {
     };
   },
 
+  knows(world, job) {
+    const h = world.content(HAULS).get(job.about);
+    return h !== undefined && whole(world, h);
+  },
   presses: (world, but) => open(world).some(([id, h]) => h.urgent === true && id !== but?.about),
   stands: (world, job) => world.content(HAULS).get(job.about)?.when?.(world) ?? true,
 

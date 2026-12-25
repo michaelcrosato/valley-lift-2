@@ -1,9 +1,7 @@
 import {
-  approach,
   defineSim,
   dist3,
   quatToHeading,
-  TICK,
   vec3,
   wrapAngle,
   type Entity,
@@ -13,10 +11,11 @@ import {
 import { fromSite } from '#world/site.ts';
 import { SIGHTS } from '#features/camera/api.ts';
 import { AIRFRAMES, Craft } from '#features/flight/api.ts';
-import { Ground } from '#features/ground/api.ts';
+import { footing, Ground } from '#features/ground/api.ts';
 import {
   dropRing,
   eyeOf,
+  footprint,
   hookOf,
   hookOn,
   loadOf,
@@ -34,6 +33,7 @@ import {
   HANGS,
   HURRY,
   nearSide,
+  reachTo,
   ROUND,
   walkTo,
   type PersonData,
@@ -52,8 +52,6 @@ const HOOKS = { long: 1.5, at: 1.05 } as const;
 /** Where their hand is then, in their own axes. */
 const LOW: Vec3 = { x: 0.16, y: 0.16, z: -0.5 };
 const UNDER: Vec3 = { x: 0.08, y: 0.42, z: -0.62 };
-/** How fast a hand moves, m/s. */
-const MOVES = 1.7;
 /** Metres of line that must be left over, and seconds it has to stand before anybody goes under it. */
 const SPARE = 0.3;
 const STANDS = 0.8;
@@ -76,28 +74,18 @@ const standing = (world: World, load: Entity): { craft: Entity; away: number }[]
   return out.sort((a, b) => a.away - b.away);
 };
 
-/** What a load takes up on the ground. */
-export const wallOf = (world: World, load: Entity): Wall => {
-  const { p, q } = world.need(load, Body);
-  const { feet } = world.define(LOADS, world.need(load, Slung).kind);
-  const [wide, long] = [
-    2 * Math.max(...feet.map((f) => Math.abs(f.x))),
-    2 * Math.max(...feet.map((f) => Math.abs(f.z))),
-  ];
-  return { x: p.x, z: p.z, heading: quatToHeading(q), wide, long };
-};
-
 /** Where they stand to pick the ring up: beside it, on the side they come from, but not between it and the load. */
 const besideRing = (world: World, p: PersonData, load: Entity, { ring }: SlungData): Point => {
-  const wall = wallOf(world, load);
+  const wall = footprint(world, load);
   const ground = world.use(Ground);
   let best: Point = ring;
   let least = Infinity;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * 2 * Math.PI;
     const at = { x: ring.x + Math.sin(a) * STOOPS, z: ring.z - Math.cos(a) * STOOPS };
-    const level = Math.abs(ground.height(at.x, at.z, ring.y + 1) - ring.y) < 0.5;
-    const cost = far(at, p) + (gapTo(wall, at) < 0.5 ? 20 : 0) + (level ? 0 : 50);
+    const y = ground.height(at.x, at.z, ring.y + 1);
+    const stands = Math.abs(y - ring.y) < 0.5 && footing(world, { ...at, y }, 0.3);
+    const cost = far(at, p) + (gapTo(wall, at) < 0.5 ? 20 : 0) + (stands ? 0 : 50);
     if (cost >= least) continue;
     least = cost;
     best = at;
@@ -225,11 +213,9 @@ const hands = (world: World): void => {
     const want = REACHES[t.does]?.(t, world.time);
     const p = findPerson(world, t.who);
     if (!p || p.busy !== t.by || !want) continue;
-    const { x, y, z } = p.hand ?? HANGS;
-    const step = MOVES * TICK;
-    p.hand = { x: approach(x, want.x, step), y: approach(y, want.y, step), z: approach(z, want.z, step) };
+    reachTo(p, want);
     const slung = world.get(t.load, Slung);
-    if (slung?.held) slung.ring = handOf(p, p.y ?? world.use(Ground).height(p.x, p.z), p.hand);
+    if (slung?.held) slung.ring = handOf(p, p.y ?? world.use(Ground).height(p.x, p.z));
   }
 };
 
@@ -242,7 +228,7 @@ export default defineSim({
     ROUND.entry('loads', (world, from) => {
       const out: Wall[] = [];
       for (const [e, slung, { p }] of world.query(Slung, Body))
-        if (!slung.up && far(p, from) < 60) out.push(wallOf(world, e));
+        if (!slung.up && far(p, from) < 60) out.push(footprint(world, e));
       return out;
     }),
     SIGHTS.entry('rig', (world, craft) => {

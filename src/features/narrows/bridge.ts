@@ -1,6 +1,7 @@
+import type { Vec3 } from '#kernel/index.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Floor } from '#features/ground/api.ts';
-import type { Wall } from '#features/people/api.ts';
+import type { Post, Wall } from '#features/people/api.ts';
 import layout from './layout.json' with { type: 'json' };
 import file from './site.json' with { type: 'json' };
 
@@ -27,17 +28,37 @@ export interface Piece {
 /** A spot on the bridge, in the world. */
 export const inBridge = (x: number, z: number): { x: number; z: number } => fromSite(BRIDGE, x, z);
 
-/** Where Ylva keeps watch. */
-export const POST = {
-  ...inBridge(layout.post.x, layout.post.z),
+const DEGREE = Math.PI / 180;
+/** Somewhere to stand on it. `turn` is degrees clockwise from above: with 0 one looks along the road to Ylva's side. */
+export const onRoad = (x: number, z: number, turn = 0): Post => ({
+  ...inBridge(x, z),
   y: ROAD,
-  heading: site.heading + (layout.post.turn * Math.PI) / 180,
-};
+  heading: site.heading + turn * DEGREE,
+});
+
+/** Where Ylva keeps watch. */
+export const POST = onRoad(layout.post.x, layout.post.z, layout.post.turn);
 
 /** How tall a parapet is, how thick, and how far its middle is from the middle of the road. */
 const PARAPET = { tall: 1.1, thick: 0.5, off: layout.width / 2 - 0.1 };
 const SLICES = 10;
-const DEGREE = Math.PI / 180;
+
+/** The two sides of the gap: hers is the one with Ylva on it. Nobody has been on the far one for four years. */
+export type Bank = 'hers' | 'far';
+/** Where the road breaks off on either side, along the bridge. */
+export const BREAKS: Readonly<Record<Bank, number>> = {
+  hers: Math.max(...layout.floors.filter((f) => f.to < 0).map((f) => f.to)),
+  far: Math.min(...layout.floors.filter((f) => f.from > 0).map((f) => f.from)),
+};
+/** The iron arm nearest to the gap on each side: where a wire is made fast, and where one stands to do it. */
+export const BRACKETS: Readonly<Record<Bank, { readonly at: Vec3; readonly stand: Post }>> = (() => {
+  const { side, up, far, hers } = layout.brackets;
+  const arm = (z: number) => ({
+    at: { ...inBridge(side * PARAPET.off, z), y: layout.deck + PARAPET.tall + up },
+    stand: onRoad(side * (PARAPET.off - 0.78), z, side * 90),
+  });
+  return { far: arm(far[0]!), hers: arm(hers[0]!) };
+})();
 
 const block = (from: number, to: number, base: number, top: number, wide: number = BRIDGE.width): Piece => ({
   y: (base + top) / 2,
@@ -127,6 +148,7 @@ const wall = (x: number, z: number, wide: number, long: number, turn = 0): Wall 
   ...inBridge(x, z),
   ...{ wide, long, heading: site.heading + turn * DEGREE },
 });
+const drop = (...at: Parameters<typeof wall>): Wall => ({ ...wall(...at), drop: true });
 /** From the middle of the road to the middle of the nothing beside it. */
 const BESIDE = PARAPET.off - PARAPET.thick / 2 + NOTHING / 2;
 /**
@@ -138,10 +160,10 @@ export const EDGES: readonly Wall[] = [
     const side = Math.sign(b.x);
     const { from, to } = layout.ends[i]!;
     return [[side, b.z] as const, [-side, side < 0 ? from : to] as const].map(([x, end]) =>
-      wall(x * BESIDE, end / 2, NOTHING, Math.abs(end)),
+      drop(x * BESIDE, end / 2, NOTHING, Math.abs(end)),
     );
   }),
-  ...round('to', -BESIDE, NOTHING).map(({ x, z, turn, size: [wide, long] }) => wall(x, z, wide, long, turn)),
-  wall(0, 0.6, 2 * NOTHING, 2 * 23),
+  ...round('to', -BESIDE, NOTHING).map(({ x, z, turn, size: [wide, long] }) => drop(x, z, wide, long, turn)),
+  drop(0, 0.6, 2 * NOTHING, 2 * 23),
   ...THINGS.map(({ x = 0, z, size: [wide, , long], turn }) => wall(x, z, wide, long, turn)),
 ];

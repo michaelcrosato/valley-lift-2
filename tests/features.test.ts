@@ -1,9 +1,12 @@
 /** Features come and go without anything else having to change. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, defineState, type SimFeature } from '#kernel/index.ts';
+import { storySoFar } from '#app/debug/story.ts';
 import { Craft, playerCraft } from '#features/flight/api.ts';
+import { Jobs, working, workingOn } from '#features/jobs/api.ts';
 import { Talk } from '#features/talk/api.ts';
 import { allFeatures, startSim } from './support/headless.ts';
+import { play } from './support/journey.ts';
 
 let features: SimFeature[];
 beforeAll(async () => {
@@ -51,6 +54,31 @@ describe('the features', () => {
     const told = (sim: typeof all): Record<string, unknown> => sim.world.state(Talk).told;
     expect(Object.keys(told(all)).length).toBeGreaterThan(0);
     expect(told(back)).toEqual(told(all));
+  });
+
+  it('can each go out of a game that is under way, and come back into it', async () => {
+    const [one, two] = [await startSim(features), await startSim(features)];
+    for (const sim of [one, two]) sim.advance(1);
+    const saves = [one.save()];
+    // In the middle of two jobs, with a load on a line, crates in the cabin, people at work, and everybody on the radio.
+    storySoFar(one, 8.6, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats']);
+    play(one, () => workingOn('wire-gap', 'tie')(one.world));
+    storySoFar(two, 12.7, ['emil.radio', 'sorrel.flour']);
+    play(two, () => working('fly')(two.world));
+    expect([one, two].map((sim) => sim.world.state(Jobs).active?.type)).toEqual(['wire', 'haul']);
+    saves.push(one.save(), two.save());
+    for (const save of saves)
+      for (const { id } of features) {
+        const gone = leaning(id);
+        const without = await startSim(
+          features.filter((f) => !gone.has(f.id)),
+          { save },
+        );
+        without.advance(1);
+        const back = await startSim(features, { save: without.save() });
+        back.advance(1);
+        expect(back.world.time, `without ${id}`).toBeCloseTo(save.time + 2, 1);
+      }
   });
 
   it('can be added to from outside: hail that slowly wears the helicopter down', async () => {
