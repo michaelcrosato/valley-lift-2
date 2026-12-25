@@ -173,6 +173,10 @@ const text = defineText({
     '{total, number}, from the till of Sorrel’s telegraph office. The stamps are of a man nobody’s heard of since.',
     'Money. The office was shut four years ago, when the war began. The man on the stamps ruled the country.',
   ],
+  'wire.table': [
+    'New table. Two crates. The soup slides south.',
+    'The drum of wire was her table. Now its top lies on two crates, and it is not level.',
+  ],
   'wire.lost.1': [
     'That was the table. There’s also the bench.',
     'A drum of wire is lost. She has another one, which she uses as a bench.',

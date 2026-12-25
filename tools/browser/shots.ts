@@ -29,7 +29,6 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import type { Autopilot } from '#app/debug/autopilot.ts';
 import type * as Hover from '#app/debug/hover.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as GroundApi from '#features/ground/api.ts';
@@ -37,7 +36,7 @@ import type * as PeopleApi from '#features/people/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
-import { folder, makeWeather, open, passTo, slingOn, tellStory } from './lib.ts';
+import { folder, makeWeather, momentsOf, open, passTo, playTo, remember, slingOn, tellStory } from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -144,62 +143,8 @@ await g.page.evaluate(
     .map((s) => s.split('=')),
 );
 
-/** A second of the game, or so long after an event. `word` has to be somewhere in what the event says. */
-interface Moment {
-  readonly label: string;
-  readonly after: number;
-  readonly event?: string;
-  readonly word?: string;
-}
-interface Played {
-  /** When what happened first, by the name of the event and what it says. */
-  played?: [string, number][];
-}
-const moments: Moment[] = o.until
-  ? o.until.split(',').map((s) => {
-      const [, event = '', word, after = '0'] = /^([^/+]+)(?:\/([^+]+))?(?:\+(.+))?$/.exec(s) ?? [];
-      return { label: s.replace(/[:/]/g, '-'), event, after: Number(after), ...(word ? { word } : {}) };
-    })
-  : o.job.split(',').map((s) => ({ label: s, after: Number(s) }));
-if (o.until)
-  await g.page.evaluate(() => {
-    const { lift } = window as unknown as Tool;
-    const played: [string, number][] = ((window as unknown as Played).played = []);
-    lift.sim.listen((e) => played.push([`${e.type} ${JSON.stringify(e.data)}`, lift.sim.world.time]));
-  });
-
-/** Longer than any job takes. */
-const PATIENCE = 900;
-/** Plays without drawing. People, doors and smoke move with the picture, so they still need their frames. */
-const playTo = (moment: Moment): Promise<void> =>
-  g.page.evaluate(
-    async ({ event, word, after, most }) => {
-      const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
-      const { world } = lift.sim;
-      const { played = [] } = window as unknown as Played;
-      const end = world.time + most;
-      const due = (): boolean => {
-        if (event === undefined) return world.time >= after;
-        const at = played.find(([e]) => e.startsWith(`${event} `) && (!word || e.includes(`"${word}`)));
-        return at !== undefined && world.time >= at[1] + after;
-      };
-      const pilot = await autopilot();
-      // It leaves what is on the screen there for as long as somebody needs to read it.
-      if (event !== undefined) pilot.patience = 5;
-      const { stage } = lift;
-      stage.drawing = false;
-      while (!due()) {
-        if (world.time > end) {
-          const seen = new Set(played.map(([e]) => e.slice(0, e.indexOf(' '))));
-          throw new Error(`${event ?? after} never came. These did: ${[...seen].join(', ')}`);
-        }
-        pilot.work();
-        lift.frame(50);
-      }
-      stage.drawing = true;
-    },
-    { ...moment, most: PATIENCE },
-  );
+const moments = momentsOf(o.until ?? o.job);
+await remember(g.page);
 
 if (o.sky)
   await g.page.evaluate(() => {
@@ -251,7 +196,7 @@ for (const [moment, wait, from, hour] of moments.flatMap((t) =>
   was = hour;
   if (later || made++ === 0) await weather();
   if (from === 0) {
-    await playTo(moment);
+    await playTo(g.page, moment);
     if (o.condition)
       await g.page.evaluate(async (condition) => {
         const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);

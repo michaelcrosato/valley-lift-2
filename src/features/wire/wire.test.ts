@@ -111,7 +111,7 @@ describe('a wire for Six Arch', () => {
     expect(at('rig:on', 'dagny') - at('jobs:accepted')).toBeLessThan(35);
     expect(at('rig:on', 'emil') - at('people:left', 'emil')).toBeLessThan(35);
 
-    const { strung, clip } = world.state(Wire);
+    const { strung, clip, top } = world.state(Wire);
     expect(strung).toMatchObject({ tied: true, fast: true });
     expect(strung!.first).toEqual(BRACKETS.far.at);
     expect(strung!.last).toEqual(BRACKETS.hers.at);
@@ -120,6 +120,8 @@ describe('a wire for Six Arch', () => {
     expect(strung!.out - apart).toBeGreaterThan(0.02);
     expect(strung!.out - apart).toBeLessThan(0.4);
     expect(clip).toBe('off');
+    // And she eats at a table again when you come home.
+    expect(top.on).toBe('crates');
 
     // She is back at her post, and he has stayed where he can hold on to it.
     expect(far(findPerson(world, 'ylva')!, POST)).toBeLessThan(0.4);

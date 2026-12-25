@@ -5,7 +5,7 @@ import { remember } from '#features/factions/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import '#features/hook/api.ts';
-import { finished, GIVEN, JOB_TYPES, perJob, waited, workingOn } from '#features/jobs/api.ts';
+import { finished, GIVEN, idle, JOB_TYPES, perJob, waited, workingOn } from '#features/jobs/api.ts';
 import '#features/landmarks/api.ts';
 import { bankAt, ROAD } from '#features/narrows/api.ts';
 import { HOME } from '#features/outfit/api.ts';
@@ -41,6 +41,8 @@ const about = (_: World, e: { readonly job: { readonly about: string } }): boole
 const on = workingOn(WIRE);
 const flying = workingOn(WIRE, 'fly');
 const crossing = workingOn(WIRE, 'cross');
+/** It hangs where it should, and the drum does not come back. */
+const across = (world: World): boolean => finished(WIRE)(world) || workingOn(WIRE, GIVEN)(world);
 const along = beside(HE);
 const his = (_: World, e: { readonly who: string }): boolean => e.who === HE;
 const hangs = (world: World): boolean => {
@@ -89,13 +91,12 @@ export default defineSim({
       every: 2,
       run(world) {
         tidy(world);
-        // Dagny has rolled the next one there by the time you are home.
-        if (on(world)) return;
-        if (!finished(WIRE)(world)) {
-          if (inStock(world)) restock(world);
-        } else if (seenFrom(world, world.define(PLACES, HOME)) > UNSEEN)
-          // Two crates are a table too.
-          world.state(Wire).top.on = 'crates';
+        if (across(world)) {
+          // By the time you are home, two crates are a table too.
+          if (seenFrom(world, world.define(PLACES, HOME)) > UNSEEN) world.state(Wire).top.on = 'crates';
+        } else if (!on(world) && inStock(world))
+          // And if it was lost, Dagny has rolled the next one there.
+          restock(world);
       },
     },
   ],
@@ -366,6 +367,18 @@ export default defineSim({
       who: 'dagny',
       when: [(_, e) => e.slip.job.about === WIRE, () => true, () => true],
       params: (_, e) => ({ total: e.slip.total }),
+    }),
+    remark('wire.table', {
+      on: 'watch',
+      who: 'dagny',
+      when: [
+        idle,
+        said('wire.paid', 12),
+        (world) => world.state(Wire).top.on === 'crates',
+        (world) => playerAt(world)?.place === HOME,
+      ],
+      once: true,
+      urgency: 'chat',
     }),
     remark('wire.lost.hers', {
       on: 'jobs:failed',

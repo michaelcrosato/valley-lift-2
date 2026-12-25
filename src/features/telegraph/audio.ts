@@ -1,32 +1,12 @@
+import { vec3, type Vec3, type World } from '#kernel/index.ts';
 import { burst, filter, hiss, mix as add, peak, RATE, ring, samples, type Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { Rush, whoosh, type Upright } from '#audio/rush.ts';
+import { chirp, Hum, hum } from '#audio/wire.ts';
 import { Body } from '#features/physics/api.ts';
-import { PIN_HEIGHT } from '#world/line.ts';
-import { Telegraph } from './api.ts';
-
-/**
- * A blow running along a wire. High notes travel faster than low ones in a stiff wire, so far away the knock has become a
- * whistle that dives, and it comes back from the next pole, and from the one after that.
- */
-const chirp = (seconds: number, metres: number, seed: number): Samples => {
-  const x = samples(seconds);
-  const next = hiss(seed);
-  const rough = 0.02 * next();
-  let phase = 0;
-  // Bending waves in 4 mm of copper: metres a second for each square root of a hertz.
-  const quick = 9.6;
-  const first = metres / (quick * Math.sqrt(9000));
-  for (let i = 0; i < x.length; i++) {
-    const t = first + i / RATE;
-    const hertz = Math.max(70, (metres / (quick * t)) ** 2);
-    phase += (2 * Math.PI * hertz * (1 + rough)) / RATE;
-    // Low notes arrive spread out, and so more softly.
-    const loud = Math.min(1, i / (0.0012 * RATE)) * (hertz / 9000) ** 0.36 * Math.exp((-i / RATE) * 4.2);
-    x[i] = Math.sin(phase) * loud * Math.min(1, (x.length - i) / 960);
-  }
-  return x;
-};
+import { windAt } from '#features/weather/api.ts';
+import { PIN_HEIGHT, type Span } from '#world/line.ts';
+import { Telegraph, type TelegraphService } from './api.ts';
 
 /** The wire itself, let go all at once: a slack, tuneless string. */
 const snap = (): Samples => {
@@ -84,17 +64,61 @@ const creak = (): Samples => {
   return peak(x, 0.7);
 };
 
+/** Metres from which a pole is heard at all, and seconds until the ear looks for another one. */
+const HEARD = 70;
+const LOOKS = 0.25;
+
+/** The top of the nearest pole that still carries a wire, and that wire. Nobody has used it for years. The wind does. */
+const singing = (
+  { line, up }: TelegraphService,
+  ear: Readonly<Vec3>,
+): { at: Vec3; span: Span } | undefined => {
+  let found: { at: Vec3; span: Span } | undefined;
+  let least = HEARD;
+  for (const [i, span] of line.spans.entries()) {
+    if (!up[i]) continue;
+    for (const k of [span.from, span.to]) {
+      const { x, y, z } = line.poles[k]!;
+      const far = Math.hypot(x - ear.x, y + PIN_HEIGHT - ear.y, z - ear.z);
+      if (far >= least) continue;
+      least = far;
+      found = { at: { x, y: y + PIN_HEIGHT, z }, span };
+    }
+  }
+  return found;
+};
+
 /** What the wires have to say about it, and the poles as you go past. */
 export default defineAudio({
   id: 'telegraph',
-  sounds: { snap, lash, creak, whoosh: () => whoosh(731) },
+  sounds: { snap, lash, creak, whoosh: () => whoosh(731), hum: () => hum(1120) },
   create(ctx) {
     const { mix, sound } = ctx;
     // Thin and close: over almost before it is there.
     const rush = new Rush(mix, sound('whoosh'), { gain: 0.6, pitch: 1.6, reach: 16 });
+    const wind = new Hum(mix, sound('hum'), { near: 5, reach: HEARD, gain: 0.55 });
+    const air = vec3();
+    let looks = 0;
+    const listen = (world: World): void => {
+      const near = singing(world.use(Telegraph), mix.ear);
+      if (!near) {
+        wind.quiet();
+        return;
+      }
+      const { poles } = world.use(Telegraph).line;
+      const [a, b] = [poles[near.span.from]!, poles[near.span.to]!];
+      windAt(air, world, near.at);
+      const [x, z] = [b.x - a.x, b.z - a.z];
+      wind.frame(near.at, Math.abs(air.x * z - air.z * x) / Math.max(1, Math.hypot(x, z)));
+    };
     return {
       frame({ dt, world }) {
         if (dt === 0) return;
+        looks -= dt;
+        if (looks <= 0) {
+          looks = LOOKS;
+          listen(world);
+        }
         const { poles } = world.use(Telegraph).line;
         rush.frame(dt, (x, z, reach) => {
           const near: Upright[] = [];

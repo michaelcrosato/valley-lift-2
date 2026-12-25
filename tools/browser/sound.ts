@@ -3,7 +3,10 @@
  * memory instead of a loudspeaker, so it needs no sound card and runs faster than real time.
  *
  *   npm run browser:sound -- --from 0 --seconds 60
+ *   npm run browser:sound -- --story 3 --hour 8.6 --from wire:taken/far --seconds 20     from an event on, as in shots.ts
  *   options: --out out/sound  --radio 0 (radio volume, 0 to 1)  --built (dist/, without the options from here on)
+ *            --without wire,hook  these features keep quiet. The same flight once with them and once without them says what
+ *                                 they add
  *            --hover=x,z,height   instead of the job: hang in the air there, so many metres up. A fourth number is the
  *                                 heading in degrees, a fifth how fast it is going, m/s
  *            --fly "2; pitch=0.6 8"   and then this is what the hands do, as in film.ts. --seconds can be left out
@@ -26,7 +29,18 @@ import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as Settings from '#ui/settings.ts';
 import type { Sound } from '#audio/host.ts';
-import { folder, makeWeather, open, passTo, planOf, slingOn, tellStory } from './lib.ts';
+import {
+  folder,
+  makeWeather,
+  momentsOf,
+  open,
+  passTo,
+  planOf,
+  playTo,
+  remember,
+  slingOn,
+  tellStory,
+} from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -42,6 +56,7 @@ const { values: o } = parseArgs({
     out: { type: 'string', default: 'out/sound' },
     built: { type: 'boolean', default: false },
     radio: { type: 'string', default: '' },
+    without: { type: 'string', default: '' },
     hover: { type: 'string' },
     fly: { type: 'string', default: '' },
     condition: { type: 'string', default: '1' },
@@ -80,10 +95,16 @@ if (o.hover)
     hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
   }, o.hover.split(',').map(Number));
 await slingOn(page, o.sling);
+/** Nobody plays: somebody else's hands, or nobody's. */
+const alone = o.hover !== undefined || o.still;
+if (o.from !== '0' && !alone) {
+  await remember(page);
+  await playTo(page, momentsOf(o.from)[0]!);
+}
 
 const RATE = 48000;
 const notes = await page.evaluate(
-  async ({ seconds, before, rate, radio, hovers, plan, condition, still, breaks, cause, free }) => {
+  async ({ seconds, before, rate, radio, without, alone, plan, condition, breaks, cause, free }) => {
     const w = window as unknown as Tool;
     const { lift } = w;
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -93,7 +114,7 @@ const notes = await page.evaluate(
     }
     lift.stage.drawing = false;
     const flight = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
-    const pilot = hovers || still ? undefined : await w.autopilot();
+    const pilot = alone ? undefined : await w.autopilot();
     if (condition < 1) flight.playerCraft(lift.sim.world)!.craft.condition = condition;
     const step = 0.032;
     let n = 0;
@@ -123,14 +144,16 @@ const notes = await page.evaluate(
     const start = lift.sim.world.time;
     lift.sim.listen((e) => {
       if (
-        /^(flight:(engine|liftoff|touchdown|landed|crash|impact)|cargo:(loaded|unloaded)|narrows|earshot|hook|countryside:ruined|jobs:(offered|paid)|mend:(begin|end)|radio)/.test(
+        /^(flight:(engine|liftoff|touchdown|landed|crash|impact)|cargo:(loaded|unloaded)|narrows|earshot|hook|countryside:ruined|jobs:(offered|stage|paid)|rig|wire|mend:(begin|end)|radio)/.test(
           e.type,
         )
       )
         log.push(`${(lift.sim.world.time - start).toFixed(1).padStart(6)}  ${e.type}`);
     });
     const tape = new OfflineAudioContext(2, Math.round(seconds * rate), rate);
-    (lift.audio as Sound).open(tape);
+    const host = lift.audio as Sound;
+    for (const id of without) host.without.add(id);
+    host.open(tape);
     // The tape stops for every frame of the game and goes on when the game has moved.
     const turn = (): void => {
       play();
@@ -151,13 +174,13 @@ const notes = await page.evaluate(
   },
   {
     seconds,
-    before: Number(o.from),
+    before: alone ? Number(o.from) : 0,
     rate: RATE,
     radio: o.radio,
-    hovers: o.hover !== undefined,
+    without: o.without.split(','),
+    alone,
     plan,
     condition: Number(o.condition),
-    still: o.still,
     breaks: o.break === '' ? -1 : Number.parseFloat(o.break),
     cause: o.break.split(',')[1] ?? 'tree',
     free: Number(o.free),

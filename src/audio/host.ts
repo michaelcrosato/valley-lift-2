@@ -26,6 +26,8 @@ export class Sound implements AudioHost {
   readonly #features: readonly AudioFeature[];
   readonly #where: { readonly stage: Stage; readonly sim: Simulation };
   readonly #made = new Map<string, readonly Samples[]>();
+  /** Features that keep quiet. For the recorder, which wants to know what one of them adds. */
+  readonly without = new Set<string>();
   #parts: SoundPart[] = [];
   #mix: Mixer | undefined;
   readonly #right = new Vector3();
@@ -73,7 +75,8 @@ export class Sound implements AudioHost {
       taps.set(name, mix.buffer(this.#made.get(`ui/${name}`)!));
     onUiSound((s) => mix.shot(taps.get(s)!, { bus: 'ui', gain: 0.22 }));
     const where = this.#where;
-    this.#parts = this.#features.map((f) => {
+    const heard = this.#features.filter((f) => !this.without.has(f.id));
+    this.#parts = heard.map((f) => {
       const buffers = new Map<string, AudioBuffer>();
       return f.create({
         mix,

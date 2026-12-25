@@ -4,6 +4,7 @@
  *
  *   npm run browser:film -- --hover=-980,1600,1.5 --fly "1; pitch=1 4; 3"    wait, forward for four seconds, let go
  *   npm run browser:film -- --job 150 --for 8                                the autopilot, from second 150 of the first job
+ *   npm run browser:film -- --story 3 --hour 8.6 --job wire:taken/far --for 9   or from an event on, as --until in shots.ts
  *
  *   options: --hover=x,z,height,heading,speed   where it starts in the air, as in shots.ts. Without it, parked at the camp
  *            --fly "roll=1,pitch=0.4 3; climb=-1 2"   what the hands do: axes from -1 to 1 and for how long, with ; between
@@ -26,7 +27,7 @@ import type * as Hover from '#app/debug/hover.ts';
 import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
-import { folder, makeWeather, open, passTo, planOf, tellStory } from './lib.ts';
+import { folder, makeWeather, momentsOf, open, passTo, planOf, playTo, remember, tellStory } from './lib.ts';
 
 /** One frame: seconds, across and up in the picture from -1 to 1, metres from the eye, knots, feet, shake. */
 type Seen = readonly [number, number, number, number, number, number, number];
@@ -68,12 +69,15 @@ if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 if (o.hour)
   await (o.story ? tellStory(g.page, Number(o.hour), Number(o.story)) : passTo(g.page, Number(o.hour)));
 await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
+if (o.job !== '0') {
+  await remember(g.page);
+  await playTo(g.page, momentsOf(o.job)[0]!);
+}
 
 await g.page.evaluate(
-  async ({ job, hover, sling, condition, view, clouds }) => {
-    const { lift, autopilot, settle } = window as unknown as {
+  async ({ hover, sling, condition, view, clouds }) => {
+    const { lift, settle } = window as unknown as {
       lift: Game;
-      autopilot: () => Promise<Autopilot>;
       settle: (clouds?: boolean) => Promise<void>;
     };
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -82,13 +86,6 @@ await g.page.evaluate(
     for (let n = ['chase', 'close', 'nose'].indexOf(view); n > 0; n--) {
       lift.input.tap('view', false);
       lift.frame(0);
-    }
-    if (job > 0) {
-      const pilot = await autopilot();
-      while (lift.sim.world.time < job) {
-        pilot.work();
-        lift.frame(50);
-      }
     }
     const { hoverAt, slingOn } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
     const [x = 0, z = 0, up = 3, heading = 0, speed = 0] = hover ?? [];
@@ -105,7 +102,6 @@ await g.page.evaluate(
     lift.frame(17);
   },
   {
-    job: Number(o.job),
     hover: o.hover?.split(',').map(Number),
     sling: o.sling,
     condition: Number(o.condition),
