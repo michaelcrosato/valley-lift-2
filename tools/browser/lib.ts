@@ -31,8 +31,17 @@ export const VIEWS: Record<string, readonly number[]> = {
   camp: [-872, 65.5, 1096, -880, 63.5, 1080],
   cruise: [-640, 118, 640, -560, 108, 470],
   river: [-330, 84, 150, -255, 80, 105],
+  bridge: [-111.9, 110, -9.9, -111.7, 101, 10.7],
   sorrel: [1070, 116, -830, 1110, 104, -900],
   wood: [-815, 68, 1245, -740, 70, 1275],
+};
+/** All of them, or those that `--only camp,river` names. */
+export const viewsOf = (only: string): readonly (readonly [name: string, view: readonly number[]])[] => {
+  const names = only.split(',').filter(Boolean);
+  const unknown = names.find((name) => !(name in VIEWS));
+  if (unknown !== undefined)
+    throw new Error(`There is no viewpoint “${unknown}”. There are ${Object.keys(VIEWS).join(', ')}.`);
+  return Object.entries(VIEWS).filter(([name]) => names.length === 0 || names.includes(name));
 };
 
 interface Server {

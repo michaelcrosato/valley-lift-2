@@ -53,9 +53,9 @@ const watch = (sim: Simulation): Camp => {
   };
 };
 /** At the camp at this hour, when the first jobs are done and the radio has gone quiet. */
-const campAt = async (hour: number): Promise<Camp> => {
+const campAt = async (hour: number, done?: readonly string[]): Promise<Camp> => {
   const sim = await startSim(features);
-  storySoFar(sim, hour);
+  storySoFar(sim, hour, done);
   sim.advance(12);
   return watch(sim);
 };
@@ -159,10 +159,10 @@ describe('resting at the camp', () => {
   });
 
   it('leaves the open job open', async () => {
-    const { sim, world, sleep } = await campAt(10);
+    const { sim, world, sleep } = await campAt(10, ['emil.radio', 'sorrel.flour']);
     while (!world.state(Jobs).offer && world.time < 60) sim.advance(1);
     const offer = world.state(Jobs).offer?.about;
-    expect(offer).toBeDefined();
+    expect(offer).toBe('sorrel.pump');
     // Something more urgent comes up at noon and is over by the evening. Whoever sleeps hears nothing of it.
     const news: string[] = [];
     sim.listen((e) => {

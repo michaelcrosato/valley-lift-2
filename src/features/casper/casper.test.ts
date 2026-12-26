@@ -25,9 +25,12 @@ beforeAll(async () => {
 });
 
 /** An evening at the camp, with a radio in Sorrel and a guard who has told you what her mother paints. */
-const evening = async (hour = 19, heard?: readonly string[]): Promise<Simulation> => {
+const evening = async (
+  hour = 19,
+  { done, heard }: { readonly done?: readonly string[]; readonly heard?: readonly string[] } = {},
+): Promise<Simulation> => {
   const sim = await startSim(features);
-  storySoFar(sim, hour, undefined, heard);
+  storySoFar(sim, hour, done, heard);
   sim.advance(20);
   return sim;
 };
@@ -73,18 +76,20 @@ const types = (log: readonly Happened[], some: RegExp): string[] =>
 describe('the passenger after dark', () => {
   it('is only spoken of in the dark, to somebody who knows his mother and his sister', async () => {
     expect(offer((await evening(19)).world)).toBe(LIFT);
-    expect(offer((await evening(12)).world)).toBe('sorrel.stores');
-    expect(offer((await evening(19, ['emil.net'])).world)).toBe('sorrel.stores');
+    expect(offer((await evening(7.5)).world)).toBe('sorrel.stores');
+    expect(offer((await evening(19, { heard: ['emil.net'] })).world)).toBe(undefined);
   });
 
   it('stays in his tent when it gets light, and is there again the next evening', async () => {
-    const sim = await evening();
+    // There is something else to do too, and that can wait.
+    const sim = await evening(19, { done: ['emil.radio', 'sorrel.flour'] });
     const { world } = sim;
+    expect(offer(world)).toBe(LIFT);
     const log = follow(sim);
     sim.send('clock:pass', { until: 5 });
     sim.advance(10);
     expect(types(log, /withdrawn/)).toHaveLength(1);
-    expect(offer(world)).toBe('sorrel.stores');
+    expect(offer(world)).toBe('sorrel.pump');
     const casper = findPerson(world, 'casper')!;
     expect(casper.busy).toBe(null);
     expect(indoors(world, casper)).toBe(true);

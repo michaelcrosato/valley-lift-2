@@ -23,7 +23,13 @@ A job for every evening on which he sleeps where one can land.
   Recordings: the lid stands 5 to 9 dB above the rotor, the spoon 10 to 16 dB above an idling one. No graphics card, no
   real controller, and nobody has listened to it.
 - The autopilot has lived in the valley for three days without a break. Nothing got stuck and nothing broke, but it showed
-  what is weak: once the story jobs are done, the same delivery to Sorrel comes round day and night. That is next.
+  what is weak: once the story jobs were done, the same delivery to Sorrel came round day and night, 24 times in a row. It
+  comes in the morning and after dinner now, when somebody is up to unload it. When there is nothing to do Dagny says so,
+  and one can lie down until the evening. What there is to do every day still has to become more interesting: that is next.
+- `browser:chips` works again (it had not since loads were hung on lines) and knows the bridge: 5.3 ms on an Iris Xe and
+  20.8 on a UHD 620 at high quality, the camp 5.8 and 22.8. Estimates, as always.
+- The whole first job in the finished build with a pad at 1280×720, with keys at 960×540 and by touch at 844×390, and three
+  games saved in the middle of the new things (`tests/saves/2026-12-26-*`), loaded into the finished build and played on.
 
 ## 26 December 2026: Emil mends the line
 

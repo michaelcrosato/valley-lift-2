@@ -5,7 +5,7 @@ import { calledFrom, CALLERS } from '#features/earshot/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
 import { blind } from '#features/fog/api.ts';
 import { HAULS } from '#features/haul/api.ts';
-import { Jobs, perJob, working } from '#features/jobs/api.ts';
+import { hoursSince, Jobs, perJob, working } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
 import { unlit } from '#features/lights/api.ts';
 import { onNet } from '#features/net/api.ts';
@@ -21,7 +21,7 @@ import site from './site.json' with { type: 'json' };
 const calls = onNet('sorrel');
 const about =
   (id: string) =>
-  (_: World, e: GameEvents['jobs:offered']): boolean =>
+  (_: World, e: Pick<GameEvents['jobs:offered'], 'job'>): boolean =>
     e.job.about === id;
 const paidFor =
   (id: string) =>
@@ -52,6 +52,12 @@ const by =
   (who: string) =>
   (_: World, e: Call): boolean =>
     e.who === who;
+
+/** What they live on comes in the morning and after dinner, when somebody is up to carry it, and not twice at once. */
+const STORES = 'sorrel.stores';
+const [early, afternoon] = [between(6.8, 10.4), between(12.7, 16.3)];
+const hungry = (world: World): boolean =>
+  calls(world) && (early(world) || afternoon(world)) && hoursSince(world, STORES) > 4;
 
 /** Past the bedtime of an eleven-year-old, and of nearly everybody else. */
 const late = between(21.4, 4.8);
@@ -152,7 +158,7 @@ export default defineSim({
       once: true,
       when: calls,
     }),
-    HAULS.entry('sorrel.stores', {
+    HAULS.entry(STORES, {
       client: 'hands',
       to: 'sorrel',
       crates: [
@@ -163,7 +169,7 @@ export default defineSim({
       via,
       pay: 380,
       bonus: 90,
-      when: calls,
+      when: hungry,
     }),
 
     remark('sorrel.flour.call', {
@@ -186,7 +192,12 @@ export default defineSim({
       on: 'jobs:offered',
       who: 'tilda',
       ways: 3,
-      when: [about('sorrel.stores')],
+      when: [about(STORES)],
+    }),
+    remark('sorrel.stores.gone', {
+      on: 'jobs:withdrawn',
+      who: 'dagny',
+      when: [about(STORES), (_, e) => e.offered],
     }),
     remark('sorrel.near', {
       on: 'landmark:in',
@@ -339,7 +350,7 @@ export default defineSim({
       on: 'jobs:paid',
       who: 'tilda',
       ways: 3,
-      when: [paidFor('sorrel.stores'), calls],
+      when: [paidFor(STORES), calls],
     }),
   ],
 });

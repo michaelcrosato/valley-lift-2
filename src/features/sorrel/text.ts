@@ -46,6 +46,10 @@ const text = defineText({
   'sorrel.stores.call.1': ['Sorrel to Larkspur. I have a list. It’s quite long. Are you sitting down? Over.'],
   'sorrel.stores.call.2': ['It’s Tilda. We’ve run out again. It’s because everybody keeps eating. Over.'],
   'sorrel.stores.call.3': ['Larkspur, Hedda says we need nothing. Oleg says we need everything. Over.'],
+  'sorrel.stores.gone': [
+    'Never mind Sorrel’s list. They’ll manage until the next one. They’ve had practice.',
+    'Dagny. The pilot has not taken the job for so long that it is too late in the day for it.',
+  ],
   'sorrel.stores.thanks.1': ['That’s all of it. Everybody says thank you, all at once. Over.'],
   'sorrel.stores.thanks.2': ['We counted it twice, because it was nice to count. Over.'],
   'sorrel.stores.thanks.3': ['Yara says you can come back any time. She doesn’t say that a lot. Over.'],

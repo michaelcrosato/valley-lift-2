@@ -1,4 +1,5 @@
 import { defineRegistry, defineState, type World } from '#kernel/index.ts';
+import { hoursAt } from '#features/clock/api.ts';
 import { FACTIONS } from '#features/factions/api.ts';
 import { PLACES } from '#features/places/api.ts';
 
@@ -126,6 +127,8 @@ export interface JobsData {
     readonly to: string;
     readonly total: number;
     readonly time: number;
+    /** When that was, counted like `hoursAt`. Games from before 26 December do not know. */
+    readonly hour?: number;
   }[];
   /** A job that went wrong and still needs doing. */
   again: Job | null;
@@ -176,6 +179,16 @@ export const waited =
     return active?.stage === stage && world.time - active.since >= seconds;
   };
 export const idle = (world: World): boolean => world.state(Jobs).active === null;
+/** Nothing in hand, nothing on offer, nothing on its way, and the last slip has been read. */
+export const nothingOn = (world: World): boolean => {
+  const { active, offer, coming, slip } = world.state(Jobs);
+  return !active && !offer && !coming && !slip;
+};
+/** How many hours of the clock ago this one of its list was done last. */
+export const hoursSince = (world: World, about: string): number => {
+  const hour = world.state(Jobs).done.findLast((d) => d.about === about)?.hour;
+  return hour === undefined ? Infinity : hoursAt(world) - hour;
+};
 /** This one of its list is ready, and waits for you to come home. */
 export const comingUp =
   (about: string) =>
@@ -202,7 +215,7 @@ declare module '#kernel/events.ts' {
   interface GameEvents {
     'jobs:offered': { job: Job };
     /** It was on offer, or about to be, and no longer makes sense. */
-    'jobs:withdrawn': { job: Job };
+    'jobs:withdrawn': { job: Job; offered: boolean };
     'jobs:accepted': { job: Job };
     'jobs:stage': { job: Job; stage: string; before: string };
     'jobs:paid': { slip: Slip };

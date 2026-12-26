@@ -135,8 +135,8 @@ describe('Supper for Emil', () => {
     // It comes once an evening.
     expect(hourOf(world)).toBeLessThan(20);
     sim.send('jobs:read', {});
-    until(g, () => jobs.offer !== null, 30);
-    expect(jobs.offer?.about).not.toBe(SUPPER);
+    sim.advance(30);
+    expect(jobs.offer).toBe(null);
 
     // The day after he works faster, and takes the pot along.
     daysLater(sim, 0, 7.2);

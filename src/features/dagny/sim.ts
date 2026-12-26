@@ -4,7 +4,7 @@ import { between, dayOf, hoursAt, isDark, strikes } from '#features/clock/api.ts
 import '#features/countryside/api.ts';
 import { CALLERS } from '#features/earshot/api.ts';
 import { AIRFRAMES, Hanging, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
-import { idle, Jobs, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
+import { idle, Jobs, nothingOn, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
 import { unlit } from '#features/lights/api.ts';
 import '#features/mend/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
@@ -66,6 +66,9 @@ const near =
     return Math.hypot(goal.x - at.x, goal.z - at.z) < metres;
   };
 const atHome = (world: World): boolean => playerAt(world)?.place === HOME;
+/** Down at home for long enough to notice that nobody comes with anything. */
+const waiting = (world: World): boolean =>
+  atHome(world) && nothingOn(world) && craft((c) => c.read.landed && c.read.landedFor > 13)(world);
 /** She can see you from the tent. */
 const inSight = (world: World): boolean => {
   const at = playerAt(world);
@@ -268,6 +271,15 @@ export default defineSim({
       once: (world) => world.state(Jobs).done.length,
       after: 1.2,
       params: (world) => ({ money: world.state(Outfit).money }),
+    }),
+
+    remark('dagny.free', {
+      on: 'watch',
+      who: 'dagny',
+      ways: 5,
+      when: [waiting, workedBefore, between(5, 21)],
+      once: (world) => world.state(Jobs).done.length,
+      urgency: 'chat',
     }),
 
     remark('dagny.dusk', {

@@ -23,7 +23,7 @@ import { parseArgs, promisify } from 'node:util';
 import type { BufferAttribute, Material, WebGLRenderTarget, WebGLRenderer } from 'three';
 import type { Game } from '#app/game.ts';
 import type * as PassModule from '#view/pass.ts';
-import { folder, makeWeather, open, passTo, VIEWS } from './lib.ts';
+import { folder, makeWeather, open, passTo, viewsOf } from './lib.ts';
 
 /** Units that do the sums, how fast they run when warm, and points of a texture read in one tick by all of them. */
 const CHIPS: Record<string, { name: string; units: number; ghz: number; reads: number }> = {
@@ -51,7 +51,7 @@ const { values: o } = parseArgs({
   },
 });
 const [width = 1280, height = 720] = o.size.split('x').map(Number);
-const only = o.only.split(',').filter(Boolean);
+const views = viewsOf(o.only);
 const chips = o.chips.split(',').filter((c) => c in CHIPS);
 const tools = execFileSync(join(import.meta.dirname, '../chips/setup.sh'), {
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -170,8 +170,7 @@ const out = await folder(o.keep);
 for (const quality of o.quality.split(',')) {
   const g = await open({ width, height, query: { quality, held: '', play: '' } });
   if (o.hour) await passTo(g.page, Number(o.hour));
-  for (const [place, view] of Object.entries(VIEWS)) {
-    if (only.length > 0 && !only.includes(place)) continue;
+  for (const [place, view] of views) {
     await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: [view[3], view[5]] });
     const { uses, shaders, lamps, numbers } = await g.page.evaluate(
       async ({ view, module, switches }) => {
@@ -192,12 +191,7 @@ for (const quality of o.quality.split(',')) {
         lift.frame(16);
         lift.frame(16);
         const lamps = stage.uniforms.uLamps!.value as number;
-        const all = { ...stage.uniforms, ...stage.lens.uniforms };
         const numbers: Record<string, number | number[]> = {};
-        for (const name of switches) {
-          const v = all[name]!.value as number | { toArray(): number[] };
-          numbers[name] = typeof v === 'number' ? v : v.toArray();
-        }
 
         interface Program {
           id: number;
@@ -209,7 +203,7 @@ for (const quality of o.quality.split(',')) {
           (renderer.properties.get(m) as { currentProgram?: Program }).currentProgram;
         type Draw = WebGLRenderer['renderBufferDirect'];
         interface Raw {
-          readonly uniforms: object;
+          readonly uniforms: Record<string, { value: number | { toArray(): number[] } } | undefined>;
           readonly defines: object;
           readonly vertexShader: string;
           readonly side: number;
@@ -230,11 +224,17 @@ for (const quality of o.quality.split(',')) {
             real(camera, scene, geometry, material, object, group);
             return;
           }
-          if (!(p.id in shaders))
+          if (!(p.id in shaders)) {
             shaders[p.id] = {
               vertex: gl.getShaderSource(p.vertexShader) ?? '',
               fragment: gl.getShaderSource(p.fragmentShader) ?? '',
             };
+            const { uniforms } = material as unknown as Raw;
+            for (const name of switches) {
+              const v = uniforms[name]?.value;
+              if (v !== undefined) numbers[name] = typeof v === 'number' ? v : v.toArray();
+            }
+          }
           const u = (uses[p.id] ??= { name: p.name, draws: 0, corners: 0, pixels: 0 });
           const own = Object.values(geometry.attributes).find(
             (a) => !(a as { isInstancedBufferAttribute?: boolean }).isInstancedBufferAttribute,

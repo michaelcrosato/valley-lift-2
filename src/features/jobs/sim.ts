@@ -1,5 +1,5 @@
 import { defineSim, type World } from '#kernel/index.ts';
-import { rushing } from '#features/clock/api.ts';
+import { hoursAt, rushing } from '#features/clock/api.ts';
 import { remember, standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
@@ -27,7 +27,7 @@ const pay = (world: World, job: Job): void => {
   remember(world, job.client, 'jobs.deed.delivered', 0.05 + (total >= job.pay ? 0.03 : 0), job.params);
   s.slip = { job, lines, total, standing: standing(world, job.client) - before };
   const { id, type, about, client, to } = job;
-  s.done.push({ id, type, about, client, to, total, time: world.time });
+  s.done.push({ id, type, about, client, to, total, time: world.time, hour: hoursAt(world) });
   world.emit('jobs:paid', { slip: s.slip });
 };
 
@@ -67,10 +67,11 @@ const run = (world: World): void => {
   if (rushing(world)) return;
   const open = s.offer ?? s.coming;
   if (open && world.define(JOB_TYPES, open.type).stands?.(world, open) === false) {
+    const offered = open === s.offer;
     s.offer = null;
     s.coming = null;
     world.define(JOB_TYPES, open.type).end?.(world, open);
-    world.emit('jobs:withdrawn', { job: open });
+    world.emit('jobs:withdrawn', { job: open, offered });
     return;
   }
   if (open && !s.aside && presses(world, open)) {

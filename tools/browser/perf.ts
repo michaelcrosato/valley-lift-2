@@ -10,7 +10,7 @@
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Game } from '#app/game.ts';
-import { open, VIEWS } from './lib.ts';
+import { open, viewsOf } from './lib.ts';
 
 const { values: o } = parseArgs({
   options: {
@@ -24,15 +24,14 @@ const { values: o } = parseArgs({
   },
 });
 const [width = 1280, height = 720] = o.size.split('x').map(Number);
-const only = o.only.split(',').filter(Boolean);
+const views = viewsOf(o.only);
 const rows: Record<string, string | number>[] = [];
 let driver = '';
 
 for (const quality of o.quality.split(',')) {
   const g = await open({ width, height, built: o.built, query: { quality, held: '', play: '' } });
   driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
-  for (const [name, view] of Object.entries(VIEWS)) {
-    if (only.length > 0 && !only.includes(name)) continue;
+  for (const [name, view] of views) {
     const r = await g.page.evaluate(
       async ({ view, frames, parts_ }) => {
         const { lift } = window as unknown as { lift: Game };

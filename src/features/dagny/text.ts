@@ -63,6 +63,23 @@ const text = defineText({
   'dagny.home.4': ['There you are. I’d started on your half of the soup.'],
   'dagny.home.5': ['Down, and in one piece. I’d only worried about one of those.'],
   'dagny.home.6': ['Welcome home. The tent leaks, the stove smokes and the radio hums. Nothing’s changed.'],
+  'dagny.free.1': [
+    'Nobody needs anything. I’ve written down the time.',
+    'There is no work at the moment. She is amazed, and would never say so.',
+  ],
+  'dagny.free.2': ['Nothing on the net for you. Enjoy it. I’m trying to.', 'There is no work at the moment.'],
+  'dagny.free.3': [
+    'Quiet. Either everybody’s fine or the batteries are flat.',
+    'There is no work at the moment. The batteries of the radios in the valley.',
+  ],
+  'dagny.free.4': [
+    'That’s all there is for now. Go and look at a hill, or lie down. I’ll shout.',
+    'There is no work at the moment.',
+  ],
+  'dagny.free.5': [
+    'No work. I could tell you to sweep the tent, but we’d both be embarrassed.',
+    'There is no work at the moment.',
+  ],
 
   'dagny.warn.vortex': [
     'That’s your own wind pushing you down! Nose forward, fly out of it!',
