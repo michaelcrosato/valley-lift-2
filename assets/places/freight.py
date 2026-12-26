@@ -1,0 +1,508 @@
+"""What gets carried. Each stands on 0 and is about as big as two people can lift."""
+
+import math
+
+import numpy as np
+from parts import *  # noqa: F403
+from solid import Model
+
+REACH = 0.8
+
+
+def straps(m, w, h, l, colour="#3c4030", at=(-0.26, 0.26)):
+    for x in at:
+        x *= w
+        m.box((0.045, 0.006, l + 0.012), (x, h + 0.003, 0), None, 0, colour=colour, surf=CLOTH, rough=0.9)
+        for s in (-1, 1):
+            m.box((0.045, h - 0.05, 0.006), (x, h / 2 + 0.025, s * (l / 2 + 0.003)), None, 0, colour=colour, surf=CLOTH, rough=0.9)
+        m.box((0.06, 0.05, 0.02), (x, h * 0.62, -l / 2 - 0.012), None, 0.004, colour=STEEL, surf=METAL, metal=0.7, rough=0.4)
+
+
+def cart(m):
+    """A flat hand cart, pushed from the +z end. Its deck is level with the Heron's cabin floor."""
+    m.node("cart")
+    top = 0.80
+    rng = np.random.default_rng(2)
+    for i in range(7):
+        m.box((0.136, 0.034, 1.28), (-0.42 + i * 0.14, top - 0.017, 0), None, 0.004, colour=shades(rng, "#a08a64", 0.1), surf=PLANKS, rough=0.85, tint=grime(0.5, 0.9, 0.3, 0.15, i))
+    frame = {"colour": "#5d6440", "surf": WORN, "rough": 0.55, "metal": 0.1}
+    for s in (-1, 1):
+        m.box((0.05, 0.07, 1.30), (s * 0.44, top - 0.07, 0), None, 0.006, **frame)
+        for z in (-0.45, 0.45):
+            m.box((0.05, 0.50, 0.06), (s * 0.37, 0.43, z), None, 0.006, **frame)
+        m.tube([(s * 0.40, top - 0.06, 0.62), (s * 0.44, 0.98, 0.70), (s * 0.45, 1.05, 0.735)], 0.019, 7, **frame)
+        m.tube([(s * 0.37, 0.24, -0.44), (s * 0.37, top - 0.1, 0.40)], 0.014, 6, **frame)
+    m.tube([(-0.47, 1.05, 0.735), (0.47, 1.05, 0.735)], 0.021, 8, colour="#2a2b27", surf=RUBBER, rough=0.8)
+    for z in (-0.64, 0.64):
+        m.box((0.93, 0.07, 0.05), (0, top - 0.07, z), None, 0.006, **frame)
+    for name, z in (("axle-front", -0.45), ("axle-rear", 0.45)):
+        m.node(name, (0, 0.20, z), "cart")
+        m.tube([(-0.44, 0.20, z), (0.44, 0.20, z)], 0.016, 7, colour=STEEL, surf=METAL, metal=0.7, rough=0.5)
+        for s in (-1, 1):
+            wheel(m, (s * 0.46, 0.20, z), s, 0.20, 0.075, "#8a3a26")
+
+
+def radio(m):
+    """What Dagny builds when she has a week: a set in a wooden box, small enough for somebody's knees. Front to -z."""
+    w, h, l = 0.46, 0.33, 0.25
+    wood = {"colour": "#8a5f38", "surf": PLANKS, "rough": 0.55, "along": 0}
+    m.box((w, 0.022, l), (0, 0.011, 0), None, 0.004, **wood)
+    m.box((w, 0.022, l), (0, h - 0.011, 0), None, 0.006, **wood)
+    for s in (-1, 1):
+        m.box((0.022, h - 0.03, l), (s * (w / 2 - 0.011), h / 2, 0), None, 0.004, **{**wood, "along": 1})
+        # Corners off an old suitcase.
+        for y in (0.018, h - 0.018):
+            for z in (-1, 1):
+                m.box((0.046, 0.04, 0.046), (s * (w / 2 - 0.02), y, z * (l / 2 - 0.02)), None, 0.008, colour="#a98a4a", surf=METAL, metal=0.7, rough=0.45)
+    m.box((w - 0.04, h - 0.04, 0.02), (0, h / 2, l / 2 - 0.02), None, 0.002, colour="#3a3630", surf=PAINT, rough=0.7)
+    face = -l / 2 + 0.012
+    m.box((w - 0.04, h - 0.04, 0.012), (0, h / 2, face), None, 0.002, colour="#4c5a4b", surf=WORN, rough=0.5, metal=0.1)
+    # A lit tuning window, a cloth loudspeaker and four knobs that do not match.
+    m.box((0.20, 0.066, 0.008), (-0.095, 0.245, face - 0.008), None, 0.003, colour="#c9b98a", surf=METAL, metal=0.5, rough=0.4)
+    m.box((0.182, 0.048, 0.006), (-0.095, 0.245, face - 0.013), None, 0, colour="#ffcf83", surf=PAINT, flag="glow")
+    for i in range(9):
+        m.box((0.0025, 0.016 if i % 4 else 0.028, 0.003), (-0.175 + i * 0.02, 0.252, face - 0.017), None, 0, colour="#2a1c10", surf=PAINT)
+    m.box((0.003, 0.044, 0.003), (-0.062, 0.245, face - 0.018), None, 0, colour="#c2301c", surf=PAINT)
+    m.lathe([(0.078, 0), (0.078, 0.010), (0.066, 0.012), (0.064, 0.004), (0, 0.004)], (0.118, 0.215, face - 0.004), rot(x=-90), 20, colour="#a89468", surf=CLOTH, rough=0.95)
+    for i in range(5):
+        m.box((0.005, 0.128 - abs(i - 2) * 0.022, 0.004), (0.118 + (i - 2) * 0.024, 0.215, face - 0.016), None, 0, colour="#33352f", surf=METAL, metal=0.4)
+    for x, y, r, c in ((-0.165, 0.125, 0.030, "#1f1e1b"), (-0.075, 0.120, 0.021, "#6b2a1c"), (0.010, 0.120, 0.021, "#1f1e1b"), (0.165, 0.095, 0.026, "#c9bfa5")):
+        m.lathe([(r * 1.15, 0), (r, 0.004), (r * 0.92, 0.022), (r * 0.6, 0.026), (0, 0.026)], (x, y, face - 0.004), rot(x=-90), 14, colour=c, surf=PAINT, rough=0.35)
+        m.box((0.004, r * 0.8, 0.003), (x + 0.004, y + r * 0.45, face - 0.032), rot(z=-20), 0, colour="#e8e2cf", surf=PAINT)
+    for i in range(3):
+        m.tube([(-0.02 + i * 0.045, 0.065, face - 0.002), (-0.02 + i * 0.045, 0.070, face - 0.026)], 0.0045, 6, colour=STEEL, surf=METAL, metal=0.8, rough=0.35)
+    m.box((0.12, 0.026, 0.003), (-0.12, 0.055, face - 0.008), None, 0, colour="#e6dcc0", surf=PAINT, rough=0.8)
+    # The hand microphone hangs on its hook, on a curled cord.
+    m.box((0.045, 0.072, 0.032), (w / 2 + 0.022, 0.225, -0.03), rot(z=5), 0.010, colour="#22211e", surf=PAINT, rough=0.5)
+    m.lathe([(0.017, 0), (0.016, 0.004), (0, 0.004)], (w / 2 + 0.040, 0.238, -0.03), rot(z=-85), 10, colour="#8b8d8a", surf=METAL, metal=0.6, rough=0.5)
+    turns = np.linspace(0, 1, 60)
+    m.tube([(w / 2 + 0.020 + 0.012 * math.cos(t * 62) + 0.018 * math.sin(t * math.pi), 0.19 - 0.145 * math.sin(t * math.pi * 0.5) - 0.0 * t, -0.03 + 0.06 * t + 0.012 * math.sin(t * 62)) for t in turns], 0.0035, 5, colour="#191815", surf=RUBBER, rough=0.8)
+    # The strap over the top, and a folded aerial.
+    m.tube([(-0.15, h - 0.004, 0), (-0.11, h + 0.034, 0), (0, h + 0.046, 0), (0.11, h + 0.034, 0), (0.15, h - 0.004, 0)], 0.012, 7, squash=0.5, colour="#4a3322", surf=PAINT, rough=0.6)
+    m.tube([(-0.20, h + 0.010, 0.09), (0.21, h + 0.010, 0.09)], 0.006, 6, colour=STEEL, surf=METAL, metal=0.8, rough=0.3)
+
+
+def batteries(m):
+    """Sixteen lorry batteries, strapped to a pallet."""
+    rng = np.random.default_rng(21)
+    pallet(m, 0.96, 0.84, seed=22)
+    w, h, l = 0.215, 0.225, 0.375
+    for layer in range(2):
+        y = 0.135 + layer * 0.255
+        for i in range(4):
+            for j in range(2):
+                x, z = (i - 1.5) * 0.228 + rng.uniform(-0.004, 0.004), (j - 0.5) * 0.392
+                c = shades(rng, ("#2c2d2b", "#2c2d2b", "#3a4a55", "#54302a")[int(rng.integers(4))], 0.1)
+                with m.put(x, y, z, rng.uniform(-1.5, 1.5)):
+                    m.box((w, h, l), (0, h / 2, 0), None, 0.008, colour=c, surf=PAINT, rough=0.6, tint=grime(0.1, 0.5, 0.2, 0.2, i * 4 + j))
+                    m.box((w + 0.006, 0.028, l + 0.006), (0, h - 0.03, 0), None, 0.004, colour=np.asarray(c) * 0.8, surf=PAINT, rough=0.55)
+                    for s in (-1, 1):
+                        m.lathe([(0.012, 0), (0.010, 0.024), (0, 0.025)], (0.06, h, s * 0.135), None, 8, colour="#a7a59b", surf=METAL, metal=0.6, rough=0.45)
+                        m.lathe([(0.021, 0), (0.021, 0.006), (0.012, 0.007)], (0.06, h, s * 0.135), None, 10, colour="#b5301f" if s < 0 else "#23241f", surf=PAINT, rough=0.5)
+                    for k in range(6):
+                        m.lathe([(0.013, 0), (0.012, 0.008), (0, 0.009)], (-0.045, h, -0.14 + k * 0.056), None, 8, colour="#c9c2a8", surf=PAINT, rough=0.5)
+        if layer == 0:
+            m.box((0.94, 0.014, 0.82), (0, y + h + 0.012, 0), None, 0, along=0, colour="#a08a64", surf=PLANKS, rough=0.9)
+    straps(m, 0.93, 0.625, 0.80, "#8a7a4c", (-0.31, 0.31))
+    # A paper label in Dagny's hand.
+    m.box((0.17, 0.11, 0.002), (0.10, 0.30, -0.402), rot(z=-4), 0, colour="#e9e0c6", surf=PAINT, rough=0.85)
+    for i, long in enumerate((0.12, 0.13, 0.07)):
+        m.box((long, 0.007, 0.002), (0.10 + (long - 0.13) / 2, 0.330 - i * 0.027, -0.404), rot(z=-4), 0, colour="#2b2a3a", surf=PAINT)
+
+
+def mast(m):
+    """An aerial mast in pieces: six lengths of pipe, coils of wire and a box of pegs, on two cradles."""
+    rng = np.random.default_rng(31)
+    r, long = 0.043, 1.22
+    for z in (-0.38, 0.38):
+        m.box((0.62, 0.075, 0.09), (0, 0.0375, z), None, 0.006, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+        for s in (-1, 1):
+            m.box((0.05, 0.17, 0.08), (s * 0.245, 0.15, z), rot(z=-s * 6), 0.006, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+    rows = [(4, 0.075 + r), (3, 0.075 + r + r * 1.74), (2, 0.075 + r + r * 3.48)]
+    k = 0
+    for n, y in rows:
+        for i in range(n):
+            x = (i - (n - 1) / 2) * r * 2.04
+            z = rng.uniform(-0.03, 0.03)
+            c = shades(rng, ("#9a9d9a", "#7d8a86", "#a08c7a")[k % 3], 0.08)
+            m.tube([(x, y, z - long / 2), (x, y, z + long / 2)], r, 12, caps=False, colour=c, surf=WORN, rough=0.45, metal=0.5)
+            for s in (-1, 1):
+                m.lathe([(r * 1.16, -0.045), (r * 1.16, 0.045), (r * 0.8, 0.045), (r * 0.8, -0.02), (0, -0.02)], (x, y, z + s * (long / 2 - 0.04)), rot(x=90 * s), 12, colour="#6c706d", surf=METAL, metal=0.6, rough=0.5)
+            k += 1
+    top = rows[-1][1] + r
+    for z in (-0.40, 0.40):
+        m.tube([(-0.20, 0.10, z), (-0.19, 0.16, z), (-0.10, top + 0.004, z), (0, top + 0.014, z), (0.10, top + 0.004, z), (0.19, 0.16, z), (0.20, 0.10, z)], 0.010, 6, squash=0.4, colour="#a98f5e", surf=SACK, rough=0.95)
+    # Guy wire in two coils, laid on top, and the thin rods of the aerial tied along the side.
+    for z, big in ((-0.12, 0.17), (0.17, 0.155)):
+        for i in range(7):
+            a = np.linspace(0, 2 * math.pi, 25)
+            q = big - (i % 3) * 0.013
+            m.tube([(q * math.cos(b) * 1.05, top + 0.016 + (i // 3) * 0.014 + 0.004 * math.sin(b * 3 + i), z + q * math.sin(b)) for b in a], 0.0075, 5, caps=False, colour=shades(rng, "#8f8b80", 0.15), surf=METAL, metal=0.6, rough=0.5)
+        for b in (0.6, 2.7, 4.8):
+            m.box((0.05, 0.05, 0.02), (big * 0.93 * math.cos(b), top + 0.028, z + big * 0.93 * math.sin(b)), rot(y=-math.degrees(b)), 0.004, colour="#b9a57a", surf=SACK)
+    for i in range(4):
+        m.tube([(0.225 + 0.010 * (i % 2), 0.20 + i * 0.013, -0.56), (0.225 + 0.010 * (i % 2), 0.20 + i * 0.013, 0.55)], 0.0055, 5, colour="#c9cbc6", surf=METAL, metal=0.8, rough=0.35)
+    with m.put(0.02, top + 0.0, 0.47, 6):
+        crate(m, (0.30, 0.19, 0.20), "#a08a64", 9, rope=False)
+        for i in range(5):
+            m.tube([(-0.09 + i * 0.045, 0.16, 0.02), (-0.09 + i * 0.045, 0.245, -0.01 + 0.01 * (i % 2))], 0.009, 6, colour="#6b5a48", surf=WORN, rough=0.6, metal=0.3)
+
+
+def hammer(m):
+    """Dagny's, for somebody's right hand: the handle along -z, the striking face towards -y."""
+    m.lathe([(0.013, -0.05), (0.017, -0.03), (0.0145, 0.06), (0.012, 0.16), (0.013, 0.27)], (0, 0, 0), rot(x=-90), 8, colour="#a7814f", surf=PLANKS, rough=0.6)
+    m.box((0.026, 0.066, 0.028), (0, 0.004, -0.262), None, 0.005, colour="#4a4d4c", surf=METAL, metal=0.75, rough=0.4)
+    m.tube([(0, -0.028, -0.262), (0, -0.058, -0.262)], 0.0165, 9, colour="#8d9290", surf=METAL, metal=0.85, rough=0.25)
+    m.lathe([(0.013, 0.035), (0.011, 0.055), (0.002, 0.068)], (0, 0, -0.262), None, 8, colour="#4a4d4c", surf=METAL, metal=0.75, rough=0.4)
+
+
+def spoon(m):
+    """Hedda's, held like the hammer: the handle along -z, the round of the bowl towards -y."""
+    wood = {"colour": "#b98f59", "surf": PLANKS, "rough": 0.62, "along": 2}
+    m.lathe([(0, -0.055), (0.0095, -0.05), (0.0085, 0.05), (0.0070, 0.19), (0.0100, 0.225)], (0, 0, 0), rot(x=-90), 8, **wood)
+    m.ball((0.029, 0.011, 0.040), (0, -0.002, -0.258), None, 6, 12, **wood)
+    m.ball((0.021, 0.004, 0.030), (0, 0.0075, -0.258), None, 5, 10, **{**wood, "colour": "#7d5a33"})
+
+
+def pan(m):
+    """Dagny's and Hedda's, held up by its handle in the left hand: the handle upright, the black bottom towards +x."""
+    iron = {"colour": "#2c2b29", "surf": IRON, "metal": 0.45, "rough": 0.62}
+    # What it has been hit on for years is bright.
+    worn = lambda v: 1 + 1.5 * smooth(0.075, 0.02, np.hypot(v[:, 1] - 0.272, v[:, 2]) + 0.03 * noise3(v * 70, 3))
+    prof = [(0, 0), (0.05, 0), (0.088, 0.0005), (0.102, 0.003), (0.112, 0.010), (0.139, 0.046), (0.141, 0.0485), (0.138, 0.049), (0.109, 0.0135), (0.100, 0.0065), (0, 0.0045)]
+    m.lathe(prof, (0.012, 0.275, 0), rot(z=90), 40, tint=worn, **iron)
+    m.tube([(-0.026, 0.143, 0), (-0.016, 0.115, 0), (0, 0.075, 0), (0, -0.035, 0)], [0.0115, 0.0095, 0.0105, 0.0125], 9, **iron)
+    m.lathe([(0.0175, -0.0035), (0.0205, 0), (0.0175, 0.0035), (0.0115, 0.0035), (0.0115, -0.0035), (0.0175, -0.0035)], (0, -0.053, 0), rot(z=90), 16, **iron)
+
+
+def ladle(m):
+    """Held like the hammer: the handle along -z, the round of its bowl towards -y."""
+    tin = {"colour": "#a6a9a6", "surf": METAL, "metal": 0.85, "rough": 0.38}
+    m.tube([(0, 0.004, 0.075), (0, 0, 0.03), (0, 0, -0.12), (0, 0.006, -0.212), (0, 0.022, -0.236)], [0.0062, 0.0058, 0.0046, 0.0046, 0.0052], 8, **tin)
+    bowl = [(0.043 * math.sin(a), -0.036 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 8)]
+    inner = [(0.0405 * math.sin(a), -0.0335 * math.cos(a)) for a in np.linspace(math.pi / 2, 0, 8)]
+    m.lathe([(max(r, 0), y) for r, y in bowl + inner], (0, 0.018, -0.272), None, 20, **tin)
+
+
+def basket(m):
+    """Corporal's. A wicker basket for somebody's arms, one half of its lid open, and a cat who wants to see."""
+    rng = np.random.default_rng(31)
+    cane = hexc("#9d7c50")
+    n, rows = 40, 11
+
+    def ring(y, grow, i):
+        """Woven: every cane goes in front of one stake and behind the next."""
+        out = []
+        for j in range(n + 1):
+            a = 2 * math.pi * j / n
+            c, s = math.cos(a), math.sin(a)
+            # The stakes stand closer round the ends, where so much weave would look like a saw.
+            weave = 0.0032 * (0.25 + 0.75 * abs(s)) * math.cos(math.pi * (j % n) + math.pi * i)
+            # Between an oval and a box.
+            r = (abs(c) ** 3.2 + abs(s) ** 3.2) ** (-1 / 3.2)
+            out.append(((0.192 * grow + weave) * c * r, y, (0.116 * grow + weave) * s * r))
+        return out
+
+    side = [ring(0.012 + 0.20 * i / (rows - 1), 0.88 + 0.12 * (i / (rows - 1)) ** 0.7, i) for i in range(rows)]
+    pale = lambda v: (0.72 + 0.42 * noise3(v * 60, 5))[:, None] * np.ones(3)
+    m.grid(side, colour=cane, surf=SACK, rough=0.85, both=True, tint=pale)
+    m.box((0.33, 0.012, 0.18), (0, 0.010, 0), None, 0.004, colour=cane * 0.7, surf=SACK, rough=0.9)
+    for y, grow, thick in ((0.014, 0.89, 0.010), (0.214, 1.005, 0.0125)):
+        rim = ring(y, grow, 0)
+        m.tube(rim, thick, 7, caps=False, colour=cane * 0.9, surf=SACK, rough=0.8)
+    # The lid is in two halves with a stick between them. The front one stands open.
+    m.box((0.40, 0.014, 0.016), (0, 0.226, 0.022), None, 0.004, colour=cane * 0.75, surf=PLANKS, rough=0.7)
+    lid = [[(x, 0.232 + 0.016 * math.sin(math.pi * u), 0.028 + 0.088 * u * (1 - 0.25 * (abs(x) / 0.19) ** 4)) for x in np.linspace(-0.185, 0.185, 15)] for u in np.linspace(0, 1, 6)]
+    m.grid(lid, colour=cane, surf=SACK, rough=0.85, both=True, tint=pale)
+    # A folded blanket inside, grey like the coat.
+    m.box((0.27, 0.05, 0.085), (0, 0.172, -0.043), None, 0.02, colour="#56677c", surf=CLOTH, rough=0.95)
+    # The cat: grey, striped, a white chin, and an ear with a piece out of it.
+    fur = {"surf": CLOTH, "rough": 0.9}
+    stripe = lambda v: (0.70 + 0.55 * (0.5 + 0.5 * np.sin(v[:, 0] * 260 + 5 * noise3(v * 30, 2))))[:, None] * np.ones(3)
+    with m.put(0.045, 0.232, -0.056, -13):
+        m.ball((0.052, 0.060, 0.050), (0, -0.034, 0.012), None, 8, 14, colour="#7d7a74", tint=stripe, **fur)
+        m.ball((0.047, 0.041, 0.043), (0, 0.030, -0.008), None, 9, 16, colour="#85827b", tint=stripe, **fur)
+        for s in (-1, 1):
+            m.ball((0.018, 0.013, 0.014), (s * 0.012, 0.014, -0.046), None, 6, 10, colour="#e9e4d8", **fur)
+            ear = [(-0.017, 0), (0.017, 0), (0.004, 0.036), (-0.004, 0.036)] if s < 0 else [(-0.017, 0), (0.017, 0), (0.009, 0.020), (0.002, 0.021), (-0.003, 0.034)]
+            m.slab(ear, 0.007, (s * 0.027, 0.054, -0.006), rot(z=-s * 17, y=s * 12), 0.001, colour="#75726c", **fur)
+            m.slab([(-0.010, 0.004), (0.010, 0.004), (0, 0.024)], 0.002, (s * 0.027, 0.054, -0.0105), rot(z=-s * 17, y=s * 12), 0, colour="#c99a90", **fur)
+            # They catch whatever light there is.
+            m.ball((0.0088, 0.0092, 0.005), (s * 0.019, 0.034, -0.0455), None, 6, 10, colour="#5d6b1c", surf=PAINT, rough=0.1, flag="glow")
+            m.ball((0.0024, 0.0080, 0.003), (s * 0.019, 0.034, -0.0492), None, 5, 6, colour="#0c0c0a", surf=PAINT, rough=0.1)
+            for i in range(3):
+                m.tube([(s * 0.020, 0.013 - i * 0.004, -0.052), (s * 0.060, 0.017 - i * 0.009, -0.046)], 0.0007, 3, colour="#efeadd", surf=PAINT)
+        m.ball((0.0052, 0.0040, 0.004), (0, 0.0215, -0.058), None, 5, 8, colour="#c98276", surf=PAINT, rough=0.35)
+        m.ball((0.016, 0.010, 0.010), (0, 0.001, -0.038), None, 5, 8, colour="#e9e4d8", **fur)
+        # A paw over the edge.
+        m.ball((0.013, 0.010, 0.020), (-0.052, -0.004, -0.058), rot(x=18), 6, 9, colour="#e9e4d8", **fur)
+    # The handle, laid back over the closed half, and the string that kept the lid shut.
+    a = np.linspace(0, math.pi, 13)
+    m.tube([(0.196 * math.cos(q), 0.222 + 0.050 * math.sin(q), 0.022 + 0.088 * math.sin(q)) for q in a], 0.0085, 7, colour=cane * 0.85, surf=SACK, rough=0.8)
+    m.tube([(-0.10, 0.215, -0.122), (-0.115, 0.175, -0.130), (-0.095, 0.150, -0.127), (-0.105, 0.120, -0.128)], 0.0022, 5, colour="#d8cba6", surf=SACK, rough=0.9)
+
+
+def umbrella(m):
+    """Black, sixty years old, and mended. The fist is at 0, and it stands straight up from there."""
+    ribs, top, wide, tall = 8, 0.98, 0.56, 0.24
+    black = {"colour": "#24262b", "surf": CLOTH, "rough": 0.72, "least": 0.55, "smooth": 60}
+    sheet = []
+    for i in range(ribs * 4 + 1):
+        a = 2 * math.pi * i / (ribs * 4)
+        # Between two ribs the cloth is pulled in, and sags a little.
+        between = abs(math.sin(a * ribs / 2))
+        sheet.append([(wide * u * (1 - 0.075 * between * u) * math.cos(a), top - tall * u**1.9 - 0.012 * between * math.sin(math.pi * u), wide * u * (1 - 0.075 * between * u) * math.sin(a)) for u in np.linspace(0.02, 1, 7)])
+    m.grid(sheet, both=True, **black)
+    steel = {"colour": "#8f9294", "surf": METAL, "metal": 0.7, "rough": 0.4}
+    for i in range(ribs):
+        a = 2 * math.pi * i / ribs
+        at = lambda u, down=0.008: (wide * u * math.cos(a), top - tall * u**1.9 - down, wide * u * math.sin(a))
+        m.tube([at(u) for u in (0.03, 0.4, 0.75, 1.015)], 0.0028, 4, **steel)
+        m.tube([(0, top - 0.30, 0), at(0.52, 0.012)], 0.0024, 4, **steel)
+    m.tube([(0, -0.12, 0), (0, top + 0.07, 0)], 0.0065, 8, **steel)
+    m.lathe([(0, 0), (0.016, 0.004), (0.016, 0.05), (0, 0.055)], (0, top - 0.33, 0), None, 8, **steel)
+    crook = [(0, -0.10, 0), (0, -0.20, 0), (0, -0.245, 0.018), (0, -0.262, 0.05), (0, -0.245, 0.082), (0, -0.215, 0.095)]
+    m.tube(crook, 0.0115, 8, colour="#6a3f22", surf=PAINT, rough=0.35)
+
+
+def nut(m, at, r):
+    """Half an inch across, on a bit of twine, sewn into the corner of a cloth."""
+    m.lathe([(0.010, -0.008), (0.020, -0.008), (0.020, 0.008), (0.010, 0.008), (0.010, -0.008)], at, r, 6, colour="#8b8a84", surf=METAL, metal=0.75, rough=0.42, smooth=20)
+
+
+def folded(m, count, w, l, thick, seed, lies=None, colour="#b4b08e", **more):
+    """A pile of squares of cloth, each folded in eight, with the folds towards the front and the back. Returns how high it
+    is. `lies` takes each point to where it comes to be when the pile does not lie flat."""
+    rng = np.random.default_rng(seed)
+    lies = lies or (lambda p: p)
+    y = 0.0
+    # Going round one of them, from the front: how far along its length, and how far up from its middle.
+    way = [(0.5 - 0.5 * (1 - math.cos(q)) * k, math.sin(q)) for q, k in zip(np.linspace(0, math.pi / 2, 4), (0, 0.05, 0.06, 0.07))]
+    way += [(-p, q) for p, q in way[::-1]]
+    way += [(-p, -q) for p, q in way[1:]]
+    x = np.linspace(-1, 1, 5 if more.pop("flat", True) else 17)
+    x = np.sort(np.concatenate([x, more.pop("lines", [])]))
+    for i in range(count):
+        t = thick * rng.uniform(0.85, 1.12)
+        a, b = w * rng.uniform(0.95, 1.03), l * rng.uniform(0.95, 1.03)
+        dx, dz = rng.uniform(-0.012, 0.012, 2)
+        turn = rot(y=rng.uniform(-2.5, 2.5))
+        look = {"colour": shades(rng, colour, 0.12), "surf": CANVAS, "rough": 0.96, "smooth": 75, "least": 0.42, **more}
+        ring = [[lies((turn @ vec(a / 2 * u + dx, 0, b * p + dz)) + vec(0, y + t / 2 + t / 2 * q * (1 - 0.10 * u * u), 0)) for u in x] for p, q in way]
+        m.grid(ring, flip=True, **look)
+        # At its ends one sees that it is eight layers.
+        for s, k in ((-1, 0), (1, len(x) - 1)):
+            for j in range(3):
+                n = len(way) // 2
+                q = [ring[j][k], ring[n - 1 - j][k], ring[n - 2 - j][k], ring[j + 1][k]]
+                m.add(q, [(0, 1, 2, 3)[::-s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.82 if j % 2 else 1)})
+                q = [ring[-1 - j][k], ring[n - 1 + j][k], ring[n + j][k], ring[-2 - j][k]]
+                m.add(q, [(0, 1, 2, 3)[::s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.70 if j % 2 else 0.92)})
+        y += t * 0.95
+    return y
+
+
+def hats(m):
+    """Seventeen hats for haycocks, tied up like the washing."""
+    rng = np.random.default_rng(41)
+    h = folded(m, 11, 0.60, 0.56, 0.044, 40)
+    cord = {"colour": "#cfc6a6", "surf": SACK, "rough": 0.95}
+    for across in (0, 1):
+        a, b = (0.315, 0.285) if across else (0.285, 0.315)
+        loop = [(-b, 0.02, 0), (-b, h * 0.5, 0), (-b * 0.96, h, 0), (0, h - 0.012, 0), (b * 0.96, h, 0), (b, h * 0.5, 0), (b, 0.02, 0)]
+        m.tube([(z, y, x) if across else (x, y, z) for x, y, z in loop], 0.007, 5, **cord)
+    m.ball((0.022, 0.014, 0.018), (0.0, h + 0.004, 0.0), None, 5, 8, **cord)
+    for s in (-1, 1):
+        m.tube([(0, h + 0.01, 0), (s * 0.05, h + 0.022, 0.03), (s * 0.075, h + 0.006, 0.06), (s * 0.03, h + 0.004, 0.02)], 0.005, 4, **cord)
+    # What is in it, on a luggage label.
+    m.box((0.10, 0.003, 0.055), (0.13, h + 0.010, 0.09), rot(y=24, z=4), 0, colour="#d8c59a", surf=PAINT, rough=0.8)
+    # Every square has four of them, and not all of them stayed inside.
+    for i in range(16):
+        s = -1 if i % 2 else 1
+        y = h * (0.14 + 0.80 * rng.random())
+        if i < 9:
+            at, r = (s * 0.328, y, rng.uniform(-0.24, 0.24)), rot(z=90)
+        else:
+            at, r = (rng.uniform(-0.26, 0.26), y, s * 0.300), rot(x=90)
+        nut(m, at, r)
+        m.tube([(at[0] * 0.95, at[1] + 0.045, at[2] * 0.95), (at[0], at[1] + 0.012, at[2])], 0.003, 4, caps=False, **cord)
+
+
+def shouldered(p):
+    """Over a shoulder: what is along x goes up in front, over, and down behind. The top of the shoulder is at nought."""
+    r = 0.112
+    q = max(-math.pi / 2, min(math.pi / 2, p[0] / r))
+    rest = max(0.0, abs(p[0]) - r * math.pi / 2)
+    side = 1 if p[0] > 0 else -1
+    # In front it leans on the chest, and behind it swings a little free.
+    return vec(-p[2], math.cos(q) * (r + p[1]) - r - rest, math.sin(q) * (r + p[1]) + side * rest * (0.10 if side > 0 else 0.02))
+
+
+def armful(m):
+    """As many hats as somebody runs with, over their shoulder."""
+    rng = np.random.default_rng(43)
+    h = folded(m, 4, 0.92, 0.25, 0.030, 42, lies=shouldered, flat=False)
+    for i in range(7):
+        s = -1 if i % 2 else 1
+        at = shouldered(vec(s * 0.455, h * rng.uniform(0.2, 0.9), rng.uniform(-0.10, 0.10)))
+        nut(m, (at[0], at[1] - 0.055, at[2]), rot(x=90, y=rng.uniform(-30, 30)))
+        m.tube([(at[0], at[1] + 0.02, at[2]), (at[0], at[1] - 0.045, at[2])], 0.003, 4, caps=False, colour="#cfc6a6", surf=SACK)
+
+
+def sheetful(m):
+    """The best sheet of the house, over a shoulder, with one of its stripes at either end."""
+    stripe = lambda p: 1 - np.outer(abs(p[:, 1] + 0.33) < 0.024, [0.31, 0.70, 0.74])
+    lines = [s * (0.804 + q) for s in (-1, 1) for q in (-0.054, -0.046, 0.046, 0.054)]
+    folded(m, 3, 0.98, 0.27, 0.026, 44, lies=shouldered, flat=False, lines=lines, colour="#efece3", surf=CLOTH, tint=stripe)
+
+
+def pliers(m):
+    """The good pair. The fist is at 0, and the jaws point to -z."""
+    steel = {"colour": "#8b8f90", "surf": METAL, "metal": 0.85, "rough": 0.34}
+    for s in (-1, 1):
+        m.tube([(s * 0.012, 0, 0.055), (s * 0.026, 0, 0.02), (s * 0.024, 0, -0.03), (s * 0.010, 0, -0.072)], [0.0075, 0.009, 0.009, 0.007], 7, squash=0.75, colour="#a03524", surf=RUBBER, rough=0.55)
+        m.tube([(s * 0.010, 0, -0.066), (s * 0.003, 0, -0.088)], 0.0075, 6, squash=0.8, **steel)
+        m.box((0.013, 0.013, 0.050), (s * 0.0072, 0, -0.118), rot(y=s * 7), 0.002, 0.8, **steel)
+    m.lathe([(0.017, -0.008), (0.017, 0.008), (0.007, 0.009), (0.007, 0.011), (0, 0.011)], (0, 0, -0.092), None, 12, **steel)
+
+
+def bowl(m):
+    """Emil's, held from below in the left hand: turned out of birch, and full."""
+    wood = {"colour": "#a98455", "surf": PLANKS, "rough": 0.6}
+    with m.put(0.012, 0.014, -0.045):
+        m.lathe([(0, 0), (0.030, 0), (0.033, 0.006), (0.052, 0.016), (0.069, 0.036), (0.073, 0.056), (0.0705, 0.058)], (0, 0, 0), None, 24, tint=grime(-0.01, 0.05, 0.2, 0.2, 265), **wood)
+        m.lathe([(0.0705, 0.058), (0.066, 0.040), (0.05, 0.022), (0, 0.016)], (0, 0, 0), None, 24, inside=True, **{**wood, "colour": "#8f6b41"})
+        m.lathe([(0.0665, 0.0445), (0.05, 0.0438), (0, 0.0438)], (0, 0, 0), None, 24, colour="#a8602a", surf=PAINT, rough=0.13, least=0.55, tint=lambda q: 0.82 + 0.4 * noise3(q * 60, 266))
+        rng = np.random.default_rng(267)
+        for k in range(8):
+            q, a = 0.055 * math.sqrt(rng.random()), rng.uniform(0, 2 * math.pi)
+            c = "#d9772a" if k < 3 else "#61743a" if k < 5 else "#dcc79a"
+            m.ball((0.0075, 0.0028, 0.006), (q * math.cos(a), 0.0445, q * math.sin(a)), rot(y=k * 50), 4, 8, colour=c, surf=PAINT, rough=0.35, least=0.6)
+
+
+def little_spoon(m):
+    """One to eat with, held like the hammer: the handle along -z, the round of it towards -y."""
+    tin = {"colour": "#a9aca8", "surf": METAL, "metal": 0.85, "rough": 0.3}
+    m.tube([(0, 0.004, 0.030), (0, 0.003, 0.0), (0, 0, -0.060), (0, 0.002, -0.105)], [0.0052, 0.0050, 0.0032, 0.0034], 7, squash=0.5, **tin)
+    m.ball((0.0195, 0.0070, 0.0280), (0, 0.0005, -0.130), None, 6, 14, **tin)
+    m.ball((0.0160, 0.0030, 0.0235), (0, 0.0060, -0.130), None, 5, 12, colour="#a8602a", surf=PAINT, rough=0.15, least=0.5)
+
+
+def build():
+    m = Model()
+    m.apart = True
+    cart(m)
+    m.node("pliers")
+    pliers(m)
+    # Carried by one end: that one is at the belly.
+    m.node("board")
+    with m.put(0, 0, -0.43):
+        table_top(m)
+    # And the same thing where it lies.
+    m.node("table-top")
+    table_top(m)
+    # And on what comes after the drum.
+    m.node("table")
+    for s in (-1, 1):
+        with m.put(0.02 * s, 0, 0.235 * s, 3 * s):
+            crate(m, (0.62, 0.70, 0.40), "#8a7f5e", 48 + s, rope=False)
+    with m.put(0, 0.699, 0):
+        table_top(m)
+    # Both halves of a ladder, over the left shoulder: one side lies on it, and the other hangs down outside. Its foot is
+    # ahead. The same numbers are in src/features/lineside/view/ladder.ts.
+    m.node("bundle")
+    bundle(m)
+    m.node("ladder")
+    with m.put(r=rot(z=-38)):
+        with m.put(0, -0.176, -1.85, r=np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]], dtype=np.float64)):
+            ladder(m, seed=203)
+            ladder(m, 0.33, 0.30, -0.066, 204, upper=True)
+    # For the arms and the hands of people in a story of their own.
+    m.node("basket")
+    basket(m)
+    m.node("spoon")
+    spoon(m)
+    m.node("pan")
+    pan(m)
+    m.node("ladle")
+    ladle(m)
+    m.node("umbrella")
+    umbrella(m)
+    # To carry: it hangs down from the hand.
+    m.node("lantern")
+    lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)
+    m.node("hammer")
+    hammer(m)
+    m.node("bowl")
+    bowl(m)
+    m.node("little-spoon")
+    little_spoon(m)
+    # With the lid that is off a different pot. It lies on it a little askew.
+    m.node("soup")
+    hay_box(m)
+    with m.put(0.006, HAYBOX["rim"] + 0.006, 0.004, r=rot(z=2.6, x=-2, y=20)):
+        pot_lid(m)
+    m.node("hats")
+    hats(m)
+    m.node("armful")
+    armful(m)
+    m.node("sheetful")
+    sheetful(m)
+    m.node("radio")
+    radio(m)
+    m.node("batteries")
+    batteries(m)
+    m.node("mast")
+    mast(m)
+    m.node("medicine")
+    crate(m, (0.86, 0.62, 0.72), "#d8cfb8", 11, mark=hand)
+    straps(m, 0.86, 0.62, 0.72)
+
+    # Plasma travels in a padded white cold box.
+    m.node("plasma")
+    m.box((0.82, 0.54, 0.62), (0, 0.31, 0), None, 0.035, colour="#e9ebe8", surf=PAINT, rough=0.45)
+    m.box((0.85, 0.09, 0.65), (0, 0.60, 0), None, 0.03, colour="#d8641c", surf=PAINT, rough=0.45)
+    for s in (-1, 1):
+        m.box((0.09, 0.05, 0.6), (s * 0.3, 0.025, 0), None, 0.005, colour="#33352f", surf=RUBBER, rough=0.9)
+        m.box((0.10, 0.10, 0.02), (s * 0.24, 0.54, -0.325), None, 0.006, colour=STEEL, surf=METAL, metal=0.7, rough=0.4)
+        m.tube([(s * 0.415, 0.42, -0.12), (s * 0.47, 0.42, -0.10), (s * 0.47, 0.42, 0.10), (s * 0.415, 0.42, 0.12)], 0.013, 6, colour="#33352f", surf=RUBBER)
+        hand(m, (0, 0.31, s * 0.313), rot(y=0 if s > 0 else 180), 0.34)
+    m.box((0.10, 0.06, 0.01), (0.27, 0.40, -0.313), None, 0, colour="#8fd0ff", surf=PAINT, flag="glow")
+
+    m.node("flour")
+    pallet(m, 0.96, 0.80, seed=3)
+    rng = np.random.default_rng(4)
+    for i in range(4):
+        for j in range(2):
+            c = shades(rng, "#d9ceb0", 0.06)
+            with m.put(0, 0.15 + i * 0.15, 0, 90 * (i % 2)):
+                bag(m, ((j - 0.5) * 0.42, 0.07, 0), 90 + rng.uniform(-5, 5), 0, c, (0.78, 0.19, 0.42), i * 2 + j)
+
+    m.node("blankets")
+    rng = np.random.default_rng(6)
+    for i in range(3):
+        for j in range(2):
+            c = ("#7b3a2b", "#48586a", "#8a7a4f", "#5c6b4a", "#94826a", "#5b4a63")[(i * 2 + j) % 6]
+            m.box((0.44, 0.19, 0.66), ((j - 0.5) * 0.46, 0.10 + i * 0.195, rng.uniform(-0.02, 0.02)), rot(y=rng.uniform(-3, 3)), 0.055, colour=c, surf=CLOTH, rough=0.96)
+    straps(m, 0.92, 0.60, 0.68, "#b9a57a")
+
+    m.node("pump")
+    pallet(m, 0.96, 0.74, seed=8)
+    m.lathe([(0, 0), (0.17, 0), (0.18, 0.02), (0.18, 0.36), (0.15, 0.39), (0, 0.39)], (0.02, 0.42, 0), rot(z=90), 18, colour="#3e6d84", surf=WORN, rough=0.5)
+    m.lathe([(0, 0), (0.22, 0.01), (0.25, 0.05), (0.25, 0.12), (0.21, 0.17), (0, 0.18)], (0.10, 0.42, 0), rot(z=-90), 20, colour="#47606b", surf=WORN, rough=0.5, metal=0.2)
+    m.tube([(0.20, 0.62, 0), (0.20, 0.82, 0)], [0.08, 0.08], 12, colour="#47606b", surf=WORN, rough=0.5, metal=0.2)
+    m.lathe([(0.12, 0), (0.12, 0.03), (0.08, 0.03)], (0.20, 0.81, 0), None, 14, colour=STEEL, surf=METAL, metal=0.7, rough=0.5)
+    for x in (-0.28, 0.02):
+        m.box((0.09, 0.14, 0.40), (x, 0.21, 0), None, 0.01, colour="#33352f", surf=PAINT, rough=0.6)
+    m.box((0.18, 0.13, 0.12), (-0.18, 0.63, 0), None, 0.015, colour="#33352f", surf=PAINT, rough=0.5)
+
+    m.node("tools")
+    m.box((0.90, 0.44, 0.52), (0, 0.27, 0), None, 0.02, colour="#5d6440", surf=WORN, rough=0.5)
+    m.box((0.92, 0.10, 0.54), (0, 0.52, 0), None, 0.02, colour="#666d47", surf=WORN, rough=0.5)
+    for s in (-1, 1):
+        m.box((0.08, 0.05, 0.5), (s * 0.34, 0.025, 0), None, 0, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+        m.box((0.05, 0.10, 0.02), (s * 0.26, 0.47, -0.275), None, 0.004, colour=STEEL, surf=METAL, metal=0.7, rough=0.4)
+        m.tube([(s * 0.45, 0.36, -0.10), (s * 0.50, 0.34, -0.09), (s * 0.50, 0.34, 0.09), (s * 0.45, 0.36, 0.10)], 0.012, 6, colour=STEEL, surf=METAL, metal=0.6)
+    m.box((0.7, 0.05, 0.05), (0.02, 0.60, 0.1), rot(y=6), 0.01, colour="#8a6a42", surf=PLANKS, rough=0.8)
+    m.box((0.14, 0.05, 0.06), (0.36, 0.61, 0.06), rot(y=6), 0.01, colour=IRONGREY, surf=METAL, metal=0.7, rough=0.5)
+    return m

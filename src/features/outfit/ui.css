@@ -1,0 +1,30 @@
+.money {
+  font-size: 3.2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.money-change {
+  font-size: 2.3rem;
+  font-weight: 700;
+  color: var(--green);
+  animation: rise 0.3s ease-out;
+}
+.money-change.out {
+  color: #ffb09c;
+}
+/* On a phone the buttons are right below the money, so changes go beside it. */
+[data-device='touch'] .slot.money > .money ~ * {
+  position: absolute;
+  top: 0.45rem;
+  inset-inline-end: calc(100% + 1.4rem);
+  white-space: nowrap;
+}
+/* An upright one has words beside the money, but a little room below it. */
+[data-device='touch'][data-room='narrow'] .slot.money > .money ~ * {
+  position: static;
+  margin-top: -0.8rem;
+}
+.money-note {
+  font-size: 1.8rem;
+  color: var(--ink-2);
+}

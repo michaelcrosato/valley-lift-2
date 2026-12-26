@@ -1,0 +1,437 @@
+import { Box3, type Group, type Object3D } from 'three';
+import {
+  clamp,
+  clamp01,
+  damp,
+  hashString,
+  lerp,
+  noise1,
+  quat,
+  quatToHeading,
+  rotate3,
+  smoothstep,
+  TICK,
+  vec3,
+  type Entity,
+  type Vec3,
+  type World,
+} from '#kernel/index.ts';
+import { isDark } from '#features/clock/api.ts';
+import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { between, Body, type BodyData } from '#features/physics/api.ts';
+import { underRoof } from '#features/places/api.ts';
+import { speaker } from '#ui/aside.ts';
+import { defineView } from '#view/feature.ts';
+import type { Figure } from '#view/figure.ts';
+import { peopleFor } from '#view/people.ts';
+import { solidsFor, type Built } from '#view/solid.ts';
+import {
+  findPerson,
+  indoors,
+  litUp,
+  Person,
+  rainwear,
+  upSteps,
+  type Handiwork,
+  type PersonData,
+} from './api.ts';
+
+/** Beyond this nobody can tell a person from a post, and beyond that nobody finds the light they hold up. */
+const SEEN = 420;
+const SHINES = 1400;
+/** The light of one that stands on the ground comes from so much higher up. It is there to see something by. */
+const RAISED = 0.36;
+/** Where a lantern stands while they need both hands: beside them, and its handle this far up. */
+const BESIDE = [-0.62, 0.36, -0.2] as const;
+/** Where nobody would stumble over it. */
+type Down = readonly [x: number, y: number, z: number];
+/** What is in their left hand while they are at work with something in their right. Such a pair is there to make a noise. */
+const PAIR: Readonly<Record<string, string>> = { ladle: 'pan' };
+/** What they need for such work: in the right hand, and in the left. */
+const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, left?: string]>>> = {
+  twist: ['pliers'],
+  sup: ['little-spoon', 'bowl'],
+  dip: ['little-spoon'],
+};
+/** Seconds in which somebody pulls a cloth down over something. */
+const PULLS = 0.65;
+/** So close, they hold it up for whoever comes. Whoever shows the way does so much sooner, and swings it until then. */
+const ALOFT = 110;
+const CALLS = 900;
+const STILL = [45, 80] as const;
+
+interface Shown {
+  readonly name: string;
+  readonly figure: Figure;
+  /** What they were last seen holding, and how, and the picture of it. */
+  holds: string | undefined;
+  load: Group | undefined;
+  /** What is in their right hand, and which it is. */
+  tool: { readonly kind: string; readonly model: Group } | undefined;
+  /** What goes with it in the left. */
+  pair: { readonly kind: string; readonly model: Group } | undefined;
+  lantern: Built | undefined;
+  umbrella: Group | undefined;
+  /** How often they had put a foot down by the last picture. */
+  footfalls: number;
+  /** Seconds left of waving, which starts a moment late. */
+  waving: number;
+  readonly late: number;
+}
+
+const p = vec3();
+const q = quat();
+const at = vec3();
+const gaze = vec3();
+const box = new Box3();
+
+export default defineView({
+  id: 'people',
+  order: 61,
+  async create(ctx) {
+    const { stage, assets } = ctx;
+    const [people, solids, freight] = await Promise.all([
+      peopleFor(stage, assets),
+      solidsFor(stage, assets),
+      assets.model('places/freight.glb'),
+    ]);
+    const shown = new Map<Entity, Shown>();
+
+    const show = (e: Entity, who: PersonData): Shown => {
+      const old = shown.get(e);
+      const name = (who.coated ? rainwear(ctx.sim.world, who.who).coat : undefined) ?? who.figure;
+      if (old?.name === name) return old;
+      if (old) drop(e, old);
+      const s: Shown = {
+        name,
+        figure: people.person(name, who.size),
+        holds: undefined,
+        load: undefined,
+        tool: undefined,
+        pair: undefined,
+        lantern: undefined,
+        umbrella: undefined,
+        footfalls: 0,
+        waving: 0,
+        late: (hashString(who.who) % 100) / 60,
+      };
+      shown.set(e, s);
+      return s;
+    };
+
+    const drop = (e: Entity, s: Shown): void => {
+      stage.drop(s.figure.root);
+      shown.delete(e);
+    };
+
+    /** Puts what somebody holds into their arms, or over their shoulder, or takes it away again. */
+    const hand = (s: Shown, held: PersonData['holds']): void => {
+      const how = held ? `${held.kind} ${held.shouldered}` : undefined;
+      if (s.holds === how) return;
+      s.holds = how;
+      if (s.load) stage.drop(s.load);
+      s.load = undefined;
+      if (!held) return;
+      s.load = solids.build(freight, { reach: { near: true, mid: true }, only: [held.kind] }).root;
+      // Its back is against them, however deep it is.
+      if (!held.shouldered) s.load.position.z = -box.setFromObject(s.load).max.z;
+      (held.shouldered ? s.figure.shoulder : s.figure.arms).add(s.load);
+    };
+
+    /** Puts a small thing into a hand, unless it is there already. */
+    const grip = (was: Shown['tool'], kind: string, into: Object3D): Shown['tool'] => {
+      if (was?.kind === kind) return was;
+      if (was) stage.drop(was.model);
+      const model = solids.build(freight, { reach: { near: true }, only: [kind] }).root;
+      into.add(model);
+      return { kind, model };
+    };
+
+    /** A hammer comes down in the last moment before the blow, and goes up again slower. */
+    const work = (s: Shown, { hammer, tool, works: both }: PersonData, time: number, dt: number): void => {
+      const { doing, job, tool: right, light: left } = s.figure;
+      const use = both ? WITH[both.does] : undefined;
+      const kind = use?.[0] ?? tool ?? 'hammer';
+      const has = hammer !== null || use !== undefined;
+      const other = hammer ? PAIR[kind] : use?.[1];
+      if (has) s.tool = grip(s.tool, kind, right);
+      if (s.tool) s.tool.model.visible = has;
+      if (other !== undefined) s.pair = grip(s.pair, other, left);
+      if (s.pair) s.pair.model.visible = other !== undefined;
+      const works = typeof hammer === 'object' ? hammer : null;
+      doing.mend = works && other === undefined ? 1 : 0;
+      doing.bang = works && other !== undefined ? 1 : 0;
+      if (!works) return;
+      job.high = works.high;
+      job.blow = Math.max(damp(job.blow, 0, 9, dt), 1 - smoothstep(0, 0.12, Math.max(0, works.next - time)));
+    };
+
+    /** Both hands at it. Those that pull a cloth over something come down in the last moments. */
+    const both = (s: Shown, { works }: PersonData, time: number): void => {
+      const { doing, job } = s.figure;
+      doing.drape = works?.does === 'drape' ? 1 : 0;
+      doing.haul = works?.does === 'haul' ? 1 : 0;
+      doing.twist = works?.does === 'twist' ? 1 : 0;
+      doing.lift = works?.does === 'lift' ? 1 : 0;
+      doing.sup = works?.does === 'sup' ? 1 : 0;
+      doing.dip = works?.does === 'dip' ? 1 : 0;
+      doing.reach = 0;
+      if (!works) return;
+      job.high = works.high;
+      job.blow = 1 - smoothstep(0.1, PULLS, works.until - time);
+    };
+
+    /** Gives them a lantern, puts it down beside them, or takes it away. */
+    const carry = (s: Shown, where: 'hand' | Down | undefined): void => {
+      if (where && !s.lantern)
+        s.lantern = solids.build(freight, { reach: { near: true }, only: ['lantern'] });
+      if (!s.lantern) return;
+      const { root: model, lamps } = s.lantern;
+      model.visible = where !== undefined;
+      const { root, light } = s.figure;
+      if (where === 'hand' && model.parent !== light) {
+        light.add(model);
+        model.position.set(0, 0, 0);
+        for (const lamp of lamps.values()) lamp.lift = 0;
+      } else if (where && where !== 'hand') {
+        if (model.parent !== root) root.add(model);
+        model.position.set(...where);
+        for (const lamp of lamps.values()) lamp.lift = RAISED;
+      }
+    };
+
+    /** Puts an umbrella up over them, or away. */
+    const cover = (s: Shown, up: boolean): void => {
+      if (up && !s.umbrella) {
+        s.umbrella = solids.build(freight, { reach: { near: true, mid: true }, only: ['umbrella'] }).root;
+        s.figure.light.add(s.umbrella);
+      }
+      if (s.umbrella) s.umbrella.visible = up;
+    };
+
+    return {
+      event(e) {
+        const { world } = ctx.sim;
+        if (e.type === 'flight:liftoff' || e.type === 'flight:touchdown') {
+          const craft = world.get(e.data.craft, Body)?.p;
+          if (craft)
+            for (const [id, who] of world.query(Person)) {
+              const s = show(id, who);
+              if (Math.hypot(craft.x - who.x, craft.z - who.z) < 90) s.waving = 3.2 + s.late;
+            }
+        }
+      },
+      frame({ dt, time, alpha, world }) {
+        const eye = stage.camera.position;
+        const ground = world.use(Ground);
+        const dark = isDark(world);
+        stage.footfalls.length = 0;
+        for (const [e, who] of world.query(Person)) {
+          const s = show(e, who);
+          const { figure } = s;
+          const { doing } = figure;
+          s.waving = Math.max(0, s.waving - dt);
+          const seen =
+            Math.hypot(eye.x - who.x, eye.z - who.z) < (who.beacon ? SHINES : SEEN) &&
+            who.rests !== 'lies' &&
+            !indoors(world, who);
+          if (figure.root.visible !== seen) figure.root.visible = seen;
+          if (!seen) continue;
+          hand(s, who.holds);
+          const full = who.holds !== null && !who.holds.shouldered;
+          doing.hold = full ? 1 : 0;
+          work(s, who, world.time, dt);
+          both(s, who, world.time);
+          if (who.hand) {
+            doing.reach = 1;
+            Object.assign(figure.job.at, who.hand);
+          }
+
+          const near = nearest(world, who);
+          if (near) between(near.body, alpha, p, q);
+          const talking = speaker.value === who.who ? 1 : 0;
+          doing.talk = talking;
+          if (who.aboard && near?.e === who.aboard.craft && near.cabin) {
+            carry(s, undefined);
+            cover(s, false);
+            const stands = ground.height(who.x, who.z, near.body.p.y);
+            sit(figure, who, near.craft, near.cabin, stands, dt, time, talking);
+            figure.frame(dt, time);
+            continue;
+          }
+
+          const x = lerp(who.x0, who.x, alpha);
+          const z = lerp(who.z0, who.z, alpha);
+          const y = who.y ?? ground.height(x, z) + upSteps(world, who, { x, z });
+          figure.to(x, y, z, who.heading, dt);
+          if (figure.footfalls !== s.footfalls) {
+            s.footfalls = figure.footfalls;
+            const pace = Math.hypot(who.x - who.x0, who.z - who.z0) / TICK;
+            if (who.climbs === null && pace > 0.2) stage.footfalls.push({ x, y, z, pace });
+          }
+          const away = near ? Math.hypot(p.x - x, p.z - z) : Infinity;
+          const blown = near ? clamp01(near.craft.read.blow * 1.1) * (1 - smoothstep(8, 19, away)) : 0;
+          const walks = who.way.length > 0;
+          const climbs = who.climbs !== null;
+          const idle =
+            !who.push && !walks && !full && !who.hammer && !who.works && !who.hand && !climbs && !who.rests;
+          doing.climb = climbs ? 1 : 0;
+          if (who.climbs !== null) figure.job.rung = who.climbs;
+          doing.hug = who.hugs > world.time ? 1 : 0;
+          const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
+          doing.sit = who.rests === 'sits' ? 1 : 0;
+          doing.push = who.push ? 1 : 0;
+          // Whoever shows a helicopter where to land does not let go of the light when it blows on them.
+          const calls = who.beacon && idle && away < CALLS && near?.craft.read.landed === false;
+          doing.brace = blown * (who.push || full || calls ? 0.4 : 0.7) * (who.works || climbs ? 0 : 1);
+          doing.wave = waves ? 1 : 0;
+          doing.steady = who.holds?.shouldered && !waves && !who.works ? 1 : 0;
+          // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart. One that shows the way
+          // burns at any hour, also where they have put it down.
+          const lit = who.beacon
+            ? !full || who.lamp !== null
+            : dark && !who.push && !full && !climbs && !litUp(world, who);
+          const taken =
+            doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || who.works !== null || who.lamp !== null;
+          carry(s, !lit ? undefined : taken ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
+          doing.lantern = lit && !taken ? 1 : 0;
+          // Not under a roof, and not where the rotor would turn it inside out.
+          const under =
+            who.wet > world.time &&
+            rainwear(world, who.who).umbrella === true &&
+            // Nor for somebody who is running about with something to do.
+            (who.busy === null || (who.way.length === 0 && who.holds === null)) &&
+            !who.push &&
+            !full &&
+            !climbs &&
+            !lit &&
+            !taken &&
+            blown < 0.2 &&
+            !underRoof(world, who.x, who.z);
+          cover(s, under);
+          doing.umbrella = under ? 1 : 0;
+          const comes = idle && away < ALOFT && near?.craft.read.landed === false;
+          doing.aloft = doing.lantern * (calls ? 1 : comes ? 1 - blown : 0);
+          doing.signal = calls ? smoothstep(...STILL, away) : 0;
+          doing.listen =
+            talking && !who.push && !full && !climbs && !lit && !taken && !waves && !under ? 1 : 0;
+          const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
+          doing.hips = arms && who.manner === 'hips' ? 1 : 0;
+          doing.folded = arms && who.manner === 'folded' ? 1 : 0;
+          figure.look = null;
+          const other = who.looks === null ? undefined : findPerson(world, who.looks);
+          if (other)
+            figure.look = {
+              x: other.x,
+              y: (other.y ?? ground.height(other.x, other.z)) + 1.62 * (other.size ?? 1),
+              z: other.z,
+            };
+          else if (
+            Math.max(doing.mend, doing.twist, doing.haul, doing.dip) > 0 ||
+            (doing.lift > 0 && figure.job.high < 0.8)
+          )
+            figure.look = {
+              x: x + Math.sin(who.heading) * 0.52,
+              y: y + figure.job.high,
+              z: z - Math.cos(who.heading) * 0.52,
+            };
+          else if (near && away < 400 && !who.push && !walks && !climbs && !doing.sup)
+            figure.look = { x: p.x, y: p.y + 0.6, z: p.z };
+          figure.frame(dt, time);
+        }
+        for (const [e, s] of shown) if (!world.has(e, Person)) drop(e, s);
+      },
+      reset() {
+        for (const [e, s] of shown) drop(e, s);
+      },
+    };
+  },
+});
+
+/** Where their lantern stands on the ground, seen from where they are now. It stays there while they move. */
+const down = (
+  { lamp, heading }: PersonData,
+  { x, y, z }: Readonly<Vec3>,
+  ground: { height(x: number, z: number, from?: number): number },
+): Down => {
+  const dx = (lamp?.x ?? x) - x;
+  const dz = (lamp?.z ?? z) - z;
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  return [dx * cos + dz * sin, ground.height(x + dx, z + dz, y) - y + BESIDE[1], dz * cos - dx * sin];
+};
+
+/** In a craft: climbing through the door, or sitting and looking about. Uses where the craft is, in `p` and `q`. */
+const sit = (
+  figure: Figure,
+  who: PersonData,
+  craft: Readonly<CraftData>,
+  cabin: Cabin,
+  ground: number,
+  dt: number,
+  time: number,
+  talking: number,
+): void => {
+  const { seat, side, inside } = who.aboard!;
+  const chair = cabin.seats[seat]!;
+  const { doing } = figure;
+  const heading = quatToHeading(q);
+  Object.assign(doing, { push: 0, wave: 0, hips: 0, folded: 0, listen: 0 });
+  if (inside < 1) {
+    // Up onto the floor by the door, bent low across it, and down into the seat.
+    const up = smoothstep(0, 0.36, inside);
+    const over = smoothstep(0.3, 0.96, inside);
+    at.x = lerp(lerp(side * cabin.step.x, side * 0.82, up), chair.x, over);
+    at.z = lerp(cabin.step.z, chair.z, over);
+    const y = lerp(ground, p.y + cabin.floor, smoothstep(0.04, 0.24, inside));
+    rotate3(at, q, at);
+    const out = who.order?.to === 'leave';
+    const across = heading - (side * Math.PI) / 2 + (out ? Math.PI : 0);
+    const sits = smoothstep(0.72, 0.95, inside);
+    figure.to(p.x + at.x, y, p.z + at.z, sits > 0.5 ? heading : across, dt);
+    doing.brace = (0.25 + 0.4 * up) * (1 - sits);
+    doing.sit = sits;
+    figure.look = null;
+    return;
+  }
+  at.x = chair.x;
+  at.y = cabin.floor;
+  at.z = chair.z;
+  rotate3(at, q, at);
+  at.x += p.x;
+  at.y += p.y;
+  at.z += p.z;
+  figure.carry(at, q, heading);
+  doing.brace = 0;
+  doing.sit = 1;
+  // Out of the window, ahead, down at the river, and at whoever flies this thing when it shakes.
+  const slow = time * 0.13 + seat * 9;
+  const turn = clamp(0.4 * Math.sign(chair.x) + noise1(slow, 21) * 1.4, -1.2, 1.2);
+  const to = heading + (talking || craft.read.shake > 0.6 ? -Math.sign(chair.x) * 1.1 : turn);
+  gaze.x = at.x + Math.sin(to) * 30;
+  gaze.y = at.y + 1.2 - 6 * (1 + noise1(slow * 1.7, 22)) * smoothstep(5, 40, craft.read.height);
+  gaze.z = at.z - Math.cos(to) * 30;
+  figure.look = gaze;
+};
+
+interface Near {
+  readonly e: Entity;
+  readonly craft: Readonly<CraftData>;
+  readonly body: Readonly<BodyData>;
+  readonly cabin: Cabin | undefined;
+}
+
+/** The craft somebody is in, or else the one nearest to them. */
+const nearest = (world: World, who: PersonData): Near | undefined => {
+  let best: Near | undefined;
+  let least = Infinity;
+  for (const [e, craft, body] of world.query(Craft, Body)) {
+    const far = who.aboard?.craft === e ? -1 : distance(body.p, who);
+    if (far >= least) continue;
+    least = far;
+    best = { e, craft, body, cabin: world.define(AIRFRAMES, craft.airframe).cabin };
+  }
+  return best;
+};
+const distance = (a: Readonly<Vec3>, b: PersonData): number => Math.hypot(a.x - b.x, a.z - b.z);

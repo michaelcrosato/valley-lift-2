@@ -1,0 +1,319 @@
+# Progress log
+
+Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
+commits.
+
+## 26 December 2026, later: supper for Emil
+
+A job for every evening on which he sleeps where one can land.
+
+- **Soup that slops** (`cargo/slop.ts`). Dagny's pot is open but for a lid that does not fit. A gauge shows how it lies and
+  how many spoons are left. One hears it slosh, the lid hops when it comes close to the rim, and Hedda pays four a spoon.
+  What is flown clean stays in: speeding up and stopping cost next to nothing, a full roll to and fro a third of the pot.
+- **A landing beside wires.** The landing aid draws every wire nearby and the circle of your blades: dashed when you are
+  well above it, red when it is too close. That is so everywhere, not only in this job.
+- **Emil shows the way.** He stands before the wire and a little to one side, swings his lantern over his head until you
+  are close, and then stands still. If all he sees of you is your tail he says so. He puts the lantern down, fetches the
+  box, squats beside it and counts, carries it to his fire and eats, spoon by spoon. The next day he works faster, and the
+  empty box hangs under his cart.
+- `browser:screens` plays this evening as well: the paper, the pot, the landing and the slip in five kinds of window.
+- Checked: tests of the job (paid by the spoon, given up, crashed, nowhere to land, late at night, a game saved at each
+  step) and of the pot; the whole job in the browser at dusk and at night, on a phone both ways, on two different evenings,
+  and the foggy morning after.
+  Recordings: the lid stands 5 to 9 dB above the rotor, the spoon 10 to 16 dB above an idling one. No graphics card, no
+  real controller, and nobody has listened to it.
+- The autopilot has lived in the valley for three days without a break. Nothing got stuck and nothing broke, but it showed
+  what is weak: once the story jobs were done, the same delivery to Sorrel came round day and night, 24 times in a row. It
+  comes in the morning and after dinner now, when somebody is up to unload it. When there is nothing to do Dagny says so,
+  and one can lie down until the evening. What there is to do every day still has to become more interesting: that is next.
+- `browser:chips` works again (it had not since loads were hung on lines) and knows the bridge: 5.3 ms on an Iris Xe and
+  20.8 on a UHD 620 at high quality, the camp 5.8 and 22.8. Estimates, as always.
+- The whole first job in the finished build with a pad at 1280×720, with keys at 960×540 and by touch at 844×390, and three
+  games saved in the middle of the new things (`tests/saves/2026-12-26-*`), loaded into the finished build and played on.
+- The owner's page has all of this since 26 December, 9:00 UTC (`e40a66e`). From now on the saved shapes of the hook, the
+  wire job and Emil's days are fixed as well.
+
+## 26 December 2026: Emil mends the line
+
+What comes after the wire for Six Arch, and goes on whether you look or not.
+
+- **The telegraph can be mended** (`telegraph/api.ts`): a wire joined up again, a pole seen to, a new pole that goes up bit
+  by bit where only a stump was. The wire across the gap can be flown into like any other. Then Ylva says so, and by the
+  next morning it hangs there again, with two knots.
+- **Emil has a working day** (`src/features/lineside`). He ties the wire on along what is left of the bridge and walks down
+  the far bank with a hand cart, a ladder in two halves and a roll of wire. Pole by pole: he raises a peeled spruce beside
+  the stump and lashes it on, carries the ladder over, pushes it up, climbs, hauls the wire in, twists it round the china,
+  ties a strip of red cloth to the pole and goes on. 68 poles. He does nine on the first day.
+- He waits for heavy rain to be over, holds on tight when a rotor blows on him, asks for the road when you are parked on
+  it, and turns back to a wire that you have flown through. In the evening he looks for a good spot beside the road, puts
+  up a lean-to, lays a ring of stones and sits by his fire until nine. Hours that go by while you rest are worked too.
+- **The parked camera walks over to him** as it does to people beside the machine, picks the side from which nothing hides
+  him, and looks up when he is on the ladder. From the road he had been twenty pixels tall.
+- **Hands and feet are heard** (`people/audio.ts`): steps on gravel and grass, rungs, pliers, a wire that is hauled in, the
+  wheels of a cart. A tap on the far end of a mended wire comes back. A small fire crackles.
+- People no longer show a gap at the waist when they bend down, nor their necks through their collars.
+- Checked: eleven tests of his days, among them a saved game loaded at each of twenty steps, hours that go by in lumps, and
+  a spot to watch from beside every pole. Pictures of each step by day, at dusk and at night. No graphics card, no real
+  controller, and nobody has listened to it.
+
+## 25 December 2026, night: a wire for Six Arch
+
+- **The job** (`src/features/wire`), after Sorrel's pump and its hay. Dagny's table is a drum of telegraph wire. She clears
+  it and hooks it on, you fly it up the gorge with Emil beside you, set it down on the side of the broken bridge where
+  nobody is, let go, and land beside it with room for one skid of doubt. He ties the end to an iron arm and hooks the drum on
+  again. Then it pays out behind you across the gap, and Ylva pulls it tight and ties the other end. She has been given a
+  clip to listen in with, and asks whether she has dropped it.
+- Whatever goes wrong has an answer: too far away for the line, the wrong side of the gap, the wire pulled out of his hand
+  or off to the end of the drum, a drum that is dropped or lost (there is also the bench), Emil left behind.
+- **What it looks like.** The wire swings in the wind, lies over the broken edge and runs off a drum that turns. Every
+  twelve metres there is one of Emil's red handkerchiefs. Two people twist wire round china with pliers, one of them pulls
+  first. Dagny carries the top of her table to the tent, and eats from two crates once the drum is gone.
+- **What it sounds like** (`src/audio/wire.ts`). The drum rolls and knocks, the wire sings when it is pulled and hums in the
+  wind, a knock at one end comes back from the other with the high notes first. The old telegraph hums too now, very quietly.
+- **With a load the camera stands further back** and looks a little higher, so that rotor, load and some sky are always in
+  the picture. In forward flight the machine had been half out of it.
+- A saved game outlives a feature: whatever names a definition that has gone is put aside with everything that belongs to it
+  and comes back with the feature (`needs` in `src/kernel`). The tests switch every feature off in three games under way.
+- Tools: `film` and `sound` start at an event, as `shots` does, and `sound --without wire` says what a feature adds.
+- Checked: the whole job by autopilot without a screen at four hours of the day, and in the browser with pictures by day, in
+  rain and at night, of the drum when it has been dropped, of a wire that comes off, and of a game loaded halfway across.
+  Every menu and card in five kinds of window. No graphics card, no real controller, and nobody has listened to it.
+
+## 25 December 2026, later: a line under the helicopter, and a bridge to land on
+
+The parts for the job that came after.
+
+- **A load on a line** (`src/features/hook`). It swings, drags, breaks when it is dropped and snaps its line before it pulls
+  anybody down. The flying help moves with it and calms it; the camera, the landing lamp, the landing aid and the blur of
+  speed know about it; the line sags, slaps and creaks. Figures are in `flight-model.md`.
+- **Somebody hooks it on** (`src/features/rig`). Once the helicopter stands within reach of the line they fetch its ring,
+  squat for it, carry it over with the rope trailing behind, kneel beside the skid and hang it in. If it takes off
+  meanwhile they put the ring down and begin again; if the line is too short they say so once.
+- **Floors in the air** (`FLOORS` in `ground/api.ts`): the helicopter, a load and people can stand on what is left of Six
+  Arch, and the landing aid draws the edge of it.
+- **The road reaches the bridge.** It used to run past it, up a cliff in one place. Now it is a ledge along the gorge, comes
+  level onto the deck on both sides, and is nowhere steeper than a cart can take. The camp's track winds up to it. The
+  telegraph follows, and no tree stands on a road any more.
+- **Six Arch from close by.** Walls of squared stone, parapets that turn with the road, and broken ends one can read: outer
+  walls in steps, arch stones, rubble, and the earth the road lay on. The road over it is drawn by the shader of the
+  ground (`src/view/deck.ts`), so there is no seam. People walk off it at both ends.
+- Roads have fine gravel set in earth and two lines worn by wheels, where they had stones as big as fists. Ruts are muddy
+  in dry weather, and only rain makes puddles of them.
+- Looked at by day, in evening rain and at night, on a machine without a graphics card. Nobody has flown a load with a real
+  controller, and nobody has listened to it.
+
+## 25 December 2026: hay that has to stay dry
+
+- **Hats for Sorrel's hay** (`src/features/hay`), a job in which the weather is the problem. Sorrel's hay is still out, its
+  wagon has lost a wheel, and rain comes down the valley. Dagny has cut the old mess tent into fifty hats. One lands in
+  the meadow beside a bed sheet, keeps the rotor's wind off the hay, and four people run from haycock to haycock with
+  their arms full while the light goes. There are fifty-one haycocks. It pays by the dry haycock.
+- The rain sets out when you do, so there is always time for somebody who flies there and none for somebody who dawdles. It
+  is offered on a dry afternoon, never on one that would be wet anyway.
+- **Landing in a field** (`LANDINGS` in `places/api.ts`): the landing aid shows the sheet, every haycock as a dot, and a
+  ring for how far your own wind does harm. A dot that is in reach of it turns red.
+- **People can work.** They share out what there is to do, walk round walls, hay and the helicopter, wait their turn at the
+  door, carry armfuls, shoulder a sheet, throw hats over haycocks. A long skirt moves with its legs. When the camera is
+  on them it looks over the machine, so that one sees them come and go.
+- Hats blow off if you fly too low over them, and cloths that fly turn over, sink and lie in the grass. What stands without
+  one when the rain comes gets dark and is worth nothing. Both are remembered.
+- A sheet lies on grass and not in it: whatever lies flat can press down what grows under it (`stage.land.press`).
+- Tests that let hours go by start only the features they need, and take a second instead of half a minute. The browser
+  tools stop at once and say why if the game does not start. Before, they waited for a page that never came.
+- **Looked at once more, and mended**: the fog had a far shore made of dashes, because neighbouring pixels searched for it
+  in steps of their own; it is now nearer to a slow, exact search in all six views compared. Seen from inside one's own
+  hole it ended in the sky with a hard edge. Puddles shone white in front of a wood, because the sky they mirror knew no
+  hills: now it does (`src/view/skyline.ts`), and so do the windows of the Heron.
+- On an upright phone the instruction ran into the buttons and the pay into the way home, and in a wordy language the paper
+  covered the radio. Mended, and `browser:screens` now fails when two things lie on each other. It also shows the job in
+  the meadow, a call in the fog and the offer to wait.
+- Estimates of what a picture costs now know rain and fog (`browser:chips -- --rain 0.9`, `--fog 40`): up to a millisecond
+  more on an Iris Xe. Nobody has measured that on a real one.
+- The whole first job was played in the finished build with a controller, keys and touch, and paid each time. The owner's
+  page has this version (`ddaf4cb`), and two games saved by it are in `tests/saves`.
+
+## 24 December 2026: weather
+
+- **The wind turns in the evening.** The valley breathes: by day the air goes up it, about seven it stands still, and at
+  night it runs back down, twice as fast through the gorge. The wind above the hills, which carries the clouds, is one of
+  its own (`weather/api.ts`).
+- **Showers** (`src/features/showers`). A day's showers are planned from the day and the game, so nothing has to be saved. Air
+  comes down in them and blows outward over the ground; they hide what is behind them and leave the ground wet. The first
+  day has three, the first morning none. One sees them stand over the hills, flies through them, and finds the ground dark
+  and shining afterwards.
+- **Fog** (`src/features/fog`). It lies over the river at dawn, mostly after a wet evening, and burns off by nine. From above
+  it is a white sea with trees and hills standing in it, lit by the sun or the moon, and lamps glow through it. A rotor
+  that stands over it blows a hole in it.
+- **Rain and fog are one veil** (`src/view/veil.ts`): a small picture of where the view begins to end and how fast, which
+  everything in the valley is laid under. How they lie comes from `src/world/weather.ts`, the same sums for the picture and
+  the simulation; `browser:agree` compares the two.
+- **In a hover the camera looks down** on what the machine stands over, so that one sees the pad, or the hole in the fog.
+- **In fog a place is found by ear** (`src/features/earshot`). Dagny strikes a pan, and so does Hedda in Sorrel until the
+  tower clock goes: from then on Emil walks into the tower and rings the bell. The closer one comes, the quicker the
+  blows. Each is also a ring on the screen, at its edge if it comes from the side. A place gets a voice with an entry in
+  `CALLERS`. By measurement a blow stands 9 to 18 dB out of the rotor's noise from 600 m in.
+- **A foggy morning can be slept away**: the offer at the camp is to wait until it lifts. What is worth lying down for is a
+  list any feature can add to (`REASONS` in `rest/api.ts`). The guard on the bridge sees no further into fog than anybody.
+- **Rain has its own sounds** (`src/audio/rain.ts`): grass, puddles, canvas, sheet metal, and the rush of a shower that comes
+  over the woods, heard from its side. It puts out the camp fire. Awnings keep the ground dry, and water runs off their
+  front edge and drips on after the shower: `roofs` in a `layout.json` does all of that.
+- **People get out of the rain.** They go in, or under a roof (`dry` in `lives`). Whoever has a coat fetches it and comes out
+  to a helicopter that is about to land; Tilda stays out in a yellow one, and Emil has an umbrella (`rain` in `PEOPLE`).
+  Nobody is seen changing. They talk about it on the radio too, each in their own way.
+- **Drops on the lens** in the view from under the nose (`src/view/lens.ts`), driven outward by the wind of flight.
+- Other features can now move the air (`AIR`) and take the view (`HAZE`), and anybody can ask how far one sees (`sightAt`).
+
+## 24 December 2026, after midnight
+
+- The whole first job was played in the finished build with a controller, keys and touch, and paid each time. The owner's
+  page has this version, and three games saved by it are in `tests/saves`.
+- The night costs a picture one to three milliseconds more than the day at the very most, by estimate. Lamps that are out of
+  reach are skipped now, and hardly any pixel is in reach of one, so it should be less (`frame-time.md`).
+- **Dusk is blue.** It had been lavender: ozone took too little red out of the low light. Stars come out later.
+- A game loaded at dusk showed no ground, houses or helicopter at first. The shadow maps had never been drawn, and a graphics
+  card draws nothing of whatever asks for such a map.
+- **No pixel is darker than black any more.** What is far thinner than a pixel can overshoot between its corners. One pixel
+  was −193 where 0 to 1 is normal, and the glare spread the darkness around it. It was found by looking through the numbers
+  of a picture instead of the picture.
+- **The river mirrors its banks smoothly**, for a fifth of the look-ups. Where a wood met a bright sky there had been dots.
+- **Trees on far ridges stand on the ground** as it is drawn there. Some had floated above it.
+
+## 23 December 2026, late
+
+- **The hours pass.** An hour takes three minutes of play. Sun and moon follow from the hour (`src/world/heavens.ts`), and
+  all light from them: sky, clouds, haze, shade of the hills, shadows (`src/view/daylight.ts`). It moves on a little in
+  every picture, with no jump. The first morning looks as it did.
+- **Dawn, dusk and a moonlit night with stars.** Numbers in the shaders stay in the same range day and night, because eyes
+  get used to the dark: see `gain` in `daylight.ts`. Mist and rough air follow the hour too (`weather/api.ts`), and once
+  Sorrel's clock is mended it shows the time.
+- An old mistake is out: the first look at the light from the sky saw the clouds in the wrong place and found it twice too
+  bright. The look was tuned to that, so it is kept on purpose now (`sky.ts`, the factor 1.8).
+- **Lamps light what is around them** (`src/view/lamps.ts`): the pad, the tent, the radio, the camp fire, lanterns and
+  lit windows in Sorrel, the post on the bridge, a burning wreck. The model scripts say where lamps hang (`m.lamp`).
+- **The Heron has a landing light** (`src/features/lights`). It goes on by itself in the dark, looks further ahead the
+  faster you go and steeper down the slower, and shows as a beam in the mist. L, down on the cross, or a button.
+- **The night has its own sounds**: owls, crickets while it is mild. In the morning the birds sing most.
+- Another old mistake is out: glows such as the beacon and the position lamps had never been visible.
+- **People keep hours.** At night they are in bed behind lit windows, one after the other goes dark, and doors open and
+  close (`people/doors.ts`). A helicopter wakes them: windows light up and they come out with lanterns.
+- **The guard on the bridge sees only lights at night.** Whoever switches them off and keeps away gets past her.
+- **Urgent jobs** put the open one aside until they are done, and handing something over in the dark pays a fifth more.
+- **A job for the night.** Casper Teske has walked out of the government's army with a cat in a basket and wants to go home to
+  Sorrel, past his sister's bridge. Fly without lights, or be asked and answer. His mother has kept a light in the window
+  for two years. What you say on the way changes what is said later.
+- **The parked camera walks up to people** if there is something small to see, and the dials step back meanwhile. Any
+  feature can ask for it (`from` in a `SIGHTS` entry).
+- **What belongs together on the radio stays together.** An answer comes right after its question, whatever else waits, and
+  a feature can ask somebody to be silent for a while (`SILENCES`). `tests/support/heard.ts` listens as a player would:
+  what is really said, in which order, how late, and what is cut off.
+- Listening showed that Dagny had never said a word about a landing: the event came when the time in the air was already back
+  to zero. She does now.
+- The river was painted over everything that lets light through, such as the rotor disc, the glass and the beam of light in
+  front of it. What is drawn after what is in one table now (`src/view/order.ts`).
+- **Rest at the camp** (`src/features/rest`). After the first paid job, parked at home with the engine off, one button lets
+  the day go by until evening or the night until morning. The sky races over the tents for three to seven seconds, and any
+  button gets you up at the hour it is by then. Meanwhile the helicopter is mended and filled, for the usual price, and the
+  wind wanders on. T, up on the cross, or a tap on the words.
+- For that the sky learned to hurry (`stage.hurry`): light, clouds and the shade of the hills keep up with a sun that crosses
+  the sky in seconds.
+- **Clouds take the colour of the moment.** Their picture only says how much light they catch, from the sun, from above and
+  from below. Its colour is put in when they are shown. So their edges burn at sunrise while their undersides are still
+  blue. Before, a cloud picture was tinted as a whole, and a fast dawn turned it red and then green.
+- Dagny has something to say about the light, about being late, and about who gets paid for sitting in the dark.
+- Tools: `shots --hour 6,12,18` and `film --hour 17.6`. `src/app/debug/story.ts` puts a game to where the night job begins.
+- Checked: the night job by autopilot in all four ways, in the browser with pictures at 960×540, on a phone both ways and in
+  the test language. Resting, pressed with the mouse and with a finger, on five kinds of screen, by day and by night.
+
+## 23 December 2026, night
+
+- **The picture costs well under half of what it did, by estimate, and looks the same.** On an Iris Xe about 5 ms instead
+  of 13 at 1280×720, high; on the older UHD 620 about 20 instead of 50. Estimated from what the driver makes of our
+  shaders, not measured. Trees, grass, flowers and the ground were each taken apart. What costs how much and what was
+  learned is in the new `frame-time.md`.
+- **Wild flowers grow in swathes** and colour the meadow from the air: violet around the camp, red around Sorrel.
+- Tiles of land and trees are chosen with the camera of the same picture. Before, some could be missing at the edge for a
+  moment in a fast turn. The shadows of the clouds are drawn a little at a time instead of all at once.
+- Tools: `browser:chips` estimates the cost on laptop chips, `browser:compare` puts two sets of pictures side by side.
+- Without a graphics card, 1280×720, high, a picture of the camp takes 2.8 s here instead of 5.7 s.
+
+## 23 December 2026, evening
+
+- **The air can be felt through the help.** The help notices a second late what the air does, as a co-pilot would. So the
+  ground cushion floats you over the last half metre, the helicopter surges as it leaves the hover, and the nose swings
+  when you pull up. None of it has to be corrected. The figures are in `flight-model.md`.
+- **Wind follows the land.** Between the walls of the gorge it turns along them and blows twice as hard. Leaves drift in
+  it, trees lean, dust goes off with it, and it howls.
+- **The camera has weight.** The helicopter moves in the picture before the camera follows. What rushes past close by is
+  smeared as on film (an option turns it off). Landings, damage and rough air reach the camera and the controller's motors.
+- **Trees never hide the helicopter.** Whatever stands between it and the eye thins out, so one can fly out of a wood.
+- **Sound of the air**: the wash on the ground, the shudder on leaving the hover, a strained rotor, rock that throws the
+  beat back, trees and pillars that rush past.
+- **A crash looks and sounds like one.** Blades break and fly off, the hull dents, the tail folds, earth or water stands
+  up, small flames and black smoke follow. The dials fade, the camera walks round to where nothing is in the way, and the
+  way home is offered in the corner. Then it goes dark, and she stands on her pad. Dagny asks after a passenger.
+- Tools: `film` and `sound` fly a plan (`--fly`) and can break the helicopter (`--break 2,tree`). `browser:speed` checks that
+  speed blurs the ground close by and nothing else.
+- Checked: 286 unit tests, the whole job in the finished build with a pretend controller, with keys and with touch
+  (paid each time), every screen in four window shapes and the test language, films of crashes into a field, the river
+  and the wires and of one with a passenger, and that a game saved by the version on the owner's page still loads.
+- Not checked: a real graphics card, controller or phone. Nobody has listened to the sound. Only forced crashes were
+  filmed, not a landing that went wrong by itself.
+
+## 23 December 2026, later
+
+- **Things in the fields.** Dry-stone walls, fences, gates, barns, shelters, ruins, haycocks, sheaves, boulders, cairns,
+  troughs, wagons, scarecrows and stacked timber, about 15,000 of them, all following from where the fields are. The
+  helicopter stops at walls and barns. Hay gives way: the wash blows it apart if you hover low, the skids flatten it, and
+  it stays gone.
+- **A telegraph line** along the valley road, down for the most part near the front. Its wires are thin from a distance and
+  hum up close. Flying into one costs a third to a half of the helicopter, and with the blades much more. Dagny warns.
+- **Damage matters.** A bent helicopter shakes, rattles, sways and trails oil smoke, more the worse it is, and a third
+  gauge appears. It stays flyable. At the camp Dagny comes over with a hammer while the engine is off.
+- **The parked camera goes round** to where people are at work, and is behind the tail again before the skids leave the
+  ground. Before, all of the loading happened out of sight behind the helicopter.
+- A test loads two games that were saved by the version on the owner's page. Never change those files.
+- Tools: `browser:models` photographs built models by themselves. `shots` can hover (`--hover=x,z,height`), start damaged
+  (`--condition`) and take several times in one run (`--wait 5,12`). `browser:screens` has a damaged state.
+- Checked: about 220 unit tests, the whole job in the finished build with a pretend controller, its parked moments on a
+  phone both ways, every screen in four window shapes and the test language, and that shaders and simulation agree about
+  the fields.
+- Frame times without a graphics card, 1280×720, high: camp 5.7 s, cruise 5.2 s, river 5.4 s, Sorrel 5.8 s. That is no
+  more than before the fields were filled. It says nothing about how fast the game runs for a player.
+- Not checked: the same as before. A real graphics card, controller and phone, and nobody has listened to the sound.
+
+## 23 December 2026
+
+- **The first slice is complete.** "A radio for Sorrel": Emil Wick walked four days to ask for a radio for a silent town.
+  Load it, fly him there through the gorge, answer the Front at Six Arch or do not, land on the town's bed sheets, and
+  hear the next voice on the net. It replaces a stand-in job that had borrowed its idea from the first version of the
+  game.
+- People have bodies in the simulation. They walk round tents and tails, push the hand cart, climb aboard, weigh
+  something, wave, and run from under a rotor. What they say comes from remarks any feature can add (`talk`).
+- A pass over how everything looks, judged from pictures before and after. Clouds with shapes that drift and throw
+  shadows. Rough pasture, and fields with their own crops, borders and tracks. Eight kinds of trees and bushes, hedges,
+  poplars along the road. The gorge, the river and the town again up close. Shade that is not violet.
+- The camera keeps the whole helicopter in view and clear of the captions. The picture steps aside for a job's paper. The
+  buttons on that paper could not be reached on a phone: found by the pictures of the screens, fixed.
+- Options has "Show frame rate": frames a second, the graphics card's own time, how sharp the picture is and the name of
+  the driver, in one line. Nobody has measured this on a real graphics card yet, and now a player can.
+- Small phones (down to 568×320): the radio lies low between the thumbs instead of over the dials, menus are a little
+  smaller, and Back stays in view while a long one scrolls. Upright phones and narrow windows, such as a page beside a
+  chat, have a layout of their own. Before, words were squeezed into a column a few letters wide.
+- `browser:screens` fails if a button is off the screen or under something. It found two that nobody could press.
+- `npm run page` makes the build the owner plays on a private page. It was tried in a sandboxed frame with a strict
+  content policy, which is how such pages run.
+- Checked: the unit tests, the whole job in a browser with a pretend controller, keyboard and touch in the production
+  build, every screen in nine sizes and in the test language.
+- Not checked: a real graphics card, controller or phone. Nobody has listened to the sound.
+
+## 22 December 2026
+
+- Chose the tools and wrote down why. Built the kernel, the valley, the renderer, the Heron, the flight model, controls
+  for pad, keys and touch, the HUD and menus, saves, sound, the camp, the town of Sorrel, the broken viaduct, and GitHub
+  checks.
+- The whole stand-in job is played by an autopilot in Node on every test run, and in a real browser on GitHub.
+- Frame times were measured only without a graphics card, so they say how much work a frame is and nothing about how fast
+  the game runs for a player. At 1280×720 on high: camp 3.3 s, river 4.0 s, about 1.7 to 2.0 million triangles and 100 to
+  180 draws, 4 to 10 ms of script.
+- Never tried so far: a real graphics card, a real controller, a real phone. The sound was recorded and measured, but
+  nobody has listened to it.

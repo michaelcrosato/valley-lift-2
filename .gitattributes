@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.bin binary
+*.glb binary
+*.webp binary
+*.png binary
+*.ktx2 binary
+*.woff2 binary
+assets/built/** linguist-generated=true

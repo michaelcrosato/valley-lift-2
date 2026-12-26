@@ -1,0 +1,110 @@
+import type { Simulation } from '#kernel/index.ts';
+import { Casper, LIVES } from '#features/casper/api.ts';
+import { rushing } from '#features/clock/api.ts';
+import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
+import { onRoad } from '#features/narrows/api.ts';
+import { joinNet } from '#features/net/api.ts';
+import { findPerson, sendHome } from '#features/people/api.ts';
+import { Talk } from '#features/talk/api.ts';
+import { Wire, WIRE } from '#features/wire/api.ts';
+
+/** What has been said by then, as far as it is only said once. */
+const HEARD = [
+  ...[
+    'intro',
+    'offer',
+    'take',
+    'loaded',
+    'up',
+    'fear',
+    'bridge',
+    'near',
+    'down',
+    'out',
+    'paid',
+    'net',
+    'home',
+  ].map((w) => `emil.${w}`),
+  ...['sign', 'hello', 'mother', 'hat', 'goodnight'].map((w) => `narrows.${w}`),
+  ...['dagny.slow', 'sorrel.near', 'sorrel.flour.thanks', 'sorrel.pump.thanks'],
+];
+/** And about the wire. */
+const HEARD_WIRE = [
+  ...['offer', 'take', 'board', 'up', 'rags', 'quick', 'near', 'out', 'tying', 'sings', 'here'],
+].map((w) => `wire.${w}`);
+
+/**
+ * Puts a new game where the story has got to when Sorrel has its radio and a few jobs are done, at this hour of the day, so
+ * that tests and pictures need not play that far. With `wire-gap` among them the wire hangs over Six Arch too, and Emil is
+ * at work on the far bank. With `casper.home` Casper is back with his mother. `said` are remarks that have been heard by
+ * then.
+ */
+export const storySoFar = (
+  sim: Simulation,
+  hour: number,
+  done: readonly string[] = ['emil.radio', 'sorrel.flour', 'sorrel.pump'],
+  said: readonly string[] = HEARD,
+): void => {
+  const { world } = sim;
+  const jobs = world.state(Jobs);
+  // The first job has been got ready already, and that was long ago.
+  for (const at of ['coming', 'offer', 'aside'] as const) {
+    const job = jobs[at];
+    if (job) world.define(JOB_TYPES, job.type).end?.(world, job);
+    jobs[at] = null;
+  }
+  for (const about of done)
+    jobs.done.push({
+      id: jobs.next++,
+      type: about === WIRE ? 'wire' : 'haul',
+      about,
+      client: 'sorrel',
+      to: 'sorrel',
+      total: 400,
+      time: 0,
+    });
+  const emil = findPerson(world, 'emil');
+  if (emil && done.includes('emil.radio')) {
+    emil.lives = { place: 'sorrel', home: 'shop', meet: 'pad-left' };
+    emil.holds = null;
+    sendHome(world, emil);
+    joinNet(world, 'sorrel');
+  }
+  const talk = world.state(Talk);
+  talk.later = [];
+  for (const id of said) talk.told[id] = { at: world.time };
+  const casper = findPerson(world, 'casper');
+  if (casper && done.includes('casper.home')) {
+    talk.told['casper.told'] = { at: world.time };
+    Object.assign(casper, { lives: LIVES, figure: 'casper-home', holds: null });
+    sendHome(world, casper);
+    Object.assign(world.state(Casper), { stage: 'home', tried: true });
+  }
+  if (world.hasState(Wire) && done.includes('sorrel.pump')) {
+    const wire = world.state(Wire);
+    wire.pumped = 0;
+    if (done.includes(WIRE)) {
+      if (wire.drum !== null) world.despawn(wire.drum);
+      Object.assign(wire, { drum: null, top: { on: 'crates', bends: null } });
+      wire.hers = { does: 'done', since: 0 };
+      wire.his = { does: 'stays', since: 0 };
+      // They have mended it since.
+      wire.torn = -48;
+      if (emil) {
+        emil.lives = onRoad(-2.1, 35.4, -14);
+        sendHome(world, emil);
+      }
+      for (const id of HEARD_WIRE) talk.told[id] = { at: world.time };
+    }
+  }
+  sim.send('clock:pass', { until: hour });
+};
+
+/** So many evenings and nights go by in a moment, with everything that people do in them, and then the day until this hour. */
+export const daysLater = (sim: Simulation, days: number, hour: number): void => {
+  for (const until of [...Array.from({ length: days }, () => [18.5, 6.2]).flat(), hour]) {
+    sim.send('clock:pass', { until });
+    sim.advance(0.1);
+    while (rushing(sim.world)) sim.advance(0.5);
+  }
+};

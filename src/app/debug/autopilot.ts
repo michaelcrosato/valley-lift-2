@@ -1,0 +1,230 @@
+import {
+  clamp,
+  lerp,
+  smoothstep,
+  unrotate3,
+  vec3,
+  wrapAngle,
+  type Simulation,
+  type World,
+} from '#kernel/index.ts';
+import { Hanging, playerCraft } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { Jobs, objective } from '#features/jobs/api.ts';
+import { HOME } from '#features/outfit/api.ts';
+import { Body } from '#features/physics/api.ts';
+import '#features/player/api.ts';
+import { closest, landingAt, LANDINGS, overhead, PLACES } from '#features/places/api.ts';
+import { Radio } from '#features/radio/api.ts';
+import type { Input } from '#input/input.ts';
+
+/** What a player can do, however they do it. */
+export interface Hands {
+  /** The simulation being played. A getter, where it can change. */
+  readonly sim: Simulation;
+  stick(s: { pitch: number; roll: number; yaw: number; climb: number }): void;
+  startEngine(): void;
+  /** Take the job, put the slip away, call for the truck, or give the first answer: whatever is being asked. */
+  yes(): void;
+  /** Lets go of what hangs on the hook. It has to stand for that. */
+  drop(): void;
+}
+
+/** Straight to the simulation, for when there is no screen. */
+export const byCommand = (sim: Simulation): Hands => ({
+  sim,
+  stick: (s) => sim.send('flight:stick', s),
+  startEngine: () => sim.send('flight:engine', { on: true }),
+  yes() {
+    const { offer, slip } = sim.world.state(Jobs);
+    const [first] = sim.world.state(Radio).question?.answers ?? [];
+    if (first) sim.send('radio:answer', { answer: first.id });
+    if (offer) sim.send('jobs:accept', {});
+    if (slip) sim.send('jobs:read', {});
+    if (playerCraft(sim.world)?.craft.wrecked) sim.send('player:recover', {});
+  },
+  drop: () => sim.send('hook:free', {}),
+});
+
+/** Through the same input a finger on the screen uses, so everything between that and the helicopter is tried too. */
+export const byInput = (game: { readonly sim: Simulation; readonly input: Input }): Hands => ({
+  get sim() {
+    return game.sim;
+  },
+  stick: (s) => Object.assign(game.input.touch, s),
+  startEngine: () => game.input.tap('engine', false),
+  yes: () => game.input.tap(game.sim.world.state(Radio).question ? 'first' : 'confirm', false),
+  drop: () => game.input.tap('drop', false),
+});
+
+/** A landing without a pad says itself how far off one may be. */
+const roomAt = (world: World, at: Pick<Aim, 'x' | 'z'>): number | undefined => {
+  for (const l of world.content(LANDINGS).values()) {
+    if (!l.when(world)) continue;
+    const { x, z, radius } = landingAt(world, l);
+    if (Math.hypot(x - at.x, z - at.z) < 0.5) return radius * 0.7;
+  }
+  return undefined;
+};
+
+/** Metres from the skids to the lower end of a load, more than its line is long. */
+const TALL = 1.2;
+/** It passes over a wire if the middle of the helicopter comes this close to it, metres. Blades are seven long. */
+const BLADES = 9.5;
+
+/** `heading` is which way it has to stand, where there is only one way. */
+export interface Aim {
+  readonly x: number;
+  readonly z: number;
+  readonly land: boolean;
+  readonly set?: boolean;
+  readonly heading?: number | undefined;
+  /** How exactly, where there is little room: so many metres off at most. */
+  readonly within?: number | undefined;
+}
+
+/**
+ * Flies the helicopter the way a careful player would, with the same four controls and nothing else. Tests use it to
+ * play whole jobs, and the tools use it to get somewhere worth looking at. It is not part of the game.
+ */
+export class Autopilot {
+  /** Where to go, and what to do there: land, or set down what hangs under it. Undefined holds still. */
+  goal: Aim | undefined;
+  /** Metres above the highest ground ahead. */
+  height = 34;
+  cruise = 44;
+  /** Seconds it lets a question stand before it answers, as someone reading it would. */
+  patience = 0;
+  #asked: number | undefined;
+  #rests = false;
+  readonly #hands: Hands;
+  readonly #v = vec3();
+
+  constructor(hands: Hands) {
+    this.#hands = hands;
+  }
+
+  /** Works out the sticks for this moment. Call it about 20 times a second. */
+  fly(): void {
+    const { world } = this.#hands.sim;
+    const p = playerCraft(world);
+    if (!p) return;
+    const { craft } = p;
+    const b = world.need(p.entity, Body);
+    const ground = world.use(Ground);
+    const stick = { pitch: 0, roll: 0, yaw: 0, climb: 0 };
+    const goal = this.goal;
+    if (goal && craft.engine === 'running') {
+      const tows = world.get(p.entity, Hanging);
+      const sets = goal.set === true && tows !== undefined;
+      const dx = goal.x - b.p.x;
+      const dz = goal.z - b.p.z;
+      const away = Math.hypot(dx, dz);
+      // On a pad there is room. Beside a load, or with one, there may be a wall, or an edge.
+      const near = Math.min(sets ? 1.1 : 3.2, goal.within ?? Infinity);
+      const turn = wrapAngle(Math.atan2(dx, -dz) - craft.read.heading);
+      unrotate3(this.#v, b.q, b.v);
+      const ahead = -this.#v.z;
+      const side = this.#v.x;
+
+      if (away > 25) stick.yaw = clamp(turn * 1.6, -1, 1);
+      else if (goal.heading !== undefined)
+        stick.yaw = clamp(wrapAngle(goal.heading - craft.read.heading) * 1.2, -0.7, 0.7);
+      // As fast as still lets it stop in time.
+      const want =
+        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * 1.35)) * Math.max(0, Math.cos(turn));
+      if (away > 25) {
+        stick.pitch = clamp((want - ahead) * 0.11 + (want / 60) * 0.55, -0.75, 1);
+        stick.roll = clamp(turn * 0.9 * clamp(ahead / 25, 0, 1) - side * 0.05, -0.8, 0.8);
+      } else {
+        // Close in: slide toward the spot without turning.
+        const c = Math.cos(craft.read.heading);
+        const s = Math.sin(craft.read.heading);
+        const fwd = dx * s - dz * c;
+        const right = dx * c + dz * s;
+        const exact = near < 2;
+        const quick = exact ? 0.45 : 0.3;
+        // Near enough, it takes its hand off the stick. The help holds a spot better, and learns what the wind does there.
+        if (!exact || away > near) this.#rests = false;
+        else if (away < near * 0.5 && craft.read.speed < 0.8) this.#rests = true;
+        if (!this.#rests) {
+          stick.pitch = clamp((clamp(fwd * quick, -2.5, 2.5) - ahead) * 0.2, -0.4, 0.4);
+          stick.roll = clamp((clamp(right * quick, -2.5, 2.5) - side) * 0.2, -0.4, 0.4);
+        }
+      }
+
+      const landing = (goal.land || sets) && away < 260;
+      // The highest thing ahead. A tree counts from 20 m below its tip, so it is passed with room to spare. For something
+      // that swings about below, it counts nearly whole, and on the way down all of it.
+      const tips = tows ? 6 : landing ? 0 : 20;
+      let top = -Infinity;
+      // The more it carries, the longer it takes to climb over something, and the earlier it has to begin.
+      const step = lerp(1.1, 1.9, clamp((craft.load - 650) / 150, 0, 1));
+      for (let t = 0; t <= 7; t++) {
+        const x = b.p.x + b.v.x * t * step;
+        const z = b.p.z + b.v.z * t * step;
+        // Over a bridge, not under it.
+        top = Math.max(top, ground.top(x, z, Infinity));
+        for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - tips);
+        for (const wire of overhead(world, x, z, BLADES)) top = Math.max(top, closest(wire, x, z).y);
+      }
+      // What hangs under it has to clear that too.
+      const hangs = tows ? TALL - tows.off.y : 0;
+      const over = b.p.y - 1.75 - hangs - top;
+      // Straight up until it is clear of the trees, then away.
+      if (!landing) stick.pitch *= smoothstep(8, 26, craft.read.height);
+      // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
+      if (over < 24 && ahead > 18) stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
+      // What stands on the ground has to come off it first, or it is dragged along.
+      if (tows && tows.low < 0.4 && !(sets && away < near)) {
+        stick.pitch = 0;
+        stick.roll = 0;
+      }
+      if (landing) {
+        // Down a slope to the pad, and only settle once it is overhead and still.
+        // A load that hangs down beside a bridge would pull it onto the road.
+        const beside = sets && over < -0.6;
+        const still = away < near && craft.read.speed < 1.2 && !beside;
+        const low = sets ? tows.low : craft.read.height;
+        const h = still ? -4 : clamp((away - 10) * 0.16, 5, this.height);
+        const calm = !sets || Math.hypot(tows.off.x, tows.off.z) < 1;
+        stick.climb = still
+          ? calm
+            ? low > 3
+              ? -0.32
+              : -0.13
+            : 0
+          : clamp((h - Math.min(over, low)) * 0.16, -0.75, 1);
+        if (sets && tows.low < 0.05 && still && tows.slack > 0.1) this.#hands.drop();
+      } else stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, 1);
+    }
+    this.#hands.stick(stick);
+  }
+
+  /** Follows the job: waits while it is loaded, flies where it says, lands, comes home. */
+  work(): void {
+    const { world } = this.#hands.sim;
+    const { active, offer, slip } = world.state(Jobs);
+    const p = playerCraft(world);
+    const asked = world.state(Radio).question !== null;
+    if (asked || offer || slip || (p?.craft.wrecked && p.craft.since > 6)) {
+      this.#asked ??= world.time;
+      if (world.time - this.#asked >= this.patience) this.#hands.yes();
+    } else this.#asked = undefined;
+    if (!p || p.craft.wrecked) return;
+    if (p.craft.engine === 'off' && (active || this.goal)) this.#hands.startEngine();
+    const target = active ? objective(world)?.target : undefined;
+    if (active)
+      this.goal = target && {
+        ...{ x: target.x, z: target.z, heading: target.heading },
+        ...{ land: target.land === true, set: target.set === true, within: roomAt(world, target) },
+      };
+    else if (world.state(Jobs).done.length > 0) {
+      const { x, z } = world.define(PLACES, HOME);
+      const at = world.need(p.entity, Body).p;
+      const back = p.craft.read.landed && Math.hypot(at.x - x, at.z - z) < 12;
+      this.goal = back ? undefined : { x, z, land: true };
+    }
+    this.fly();
+  }
+}

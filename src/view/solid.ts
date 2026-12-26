@@ -1,0 +1,599 @@
+import {
+  CustomBlending,
+  DoubleSide,
+  FrontSide,
+  Group,
+  InstancedMesh,
+  Mesh,
+  Object3D,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  Vector2,
+  Vector3,
+  Vector4,
+  type BufferGeometry,
+  type RawShaderMaterial,
+  type Side,
+  type Texture,
+} from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { Assets } from './assets.ts';
+import type { Lamp } from './lamps.ts';
+import { ORDER } from './order.ts';
+import type { Uniforms } from './pass.ts';
+import type { Reach, Stage } from './stage.ts';
+
+/** Repeating surfaces, in the order assets/blender/solid.py numbers them, and how many metres one tile covers. */
+const SURFACES = [
+  ['paint', 1],
+  ['metal', 1],
+  ['canvas', 0.5],
+  ['planks', 1.2],
+  ['iron', 1],
+  ['plaster', 2],
+  ['slate', 1.6],
+  ['stone', 1.6],
+  ['concrete', 2],
+  ['matting', 0.8],
+  ['sack', 0.5],
+  ['rubber', 0.5],
+  ['cloth', 0.3],
+  ['worn', 1],
+  ['timber', 1],
+  ['shingle', 1.5],
+  ['drystone', 1.5],
+  ['boulder', 2.2],
+  ['hay', 0.8],
+  ['squared', 2.4],
+  ['hair', 0.12],
+  ['knit', 0.12],
+  ['flesh', 0.12],
+  ['leather', 0.3],
+  ['oilskin', 0.4],
+  ['fleece', 0.12],
+] as const;
+
+const PLACE = /* glsl */ `
+in vec3 position;
+in vec3 normal;
+in vec4 _surf;
+uniform vec2 uFlag; // where the waves in it are, and how lively it is, 0 to 1
+#ifdef INSTANCED
+in mat4 instanceMatrix;
+#endif
+#ifdef BONES
+in vec4 _bone; // up to four bones that move this corner, and how much each of them does
+in vec4 _part;
+uniform mat4 uBones[BONES];
+#endif
+// Every copy can be a little lighter, darker or warmer. That sits in the corner of its matrix, which is empty otherwise.
+vec3 ownTint = vec3(1.0);
+mat4 place() {
+  mat4 m = modelMatrix;
+  #ifdef INSTANCED
+  mat4 own = instanceMatrix;
+  ownTint += vec3(own[0].w, own[1].w, own[2].w);
+  own[0].w = own[1].w = own[2].w = 0.0;
+  m = m * own;
+  #endif
+  #ifdef BONES
+  ivec4 b = ivec4(_bone + 0.5);
+  m = m * (uBones[b.x] * _part.x + uBones[b.y] * _part.y + uBones[b.z] * _part.z + uBones[b.w] * _part.w);
+  #endif
+  return m;
+}
+// A flag is held at z = 0 and free at the other end. Waves run out along it, higher the further they get, and in a weak
+// wind it sags and folds up against its pole.
+vec3 fly(vec3 p, inout vec3 n) {
+  if (abs(_surf.w - 0.831) > 0.02) return p;
+  float out_ = -p.z, live = uFlag.y;
+  vec2 k = vec2(2.7, 5.9), a = vec2(0.135, 0.058) * mix(0.6, 1.0, live);
+  vec2 w = k * out_ - uFlag.x * vec2(1.0, 1.7) + p.y * vec2(0.5, -1.1);
+  float bend = dot(a, sin(w)), along = bend + out_ * dot(a * k, cos(w)), down = out_ * dot(a * vec2(0.5, -1.1), cos(w));
+  n = normalize(vec3(1.0, -down, along)) * sign(n.x);
+  p.x += out_ * bend;
+  p.z *= mix(0.42, 0.97, live);
+  p.y -= out_ * (1.0 - live) * 0.85 + out_ * out_ * 0.035;
+  return p;
+}
+#ifdef SKIN
+uniform vec4 uKink; // how far the tail is bent, down and to the right in radians, how crumpled it is there, and how sooty
+uniform vec3 uFold; // where: how high, and from where to where behind the middle
+// Dents, a hand or two deep, as three waves that run across each other. The nose and the belly get the worst of it.
+vec3 dent(vec3 p, inout vec3 n) {
+  float much = uKink.z * (0.45 + 0.55 * smoothstep(-0.2, -1.0, p.y) + 0.5 * smoothstep(-1.8, -3.4, p.z)) * smoothstep(4.0, 2.2, p.z);
+  vec3 to = p, slope = vec3(0.0);
+  const mat3 way = mat3(vec3(0.052, 0.045, 0.0), vec3(-0.032, 0.055, 0.02), vec3(0.036, -0.028, 0.026));
+  const mat3 wave = mat3(vec3(2.1, 3.7, 2.9), vec3(-4.6, 1.9, 4.1), vec3(3.3, -5.9, 6.3));
+  for (int i = 0; i < 3; i++) {
+    float a = dot(wave[i], p) + float(i) * 1.7;
+    // Sharper on one side than on the other, as bent metal is.
+    to += way[i] * much * (sin(a) + 0.35 * sin(2.0 * a));
+    slope += wave[i] * dot(way[i], n) * much * (cos(a) + 0.7 * cos(2.0 * a));
+  }
+  n = normalize(n - slope);
+  return to;
+}
+// A tail boom that has buckled: what is behind the fold is turned about it, and the skin in the fold crumples.
+vec3 kink(vec3 p, inout vec3 n) {
+  if (uKink.z <= 0.0) return p;
+  if (p.z <= uFold.y) return dent(p, n);
+  float t = min((p.z - uFold.y) / (uFold.z - uFold.y), 1.0), in_ = 1.0 - abs(2.0 * t - 1.0);
+  vec3 h = vec3(0.0, uFold.x, 0.5 * (uFold.y + uFold.z)), q = p - h;
+  float round_ = atan(q.x, q.y);
+  q.xy *= 1.0 - uKink.z * in_ * (0.12 + 0.16 * sin(round_ * 3.0 + p.z * 38.0) + 0.09 * sin(round_ * 5.0 - p.z * 71.0));
+  vec2 a = uKink.xy * t, c = cos(a), s = sin(a);
+  q.yz = vec2(q.y * c.x - q.z * s.x, q.y * s.x + q.z * c.x);
+  n.yz = vec2(n.y * c.x - n.z * s.x, n.y * s.x + n.z * c.x);
+  q.xz = vec2(q.x * c.y + q.z * s.y, q.z * c.y - q.x * s.y);
+  n.xz = vec2(n.x * c.y + n.z * s.y, n.z * c.y - n.x * s.y);
+  return h + q;
+}
+#endif
+// Canvas breathes in the breeze and beats under a rotor.
+vec3 flap(vec3 p, vec3 n) {
+  if (abs(_surf.w - 0.667) > 0.02) return p;
+  float w = length(washAt(p)), t = uTime;
+  float a = 0.006 + 0.012 * length(breezeAt(p.xz, 0.0)) * 5.0 + 0.055 * w;
+  return p + n * a * (sin(p.x * 3.1 + p.y * 2.3 + t * (2.0 + 17.0 * w)) + 0.6 * sin(p.z * 4.3 - p.y * 3.7 - t * (2.7 + 23.0 * w)));
+}
+`;
+
+const VERTEX = /* glsl */ `
+${PLACE}
+in vec2 uv;
+in vec4 color;
+out vec3 vP;
+out vec3 vN;
+out vec2 vUv;
+out vec4 vTint;
+flat out vec4 vSurf;
+out float vRough;
+#ifdef SKIN
+out vec3 vOwn;
+#endif
+#ifdef RANGE
+uniform vec4 uRange; // comes in between the first two distances and goes between the other two
+out float vFade;
+#endif
+void main() {
+  mat4 m = place();
+  #ifdef RANGE
+  float away = distance(m[3].xyz, uEye);
+  vFade = min(smoothstep(uRange.x, uRange.y, away), 1.0 - smoothstep(uRange.z, uRange.w, away));
+  if (vFade <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
+  #endif
+  vec3 own = normal, at = fly(position, own);
+  #ifdef SKIN
+  vOwn = position;
+  at = kink(at, own);
+  #endif
+  vN = mat3(m) * own;
+  vP = flap((m * vec4(at, 1.0)).xyz, normalize(vN));
+  vUv = uv;
+  vTint = vec4(pow(color.rgb, vec3(2.2)) * ownTint, color.a);
+  vSurf = _surf;
+  vRough = _surf.y;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+}
+`;
+
+const SHADOW_VERTEX = /* glsl */ `
+${PLACE}
+#ifdef RANGE
+uniform vec4 uRange;
+#endif
+void main() {
+  mat4 m = place();
+  #ifdef RANGE
+  // While one shape turns into another, both are drawn, but only one casts a shadow. Otherwise the simpler one, which is
+  // a little smaller here and there, would lie in the shadow of the finer one.
+  float away = distance(m[3].xyz, uEye);
+  if (away < uRange.y || away >= uRange.z) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
+  #endif
+  vec3 own = normal, at = fly(position, own);
+  #ifdef SKIN
+  at = kink(at, own);
+  #endif
+  gl_Position = projectionMatrix * viewMatrix * vec4(flap((m * vec4(at, 1.0)).xyz, normalize(mat3(m) * own)), 1.0);
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+uniform sampler2DArray uSurfColour;
+uniform sampler2DArray uSurfShape;
+uniform float uSurfSize[${SURFACES.length}];
+#ifdef SKIN
+uniform sampler2D uSkinColour;
+uniform sampler2D uSkinShape;
+uniform vec4 uKink;
+uniform vec3 uFold;
+uniform vec3 uHearth; // the middle of the fire
+in vec3 vOwn;
+#endif
+uniform float uGlow;
+uniform float uAwake; // share of the windows with somebody up behind them
+in vec3 vP;
+in vec3 vN;
+in vec2 vUv;
+in vec4 vTint;
+flat in vec4 vSurf;
+in float vRough;
+#ifdef RANGE
+in float vFade;
+#endif
+
+// Bends the normal by a slope from a picture, working out which way the picture lies from how it changes on screen.
+vec3 bend(vec3 n, vec2 uv, vec2 s) {
+  vec3 px = dFdx(vP), py = dFdy(vP), a = cross(py, n), b = cross(n, px);
+  vec2 tx = dFdx(uv), ty = dFdy(uv);
+  vec3 t = a * tx.x + b * ty.x, u = a * tx.y + b * ty.y;
+  float k = inversesqrt(max(max(dot(t, t), dot(u, u)), 1e-20));
+  return normalize((t * s.x + u * s.y) * k + n * sqrt(max(1.0 - dot(s, s), 0.05)));
+}
+
+void main() {
+  #ifdef RANGE
+  if (dither(gl_FragCoord.xy) > vFade) discard;
+  #endif
+  float dist = distance(vP, uEye);
+  vec3 v = (uEye - vP) / dist, n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  int layer = int(vSurf.x * 255.0 + 0.5);
+  // Where a part is far thinner than a pixel, what lies between its corners can overshoot by any amount.
+  vec4 tint = clamp(vTint, 0.0, 1.5);
+  vec3 albedo;
+  float rough;
+  vec2 s;
+  #ifdef SKIN
+  if (layer >= ${SURFACES.length}) {
+    vec3 q = texture(uSkinShape, vUv).rgb;
+    albedo = texture(uSkinColour, vUv).rgb;
+    rough = q.b;
+    s = q.rg * 2.0 - 1.0;
+  } else
+  #endif
+  {
+    layer = min(layer, ${SURFACES.length - 1});
+    vec3 at = vec3(vUv / uSurfSize[layer], float(layer)), q = texture(uSurfShape, at).rgb;
+    albedo = texture(uSurfColour, at).rgb * tint.rgb;
+    rough = vRough + q.b - 0.5;
+    s = q.rg * 2.0 - 1.0;
+  }
+  // A window has no metal in it. It has a number that says how late somebody is up behind it.
+  bool pane = abs(vSurf.w - 0.165) < 0.02;
+  float metal = pane ? 0.0 : vSurf.z;
+  #ifdef SKIN
+  if (uKink.z > 0.0) {
+    // Folds have edges, and the paint has come off along them.
+    float in_ = smoothstep(0.0, 0.05, vOwn.z - uFold.y) * smoothstep(0.0, 0.05, uFold.z - vOwn.z);
+    vec3 flat_ = normalize(cross(dFdx(vP), dFdy(vP)));
+    n = normalize(mix(n, dot(flat_, n) < 0.0 ? -flat_ : flat_, 0.9 * in_ * uKink.z));
+    float bare = in_ * uKink.z * smoothstep(0.5, 0.62, texture(uNoise, vOwn.xz * vec2(1.7, 2.3) + vOwn.y).g);
+    albedo = mix(albedo, vec3(0.42, 0.42, 0.40), bare);
+    metal = mix(metal, 0.9, bare);
+    float away = length((vOwn - uHearth) * vec3(0.8, 0.85, 0.5));
+    float soot = uKink.w * smoothstep(1.9, 0.5, away + (texture(uNoise, vOwn.zy * 0.31 + vOwn.x * 0.23).g - 0.5) * 1.9);
+    albedo = mix(albedo, vec3(0.012, 0.011, 0.010), soot);
+    rough = mix(rough, 0.92, soot);
+    metal *= 1.0 - soot;
+  }
+  #endif
+  s *= 1.0 - smoothstep(60.0, 260.0, dist);
+  n = bend(n, vUv, s);
+  // Rain falls from above, and does not get far under a roof. What is dull soaks it up and turns dark, and on everything
+  // else it stands in drops.
+  vec2 rained = wetAt(vP.xz);
+  float burst_ = 0.0;
+  if (rained.x > 0.0) {
+    float up = normalize(vN).y * (gl_FrontFacing ? 1.0 : -1.0);
+    float w = rained.x * smoothstep(-0.55, 0.35, up) * smoothstep(0.2, 0.6, tint.a), soaks = (1.0 - metal) * smoothstep(0.35, 0.75, rough);
+    albedo *= mix(1.0, mix(0.9, 0.52, soaks), w);
+    rough = mix(rough, mix(0.09, 0.34, soaks), w * mix(0.9, 0.75, soaks));
+    if (rained.y > 0.0 && dist < 45.0 && up > 0.75) {
+      vec3 hits = pelt(vP.xz, rained.y) * (w * smoothstep(45.0, 22.0, dist));
+      n = normalize(n + vec3(hits.x, 0.0, hits.y) * 0.4);
+      burst_ = hits.z;
+    }
+  }
+  // Shine flickers where the surface is finer than a pixel, so roughen it there.
+  vec3 dn = fwidth(n);
+  rough = sqrt(sqrt(clamp(pow(clamp(rough, 0.05, 1.0), 4.0) + min(dot(dn, dn) * 0.25, 0.18), 0.0, 1.0)));
+
+  bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9, flesh = abs(vSurf.w - 0.498) < 0.02;
+  // Light gets into skin and comes out again, redder than it went in: creases glow instead of turning grey.
+  if (flesh) albedo *= mix(vec3(1.0, 0.84, 0.77), vec3(1.0), tint.a);
+  float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
+  vec3 c = lit(Surface(albedo, rough, metal, n, tint.a, cloth ? 0.22 : 0.0, flesh ? 0.7 : 1.0), vP, v, sun);
+  if (flesh) {
+    // And the edge of the shade on it is soft and warm.
+    const vec3 wraps = vec3(0.085, 0.036, 0.022);
+    float nl = dot(n, uSun);
+    c += albedo * uSunLight * sun * max((nl + wraps) / (1.0 + wraps) - sat(nl), 0.0);
+  }
+  if (burst_ > 0.0) c = mix(c, vec3(0.75) * (ambientAt(vec3(0.0, 1.0, 0.0)) + uSunLight * sun * 0.5 + lampsOn(vP, n, 0.5)), 0.6 * burst_);
+  if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + tint.rgb * uGlow * 5.0;
+  if (pane && uAwake > vSurf.z) {
+    // A lamp somewhere in the room, seen through a curtain.
+    vec3 warm = mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.66, 0.36), fract(vSurf.z * 37.0));
+    float folds = 0.82 + 0.18 * sin(vUv.x * 31.0 + 2.0 * sin(vUv.x * 11.0));
+    c += warm * uGlow * (0.9 + 1.1 * fract(vSurf.z * 91.0)) * folds * sat((uAwake - vSurf.z) * 300.0);
+  }
+  o = finish(c, dist);
+}
+`;
+
+const GLASS = /* glsl */ `
+in vec3 vP;
+in vec3 vN;
+in vec2 vUv;
+in vec4 vTint;
+flat in vec4 vSurf;
+in float vRough;
+void main() {
+  float dist = distance(vP, uEye);
+  vec3 v = (uEye - vP) / dist, n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  float nv = max(dot(n, v), 0.02), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
+  vec3 r = reflect(-v, n);
+  vec4 cl = cloudsAt(r);
+  float line = skylineAt(r.xz).x;
+  vec3 sky = mix(roughSky(r, 0.15), skyAt(r) * (1.0 - cl.a) + cl.rgb, smoothstep(line - 0.02, line + 0.02, r.y));
+  float sun = farLight(vP) * nearShadow(vP, n);
+  vec3 h = normalize(v + uSun);
+  float a2 = 0.0004, nh = sat(dot(n, h)), d = nh * nh * (a2 - 1.0) + 1.0;
+  vec3 c = sky * F * mix(0.55, 1.0, vTint.a) + min(uSunLight * sun * a2 / (d * d) * F * 0.25, vec3(26.0));
+  float alpha = mix(gl_FrontFacing ? 0.34 : 0.10, 1.0, F);
+  c += vTint.rgb * ambientAt(n) * alpha * 0.6;
+  vec4 a = airBetween(gl_FragCoord.xy / uScreen, dist);
+  o = vec4(c * a.a + a.rgb * alpha, alpha);
+}
+`;
+
+export interface Skin {
+  readonly colour: Texture;
+  readonly shape: Texture;
+}
+
+export interface SolidOptions {
+  readonly skin?: Skin;
+  readonly instanced?: boolean;
+  /** Number of bones. The geometry needs the attributes `_bone` and `_part`, and the uniforms a `uBones` array. */
+  readonly bones?: number;
+  readonly uniforms?: Uniforms;
+  readonly side?: Side;
+  /** For copies at many distances: they fade in between the first two of these distances, and out between the others. */
+  readonly range?: Vector4;
+}
+
+/** A model ready to draw: move `root`, or any part by its name. */
+export interface Built {
+  readonly root: Group;
+  readonly part: (name: string) => Object3D;
+  /** The same for a part that not every model has. */
+  readonly find: (name: string) => Object3D | undefined;
+  /** The lamps that belong to it, by name. They go where it goes, and are off while it is hidden. */
+  readonly lamps: ReadonlyMap<string, Lamp>;
+}
+
+/** What assets/blender/solid.py writes about a lamp. `home` is for one behind a window, see `uAwake`. */
+interface LampNote {
+  readonly colour: readonly [number, number, number];
+  readonly reach: number;
+  readonly glow: number;
+  readonly flicker?: number;
+  readonly lift?: number;
+  readonly home?: number;
+}
+
+/** Draws everything people made: helicopters, tents, houses, crates. One material for all of them. */
+export class Solids {
+  /** Brightness of whatever shines by itself, for all solids made from here. A lamp left on by day still looks it. */
+  readonly glow: { readonly value: number };
+  readonly #stage: Stage;
+  readonly #uniforms: Uniforms;
+  /** For models without a flag. One that has a flag brings its own `uFlag`. */
+  readonly #calm = { value: new Vector2(0, 0) };
+  /** For machines that are still whole. One that can break brings its own. */
+  readonly #whole = {
+    uKink: { value: new Vector4() },
+    uFold: { value: new Vector3() },
+    uHearth: { value: new Vector3() },
+  };
+
+  constructor(stage: Stage, colour: Texture, shape: Texture) {
+    this.#stage = stage;
+    const { light } = stage.sky;
+    this.glow = {
+      get value() {
+        return Math.max(0.15, light.lamps);
+      },
+    };
+    this.#uniforms = {
+      uSurfColour: { value: colour },
+      uSurfShape: { value: shape },
+      uSurfSize: { value: SURFACES.map((s) => s[1]) },
+      uGlow: this.glow,
+      uAwake: { value: 0 },
+      uFlag: this.#calm,
+    };
+  }
+
+  material(o: SolidOptions = {}): RawShaderMaterial {
+    return this.#stage.material({
+      name: 'solid',
+      vertex: VERTEX,
+      fragment: FRAGMENT,
+      side: o.side ?? FrontSide,
+      uniforms: {
+        ...this.#uniforms,
+        ...(o.skin
+          ? { ...this.#whole, uSkinColour: { value: o.skin.colour }, uSkinShape: { value: o.skin.shape } }
+          : {}),
+        ...ranged(o),
+        ...o.uniforms,
+      },
+      defines: defines(o),
+    });
+  }
+
+  glass(o: SolidOptions = {}): RawShaderMaterial {
+    const m = this.#stage.material({
+      name: 'glass',
+      vertex: VERTEX,
+      fragment: GLASS,
+      side: DoubleSide,
+      transparent: true,
+      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...o.uniforms },
+      defines: defines(o),
+    });
+    m.blending = CustomBlending;
+    m.blendSrc = OneFactor;
+    m.blendDst = OneMinusSrcAlphaFactor;
+    return m;
+  }
+
+  shadow(o: SolidOptions = {}): RawShaderMaterial {
+    return this.#stage.shadowMaterial({
+      name: 'solid',
+      vertex: SHADOW_VERTEX,
+      defines: defines(o),
+      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...ranged(o), ...o.uniforms },
+    });
+  }
+
+  /**
+   * Makes a drawable copy of a model, or of `only` some of its top parts. Copies share their shapes and textures. Parts
+   * named in `quiet` cast no shadow. `awake` is the share of its windows with a light on, and may change.
+   */
+  build(
+    model: GLTF,
+    o: SolidOptions & {
+      reach?: Reach;
+      quiet?: readonly string[];
+      only?: readonly string[];
+      awake?: { readonly value: number };
+    } = {},
+  ): Built {
+    const { awake } = o;
+    const solid = this.material(awake ? { ...o, uniforms: { ...o.uniforms, uAwake: awake } } : o);
+    const glass = this.glass(o);
+    const shadow = this.shadow(o);
+    const parts = new Map<string, Object3D>();
+    const lamps = new Map<string, Lamp>();
+    const copy = (from: Object3D): Object3D => {
+      const see = from.name.endsWith('-glass');
+      const to =
+        from instanceof Mesh
+          ? new Mesh(from.geometry as BufferGeometry, see ? glass : solid)
+          : new Object3D();
+      to.name = from.name;
+      to.position.copy(from.position);
+      if (see) to.renderOrder = ORDER.panes;
+      parts.set(from.name, to);
+      const note = from.userData.lamp as LampNote | undefined;
+      if (note) {
+        const { colour, home, ...rest } = note;
+        const lamp: Lamp = {
+          ...{ ...rest, at: new Vector3(), on: to, colour: new Vector3(...colour), level: 1 },
+          ...(home !== undefined && awake ? { when: () => awake.value > home } : {}),
+        };
+        lamps.set(from.name, lamp);
+        this.#stage.lamps.add(lamp);
+      }
+      if (to instanceof Mesh && !see && !o.quiet?.includes(from.name))
+        this.#stage.cast(new Mesh(to.geometry as BufferGeometry, shadow), to, o.reach);
+      for (const c of from.children) to.add(copy(c));
+      return to;
+    };
+    const root = new Group();
+    for (const c of model.scene.children) if (o.only?.includes(c.name) !== false) root.add(copy(c));
+    return {
+      root,
+      lamps,
+      find: (name) => parts.get(name),
+      part(name) {
+        const p = parts.get(name);
+        if (!p)
+          throw new Error(`The model has no part called "${name}". It has: ${[...parts.keys()].join(', ')}`);
+        return p;
+      },
+    };
+  }
+
+  /**
+   * Many copies of one part of a model, each with its own place. The last number of the first three columns of a copy's
+   * matrix makes it redder, greener or bluer than the model: 0 leaves it as it is, 0.1 is a tenth more. With a `range`,
+   * which shadow maps it is drawn into follows from that. Flags among them fly as `uFlag` in `uniforms` says.
+   */
+  many(
+    model: GLTF,
+    part: string,
+    count: number,
+    {
+      range,
+      reach = range && mapsFor(range),
+      uniforms,
+    }: { readonly reach?: Reach; readonly range?: Vector4; readonly uniforms?: Uniforms },
+  ): InstancedMesh {
+    const from = model.scene.getObjectByName(part);
+    if (!(from instanceof Mesh)) throw new Error(`The model has no shape called "${part}".`);
+    const geometry = from.geometry as BufferGeometry;
+    const o: SolidOptions = { instanced: true, ...(range && { range }), ...(uniforms && { uniforms }) };
+    const mesh = new InstancedMesh(geometry, this.material(o), count);
+    mesh.frustumCulled = false;
+    const twin = new InstancedMesh(geometry, this.shadow(o), 0);
+    twin.instanceMatrix = mesh.instanceMatrix;
+    twin.frustumCulled = false;
+    this.#stage.cast(twin, mesh, reach);
+    // The number shown changes over time. Keep the shadow's the same.
+    mesh.onBeforeRender = () => {
+      twin.count = mesh.count;
+    };
+    twin.count = count;
+    return mesh;
+  }
+}
+
+/**
+ * Distances for one of the shapes of a thing that gets simpler further away: all there before the finer one starts to go,
+ * and going between `ends` of the way and the whole of it.
+ */
+export const shapeRange = (from: number, to: number, ends = 0.93): Vector4 =>
+  new Vector4(from > 0 ? from * 0.86 : -2, from > 0 ? from * 0.93 : -1, to * ends, to);
+
+/** Whatever is as close as this to the eye may be in the closest shadow map, or in the middle one. See shadows.ts. */
+const CLOSEST = 34;
+const MIDDLE = 130;
+const mapsFor = ({ y }: Vector4): Reach => ({ near: y < CLOSEST, mid: y < MIDDLE, far: true });
+
+const ranged = (o: SolidOptions): Uniforms => (o.range ? { uRange: { value: o.range } } : {});
+
+const defines = (o: SolidOptions): Record<string, string | number> => ({
+  ...(o.skin ? { SKIN: 1 } : {}),
+  ...(o.instanced ? { INSTANCED: 1 } : {}),
+  ...(o.bones ? { BONES: o.bones } : {}),
+  ...(o.range ? { RANGE: 1 } : {}),
+});
+
+const made = new WeakMap<Stage, Promise<Solids>>();
+
+/** The one set of solid materials for this picture. */
+export const solidsFor = (stage: Stage, assets: Assets): Promise<Solids> => {
+  let s = made.get(stage);
+  if (!s) {
+    const { groundSize, anisotropy } = stage.quality;
+    const size = Math.min(512, groundSize);
+    const pile = (kind: string, colour: boolean): Promise<Texture> =>
+      assets.stack(
+        stage.renderer,
+        SURFACES.map(([n]) => `surfaces/${n}-${kind}.avif`),
+        size,
+        colour,
+        anisotropy,
+      );
+    s = Promise.all([pile('colour', true), pile('shape', false)]).then(([c, n]) => new Solids(stage, c, n));
+    made.set(stage, s);
+  }
+  return s;
+};

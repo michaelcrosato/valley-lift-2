@@ -1,0 +1,151 @@
+/* The pad from straight above, with your own skids in the middle. */
+.pad-aid {
+  display: flex;
+  align-items: stretch;
+  gap: 0.9rem;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.pad-aid.on {
+  opacity: 1;
+}
+.pad-aid svg {
+  width: 16.5rem;
+  height: 16.5rem;
+  background: rgb(14 18 16 / 0.5);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.12rem var(--line);
+  overflow: hidden;
+}
+.pad-aid .pad {
+  fill: rgb(243 181 48 / 0.16);
+  stroke: var(--yellow);
+  stroke-width: 2.4;
+}
+.pad-aid .pad-h {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 3;
+  opacity: 0.8;
+}
+/* Where a bridge ends, and how far somebody can reach. */
+.pad-aid .edge {
+  fill: rgb(244 237 218 / 0.13);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.pad-aid .reach {
+  fill: rgb(243 181 48 / 0.16);
+  stroke: var(--yellow);
+  stroke-width: 2.4;
+  vector-effect: non-scaling-stroke;
+}
+.pad-aid .in .reach {
+  stroke: var(--green);
+  fill: rgb(156 204 111 / 0.2);
+}
+/* A sheet in the grass, what the wind must not reach, and how far that reaches from this height. */
+.pad-aid .mark {
+  fill: var(--ink);
+}
+.pad-aid .spare {
+  fill: var(--yellow);
+}
+.pad-aid .spare.hit {
+  fill: var(--red);
+}
+.pad-aid .wind {
+  fill: rgb(244 237 218 / 0.07);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+  opacity: 0.75;
+}
+.pad-aid .wind.hit {
+  fill: rgb(255 107 74 / 0.16);
+  stroke: var(--red);
+  opacity: 1;
+}
+/* Your blades, and wires at their height. What is far enough below is only there to be remembered. */
+.pad-aid .blades {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+.pad-aid .wire {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.pad-aid .wire.below {
+  stroke-width: 1.6;
+  stroke-dasharray: 5 5;
+  opacity: 0.6;
+}
+.pad-aid .wire.hit,
+.pad-aid .blades.hit {
+  stroke: var(--red);
+  opacity: 1;
+}
+.pad-aid .wire.hit {
+  stroke-width: 4.5;
+}
+.pad-aid .blades.hit {
+  stroke-width: 2.6;
+}
+/* Somebody with a lantern. */
+.pad-aid .light {
+  fill: rgb(243 181 48 / 0.28);
+}
+.pad-aid .light circle + circle {
+  fill: #ffd98a;
+}
+.pad-aid .own {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* What hangs on a line, and the machine above it, which matters less then. */
+.pad-aid.laden .own {
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.pad-aid .line {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.pad-aid .load {
+  fill: var(--ink);
+}
+.pad-aid .drift {
+  stroke: var(--green);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.pad-aid.quick .drift {
+  stroke: var(--red);
+}
+.pad-aid .in .pad {
+  stroke: var(--green);
+  fill: rgb(156 204 111 / 0.2);
+}
+.pad-aid .down {
+  position: relative;
+  width: 1.3rem;
+  background: rgb(14 18 16 / 0.5);
+  box-shadow: 0 0 0 0.12rem var(--line);
+}
+.pad-aid .down i {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: bottom;
+}
+.pad-aid.quick .down i {
+  background: var(--red);
+}
+[data-device='touch'] .pad-aid svg {
+  width: 10.5rem;
+  height: 10.5rem;
+}

@@ -1,0 +1,50 @@
+{
+ "spruce": {
+  "size": 20.873,
+  "middle": 9.924,
+  "near": 2076,
+  "mid": 310
+ },
+ "spire": {
+  "size": 21.413,
+  "middle": 10.424,
+  "near": 2156,
+  "mid": 310
+ },
+ "larch": {
+  "size": 18.896,
+  "middle": 8.924,
+  "near": 1656,
+  "mid": 230
+ },
+ "birch": {
+  "size": 15.356,
+  "middle": 6.57,
+  "near": 1568,
+  "mid": 186
+ },
+ "poplar": {
+  "size": 22.419,
+  "middle": 10.868,
+  "near": 1896,
+  "mid": 208
+ },
+ "snag": {
+  "size": 10.615,
+  "middle": 4.85,
+  "near": 118,
+  "mid": 36
+ },
+ "hazel": {
+  "size": 5.438,
+  "middle": 1.641,
+  "near": 720,
+  "mid": 72
+ },
+ "thorn": {
+  "size": 4.084,
+  "middle": 1.083,
+  "near": 672,
+  "mid": 64
+ }
+}
