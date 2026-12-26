@@ -1,11 +1,11 @@
-import type { Entity, World } from '#kernel/index.ts';
+import type { World } from '#kernel/index.ts';
 import { Hold, takeOut } from '#features/cargo/api.ts';
 import { cover, renew } from '#features/countryside/api.ts';
 import { dayOf } from '#features/clock/api.ts';
-import { AIRFRAMES, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import {
+  doorIn,
   engage,
   findPerson,
   gapTo,
@@ -15,11 +15,10 @@ import {
   HURRY,
   letGo,
   locals,
-  nearSide,
-  stepOf,
   WALK,
   walkTo,
   wave,
+  type Door,
   type Held,
   type PersonData,
   type Point,
@@ -110,23 +109,9 @@ const send = (world: World, p: PersonData, to: Point & { readonly heading?: numb
   if (far(p.way.at(-1) ?? p, to) > 0.25) walkTo(world, p, to, pace);
 };
 
-interface Door {
-  readonly entity: Entity;
-  readonly craft: CraftData;
-  readonly side: -1 | 1;
-  readonly step: ReturnType<typeof stepOf>;
-}
 /** The door of the helicopter, if it stands in the meadow and nobody is about to pull it into the air. */
-export const doorOf = (world: World): Door | undefined => {
-  const you = playerAt(world);
-  const goal = goalOf(world, MEADOW);
-  if (!you || you.craft.wrecked || !you.craft.read.landed || you.craft.read.landedFor < 1) return undefined;
-  if (far(you, goal) > goal.radius) return undefined;
-  const { cabin } = world.define(AIRFRAMES, you.craft.airframe);
-  const body = world.need(you.entity, Body);
-  const side = nearSide(body, spotIn(world, BY_WAGON[0]));
-  return cabin && { entity: you.entity, craft: you.craft, side, step: stepOf(body, cabin, side) };
-};
+export const doorOf = (world: World): Door | undefined =>
+  doorIn(world, goalOf(world, MEADOW), spotIn(world, BY_WAGON[0]));
 
 /** Gets everybody who has two free hands out to the wagon, at once if nobody sees it. */
 const call = (world: World, s: HayData, atOnce: boolean): void => {

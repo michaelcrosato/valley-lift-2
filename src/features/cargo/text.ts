@@ -10,6 +10,11 @@ const text = defineText({
   'cargo.blankets': ['Blankets'],
   'cargo.pump': ['Well pump'],
   'cargo.tools': ['Tools'],
+  'cargo.soup': ['Soup', 'A pot of it, in a box of hay that keeps it hot. The lid does not fit.'],
+  'cargo.spoons': [
+    '{n, plural, one {spoon} other {spoons}}',
+    'Under a large number: how much soup is left in the pot. It slops over if one does not fly gently.',
+  ],
 });
 export default text;
 

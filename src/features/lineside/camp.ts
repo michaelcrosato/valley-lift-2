@@ -13,11 +13,19 @@ const OFF = 8.4;
 const CART = 1.9;
 /** So much level and empty ground his camp takes, and a helicopter. Metres around the middle. */
 const ROOM = 3;
-const LANDS = 9.5;
+const LANDS = 11;
 /** Along the road from one to the other: the rotor should not blow his fire out. */
 const APART = 23;
-/** Blades have to stay that far away from the wires. From the middle of the helicopter. */
+/** Blades have to stay that far away from the wires, and from the trees. From the middle of the helicopter. */
 const WIRE = 12.3;
+const TREES = 14;
+/**
+ * And it needs a way in. Of so many directions all around, over so many metres, at least some have to be open: as wide as
+ * the blades, and with nothing on the way that stands up more steeply than this.
+ */
+const WAYS = { all: 24, least: 8, long: 130, wide: 9.5, steep: 0.3 } as const;
+/** So far he walks in the evening for a place where one can land. */
+const WALKS = 260;
 
 /** In the axes of the camp: his stool, how he turns on it, and where he stands before he sits down. */
 export const SEAT = { x: 0.95, z: -1.25 } as const;
@@ -53,6 +61,26 @@ export const campSolid = (world: World, camp: Camp): Standing => {
   };
 };
 
+/** In how many directions a helicopter could get out of there, or in. */
+const ways = (world: World, { x, z }: Point): number => {
+  const ground = world.use(Ground);
+  const y = ground.height(x, z);
+  const trees = ground.trees(x, z, WAYS.long);
+  let n = 0;
+  for (let k = 0; k < WAYS.all; k++) {
+    const turn = (k / WAYS.all) * 2 * Math.PI;
+    const [dx, dz] = [Math.sin(turn), -Math.cos(turn)];
+    const shut = trees.some((t) => {
+      const along = (t.x - x) * dx + (t.z - z) * dz;
+      const aside = Math.abs((t.x - x) * dz - (t.z - z) * dx);
+      return along > 0 && aside < WAYS.wide && t.y + t.height - y > along * WAYS.steep;
+    });
+    const slope = (d: number): number => (ground.height(x + dx * d, z + dz * d) - y) / d;
+    if (!shut && [15, 30, 60, 90, WAYS.long].every((d) => slope(d) < WAYS.steep)) n++;
+  }
+  return n;
+};
+
 /** Whether the ground is that level and empty. */
 const open = (world: World, { x, z }: Point, room: number, slope: number): boolean => {
   const ground = world.use(Ground);
@@ -73,33 +101,40 @@ const open = (world: World, { x, z }: Point, room: number, slope: number): boole
   return free;
 };
 
-/** Beside the road, as close as possible to a spot on it, on the side where there are no poles. */
+/**
+ * Beside the road, on the side where there are no poles: in the nearest clearing where a helicopter can come down, or if
+ * that is too far, as close as possible to a spot on the road.
+ */
 export const campNear = (world: World, near: number, side: number): Camp => {
-  const beside = (s: number, off: number): Camp['land'] => {
+  const beside = (s: number, off: number): NonNullable<Camp['land']> => {
     const { x, z, heading } = roadAt(s, off * side);
     return { x, z, heading };
   };
-  const fits = (s: number): Camp | undefined => {
-    const at = beside(s, OFF);
-    if (!open(world, at, ROOM, 0.15)) return undefined;
-    for (const way of [-1, 1])
-      for (const off of [0.6, 3, 6, 9]) {
-        const land = beside(s + way * APART, off);
-        const wire = wiresNear(world, land.x, land.z);
-        if ((wire && wire.away < WIRE) || !open(world, land, LANDS, 0.13)) continue;
-        const cart: Beside = { s: s - way * 1.5, off: CART * side };
-        return { x: at.x, z: at.z, heading: at.heading - (side * Math.PI) / 2, cart, land };
-      }
-    return undefined;
+  const landing = (s: number): Camp['land'] => {
+    for (const off of [0.6, 3, 6, 9]) {
+      const land = beside(s, off);
+      const wire = wiresNear(world, land.x, land.z);
+      if ((wire && wire.away < WIRE) || world.use(Ground).trees(land.x, land.z, TREES).length > 0) continue;
+      if (open(world, land, LANDS, 0.13) && ways(world, land) >= WAYS.least) return land;
+    }
+    return null;
   };
+  const camp = (s: number, way: number, land: Camp['land']): Camp => {
+    const { x, z, heading } = beside(s, OFF);
+    const cart: Beside = { s: s - way * 1.5, off: CART * side };
+    return { x, z, heading: heading - (side * Math.PI) / 2, cart, land };
+  };
+  let nearest: Camp | undefined;
   // The cart needs a few metres to get to the side of the road.
-  for (let away = 12; away < 700; away += 6)
+  for (let away = 12; away < (nearest ? WALKS : 700); away += 6)
     for (const s of [near + away, near - away]) {
-      const camp = s > APART + 6 ? fits(s) : undefined;
-      if (camp) return camp;
+      if (s < APART + 6 || !open(world, beside(s, OFF), ROOM, 0.15)) continue;
+      nearest ??= camp(s, 1, null);
+      for (const way of [-1, 1]) {
+        const land = away < WALKS ? landing(s + way * APART) : null;
+        if (land) return camp(s, way, land);
+      }
     }
   // There is always the road.
-  const { x, z, heading } = roadAt(near, OFF * side);
-  const land = beside(near + APART, 0);
-  return { x, z, heading: heading - (side * Math.PI) / 2, cart: { s: near, off: CART * side }, land };
+  return nearest ?? camp(near, 0, null);
 };

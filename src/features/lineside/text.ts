@@ -63,12 +63,11 @@ const text = defineText({
     'Ylva and I speak on the wire in the evening. She asks what I can see. I say, poles.',
     'He mends the telegraph. Ylva is at the other end of it, on the bridge.',
   ],
-  'lineside.evening.2': ['I have a can of beans and no can opener. I have asked the can.'],
-  'lineside.evening.3': [
+  'lineside.evening.2': [
     'The wire hums in the evening. It is a quarter-tone too low. I will see to it tomorrow.',
     'The wind makes the telegraph wire hum. He has the ears of a man who mends clocks.',
   ],
-  'lineside.evening.4': [
+  'lineside.evening.3': [
     'I always sit down on the side of the fire where the smoke is not. It always notices.',
   ],
   'lineside.morning': [
@@ -119,6 +118,202 @@ const text = defineText({
     'Do not switch it off on my account. No. Please do switch it off.',
     'The helicopter has landed beside him, and its rotor blows on him.',
   ],
+  'lineside.supper.beans.1': ['I have a can of beans. I do not have a can opener. I have asked the can.'],
+  'lineside.supper.beans.2': [
+    'I’d send somebody over with something hot. But there’s nowhere to land down there. It’s all trees.',
+    'Dagny. He sleeps beside a road in a wood.',
+  ],
+  'lineside.supper.beans.3': [
+    'Tomorrow there are fewer trees. I have looked ahead.',
+    'He walks on along the road the next day.',
+  ],
+
+  'lineside.supper.place': [
+    'Emil’s camp',
+    'Where to land: beside a road, near the lean-to in which he spends the night.',
+  ],
+  'lineside.supper.asks': ['Hedda Teske', 'The name on the job paper: who asks for it, and pays.'],
+  'lineside.supper.title': ['Supper for Emil'],
+  'lineside.supper.brief': [
+    'Soup for a man with a can of beans and nothing to open it with. Hedda pays by the spoon. The lid doesn’t fit, so fly as if it were your floor. It is.',
+    'Typed on a job slip by Dagny. She means the floor of the helicopter: what slops over lands there.',
+  ],
+  'lineside.supper.risk': [
+    'The wire behind Emil. He stands in front of it with a lantern.',
+    'On the job paper, after “Mind”. A telegraph wire beside the spot to land on.',
+  ],
+  'lineside.supper.terms': [
+    'and {each, number} for every spoon that gets there',
+    'On the job slip, right after the pay. Money. She pays for the soup by the spoon.',
+  ],
+  'lineside.supper.fee': ['For going', 'The first line on the pay slip.'],
+  'lineside.supper.spoons': [
+    '{n, plural, one {# spoon of soup} other {# spoons of soup}}',
+    'A line on the pay slip.',
+  ],
+  'lineside.supper.goal.land': [
+    'Land beside Emil’s lantern',
+    'What to do next. He holds it up to show the place.',
+  ],
+  'lineside.supper.goal.out': ['Emil is coming for the soup'],
+  'lineside.supper.goal.counts': ['Emil is counting the spoons', 'Spoons of soup.'],
+
+  'lineside.supper.offer.1': [
+    'Hedda says nobody puts up poles on cold beans. She’ll pay for every spoon of soup that gets to Emil. Over.',
+    'Tilda. The poles are those of the telegraph that Emil mends.',
+  ],
+  'lineside.supper.offer.2': [
+    'I happen to have some left over. About forty spoons.',
+    'Dagny. That is a whole pot of soup. She would never say that she has made it for him.',
+  ],
+  'lineside.supper.offer.3': [
+    'Hedda says that isn’t left over. That’s a pot. Over.',
+    'Tilda. There is a whole pot of soup, and Dagny has said that it is left over.',
+  ],
+  'lineside.supper.offer.second': [
+    'There’s a second pot. Don’t ask me why there’s a second pot.',
+    'Dagny. The first pot of soup did not get there.',
+  ],
+  'lineside.supper.more.1': ['I’ve made too much. Again.', 'Dagny, about soup.'],
+  'lineside.supper.more.2': [
+    'I got up at five to have this left over.',
+    'Dagny, about soup. She does not notice what she has just admitted.',
+  ],
+  'lineside.supper.more.3': [
+    'Hedda’s sent me her recipe. It says “until it’s done”. Nine times.',
+    'Dagny, about soup.',
+  ],
+  'lineside.supper.often.1': [
+    'Soup’s ready. Yes, left over. No, I don’t want to talk about it.',
+    'Dagny. She cooks for Emil every evening and says each time that it is left over.',
+  ],
+  'lineside.supper.often.2': [
+    'There’s a carrot in it today. Don’t tell him. Let him find it.',
+    'Dagny, about the soup for Emil.',
+  ],
+  'lineside.supper.often.3': [
+    'I’ve put less salt in. He won’t say anything, so have a look at his face.',
+    'Dagny, about the soup for Emil.',
+  ],
+  'lineside.supper.take': [
+    'It’s full to the top, and the lid’s off a different pot. So no clever turns.',
+    'Dagny. You took the job: a pot of soup.',
+  ],
+  'lineside.supper.loaded': [
+    'Pot’s in. I’ve packed it in hay. It’ll stay hot longer than you will.',
+    'Dagny. A pot in a box full of hay stays hot for hours.',
+  ],
+  'lineside.supper.up': [
+    'Soup doesn’t mind leaning. It minds jerks. We’ve that in common.',
+    'Dagny, as you take off with a pot of soup. A jerk is a sudden pull, and also somebody nasty.',
+  ],
+  'lineside.supper.spilt': ['I heard that. That was the lid.', 'Dagny. Some soup has slopped over.'],
+  'lineside.supper.spilt.again.1': [
+    'You don’t have to stir it. It’s been stirred.',
+    'Dagny. Some of the soup has slopped over again.',
+  ],
+  'lineside.supper.spilt.again.2': [
+    'There goes another spoon. I can hear Hedda not paying for it.',
+    'Dagny. Some of the soup has slopped over again. Hedda pays by the spoon.',
+  ],
+  'lineside.supper.spilt.again.3': [
+    'That floor’s eaten better this week than I have.',
+    'Dagny. Some of the soup has slopped over again.',
+  ],
+
+  'lineside.supper.stands': [
+    'I have read how one does this. One stands with one’s back to the wire and looks confident.',
+    'He shows the helicopter where to land, with a lantern.',
+  ],
+  'lineside.supper.lantern': [
+    'I am the lantern. The wire is behind me. Please do not land on either of us.',
+    'The helicopter is close to where he stands.',
+  ],
+  'lineside.supper.lantern.again.1': ['Good evening. I am the lantern again.'],
+  'lineside.supper.lantern.again.2': [
+    'I can hear you. I can smell you as well. That is a compliment to Dagny.',
+    'The helicopter is close to where he stands, and brings soup.',
+  ],
+  'lineside.supper.lantern.again.3': [
+    'It is a new meadow and the same wire. It is behind me.',
+    'He shows the helicopter where to land.',
+  ],
+
+  'lineside.supper.counted.1': [
+    '{n, number} spoons. I have counted twice, to have it longer.',
+    'He counts how much soup has come.',
+  ],
+  'lineside.supper.counted.2': [
+    '{n, number} spoons. It makes a change from counting poles.',
+    'He counts how much soup has come. By day he mends telegraph poles.',
+  ],
+  'lineside.supper.counted.3': [
+    '{n, number} spoons, with that lid. I take my cap off to you. It is back on now.',
+    'He counts how much soup has come. The lid does not fit, and so little has slopped over.',
+  ],
+  'lineside.supper.some': [
+    '{n, number} spoons. The other {m, number} are on your floor. I can smell them from here.',
+    'He counts how much soup has come. There were forty. m is 5 or more.',
+  ],
+  'lineside.supper.half': [
+    '{n, number} spoons. The hay has had the others. I did not know that hay was fond of soup.',
+    'He counts how much soup has come. The pot stands in a box of hay, and a lot has slopped into it.',
+  ],
+  'lineside.supper.few': [
+    '{n, plural, one {One spoon} other {# spoons}}, and a box of wet hay. I will eat slowly.',
+    'He counts how much soup has come. The pot stands in a box of hay, and most of it has slopped into that.',
+  ],
+  'lineside.supper.none': [
+    'There is no soup in this. There is a pot, and it is warm. I will hold it for a while.',
+    'All of the soup has slopped over on the way.',
+  ],
+  'lineside.supper.paid': [
+    '{n, number} out of forty. I lose more than that between the stove and the table.',
+    'Dagny. So many spoons of soup got there.',
+  ],
+  'lineside.supper.paid.poor': [
+    '{n, number} out of forty. The rest is on our floor, and you know where the mop is.',
+    'Dagny. So many spoons of soup got there. The floor is that of the helicopter.',
+  ],
+  'lineside.supper.leaves': [
+    'The lantern stays where it is until you have gone. So does the wire.',
+    'He has put it down in front of the telegraph wire, so that the helicopter can keep clear of that.',
+  ],
+  'lineside.supper.eats.1': [
+    'It is a great deal of soup to be left over.',
+    'He suspects that Dagny has cooked it for him.',
+  ],
+  'lineside.supper.eats.2': ['Eat your soup, Emil.', 'Dagny.'],
+  'lineside.supper.ate.1': [
+    'Emil, Hedda asks what you said about the soup. Word for word. Over.',
+    'Tilda. Hedda wants to know whether he liked it.',
+  ],
+  'lineside.supper.ate.2': ['I said thank you.'],
+  'lineside.supper.ate.3': ['She says that’s two words. Over.', 'Tilda. He had said “thank you”.'],
+  'lineside.supper.ate.again.1': ['I am warm as far down as the boots.', 'He has eaten the soup.'],
+  'lineside.supper.ate.again.2': [
+    'I have washed the spoon. It is the last thing one can do for a soup like that.',
+  ],
+  'lineside.supper.ate.again.3': [
+    'Ylva asks on the wire what I have had. I have told her. It is quiet on the wire now.',
+    'He has eaten soup. She stands guard on a bridge and has none. They talk over the telegraph wire that he mends.',
+  ],
+  'lineside.supper.dropped.1': [
+    'Emil, there’s no soup tonight. The pilot’s thought better of it.',
+    'Dagny. You gave up on the job.',
+  ],
+  'lineside.supper.dropped.2': ['Then it is biscuits. One knows where one is with biscuits.'],
+
+  'lineside.supper.pliers.1': [
+    'I keep the pliers in the hay box at night. They are warm in the morning. Please do not tell Dagny.',
+    'The box of hay that kept his soup hot. He works with pliers.',
+  ],
+  'lineside.supper.pliers.2': ['This is an open channel, Emil.', 'Dagny. Everybody can hear everybody.'],
+  'lineside.supper.quicker': [
+    'It goes quicker on soup. I have timed it.',
+    'He mends the telegraph faster on the day after a good supper.',
+  ],
+
   'lineside.calls': [
     'He rings me from every pole to ask whether it works. It works. It worked the first nine times.',
     'Ylva, at the other end of the telegraph wire that he mends.',

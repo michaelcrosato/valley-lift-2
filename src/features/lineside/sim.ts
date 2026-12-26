@@ -1,12 +1,16 @@
 import { defineSim, type World } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
-import '#features/clock/api.ts';
+import '#features/cargo/api.ts';
+import { between } from '#features/clock/api.ts';
 import '#features/countryside/api.ts';
 import { Ground, STANDING } from '#features/ground/api.ts';
+import { HAULS } from '#features/haul/api.ts';
+import { GIVEN, workingOn } from '#features/jobs/api.ts';
 import { findPerson, ROUND, type Point } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
+import { LANDINGS } from '#features/places/api.ts';
 import { STRANDS } from '#features/telegraph/api.ts';
-import { Lineside, type Does } from './api.ts';
+import { Lineside, SOUP, type Does } from './api.ts';
 import { cutOnBridge, onBridge } from './bridge.ts';
 import { campSolid, campWalls, inCamp } from './camp.ts';
 import { cartAt, cartSolid, cartWall } from './cart.ts';
@@ -14,6 +18,8 @@ import { catchUp, findCart } from './hours.ts';
 import { move } from './moves.ts';
 import { says } from './says.ts';
 import { trunks } from './stops.ts';
+import { CAMP, evening, fedToday, landing, SUPPER, WEIGHS } from './supper.ts';
+import { tabletalk } from './tabletalk.ts';
 import { watchFrom } from './watch.ts';
 import { going, HE, layPoles, work } from './work.ts';
 
@@ -24,16 +30,20 @@ const RESTS: readonly Does[] = ['rests', 'sleeps'];
 /** Between him on his stool and his fire, and how much lower than his chest. */
 const HEARTH = { x: 0.35, z: -1.5, up: -0.4 } as const;
 
+/** Between these hours somebody may think of his supper, and what they pay for a spoon of it. */
+const EVENING = [17, 20.4] as const;
+const EACH = 4;
+
 /**
  * With the wire across the gap Emil has work to do: from the bridge he goes out along the valley road on the far bank and
  * joins up the telegraph pole by pole, with a cart, a ladder and two pairs of pliers. He does it by daylight and by
- * himself, whether you watch or not.
+ * himself, whether you watch or not. In the evening one can bring him something to eat.
  */
 export default defineSim({
   id: 'lineside',
   requires: [
     ...['wire', 'telegraph', 'people', 'narrows', 'ground', 'physics', 'flight', 'clock', 'countryside'],
-    ...['showers', 'jobs', 'talk', 'places'],
+    ...['showers', 'jobs', 'haul', 'cargo', 'talk', 'places', 'sorrel', 'larkspur'],
   ],
   states: [Lineside],
   systems: [
@@ -56,6 +66,11 @@ export default defineSim({
     },
     'telegraph:cut'({ id }, world) {
       cutOnBridge(world, id);
+    },
+    'jobs:failed'({ job, why }, world) {
+      // Today nobody asks again.
+      if (job.about === SUPPER && why === 'dropped')
+        world.state(Lineside).fed = { day: evening(world), spoons: 0 };
     },
   },
   content: [
@@ -84,6 +99,43 @@ export default defineSim({
       const up = p.y === null ? 0 : p.y - world.use(Ground).top(p.x, p.z, p.y);
       return { x: p.x, z: p.z, up, ...(from && { from }) };
     }),
+    LANDINGS.entry(CAMP, {
+      name: 'lineside.supper.place',
+      radius: 16,
+      ring: 5.2,
+      where: (world) => landing(world, world.state(Lineside)),
+      when: workingOn(SUPPER),
+      light(world) {
+        const p = findPerson(world, HE);
+        return p?.beacon ? (p.lamp ?? p) : undefined;
+      },
+    }),
+    HAULS.entry(SUPPER, {
+      client: 'sorrel',
+      asks: 'lineside.supper.asks',
+      to: CAMP,
+      crates: [{ kind: SOUP, mass: WEIGHS, fragile: 0 }],
+      pay: 60,
+      bonus: 0,
+      pieces: { of: SOUP, each: EACH, text: 'lineside.supper.spoons' },
+      fee: 'lineside.supper.fee',
+      terms: { text: 'lineside.supper.terms', params: { each: EACH } },
+      risk: 'lineside.supper.risk',
+      early: true,
+      urgent: true,
+      goal(_, stage) {
+        if (stage === 'fly') return { text: 'lineside.supper.goal.land' };
+        if (stage === 'unload') return { text: 'lineside.supper.goal.out' };
+        return stage === GIVEN ? { text: 'lineside.supper.goal.counts' } : undefined;
+      },
+      when(world) {
+        const s = world.state(Lineside);
+        const land = s.camp?.land ?? null;
+        return s.pitched && land !== null && between(...EVENING)(world) && !fedToday(world, s);
+      },
+      ends: (world) => fedToday(world, world.state(Lineside)),
+    }),
     ...says,
+    ...tabletalk,
   ],
 });

@@ -80,6 +80,7 @@ const arrive = (world: World, who: string, someone: Someone): void => {
     waves: 0,
     hugs: 0,
     lamp: null,
+    beacon: false,
     up: 0,
     wet: 0,
     coated: false,

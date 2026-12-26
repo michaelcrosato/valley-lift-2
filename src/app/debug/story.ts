@@ -1,4 +1,5 @@
 import type { Simulation } from '#kernel/index.ts';
+import { rushing } from '#features/clock/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
 import { onRoad } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
@@ -70,6 +71,7 @@ export const storySoFar = (
   const talk = world.state(Talk);
   talk.later = [];
   for (const id of said) talk.told[id] = { at: world.time };
+  if (done.includes('casper.home')) talk.told['casper.told'] = { at: world.time };
   if (world.hasState(Wire) && done.includes('sorrel.pump')) {
     const wire = world.state(Wire);
     wire.pumped = 0;
@@ -88,4 +90,13 @@ export const storySoFar = (
     }
   }
   sim.send('clock:pass', { until: hour });
+};
+
+/** So many evenings and nights go by in a moment, with everything that people do in them, and then the day until this hour. */
+export const daysLater = (sim: Simulation, days: number, hour: number): void => {
+  for (const until of [...Array.from({ length: days }, () => [18.5, 6.2]).flat(), hour]) {
+    sim.send('clock:pass', { until });
+    sim.advance(0.1);
+    while (rushing(sim.world)) sim.advance(0.5);
+  }
 };

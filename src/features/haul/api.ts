@@ -35,6 +35,11 @@ export interface Haul {
   readonly pay: number;
   /** On top, if nothing breaks. */
   readonly bonus: number;
+  /**
+   * They pay so much for each piece that arrives, instead of that: what of a kind of crate that is OPEN is still in there.
+   * `text` is what the slip says, with `n`.
+   */
+  readonly pieces?: { readonly of: string; readonly each: number; readonly text: string };
   /** Message id: what to look out for. */
   readonly risk?: string;
   /** Message id for the pay on the slip, and more lines under it. */

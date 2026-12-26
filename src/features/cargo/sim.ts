@@ -1,8 +1,22 @@
-import { approach, clamp, defineSim, smoothstep, type Entity, type World } from '#kernel/index.ts';
+import {
+  add3,
+  approach,
+  clamp,
+  defineSim,
+  dist3,
+  rotate3,
+  smoothstep,
+  TICK,
+  unrotate3,
+  vec3,
+  type Entity,
+  type Vec3,
+  type World,
+} from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
 import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
 import { engage, findPerson, halt, HURRY, letGo, Person, walkTo } from '#features/people/api.ts';
-import { Body, type BodyData } from '#features/physics/api.ts';
+import { Body, speedAt, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES, standAt, type Place } from '#features/places/api.ts';
 import {
   cartAt,
@@ -12,11 +26,14 @@ import {
   freeSlot,
   freeSpot,
   Hold,
+  OPEN,
   weighHold,
   type CartData,
+  type Crate,
   type HoldData,
 } from './api.ts';
 import { along, drive, fits, roundTo, type Stop } from './cart.ts';
+import { slop } from './slop.ts';
 
 /** Two people behind the cart: m/s without and with a load, and seconds to shift a crate across. One takes longer. */
 const EMPTY = 2.7;
@@ -177,6 +194,49 @@ const hands = (world: World, dt: number): void => {
   for (const [id, place] of world.content(PLACES)) work(world, id, place, visits.get(id), dt);
 };
 
+/** How fast the floor went under each open crate a tick ago, what it has lost to this wave, and seconds since the last. */
+interface Swill {
+  readonly was: Vec3;
+  lost: number;
+  dry: number;
+}
+const swills = new WeakMap<Crate, Swill>();
+/** No floor changes its speed by more than that in a tick, m/s. It has been put somewhere else. */
+const MOVED = 6;
+/** A wave that goes over the rim twice within this many seconds is one. */
+const ONE = 0.45;
+const at = vec3();
+const now = vec3();
+const felt = vec3();
+
+/** What stands open in a cabin goes by how the floor under it moves. */
+const swill = (world: World, dt: number): void => {
+  const open = world.content(OPEN);
+  if (open.size === 0) return;
+  for (const [e, hold, craft, b] of world.query(Hold, Craft, Body))
+    for (const c of hold.crates) {
+      const of = open.get(c.kind);
+      const slot =
+        'slot' in c.at ? world.define(AIRFRAMES, craft.airframe).cabin?.slots[c.at.slot] : undefined;
+      if (!of || !slot) continue;
+      add3(at, rotate3(at, b.q, slot), b.p);
+      speedAt(now, b, at);
+      let s = swills.get(c);
+      if (!s || dist3(s.was, now) > MOVED) swills.set(c, (s = { was: { ...now }, lost: 0, dry: 0 }));
+      const push = vec3((now.x - s.was.x) / TICK, (now.y - s.was.y) / TICK + 9.81, (now.z - s.was.z) / TICK);
+      Object.assign(s.was, now);
+      c.wave ??= { x: 0, z: 0, vx: 0, vz: 0 };
+      const lost = slop(of, c.wave, c.condition, unrotate3(felt, b.q, push), dt);
+      c.condition -= lost;
+      s.lost += lost;
+      s.dry = lost > 0 ? 0 : s.dry + dt;
+      if (s.lost > 0 && s.dry > ONE) {
+        world.emit('cargo:spilt', { craft: e, crate: c.id, lost: s.lost, left: c.condition });
+        s.lost = 0;
+      }
+    }
+};
+
 const jolt = (world: World, e: Entity, force: number): void => {
   if (force <= 0) return;
   const things: { readonly fragile: number; condition: number }[] = [...(world.get(e, Hold)?.crates ?? [])];
@@ -196,6 +256,8 @@ export default defineSim({
   components: [Hold],
   states: [Depot, Carts],
   content: [
+    // Forty spoons, in a pot that is a good foot wide.
+    OPEN.entry('soup', { half: 0.15, deep: 0.2, rim: 0.03, holds: 40, of: 'cargo.spoons' }),
     // Between the door and the cart, so both are in the picture.
     SIGHTS.entry('cargo', (world, craft) => {
       const cart = Object.values(world.state(Carts)).find((c) => c.task?.craft === craft);
@@ -205,7 +267,10 @@ export default defineSim({
       return { x: (at.x + door.x) / 2, z: (at.z + door.z) / 2 };
     }),
   ],
-  systems: [{ id: 'cargo.hands', phase: 'react', after: ['flight.readings', 'people.walk'], run: hands }],
+  systems: [
+    { id: 'cargo.hands', phase: 'react', after: ['flight.readings', 'people.walk'], run: hands },
+    { id: 'cargo.swill', phase: 'react', after: ['cargo.hands'], run: swill },
+  ],
   on: {
     'flight:touchdown'({ craft, speed, drift }, world) {
       // A firm landing rattles glass. A hard one breaks it.

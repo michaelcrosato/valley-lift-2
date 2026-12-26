@@ -4,7 +4,7 @@ import { raise } from '#features/telegraph/api.ts';
 import { Lineside, type LinesideData } from './api.ts';
 import { inCamp, SEAT } from './camp.ts';
 import { push } from './cart.ts';
-import { shareOf, shove, SLIDES } from './steps.ts';
+import { shareOf, shove, SLIDES, vigour } from './steps.ts';
 import { onLadder, stopAt } from './stops.ts';
 import { barOf, BELOW, goal, HE, raising } from './work.ts';
 
@@ -40,16 +40,18 @@ export const move = (world: World, dt: number): void => {
   const s = world.state(Lineside);
   const p = findPerson(world, HE);
   if (!s.cart || p?.busy !== 'lineside') return;
+  const quick = vigour(world, s);
   if (s.held) s.since += dt;
+  else s.since -= dt * (quick - 1);
   const share = shareOf(world, s);
   const climb = (to: number): void => {
     const { ladder } = stopAt(world, s.pole!);
     p.climbs ??= 0;
     const at = onLadder(ladder, p.climbs);
     // The first step brings him close to it.
-    const off = nears(p, at, CLIMBS * dt);
+    const off = nears(p, at, CLIMBS * quick * dt);
     p.y = at.y;
-    if (off < 0.05 && !s.held) p.climbs = approach(p.climbs, to, CLIMBS * dt);
+    if (off < 0.05 && !s.held) p.climbs = approach(p.climbs, to, CLIMBS * quick * dt);
   };
   /** One step closer to the ladder while he stands it up, and one back when he takes it down. */
   const steps = (near: number): void => {
@@ -60,7 +62,7 @@ export const move = (world: World, dt: number): void => {
     case 'rolls': {
       const to = goal(world, s);
       if (!to) return;
-      const pace = s.held ? 0 : push(s.cart, to, paces.get(s) ?? 0, dt);
+      const pace = s.held ? 0 : push(s.cart, to, paces.get(s) ?? 0, dt * quick);
       paces.set(s, pace);
       const bar = barOf(s);
       put(p, bar);

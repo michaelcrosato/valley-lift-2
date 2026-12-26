@@ -14,13 +14,14 @@ import { lineOf, PIN_HEIGHT, WIRES, type Line, type Pole } from '#world/line.ts'
 import { AIRFRAMES, Craft, hurt, type Airframe, type CraftData } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import { Body, push, speedAt, type BodyData } from '#features/physics/api.ts';
-import { PLACES } from '#features/places/api.ts';
+import { OVERHEAD, PLACES } from '#features/places/api.ts';
 import {
   isSeen,
   look,
   nameOf,
   raisedOf,
   STRANDS,
+  stretches,
   Telegraph,
   Wires,
   wiresOf,
@@ -345,6 +346,7 @@ export default defineSim({
   },
   systems: [{ id: 'telegraph.strain', phase: 'push', run: strain }],
   content: [
+    OVERHEAD.entry('telegraph', stretches),
     STANDING.entry('telegraph', (world, x, z) => {
       const near: Standing[] = [];
       const { line, raised } = world.use(Telegraph);

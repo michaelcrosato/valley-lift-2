@@ -8,6 +8,7 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { endsOf, PIN_HEIGHT, sagOf, WIRES, type Line, type Pole } from '#world/line.ts';
+import type { Strung } from '#features/places/api.ts';
 
 export interface TelegraphService {
   readonly line: Line;
@@ -216,6 +217,19 @@ export const legs = (line: Line, from: number, to: number, pin: number): Leg[] =
     pin = other;
     return { span, wire, pole, pin };
   });
+};
+
+/** From one pole to the next, wherever a wire is up between them, and whatever else is strung. */
+export const stretches = function* (world: World, x: number, z: number, reach: number): Iterable<Strung> {
+  const { line, up } = world.use(Telegraph);
+  const top = ({ x, y, z }: Pole): Vec3 => ({ x, y: y + PIN_HEIGHT, z });
+  for (const [i, s] of line.spans.entries()) {
+    const [a, b] = [line.poles[s.from]!, line.poles[s.to]!];
+    const half = Math.hypot(b.x - a.x, b.z - a.z) / 2;
+    if (up[i] && Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < half + reach)
+      yield { from: top(a), to: top(b) };
+  }
+  for (const strands of world.content(STRANDS).values()) yield* strands(world);
 };
 
 /** Metres from a spot to the nearest stretch that still has wires, seen from above, and how high they hang. */

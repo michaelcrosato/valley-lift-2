@@ -6,7 +6,16 @@ import { AIRFRAMES, Hanging, playerCraft, washReaches } from '#features/flight/a
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { defineUi } from '#ui/feature.ts';
-import { landingAt, LANDINGS, PLACES, type Goal, type Landing } from './api.ts';
+import {
+  closest,
+  landingAt,
+  LANDINGS,
+  overhead,
+  PLACES,
+  type Goal,
+  type Landing,
+  type Strung,
+} from './api.ts';
 import './ui.css';
 
 /** Shown below this height, this near a pad, and this slow. */
@@ -22,6 +31,13 @@ const REACH_WIND = [46, 31] as const;
 const WANTED = 12;
 /** From the skids up to the middle of the body, metres. */
 const SKIDS = 1.75;
+/**
+ * Wires so close by are drawn, and so many of them at most. Where there is no pad this is shown because of them too: to a
+ * pilot this close to one, this low, and this slow.
+ */
+const WIRES = { all: 6, near: 48, close: 24, low: 18, slow: 12 } as const;
+/** Between the tips of the blades and a wire, metres: from here on it is drawn as what it is. */
+const SPARE = 3;
 /** Metres. A haycock drawn as large as it is would be a dot nobody sees. */
 const DOT = 1.7;
 /** And a load is drawn so wide. */
@@ -41,10 +57,15 @@ export default defineUi({
     const load = createRef<SVGRectElement>();
     const edge = createRef<SVGRectElement>();
     const bar = createRef<HTMLElement>();
+    const wires = createRef<SVGGElement>();
+    const blades = createRef<SVGCircleElement>();
+    const light = createRef<SVGGElement>();
     /** The landing without a pad that is shown, and what to keep the wind off there, in its own axes. */
     const landing = signal<Landing | undefined>(undefined);
     const spared = signal<readonly { x: number; z: number }[]>([]);
     let reach: number = REACH[0];
+    let strung: readonly Strung[] = [];
+    let look = 0;
     let vx = 0;
     let vz = 0;
 
@@ -54,7 +75,7 @@ export default defineUi({
       const { wide = 0, long = 0 } = l.mark ?? {};
       return (
         <>
-          {l.ring && <circle class="reach" r={l.radius} />}
+          {l.ring && <circle class="reach" r={l.ring === true ? l.radius : l.ring} />}
           {spared.value.map(({ x, z }) => (
             <circle key={`${x} ${z}`} class="spare" cx={x} cy={z} r={DOT} />
           ))}
@@ -86,6 +107,16 @@ export default defineUi({
           <circle ref={wind} class="wind" r="0" />
           <g ref={field}>
             <Field />
+          </g>
+          <circle ref={blades} class="blades" r="0" />
+          <g ref={wires}>
+            {Array.from({ length: WIRES.all }, (_, i) => (
+              <line key={i} class="wire" x1="0" y1="0" x2="0" y2="0" />
+            ))}
+          </g>
+          <g ref={light} class="light">
+            <circle r="13" />
+            <circle r="5" />
           </g>
           <path
             ref={own}
@@ -131,11 +162,21 @@ export default defineUi({
         const ground = world.use(Ground);
         const floor =
           ground.floor(b.p.x, b.p.z, b.p.y) ?? (best && ground.floor(best.x, best.z, best.y ?? -Infinity));
+        // There are hundreds of wires, so they are not looked for in every picture.
+        if ((look -= dt) < 0) {
+          look = 0.2;
+          strung = read.speed < SLOW ? overhead(world, b.p.x, b.p.z, WIRES.near).slice(0, WIRES.all) : [];
+        }
+        const near = strung.map((s) => closest(s, b.p.x, b.p.z));
+        const wire = near.reduce((n, w) => Math.min(n, w.y + SPARE > b.p.y - SKIDS ? w.away : n), Infinity);
+        const wired = wire < WIRES.close && read.height < WIRES.low && read.speed < WIRES.slow;
         const on =
           !wrecked &&
           !read.landed &&
           read.speed < SLOW &&
-          (((best ?? floor) !== undefined && height < LOW) || (hangs !== undefined && height < LOADED));
+          (wired ||
+            ((best ?? floor) !== undefined && height < LOW) ||
+            (hangs !== undefined && height < LOADED));
         box.current.classList.toggle('on', on);
         if (!on) return;
         // The nose is up. Everything else turns round it.
@@ -149,7 +190,8 @@ export default defineUi({
           return `translate(${(x * k).toFixed(2)} ${(z * k).toFixed(2)}) rotate(${turn.toFixed(2)}) scale(${(wide * k).toFixed(3)} ${(long * k).toFixed(3)})`;
         };
         const [out, in_] = open?.spares ? REACH_WIND : REACH;
-        reach = damp(reach, lerp(in_, out, best ? clamp((far - 6) / 40, 0, 1) : 0), 2, dt);
+        const wide = lerp(in_, out, best ? clamp((far - 6) / 40, 0, 1) : 0);
+        reach = damp(reach, Math.max(wide, wire < WIRES.close + 6 ? wire + 5 : 0), 2, dt);
         const k = 92 / reach;
         edge.current?.setAttribute('transform', floor ? laid(floor, k, floor.wide, floor.long) : 'scale(0)');
         if (best) {
@@ -157,7 +199,7 @@ export default defineUi({
           pad.current.setAttribute('transform', laid(best, k, open ? 0 : radius));
           pad.current.classList.toggle('in', far < radius * 0.55);
           field.current.setAttribute('transform', laid(best, k, open ? 1 : 0));
-          field.current.classList.toggle('in', far < radius);
+          field.current.classList.toggle('in', far < (typeof open?.ring === 'number' ? open.ring : radius));
           blown(world, open?.spares, best, b.p, k);
         } else {
           pad.current.setAttribute('transform', 'scale(0)');
@@ -165,6 +207,32 @@ export default defineUi({
           wind.current?.setAttribute('r', '0');
         }
         landing.value = open;
+        const { rotor } = world.define(AIRFRAMES, p.craft.airframe);
+        const touches = wire < rotor.radius + SPARE;
+        for (const [i, el] of [...(wires.current?.children ?? [])].entries()) {
+          const s = strung[i];
+          const [x1, z1] = s ? local(s.from.x - b.p.x, s.from.z - b.p.z) : [0, 0];
+          const [x2, z2] = s ? local(s.to.x - b.p.x, s.to.z - b.p.z) : [0, 0];
+          for (const [name, metres] of [
+            ['x1', x1],
+            ['y1', z1],
+            ['x2', x2],
+            ['y2', z2],
+          ] as const)
+            el.setAttribute(name, (metres * k).toFixed(1));
+          const at = near[i];
+          const below = at !== undefined && at.y + SPARE < b.p.y - SKIDS;
+          el.classList.toggle('below', below);
+          el.classList.toggle('hit', at !== undefined && !below && at.away < rotor.radius + SPARE);
+        }
+        blades.current?.setAttribute('r', wire < WIRES.near ? (rotor.radius * k).toFixed(1) : '0');
+        blades.current?.classList.toggle('hit', touches);
+        const lit = open?.light?.(world);
+        const [tx, tz] = lit ? local(lit.x - b.p.x, lit.z - b.p.z) : [0, 0];
+        light.current?.setAttribute(
+          'transform',
+          `translate(${(tx * k).toFixed(1)} ${(tz * k).toFixed(1)}) scale(${lit ? 1 : 0})`,
+        );
         const [lx, lz] = hangs ? local(hangs.off.x, hangs.off.z) : [0, 0];
         line.current?.setAttribute('x2', (lx * k).toFixed(1));
         line.current?.setAttribute('y2', (lz * k).toFixed(1));

@@ -71,21 +71,24 @@ export const passTo = (page: Page, hour: number): Promise<void> =>
 const TOLD = ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap'];
 /**
  * Puts a new game where the story has got to after so many jobs, at this hour. After three Sorrel has its radio, its pump
- * and its clock, after four a wire hangs across Six Arch. Not in the finished build: that has no files to ask.
+ * and its clock, after four a wire hangs across Six Arch. Each number above that is one more day on which Emil mends the
+ * telegraph. Not in the finished build: that has no files to ask.
  */
 export const tellStory = (page: Page, hour: number, jobs: number): Promise<void> =>
   page.evaluate(
-    async ({ hour, done }) => {
+    async ({ hour, done, days }) => {
       const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
-      const { storySoFar } = (await load('/src/app/debug/story.ts')) as typeof Story;
+      const { storySoFar, daysLater } = (await load('/src/app/debug/story.ts')) as typeof Story;
       const { sim, stage } = (window as unknown as { lift: Game }).lift;
-      storySoFar(sim, hour, done);
+      storySoFar(sim, days > 0 ? 8.8 : hour, done);
+      sim.advance(0.1);
+      if (days > 0) daysLater(sim, days, hour);
       const { drawing } = stage;
       stage.drawing = false;
       (window as unknown as { lift: Game }).lift.frame(50);
       stage.drawing = drawing;
     },
-    { hour, done: TOLD.slice(0, jobs) },
+    { hour, done: TOLD.slice(0, jobs), days: jobs - TOLD.length },
   );
 
 /** The weather somebody wants to see, as they typed it. */

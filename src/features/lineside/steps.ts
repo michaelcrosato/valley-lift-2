@@ -1,5 +1,7 @@
 import type { World } from '#kernel/index.ts';
-import type { Does, LinesideData } from './api.ts';
+import { leftIn } from '#features/cargo/api.ts';
+import { hoursAt } from '#features/clock/api.ts';
+import { SOUP, type Does, type LinesideData } from './api.ts';
 
 /** Seconds that these take. The others last until he is there. */
 const LASTS: Partial<Record<Does, number>> = {
@@ -23,12 +25,25 @@ const LASTS: Partial<Record<Does, number>> = {
   folds: 1.6,
   packs: 10,
   loads: 1.2,
+  rises: 0.9,
+  collects: 1.1,
+  counts: 3.4,
+  serves: 2.8,
+  clears: 0.9,
 };
 /** How much of what he is at is done, 0 to 1. */
 export const shareOf = (world: World, { does, since }: LinesideData): number =>
   Math.min(1, (world.time - since) / (LASTS[does] ?? 1));
 export const isDone = (world: World, { does, since }: LinesideData): boolean =>
   world.time - since >= (LASTS[does] ?? 0);
+
+/** On the day after a whole pot of soup everything goes that much quicker. After half a pot, half as much. */
+const QUICKER = 0.3;
+export const vigour = (world: World, { fed }: LinesideData, hours = hoursAt(world)): number =>
+  1 +
+  (fed?.day === Math.floor(hours / 24)
+    ? (QUICKER * fed.spoons) / leftIn(world, { kind: SOUP, condition: 1 })
+    : 0);
 
 /** Seconds of work at an iron arm with the way there, and at a pole with a ladder, without the way with the cart. */
 export const AT_ARM = 24;

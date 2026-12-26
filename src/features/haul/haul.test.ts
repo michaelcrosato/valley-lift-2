@@ -1,7 +1,7 @@
 /** Work that cannot wait, work in the dark, and work nobody pays for. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, type SimFeature, type Simulation } from '#kernel/index.ts';
-import { depot, Hold, takeOut } from '#features/cargo/api.ts';
+import { depot, Hold, OPEN, takeOut } from '#features/cargo/api.ts';
 import { hoverAt } from '#app/debug/hover.ts';
 import { crash, playerCraft } from '#features/flight/api.ts';
 import { GIVEN, Jobs, objective, type SlipLine } from '#features/jobs/api.ts';
@@ -14,7 +14,7 @@ import { play } from '../../../tests/support/journey.ts';
 import { HAULS } from './api.ts';
 
 /** What can be done at the moment, and whether whoever gets it is content. */
-const now = { is: false, guest: false, content: false, field: false, dry: 0 };
+const now = { is: false, guest: false, content: false, field: false, dry: 0, pears: false };
 /** The empty mown field behind Sorrel. */
 const FIELD = 'errand-field';
 const nowhere = { client: 'sorrel', to: HOME, crates: [], bonus: 0, once: true } as const;
@@ -23,6 +23,13 @@ const errands = defineSim({
   id: 'errands',
   requires: ['haul', 'sorrel'],
   content: [
+    OPEN.entry('pears', { half: 0.2, deep: 0.3, rim: 0.1, holds: 60, of: 'errand.pears' }),
+    HAULS.entry('errand.pears', {
+      ...{ client: 'sorrel', to: 'sorrel', pay: 50, bonus: 40, urgent: true, once: true },
+      crates: [{ kind: 'pears', mass: 40, fragile: 0 }],
+      pieces: { of: 'pears', each: 3, text: 'errand.pears' },
+      when: () => now.pears,
+    }),
     HAULS.entry('errand.urgent', {
       ...nowhere,
       ...{ pay: 0, urgent: true, extras: [{ text: 'errand.jar', amount: 110 }] },
@@ -66,7 +73,7 @@ beforeAll(async () => {
 
 /** At the camp at this hour, with the first job behind you and the next one offered. */
 const offered = async (hour: number): Promise<Simulation> => {
-  Object.assign(now, { is: false, guest: false, content: false, field: false, dry: 0 });
+  Object.assign(now, { is: false, guest: false, content: false, field: false, dry: 0, pears: false });
   const sim = await startSim(features);
   const { world } = sim;
   const s = world.state(Jobs);
@@ -217,6 +224,28 @@ describe('a haul', () => {
       { text: 'errand.dry', params: { n: 7 }, amount: 42 },
     ]);
     expect(depot(world, FIELD)).toHaveLength(0);
+  }, 60_000);
+
+  it('is paid by the piece if they are counted, and then nobody asks what broke', async () => {
+    const sim = await offered(12);
+    const { world } = sim;
+    const s = world.state(Jobs);
+    now.pears = true;
+    sim.advance(1);
+    play(sim, () => s.active?.stage === 'fly');
+    const { entity } = playerCraft(world)!;
+    world.need(entity, Hold).crates[0]!.condition = 0.5;
+    const pad = goalOf(world, 'sorrel');
+    hoverAt(sim, pad.x, pad.z, 6, pad.heading);
+    play(sim, () => s.slip !== null);
+    // What is over the rim by then does not count any more. They were in a hurry.
+    const n = Number(s.slip!.lines[1]!.params!.n);
+    expect(n).toBeGreaterThan(22);
+    expect(n).toBeLessThanOrEqual(30);
+    expect(s.slip!.lines).toEqual([
+      { text: 'haul.slip.fee', amount: 50 },
+      { text: 'errand.pears', params: { n }, amount: 3 * n },
+    ]);
   }, 60_000);
 
   it('is worth a fifth more in the dark', async () => {

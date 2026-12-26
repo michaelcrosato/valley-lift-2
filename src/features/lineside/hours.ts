@@ -1,5 +1,6 @@
 import type { World } from '#kernel/index.ts';
 import { HOUR, hourOf, hoursAt } from '#features/clock/api.ts';
+import { workingOn } from '#features/jobs/api.ts';
 import { ARMS } from '#features/narrows/api.ts';
 import { engage, type PersonData } from '#features/people/api.ts';
 import { join, raise, seeTo, Telegraph } from '#features/telegraph/api.ts';
@@ -8,9 +9,10 @@ import { LAST_ARM } from './bridge.ts';
 import { BED, campNear, hearthOf, inCamp, SEAT, TURNED } from './camp.ts';
 import { pushing } from './cart.ts';
 import { roadAt } from './road.ts';
-import { AT_ARM, AT_POLE, FROM_GROUND, NEW_POLE } from './steps.ts';
+import { AT_ARM, AT_POLE, FROM_GROUND, NEW_POLE, vigour } from './steps.ts';
 import { FIRST, stopAt } from './stops.ts';
-import { barOf, going, HE, inHours, left, todo, WORKS, type Task } from './work.ts';
+import { BOX, fedToday, SUPPER } from './supper.ts';
+import { barOf, going, HE, inBed, inHours, left, todo, WORKS, type Task } from './work.ts';
 
 /** Seconds he needs for something, with the way to it. */
 const lasts = (world: World, s: LinesideData, { pole }: Task): number => {
@@ -47,8 +49,10 @@ const settle = (world: World, s: LinesideData, p: PersonData): void => {
   s.arm = s.pole = null;
   s.held = s.told = s.down = false;
   Object.assign(p, { way: [], works: null, hand: null, climbs: null, y: null, push: false, rests: null });
-  p.holds = null;
+  p.holds = p.lamp = null;
+  p.beacon = false;
   s.stool = !works;
+  s.eats = null;
   const put = (at: { readonly x: number; readonly z: number }, heading: number): void => {
     Object.assign(p, { x: at.x, z: at.z, x0: at.x, z0: at.z, heading, face: heading });
   };
@@ -56,6 +60,8 @@ const settle = (world: World, s: LinesideData, p: PersonData): void => {
     s.does = 'thinks';
     s.camp = s.hearth = null;
     s.pitched = false;
+    if (s.box) s.pots++;
+    s.box = null;
     if (s.poles === 0) {
       const { stand } = ARMS.far[s.strung.indexOf(false)] ?? ARMS.far[0]!;
       put(stand, stand.heading);
@@ -68,7 +74,10 @@ const settle = (world: World, s: LinesideData, p: PersonData): void => {
   s.pitched = true;
   s.hearth = hearthOf(camp);
   Object.assign(cart, camp.cart);
-  const late = hour >= 21 || hour < WORKS[0] - 0.3;
+  // Nothing is left of his supper but the pot.
+  const ate = fedToday(world, s) && s.fed!.spoons > 0;
+  s.box = ate ? { ...inCamp(camp, BOX), heading: camp.heading, left: 0, open: false } : null;
+  const late = inBed(hour);
   s.does = late ? 'sleeps' : 'rests';
   p.rests = late ? 'lies' : 'sits';
   put(inCamp(camp, late ? BED : SEAT), camp.heading + TURNED);
@@ -88,11 +97,16 @@ export const catchUp = (world: World, hours: number): void => {
   if (!s.cart || !p) return;
   const end = hoursAt(world);
   const were = s.poles;
-  for (let t = end - hours; ;) {
+  // Whoever has been promised soup stays where he is.
+  for (let t = end - hours; !workingOn(SUPPER)(world);) {
     const task = todo(world);
     if (!task) break;
-    t = begins(t) + lasts(world, s, task) / HOUR;
+    t = begins(t);
+    t += lasts(world, s, task) / vigour(world, s, t) / HOUR;
     if (t > end) break;
+    // He has packed up for that, and does not come back to where he slept.
+    s.pitched = false;
+    s.camp = null;
     finish(world, s, task);
   }
   settle(world, s, p);

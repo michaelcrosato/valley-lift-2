@@ -13,7 +13,15 @@ import {
 } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
 import { hourOf } from '#features/clock/api.ts';
-import { AIRFRAMES, carry, Craft, Pilot, type Cabin, type CraftData } from '#features/flight/api.ts';
+import {
+  AIRFRAMES,
+  carry,
+  Craft,
+  Pilot,
+  playerCraft,
+  type Cabin,
+  type CraftData,
+} from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place, type Spot } from '#features/places/api.ts';
@@ -82,10 +90,10 @@ export const ROUND =
 
 /**
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
- * their left, twist the end of a wire round it with pliers, or hold it up.
+ * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat, with a spoon out of a bowl.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift';
+  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup';
   /** How far above their feet it is, metres. Whoever holds something up may move it. */
   high: number;
   /** When they are done with it. */
@@ -134,6 +142,8 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   hugs: number;
   /** Where they have put their lantern down, if somebody told them where. */
   lamp: Point | null;
+  /** They have it with them whatever the hour, to show a helicopter the way, and hold it up while that is in the air. */
+  beacon: boolean;
   /** Something keeps them out of bed until then, however late it is. */
   up: number;
   /** They reckon with rain until then. */
@@ -159,6 +169,7 @@ export const Person = defineComponent<PersonData>('people.person', {
       works: null,
       hugs: 0,
       lamp: null,
+      beacon: false,
       up: 0,
       looks: null,
       wet: 0,
@@ -205,7 +216,7 @@ export const letGo = (world: World, who: string, by: string): void => {
 };
 const nothingInHand = (): Pick<
   PersonData,
-  'hammer' | 'tool' | 'works' | 'hand' | 'climbs' | 'rests' | 'hugs' | 'lamp' | 'looks'
+  'hammer' | 'tool' | 'works' | 'hand' | 'climbs' | 'rests' | 'hugs' | 'lamp' | 'beacon' | 'looks'
 > => ({
   hammer: null,
   tool: null,
@@ -215,6 +226,7 @@ const nothingInHand = (): Pick<
   rests: null,
   hugs: 0,
   lamp: null,
+  beacon: false,
   looks: null,
 });
 
@@ -419,6 +431,28 @@ export const stepOf = (
     ...fromSite({ x: body.p.x, z: body.p.z, heading }, cabin.step.x * side, cabin.step.z),
     heading: wrapAngle(heading - (side * Math.PI) / 2),
   };
+};
+
+/** The door of a craft that stands somewhere, on the side `side`, and where one stands to reach in. */
+export interface Door {
+  readonly entity: Entity;
+  readonly craft: CraftData;
+  readonly side: -1 | 1;
+  readonly step: ReturnType<typeof stepOf>;
+}
+/** The door of your helicopter on the side of a spot, if it stands within a circle and is not about to leave. */
+export const doorIn = (
+  world: World,
+  circle: Point & { readonly radius: number },
+  toward: Point,
+): Door | undefined => {
+  const p = playerCraft(world);
+  if (!p || p.craft.wrecked || !p.craft.read.landed || p.craft.read.landedFor < 1) return undefined;
+  const body = world.need(p.entity, Body);
+  if (Math.hypot(body.p.x - circle.x, body.p.z - circle.z) > circle.radius) return undefined;
+  const { cabin } = world.define(AIRFRAMES, p.craft.airframe);
+  const side = nearSide(body, toward);
+  return cabin && { ...p, side, step: stepOf(body, cabin, side) };
 };
 
 const fixed = new WeakMap<Place, readonly Wall[]>();

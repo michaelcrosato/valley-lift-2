@@ -14,7 +14,7 @@ import { Jobs, objective } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import '#features/player/api.ts';
-import { landingAt, LANDINGS, PLACES } from '#features/places/api.ts';
+import { closest, landingAt, LANDINGS, overhead, PLACES } from '#features/places/api.ts';
 import { Radio } from '#features/radio/api.ts';
 import type { Input } from '#input/input.ts';
 
@@ -69,6 +69,8 @@ const roomAt = (world: World, at: Pick<Aim, 'x' | 'z'>): number | undefined => {
 
 /** Metres from the skids to the lower end of a load, more than its line is long. */
 const TALL = 1.2;
+/** It passes over a wire if the middle of the helicopter comes this close to it, metres. Blades are seven long. */
+const BLADES = 9.5;
 
 /** `heading` is which way it has to stand, where there is only one way. */
 export interface Aim {
@@ -151,8 +153,10 @@ export class Autopilot {
         }
       }
 
+      const landing = (goal.land || sets) && away < 260;
       // The highest thing ahead. A tree counts from 20 m below its tip, so it is passed with room to spare. For something
-      // that swings about below, it counts nearly whole.
+      // that swings about below, it counts nearly whole, and on the way down all of it.
+      const tips = tows ? 6 : landing ? 0 : 20;
       let top = -Infinity;
       // The more it carries, the longer it takes to climb over something, and the earlier it has to begin.
       const step = lerp(1.1, 1.9, clamp((craft.load - 650) / 150, 0, 1));
@@ -161,13 +165,12 @@ export class Autopilot {
         const z = b.p.z + b.v.z * t * step;
         // Over a bridge, not under it.
         top = Math.max(top, ground.top(x, z, Infinity));
-        for (const tree of ground.trees(x, z, 10))
-          top = Math.max(top, tree.y + tree.height - (tows ? 6 : 20));
+        for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - tips);
+        for (const wire of overhead(world, x, z, BLADES)) top = Math.max(top, closest(wire, x, z).y);
       }
       // What hangs under it has to clear that too.
       const hangs = tows ? TALL - tows.off.y : 0;
       const over = b.p.y - 1.75 - hangs - top;
-      const landing = (goal.land || sets) && away < 260;
       // Straight up until it is clear of the trees, then away.
       if (!landing) stick.pitch *= smoothstep(8, 26, craft.read.height);
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.

@@ -208,9 +208,8 @@ describe('Emil on the far bank', () => {
     const to = (at: { x: number; z: number }): number => Math.hypot(at.x - camp!.x, at.z - camp!.z);
     expect(to(g.he)).toBeLessThan(3);
     expect(to(cartAt(g.s.cart!))).toBeLessThan(9);
-    // There is room for a helicopter, but not on top of his fire.
-    expect(to(camp!.land)).toBeGreaterThan(18);
-    expect(to(camp!.land)).toBeLessThan(40);
+    // In the middle of the big wood nobody can get to him.
+    expect(camp!.land).toBe(null);
     expect(g.said).toContain('lineside.camp');
   });
 

@@ -16,8 +16,9 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
 ## Next: make it good before making it big
 
 1. **More kinds of flying in the same small area**, one after the other:
-   - _A wire for Six Arch_ is there (see the log), and Emil mends the line on the far side in the days after. Still to come:
-     supper for him, a landing beside wires by the light of one lantern. Then what the wire is for: Sorrel's half gets
+   - _A wire for Six Arch_ is there (see the log), and Emil mends the line on the far side in the days after. In work:
+     supper for him, a landing beside wires by the light of one lantern (`lineside/supper.ts`; it can be played, but the pot
+     of soup has no model yet). Then what the wire is for: Sorrel's half gets
      mended too, the bell at the bridge rings, and a mother can talk to her daughter. And before the job, his walk to the
      camp.
    - A patient who must not be shaken.

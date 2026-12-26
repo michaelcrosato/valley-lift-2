@@ -1,0 +1,83 @@
+/* A pot one can look into, from behind like the helicopter itself. What is in it moves as it does on board. */
+.pot {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.pot svg {
+  width: 11.5rem;
+  height: 10.2rem;
+  overflow: visible;
+}
+.pot > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 5.4rem;
+}
+.pot b {
+  font-size: 4.2rem;
+  line-height: 0.95;
+}
+.pot small {
+  font-size: 1.75rem;
+  color: var(--ink-2);
+}
+.pot .body {
+  fill: rgb(14 18 16 / 0.6);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.pot .far {
+  fill: rgb(14 18 16 / 0.75);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.pot .soup {
+  fill: #b86f26;
+}
+.pot .top {
+  fill: #eda94f;
+}
+.pot .near {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.pot.close :is(.near, .far) {
+  stroke: var(--yellow);
+}
+.pot.over :is(.near, .far) {
+  stroke: var(--red);
+}
+.pot .drops {
+  fill: #eda94f;
+  opacity: 0;
+}
+.pot.over .drops {
+  opacity: 1;
+}
+[data-close-up] .pot {
+  opacity: 0;
+}
+.pot {
+  transition: opacity 0.6s;
+}
+/* On a phone it stands beside the picture of the pad, not above it. */
+[data-device='touch'] .pot {
+  position: absolute;
+  top: 0;
+  inset-inline-end: calc(100% + 1rem);
+  flex-direction: column;
+  gap: 0.2rem;
+}
+[data-device='touch'] .pot svg {
+  width: 7.5rem;
+  height: 6.6rem;
+}
+[data-device='touch'] .pot > div {
+  align-items: center;
+}
+[data-device='touch'] .pot b {
+  font-size: 3.2rem;
+}

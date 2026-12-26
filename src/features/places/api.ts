@@ -1,4 +1,12 @@
-import { defineRegistry, wrapAngle, type Entity, type World } from '#kernel/index.ts';
+import {
+  clamp01,
+  defineRegistry,
+  lerp,
+  wrapAngle,
+  type Entity,
+  type Vec3,
+  type World,
+} from '#kernel/index.ts';
 import { fromSite, toSite, type Site } from '#world/site.ts';
 import { playerCraft, type CraftData } from '#features/flight/api.ts';
 import { Body, type SolidKind } from '#features/physics/api.ts';
@@ -81,8 +89,13 @@ interface Open {
   readonly radius: number;
   /** It is not the helicopter that has to come down here, but what hangs under it. */
   readonly load?: true;
-  /** Show how far `radius` reaches: that is how long somebody's arms are, or a rope. */
-  readonly ring?: true;
+  /**
+   * Show how far `radius` reaches: that is how long somebody's arms are, or a rope. Or another circle, so many metres wide
+   * from its middle: in there the blades are clear of whatever stands around it.
+   */
+  readonly ring?: true | number;
+  /** Where somebody stands with a light to show the way, in the world. */
+  readonly light?: (world: World) => { readonly x: number; readonly z: number } | undefined;
   /** While this holds there is a reason to land there. */
   readonly when: (world: World) => boolean;
   /** What lies there to show the way: something flat, so many metres wide and long. */
@@ -108,6 +121,30 @@ export const goalOf = (world: World, id: string): Goal => {
   const l = world.content(LANDINGS).get(id);
   return l ? landingAt(world, l) : world.define(PLACES, id);
 };
+
+/** Something that is strung through the air from here to there, and hangs through a little on the way. */
+export interface Strung {
+  readonly from: Readonly<Vec3>;
+  readonly to: Readonly<Vec3>;
+}
+/** What of it comes that close to a spot, seen from above. Whoever lands there has to know. */
+export const OVERHEAD =
+  defineRegistry<(world: World, x: number, z: number, reach: number) => Iterable<Strung>>('places.overhead');
+/** Where one of them comes closest to a spot, seen from above: how far off that is, and how high it can be there. */
+export const closest = ({ from, to }: Strung, x: number, z: number): Vec3 & { readonly away: number } => {
+  const [dx, dz] = [to.x - from.x, to.z - from.z];
+  const f = clamp01(((x - from.x) * dx + (z - from.z) * dz) / Math.max(1e-6, dx * dx + dz * dz));
+  const at = { x: from.x + dx * f, y: lerp(from.y, to.y, f), z: from.z + dz * f };
+  return { ...at, away: Math.hypot(at.x - x, at.z - z) };
+};
+/** All of it around a spot, the closest first. */
+export const overhead = (world: World, x: number, z: number, reach: number): Strung[] =>
+  [...world.content(OVERHEAD).values()]
+    .flatMap((all) => [...all(world, x, z, reach)])
+    .map((s) => ({ s, away: closest(s, x, z).away }))
+    .filter(({ away }) => away < reach)
+    .sort((a, b) => a.away - b.away)
+    .map(({ s }) => s);
 
 /** Where a place is, from its site.json. */
 export const onSite = (site: Site): Pick<Place, 'x' | 'z' | 'heading' | 'radius' | 'site'> => ({

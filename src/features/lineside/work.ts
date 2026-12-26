@@ -2,18 +2,9 @@ import { clamp, smoothstep, wrapAngle, type Vec3, type World } from '#kernel/ind
 import { hourOf } from '#features/clock/api.ts';
 import { Craft, washOn } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
-import { finished } from '#features/jobs/api.ts';
+import { finished, workingOn } from '#features/jobs/api.ts';
 import { ARMS, ROAD } from '#features/narrows/api.ts';
-import {
-  engage,
-  findPerson,
-  halt,
-  RUNG,
-  WALK,
-  walkTo,
-  type PersonData,
-  type Point,
-} from '#features/people/api.ts';
+import { engage, findPerson, halt, RUNG, WALK, type PersonData, type Point } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { rainAt } from '#features/showers/api.ts';
 import { fallen, join, raise, seeTo, Telegraph, tiltOf } from '#features/telegraph/api.ts';
@@ -25,6 +16,8 @@ import { BAR, beCart, besideCart, blocked, cartAt, there } from './cart.ts';
 import { alongRoad, roadAt } from './road.ts';
 import { isDone, shareOf } from './steps.ts';
 import { FIRST, stopAt, toPin, wayOut, type Stop } from './stops.ts';
+import { alone, coming, eats, sup, SUPPER, SUPPING } from './supper.ts';
+import { faces, ready, send } from './walks.ts';
 
 export const HE = 'emil';
 const BY = 'lineside';
@@ -41,43 +34,12 @@ export const BELOW = 3;
 /** The hub of a rotor is that far above the middle of its helicopter. */
 const HUB = 1.75;
 
-const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
-const arrived = (p: PersonData, at: Point): boolean => p.way.length === 0 && far(p, at) < 0.2;
-const send = (
-  world: World,
-  p: PersonData,
-  to: Point & { readonly heading?: number },
-  pace: number,
-): boolean => {
-  if (arrived(p, to)) {
-    halt(p, to.heading ?? null);
-    return true;
-  }
-  if (far(p.way.at(-1) ?? p, to) > 0.12) walkTo(world, p, to, pace);
-  return false;
-};
-
-/** The same, for something that takes its time once he is there. */
-const ready = (
-  world: World,
-  s: LinesideData,
-  p: PersonData,
-  to: Point & { readonly heading?: number },
-  pace = WALK,
-): boolean => {
-  if (send(world, p, to, pace)) return true;
-  s.since = world.time;
-  return false;
-};
-
 /** Both halves of the ladder. */
 const LADDER: NonNullable<PersonData['holds']> = {
   ...{ kind: 'ladder', mass: 17, fragile: 0, condition: 1, shouldered: true },
 };
 /** The tarpaulin, its sticks and his stool. */
 const BUNDLE: NonNullable<PersonData['holds']> = { kind: 'bundle', mass: 13, fragile: 0, condition: 1 };
-/** He has turned round far enough. */
-const faces = ({ heading }: PersonData, to: number): boolean => Math.abs(wrapAngle(to - heading)) < 0.06;
 
 /** He is on the far bank with nothing to do but this. */
 export const going = (world: World): boolean => {
@@ -85,6 +47,8 @@ export const going = (world: World): boolean => {
   return p !== undefined && finished(WIRE)(world) && !('place' in p.lives) && p.aboard === null;
 };
 export const inHours = (hour: number): boolean => hour >= WORKS[0] && hour < WORKS[1];
+/** He lies under his lean-to. */
+export const inBed = (hour: number): boolean => hour >= STAYS_UP || hour < WORKS[0] - 0.3;
 
 /** What there is to do: a wire that has come down again, or the next that is not joined to the last. */
 export type Task =
@@ -395,23 +359,36 @@ const step = (world: World, s: LinesideData, p: PersonData): Does | undefined =>
     }
     case 'rests': {
       const h = hourOf(world);
-      if (inHours(h) && todo(world)) {
+      if (coming(world)) {
+        p.rests = p.works = null;
+        return 'rises';
+      }
+      // Whoever has been promised soup does not leave.
+      if (inHours(h) && todo(world) && !workingOn(SUPPER)(world)) {
         p.rests = null;
         return 'folds';
       }
       p.rests = 'sits';
-      if (h < STAYS_UP && h >= WORKS[0] - 0.3) return undefined;
+      if (eats(world, s, p)) return undefined;
+      if (p.beacon ? !inBed(h) && !alone(world, s) : !inBed(h)) return undefined;
       p.rests = null;
-      return 'beds';
+      return p.beacon ? 'clears' : 'beds';
     }
     case 'beds':
       return send(world, p, inCamp(s.camp!, BED), WALK * 0.7) ? 'sleeps' : undefined;
     case 'sleeps': {
-      const h = hourOf(world);
-      const late = h >= STAYS_UP || h < WORKS[0] - 0.3;
+      const late = inBed(hourOf(world)) && !coming(world);
       p.rests = late ? 'lies' : null;
       return late ? undefined : 'settles';
     }
+    case 'rises':
+    case 'signals':
+    case 'collects':
+    case 'counts':
+    case 'carries':
+    case 'serves':
+    case 'clears':
+      return sup(world, s, p, s.camp!);
     case 'packs':
       if (!ready(world, s, p, pitchesAt(s.camp!))) return undefined;
       p.works ??= { does: 'drape', high: 1.2, until: Infinity };
@@ -419,6 +396,8 @@ const step = (world: World, s: LinesideData, p: PersonData): Does | undefined =>
       p.works = null;
       p.holds = BUNDLE;
       s.pitched = false;
+      if (s.box) s.pots++;
+      s.box = null;
       return 'loads';
     case 'loads':
       if (!ready(world, s, p, besideCart(cart, s.camp!), WALK * 0.85) || !isDone(world, s)) return undefined;
@@ -447,7 +426,8 @@ export const work = (world: World): void => {
   const p = engage(world, HE, BY);
   if (!p) return;
   const y = p.y ?? world.use(Ground).height(p.x, p.z);
-  const blown = gust(world, { x: p.x, y: y + 1, z: p.z }) > BLOWN;
+  // Whoever asks for a helicopter does not complain about the wind it makes.
+  const blown = !SUPPING.includes(s.does) && gust(world, { x: p.x, y: y + 1, z: p.z }) > BLOWN;
   s.held = blown;
   if (blown && !s.told && s.does !== 'rests' && s.does !== 'sleeps') {
     s.told = true;

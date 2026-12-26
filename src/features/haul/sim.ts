@@ -1,6 +1,6 @@
 import { defineSim, type World } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
-import { addCrate, depot, Hold, release, removeCrates, underway } from '#features/cargo/api.ts';
+import { addCrate, depot, Hold, leftIn, release, removeCrates, underway } from '#features/cargo/api.ts';
 import { standing } from '#features/factions/api.ts';
 import {
   clientName,
@@ -284,12 +284,18 @@ const haul: JobType = {
     const { handed } = data(job);
     // One broken thing is not made good by the rest.
     const state = handed.reduce((n, c) => Math.min(n, c), 1);
+    const kept = (): SlipLine =>
+      state >= 0.97
+        ? { text: 'haul.slip.care', amount: job.bonus }
+        : { text: 'haul.slip.broken', amount: state < 0.8 ? -Math.round(job.pay * (0.85 - state) * 0.5) : 0 };
+    const counted = ({ of, each, text }: NonNullable<Haul['pieces']>): SlipLine => {
+      const n = leftIn(world, { kind: of, condition: state });
+      return { text, params: { n }, amount: n * each };
+    };
     const lines: SlipLine[] = [
       { text: h.fee ?? 'haul.slip.fee', amount: job.pay },
       { text: 'haul.slip.night', amount: isDark(world) ? Math.round((job.pay * NIGHT) / 5) * 5 : 0 },
-      state >= 0.97
-        ? { text: 'haul.slip.care', amount: job.bonus }
-        : { text: 'haul.slip.broken', amount: state < 0.8 ? -Math.round(job.pay * (0.85 - state) * 0.5) : 0 },
+      h.pieces ? counted(h.pieces) : kept(),
     ];
     const extras = typeof h.extras === 'function' ? h.extras(world) : (h.extras ?? []);
     return [...lines, ...extras].filter((l) => l.amount !== 0);

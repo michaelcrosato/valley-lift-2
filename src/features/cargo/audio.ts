@@ -1,9 +1,16 @@
+import { smoothstep, type World } from '#kernel/index.ts';
 import { burst, filter, mix as add, peak, RATE, ring, samples, shape, whiteNoise } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { Craft, doorOpen } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
+import { above, Hold, OPEN } from './api.ts';
+import { lid, slosh, splash } from './audio/pot.ts';
 
-/** Crates and doors. */
+/** Metres below the rim at which it lifts the lid, and seconds before that can hop again. */
+const LIFTS = 0.012;
+const HOPS = 0.42;
+
+/** Crates and doors, and soup. */
 export default defineAudio({
   id: 'cargo',
   sounds: {
@@ -39,12 +46,45 @@ export default defineAudio({
       ]);
       return peak(add(all, stop, 0.8, Math.round(0.6 * RATE)), 0.7);
     },
+    slosh,
+    lid,
+    splash,
   },
   create(ctx) {
     const { mix, sound } = ctx;
     const open = new Map<number, number>();
+    const pot = mix.spot(15, 120);
+    const soup = mix.loop(sound('slosh'), pot.in);
+    let hop = 0;
+    let gush = 0;
+    /** What slops about aboard, one pot at a time. */
+    const swill = (world: World, dt: number): void => {
+      const kinds = world.content(OPEN);
+      hop -= dt;
+      gush -= dt;
+      for (const [, hold, b] of world.query(Hold, Body)) {
+        const c = hold.crates.find((q) => kinds.has(q.kind) && q.wave && q.condition > 0.02);
+        if (!c?.wave) continue;
+        const gap = -above(kinds.get(c.kind)!, c.wave, c.condition);
+        pot.place(b.p.x, b.p.y, b.p.z);
+        soup.set(0.75 * smoothstep(0.2, 2.4, Math.hypot(c.wave.vx, c.wave.vz)), 0.94, 0.12);
+        if (gap < LIFTS && hop <= 0) {
+          hop = HOPS;
+          const gain = 0.3 + 0.45 * smoothstep(LIFTS, -0.012, gap);
+          mix.shot(sound('lid'), { at: b.p, near: 15, gain, speed: 0.94 + 0.12 * Math.random() });
+        }
+        if (gap < 0 && gush <= 0) {
+          gush = 0.5;
+          const gain = 0.35 + 0.5 * smoothstep(0, -0.02, gap);
+          mix.shot(sound('splash'), { at: b.p, near: 15, gain, speed: 0.92 + 0.16 * Math.random() });
+        }
+        return;
+      }
+      soup.set(0);
+    };
     return {
-      frame({ world }) {
+      frame({ world, dt }) {
+        if (dt > 0) swill(world, dt);
         for (const [e, c, b] of world.query(Craft, Body)) {
           const was = open.get(e);
           const now = Number(doorOpen(c, -1)) + Number(doorOpen(c, 1));
@@ -66,7 +106,11 @@ export default defineAudio({
           speed: hurt ? 1.25 : 0.95 + Math.random() * 0.12,
         });
       },
-      reset: () => open.clear(),
+      reset() {
+        open.clear();
+        soup.set(0);
+        hop = gush = 0;
+      },
     };
   },
 });

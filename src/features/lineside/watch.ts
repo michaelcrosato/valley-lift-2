@@ -1,10 +1,11 @@
 import { clamp01, lerp, wrapAngle, type World } from '#kernel/index.ts';
 import { Ground } from '#features/ground/api.ts';
-import { gapTo, type Point } from '#features/people/api.ts';
+import { findPerson, gapTo, type Point } from '#features/people/api.ts';
 import type { LinesideData } from './api.ts';
 import { inCamp } from './camp.ts';
 import { roadAt } from './road.ts';
 import { stopAt, walls } from './stops.ts';
+import { beside, landing } from './supper.ts';
 
 /** From a parked helicopter one walks over to him if he is no further off than this, metres. */
 export const NEAR = 46;
@@ -17,6 +18,8 @@ const EYES = 1.6;
 const HANDS = 1.2;
 /** Beside his camp one stands across the fire from him. */
 const FIRESIDE = { x: 3.9, z: -7 } as const;
+/** Nobody stands under the rotor to watch him count, metres from its middle. */
+const CLEAR = 7.5;
 
 /** How far this is from the straight line between two others, seen from above. */
 const off = (p: Point, a: Point, b: Point): number => {
@@ -71,10 +74,14 @@ const last = new WeakMap<World, { readonly key: string; readonly from: Point | u
 
 /** Where to stand to watch him at whatever he is doing now. */
 export const watchFrom = (world: World, s: LinesideData, you: Point): Point | undefined => {
-  if (s.does === 'rolls') return undefined;
+  // While he comes to your door one stays where one is.
+  if (['rolls', 'rises', 'signals', 'collects', 'clears'].includes(s.does)) return undefined;
   if (s.camp) {
-    const from = inCamp(s.camp, FIRESIDE);
-    return Math.hypot(from.x - you.x, from.z - you.z) < NEAR ? from : undefined;
+    const lamp = findPerson(world, 'emil')?.lamp;
+    const from =
+      s.does === 'counts' && lamp ? beside(landing(world, s), lamp).watch : inCamp(s.camp, FIRESIDE);
+    const away = Math.hypot(from.x - you.x, from.z - you.z);
+    return away > CLEAR && away < NEAR ? from : undefined;
   }
   if (s.pole === null) return undefined;
   const { foot } = stopAt(world, s.pole).ladder;

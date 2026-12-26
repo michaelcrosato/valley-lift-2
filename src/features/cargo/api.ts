@@ -1,7 +1,10 @@
-import { defineComponent, defineState, type Entity, type World } from '#kernel/index.ts';
+import { defineComponent, defineRegistry, defineState, type Entity, type World } from '#kernel/index.ts';
 import { carry, Craft } from '#features/flight/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
 import type { Round } from './cart.ts';
+import type { Open, Wave } from './slop.ts';
+
+export { above, type Open, type Wave } from './slop.ts';
 
 /** One thing to carry. */
 export interface Crate {
@@ -19,7 +22,18 @@ export interface Crate {
   ready: boolean;
   /** Where it stands on the ground, or which space in the cabin it takes. */
   at: { readonly x: number; readonly z: number; readonly heading: number } | { readonly slot: number };
+  /** In the air, what is in something OPEN does not lie still. */
+  wave?: Wave;
 }
+
+/**
+ * Which kinds of crate are open at the top. What is left in one is its `condition`, and people count it: a full one holds
+ * so many of something, `of` which is a message id with `n`.
+ */
+export const OPEN = defineRegistry<Open & { readonly holds: number; readonly of: string }>('cargo.open');
+/** How many of them are left in there. */
+export const leftIn = (world: World, { kind, condition }: Pick<Crate, 'kind' | 'condition'>): number =>
+  Math.round(condition * (world.content(OPEN).get(kind)?.holds ?? 0));
 
 /** What is inside a craft. */
 export interface HoldData {
@@ -170,5 +184,7 @@ declare module '#kernel/events.ts' {
     'cargo:loaded': { craft: Entity; crate: number; place: string };
     'cargo:unloaded': { craft: Entity; crate: number; place: string; condition: number };
     'cargo:hurt': { craft: Entity; by: number };
+    /** A wave has gone over the rim of something open: that much of it, and so much is left now. Both 0 to 1. */
+    'cargo:spilt': { craft: Entity; crate: number; lost: number; left: number };
   }
 }

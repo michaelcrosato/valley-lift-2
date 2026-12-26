@@ -1,12 +1,14 @@
 import type { ContentEntry, GameEvents, World } from '#kernel/index.ts';
 import { dayOf, isDark } from '#features/clock/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
+import { workingOn } from '#features/jobs/api.ts';
 import { findPerson } from '#features/people/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { rainAt } from '#features/showers/api.ts';
 import { remark, said } from '#features/talk/api.ts';
 import { Wires } from '#features/telegraph/api.ts';
 import { Lineside, type Does } from './api.ts';
+import { fedToday, SUPPER } from './supper.ts';
 import { HE, left } from './work.ts';
 
 type Pole = GameEvents['lineside:pole'];
@@ -31,6 +33,9 @@ const nearHim =
   (world: World): boolean =>
     away(world) < metres;
 const flies = (world: World): boolean => playerCraft(world)?.craft.read.landed === false;
+/** You have not come because of his supper. */
+const byTheWay = (world: World): boolean =>
+  !workingOn(SUPPER)(world) && !fedToday(world, world.state(Lineside));
 const rainOnHim = (world: World): boolean => {
   const p = findPerson(world, HE);
   return p !== undefined && rainAt(world, p.x, p.z) > 0.25;
@@ -110,7 +115,7 @@ export const says: readonly ContentEntry[] = [
   remark('lineside.evening', {
     on: 'lineside:camp',
     who: HE,
-    ways: 4,
+    ways: 3,
     when: [said('lineside.camp', 200)],
     every: 1500,
     urgency: 'chat',
@@ -125,7 +130,7 @@ export const says: readonly ContentEntry[] = [
   remark('lineside.night', {
     on: 'watch',
     who: HE,
-    when: [does('rests'), isDark, flies, nearHim(170)],
+    when: [does('rests'), isDark, flies, nearHim(170), byTheWay],
     once: dayOf,
     after: 2,
     urgency: 'chat',
@@ -163,7 +168,7 @@ export const says: readonly ContentEntry[] = [
   remark('lineside.visit', {
     on: 'flight:landed',
     who: HE,
-    when: [mine, nearHim(75), (world) => world.state(Lineside).poles >= 2],
+    when: [mine, nearHim(75), (world) => world.state(Lineside).poles >= 2, byTheWay],
     once: true,
     after: 1.5,
   }),
@@ -171,7 +176,7 @@ export const says: readonly ContentEntry[] = [
     on: 'flight:landed',
     who: HE,
     ways: 2,
-    when: [mine, nearHim(75), said('lineside.visit', 300)],
+    when: [mine, nearHim(75), said('lineside.visit', 300), byTheWay],
     every: 900,
     after: 1.5,
   }),
