@@ -26,6 +26,8 @@ export interface Cabin {
   readonly slots: readonly Vec3[];
   /** Middle of each cushion, in the order they are taken. */
   readonly seats: readonly Vec3[];
+  /** The face of whoever flies it. That is what people look at who talk to them. */
+  readonly pilot: Vec3;
 }
 
 /** The numbers that make one helicopter different from another. SI units; places are in the craft's own axes. */

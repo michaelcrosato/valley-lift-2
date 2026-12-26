@@ -480,10 +480,13 @@ export class Figure {
     const to = this.#aim(dt, t, walk);
     // Over a hip that drops, the shoulder goes up.
     const askew = 0.32 * now.shove;
-    j.chest.rotation.set(-lean, -twist + this.#turn * 0.3 + askew, -1.5 * tilt);
+    // Nobody looks straight up with their neck alone.
+    const bends = 0.36 * Math.max(0, this.#nod - 0.2);
+    j.chest.rotation.set(bends - lean, -twist + this.#turn * 0.3 + askew, -1.5 * tilt);
     j.head.rotation.set(
       lean * 0.72 +
         this.#nod -
+        bends -
         0.3 * now.brace -
         now.sup * (0.4 * smoothstep(0.86, 0.72, bite) - 0.16 * mouth) +
         // Nobody keeps their head still while they talk.
@@ -521,7 +524,9 @@ export class Figure {
     this.#hand('l', now.sit, -0.13, knee, -0.3, 0.5);
     this.#hand('r', now.sit, 0.14, knee, -0.27, 0.5);
     const down = lerp(Math.min(high + 0.05, 2.06), 1.02, blow);
-    this.#hold(now.hold, now.sit, lean, now.drape, down - 0.05);
+    // A box is pulled in over an edge, and what one hands to somebody lies on both hands.
+    if (now.lift > now.drape) this.#hold(now.hold, now.sit, lean, now.lift, high + 0.03, 0.27);
+    else this.#hold(now.hold, now.sit, lean, now.drape, down - 0.05, 0.39);
     this.#hand('l', now.push, -0.14, bar, -0.4, 0.35);
     this.#hand('r', now.push, 0.14, bar, -0.4, 0.35);
     for (const [side, s, odd] of [
@@ -688,16 +693,16 @@ export class Figure {
   }
 
   /**
-   * A box in both arms: against the belly when standing, on the thighs when sitting. `out` is how far their hands are
-   * holding it away from them, that high, because they are picking it up or putting it down.
+   * A box in both arms: against the belly when standing, on the thighs when sitting. `out` is how much their hands are
+   * holding it away from them, that high and so many metres off, because they are picking it up or putting it down.
    */
-  #hold(much: number, sit: number, lean: number, out: number, high: number): void {
+  #hold(much: number, sit: number, lean: number, out: number, high: number, off: number): void {
     const { hips } = this.#joints;
     const size = this.#size;
     // Under the box when standing, at its sides when it rests on the knees.
     const y = lerp(hips.position.y + 0.06, (SEAT + 0.085) / size, sit);
     const z = -lerp(0.135 + 0.13 * lean, 0.21, sit);
-    this.arms.position.set(hips.position.x, lerp(y, high, out), lerp(z, -0.39, out));
+    this.arms.position.set(hips.position.x, lerp(y, high, out), lerp(z, -off, out));
     this.arms.rotation.set(-lean * 0.4 * (1 - sit) * (1 - out), hips.rotation.y, 0);
     if (much < 0.01) return;
     for (const [side, s] of [

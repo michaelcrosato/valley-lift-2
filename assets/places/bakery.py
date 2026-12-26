@@ -229,8 +229,8 @@ def boards(m, w, h, seed, up):
         m.box((0.045, h * 0.66, 0.008), (x, s * h * 0.33, -0.050 if up else -0.030), None, 0.002, along=1, colour="#3b3833", surf=WORN, metal=0.5, rough=0.6)
 
 
-def bread(m, at, turn, seed, size=1.0, shade=1.0):
-    """A long loaf of dark bread with three cuts in its crust, and flour on its back."""
+def bread(m, at, turn, seed, size=1.0, shade=1.0, until=1.0):
+    """A long loaf of dark bread with three cuts in its crust, and flour on its back. Eaten from one end: `until` there."""
     rng = np.random.default_rng(seed)
     long, wide, high = 0.178 * size, 0.084 * size, 0.128 * size
     crust = np.asarray(hexc("#94693f")) * rng.uniform(0.84, 1.12) * (1 + rng.uniform(-0.05, 0.05) * vec(1, 0, -1))
@@ -248,7 +248,7 @@ def bread(m, at, turn, seed, size=1.0, shade=1.0):
     v, col, uv = [], [], []
     for i in range(rows + 1):
         # Closer together where it rounds off.
-        t = -math.cos(math.pi * i / rows)
+        t = -math.cos(math.pi * i / rows) if until >= 1 else -1 + (until + 1) * (1 - math.cos(math.pi / 2 * i / rows))
         for j in range(sides + 1):
             a = 2 * math.pi * j / sides
             c = crust * (0.60 + 0.45 * float(smooth(-0.6, 0.9, math.sin(a))))
@@ -260,8 +260,24 @@ def bread(m, at, turn, seed, size=1.0, shade=1.0):
     f = [(i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j) for i in range(rows) for j in range(sides)]
     skin = {"surf": CONCRETE, "rough": 0.72, "smooth": 80, "least": 0.25, "shade": shade}
     m.add(np.array(v), f, np.array(col), uv=np.array(uv), **skin)
+    if until < 1:
+        # The crumb: grey-brown, full of small holes, and damp at the rim under the crust.
+        v, col, uv = [], [], []
+        rings = (1.0, 0.965, 0.93, 0.72, 0.48, 0.24, 0.0)
+        middle = on(until, 0.0) * 0.5 + on(until, math.pi) * 0.5 + vec(0, 0.012, 0)
+        for k, u in enumerate(rings):
+            for j in range(sides * 2 + 1):
+                p = middle + (on(until, math.pi * j / sides) - middle) * u
+                hole = noise3(np.array([p * 210 + 7]), 324)[0]
+                c = np.asarray(hexc("#6d4826" if k == 0 else "#8f7048" if k == 1 else "#bfa273")) * (0.86 + 0.24 * hole if k > 1 else 1)
+                v.append(p)
+                col.append(np.clip(c, 0, 1))
+                uv.append((p[2], p[1]))
+        m.grid(np.array(v).reshape(len(rings), -1, 3), uv=np.array(uv).reshape(len(rings), -1, 2), flip=True, colour=np.array(col), **{**skin, "rough": 0.9, "least": 0.6})
     # Where it was cut it opened in the heat: paler, a little raised, and with a dark lip on one side.
     for k in (-0.52, 0.0, 0.52):
+        if k > until - 0.2:
+            continue
         v, col, uv = [], [], []
         for s in np.linspace(-1, 1, 9):
             open_ = 0.115 * (1 - s * s) ** 0.7

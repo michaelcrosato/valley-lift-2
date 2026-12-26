@@ -1,5 +1,6 @@
 import { Box3, type Group, type Object3D } from 'three';
 import {
+  add3,
   clamp,
   clamp01,
   damp,
@@ -41,6 +42,8 @@ import {
   type PersonData,
 } from './api.ts';
 
+/** From so near people look the pilot in the face, and from further off at the machine, metres. */
+const FACES = 40;
 /** Beyond this nobody can tell a person from a post, and beyond that nobody finds the light they hold up. */
 const SEEN = 420;
 const SHINES = 1400;
@@ -365,7 +368,7 @@ export default defineView({
               z: z - Math.cos(who.heading) * off,
             };
           } else if (near && away < 400 && !who.push && !walks && !climbs && !doing.sup)
-            figure.look = { x: p.x, y: p.y + 0.6, z: p.z };
+            figure.look = near.cabin && away < FACES ? add3(gaze, rotate3(gaze, q, near.cabin.pilot), p) : p;
           figure.frame(dt, time);
         }
         for (const [e, s] of shown) if (!world.has(e, Person)) drop(e, s);

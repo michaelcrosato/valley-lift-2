@@ -448,6 +448,29 @@ def handset(m):
     m.tube([(0.015, 0.084, -0.018), (0.031, 0.060, -0.030), (0.040, 0.004, -0.032), (0.031, -0.062, -0.028), (0.015, -0.046, -0.018)], 0.0042, 6, squash=0.35, colour="#5a4a33", surf=CLOTH, rough=0.9)
 
 
+def slices(m):
+    """What is left of a loaf after the first who had time for it: two slices off it, and the knife."""
+    bakery.bread(m, (0, 0, 0), 0, 301, until=0.12)
+    outline = []
+    for a in np.linspace(0, 2 * math.pi, 22, endpoint=False):
+        up, side = math.sin(a), math.cos(a)
+        y = 0.70 * up if up > 0 else 0.30 * math.copysign(abs(up) ** 0.5, up)
+        outline.append((0.082 * side, 0.126 * (0.30 + y) - 0.0635))
+    rng = np.random.default_rng(325)
+    for i, (x, z, y, turn, tip) in enumerate(((0.118, 0.022, 0.007, 14, 0), (0.172, 0.052, 0.0205, 41, 5))):
+        r = rot(y=turn) @ rot(x=-90) @ rot(y=tip)
+        crumb = tuple(np.clip(np.asarray(hexc("#c0a475")) * rng.uniform(0.95, 1.05), 0, 1))
+        m.slab([(p[0], p[1]) for p in outline], 0.0125, (x, y, z), r, 0.001, colour="#80552d", surf=CONCRETE, rough=0.8, least=0.5)
+        m.slab([(p[0] * 0.945, p[1] * 0.94) for p in outline], 0.0140, (x, y, z), r, 0.0012, colour=crumb, surf=CONCRETE, rough=0.95, least=0.6)
+    with m.put(0.10, 0.0, -0.105, 8):
+        m.box((0.170, 0.0016, 0.024), (0.03, 0.006, 0), None, 0.0005, colour="#b9bbb6", surf=METAL, metal=0.85, rough=0.32, least=0.6)
+        m.box((0.105, 0.016, 0.021), (-0.106, 0.0085, 0), None, 0.005, colour="#5b3a22", surf=PAINT, rough=0.5, least=0.5)
+    for i in range(14):
+        a, d = rng.uniform(0, 2 * math.pi), 0.07 + 0.09 * rng.random()
+        s = rng.uniform(0.0016, 0.0036)
+        m.ball((s, s * 0.8, s), (0.09 + d * math.cos(a), s * 0.6, 0.02 + d * 0.7 * math.sin(a)), None, 3, 5, colour="#a9824f", surf=CONCRETE, rough=0.9, least=0.7)
+
+
 def peel(m):
     """What a baker puts loaves into the oven with: a thin board on a long handle. Along z, its front to -z."""
     rng = np.random.default_rng(320)
@@ -532,6 +555,8 @@ def build():
     sack(m)
     m.node("loaf")
     bakery.bread(m, (0, 0, 0), 0, 301)
+    m.node("loaf-cut")
+    slices(m)
     m.node("peel")
     peel(m)
     m.node("sheetful")

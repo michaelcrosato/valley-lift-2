@@ -98,7 +98,9 @@ describe('the bakery', () => {
     expect(sold[0]).toBe('tilda');
     expect(new Set(sold).size).toBe(sold.length);
     expect(sold).toContain('yara');
-    expect([...carried]).toEqual(['tilda', 'yara']);
+    // Out of her hands into theirs.
+    expect([...carried]).toEqual(['hedda', 'tilda', 'yara']);
+    expect(has(world, 'hedda')).toBe(undefined);
     // It is on the table by now, and everybody is back where they were.
     sim.advance(60);
     expect(has(world, 'yara')).toBe(undefined);

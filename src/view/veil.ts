@@ -37,8 +37,8 @@ float spreads(float g, float c) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g
 // of it is, as a sum of distances and of their squares. Those are counted from where it began, or they would be too big.
 float tau = 0.0, begins = -1.0;
 vec3 light = vec3(0.0), seen = vec3(0.0);
-// How much the rain around the eye takes with every metre.
-float around = 0.0;
+// How much what is around the eye takes with every metre, and for how many metres that is all one needs to know.
+float around = 0.0, close = 0.0;
 // So many metres of something that takes this much and shines like that.
 void lay(float t, float ds, float takes, vec3 L) {
   if (takes < 1e-5) return;
@@ -169,7 +169,11 @@ void fogOn(vec3 d, vec3 sides, inout float near) {
     float now = sat(under / (FOG_SOFT + 0.008 * t));
     // It is not the same everywhere. Without that nobody in it could tell that they move.
     if (under > 0.0 && t < 260.0) now *= 0.62 + 0.76 * textureLod(uNoise, (p.xz + uFog.zw * 0.6) * 0.0071 + p.y * vec2(0.009, -0.007), 0.0).r;
-    if (i == 0) eye = under;
+    if (i == 0) {
+      eye = under;
+      around = now * FOG_TAKES * uFog.y;
+      close = 14.0 * smoothstep(0.0, 0.3, now);
+    }
     // It may have gone in somewhere on the way.
     float from = under > 0.0 && last < 0.0 ? mix(prev, t, last / (last - under)) : prev;
     lay(from, t - from, 0.5 * (was + now) * FOG_TAKES * uFog.y * (t - from), vec3(0.0));
@@ -222,8 +226,10 @@ void main() {
     if (uFog.y <= 0.0) near = way;
     if (seen.x < 1e-3) light = amb * max(seen.x, 1e-3);
   }
+  // Whoever stands in it sees near things through the same fog whichever way they look. What a look meets later on tells
+  // it only what is far away, or every row of pixels would lay a shade of its own over a wall close by.
   vec2 v = fitted(near);
-  oVeil = vec4(v.x * v.y, v.y, tau, around);
+  oVeil = vec4(max(v.x * v.y, (v.y - around) * close), v.y, tau, around);
   oLight = vec4(light / max(seen.x, 1e-3), 1.0);
 }
 `;

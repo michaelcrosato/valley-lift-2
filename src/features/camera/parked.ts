@@ -67,7 +67,7 @@ export class Parked {
     let spot: Spot | undefined;
     if (stands) {
       const all = [...world.content(SIGHTS).values()].flatMap((find) => find(world, craft.entity) ?? []);
-      spot = all.find((s) => !s.idle) ?? all[0];
+      spot = all.find((s) => s.rare) ?? all.find((s) => !s.idle) ?? all[0];
       if (spot) {
         const { x, z } = spot.from ?? spot;
         const at = toSite({ x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) }, x, z);

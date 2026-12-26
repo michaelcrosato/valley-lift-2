@@ -16,6 +16,7 @@
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --until hay:begun+9,landmark:in/gorge   the same, up to so many seconds after an event, perhaps one with this word
  *                               in it. With --story and --hour the autopilot plays whatever job there is by then
+ *            --still            nobody plays, so that --until waits for what others do while the helicopter stays where it is
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
@@ -70,6 +71,7 @@ const { values: o, positionals } = parseArgs({
     wait: { type: 'string', default: '0' },
     job: { type: 'string', default: '0' },
     until: { type: 'string' },
+    still: { type: 'boolean', default: false },
     view: { type: 'string', default: 'chase' },
     sling: { type: 'string' },
     site: { type: 'string' },
@@ -201,7 +203,7 @@ for (const [moment, wait, from, hour] of moments.flatMap((t) =>
   was = hour;
   if (later || made++ === 0) await weather();
   if (from === 0) {
-    await playTo(g.page, moment);
+    await playTo(g.page, moment, o.still);
     if (o.condition)
       await g.page.evaluate(async (condition) => {
         const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);

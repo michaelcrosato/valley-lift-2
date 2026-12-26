@@ -247,12 +247,12 @@ export const remember = (page: Page): Promise<void> =>
 /** Seconds. Longer than any job takes. */
 const PATIENCE = 900;
 /**
- * The autopilot plays until then, and nothing is drawn. People, doors and smoke move with the picture, so they still need
- * their frames.
+ * The autopilot plays until then, or keeps its hands off if it should be `still`, and nothing is drawn. People, doors and
+ * smoke move with the picture, so they still need their frames.
  */
-export const playTo = (page: Page, moment: Moment): Promise<void> =>
+export const playTo = (page: Page, moment: Moment, still = false): Promise<void> =>
   page.evaluate(
-    async ({ event, word, after, most }) => {
+    async ({ event, word, after, most, still }) => {
       const { lift, autopilot } = window as unknown as { lift: Game; autopilot: () => Promise<Autopilot> };
       const { world } = lift.sim;
       const { played = [] } = window as unknown as Played;
@@ -272,12 +272,12 @@ export const playTo = (page: Page, moment: Moment): Promise<void> =>
           const seen = new Set(played.map(([e]) => e.slice(0, e.indexOf(' '))));
           throw new Error(`${event ?? after} never came. These did: ${[...seen].join(', ')}`);
         }
-        pilot.work();
+        if (!still) pilot.work();
         lift.frame(50);
       }
       stage.drawing = true;
     },
-    { ...moment, most: PATIENCE },
+    { ...moment, most: PATIENCE, still },
   );
 
 const AXES = ['pitch', 'roll', 'yaw', 'climb'] as const;

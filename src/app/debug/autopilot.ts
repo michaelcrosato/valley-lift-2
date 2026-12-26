@@ -11,6 +11,7 @@ import {
 import { Hanging, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
+import { Loaf } from '#features/loaf/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import '#features/player/api.ts';
@@ -72,6 +73,10 @@ const TALL = 1.2;
 /** It passes over a wire if the middle of the helicopter comes this close to it, metres. Blades are seven long. */
 const BLADES = 9.5;
 
+/** Somebody runs towards it with a loaf for Dagny. Nobody with any manners takes off then, for so many seconds at most. */
+const awaited = (world: World): boolean => world.hasState(Loaf) && world.state(Loaf).at === 'comes';
+const MANNERS = 30;
+
 /** `heading` is which way it has to stand, where there is only one way. */
 export interface Aim {
   readonly x: number;
@@ -96,6 +101,7 @@ export class Autopilot {
   /** Seconds it lets a question stand before it answers, as someone reading it would. */
   patience = 0;
   #asked: number | undefined;
+  #waits: number | undefined;
   #rests = false;
   readonly #hands: Hands;
   readonly #v = vec3();
@@ -223,7 +229,9 @@ export class Autopilot {
       const { x, z } = world.define(PLACES, HOME);
       const at = world.need(p.entity, Body).p;
       const back = p.craft.read.landed && Math.hypot(at.x - x, at.z - z) < 12;
-      this.goal = back ? undefined : { x, z, land: true };
+      this.#waits = p.craft.read.landed && awaited(world) ? (this.#waits ?? world.time) : undefined;
+      const waits = this.#waits !== undefined && world.time - this.#waits < MANNERS;
+      this.goal = back || waits ? undefined : { x, z, land: true };
     }
     this.fly();
   }

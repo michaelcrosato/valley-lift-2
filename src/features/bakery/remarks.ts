@@ -68,7 +68,8 @@ export const remarks: readonly ContentEntry[] = [
   remark('bakery.sold', {
     on: 'bakery:sold',
     who: FIRST,
-    when: [calls, (_, e) => e.who === FIRST],
+    // She may have passed it on.
+    when: [calls, (world, e) => e.who === FIRST && world.state(Bakery).had.includes(FIRST)],
     once: true,
     after: 9,
   }),

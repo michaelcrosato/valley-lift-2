@@ -1,6 +1,7 @@
 import type { World } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
 import { hoursAt } from '#features/clock/api.ts';
+import { playerCraft } from '#features/flight/api.ts';
 import {
   braves,
   engage,
@@ -12,6 +13,7 @@ import {
   type Errand,
   type PersonData,
 } from '#features/people/api.ts';
+import { Body } from '#features/physics/api.ts';
 import { Bakery, type BakeryData } from './api.ts';
 import { sells } from './oven.ts';
 import {
@@ -36,9 +38,18 @@ const APART = 0.92;
 /** Seconds of talk at the counter, and of handing over a loaf. She asks everybody how they are, and wants to know. */
 export const TALKS = [15, 24] as const;
 const TAKES = 1.7;
+const HASTE = 3;
 /** Hours before the shutters open at which the first come, and over which the others do. */
 const EARLY = 0.32;
 const OVER = 0.5;
+
+const loaf = (): PersonData['holds'] => ({ kind: LOAF, mass: 2, fragile: 0, condition: 1, own: true });
+
+/** You have landed there, or are about to. */
+const lands = (world: World): boolean => {
+  const you = playerCraft(world);
+  return you !== undefined && far(world.need(you.entity, Body).p, spot(world, COUNTER)) < 150;
+};
 
 /** Where the i-th in line stands. They do not stand like soldiers. */
 export const placeIn = (world: World, i: number): Errand => {
@@ -110,7 +121,8 @@ export const serve = (world: World, s: BakeryData): void => {
     s.deal = 'talks';
     s.since = world.time;
   } else if (s.deal === 'talks') {
-    const long = TALKS[0] + (TALKS[1] - TALKS[0]) * habit(p.who);
+    // Whoever hears a helicopter and is eleven has no time for that.
+    const long = p.who === FIRST && lands(world) ? HASTE : TALKS[0] + (TALKS[1] - TALKS[0]) * habit(p.who);
     p.looks = SELLER;
     she.looks = p.who;
     // She does most of it.
@@ -121,13 +133,17 @@ export const serve = (world: World, s: BakeryData): void => {
     s.since = world.time;
     p.works = { does: 'lift', high: 1.08, until: world.time + TAKES };
     she.works = { does: 'lift', high: 1.08, until: world.time + TAKES };
+    she.holds = loaf();
   } else if (gone > TAKES) {
     stop(world, s);
     s.line.shift();
     s.had.push(p.who);
     s.loaves--;
-    p.holds = { kind: LOAF, mass: 1, fragile: 0, condition: 1, own: true };
+    p.holds = loaf();
     world.emit('bakery:sold', { who: p.who, left: s.loaves });
+  } else if (gone > TAKES * 0.55 && she.holds) {
+    she.holds = null;
+    p.holds = loaf();
   }
 };
 
@@ -136,16 +152,17 @@ const stop = (world: World, s: BakeryData): void => {
   for (const who of [SELLER, s.line[0]]) {
     const p = who === undefined ? undefined : findPerson(world, who);
     if (!p) continue;
+    // Nobody has paid for it yet.
+    if (p.holds?.kind === LOAF) p.holds = null;
     if (p.busy === BY) letGo(world, p.who, BY);
     else if (p.busy === null) p.looks = null;
   }
 };
 
-/** Whoever has a loaf takes it home and puts it on the table. */
+/** Whoever has a loaf of their own takes it home and puts it on the table. */
 export const takeHome = (world: World, s: BakeryData): void => {
-  for (const who of s.had) {
-    const p = findPerson(world, who);
-    if (p?.holds?.kind !== LOAF) continue;
+  for (const p of locals(world, TOWN)) {
+    if (p.holds?.kind !== LOAF || !p.holds.own || s.deal === 'takes') continue;
     const home = homeOf(world, p, 'bed');
     if (!home || (p.way.length === 0 && far(p, home) < 0.3)) p.holds = null;
   }

@@ -1,6 +1,6 @@
 import { defineState, type World } from '#kernel/index.ts';
 import { hoursAt } from '#features/clock/api.ts';
-import { heat } from './oven.ts';
+import { BAKES, heat } from './oven.ts';
 
 /** What the first in line is doing: still on their way to the counter, talking, or being handed a loaf. */
 export type Deal = 'waits' | 'talks' | 'takes';
@@ -42,6 +42,21 @@ export const Bakery = defineState<BakeryData>('bakery', () => ({
 export const burns = (world: World): number => {
   const { batch } = world.state(Bakery);
   return batch ? heat(hoursAt(world) - batch.lit) : 0;
+};
+/** Hours since bread came out of the oven. Infinity if none has, or not yet. */
+export const baked = (world: World): number => {
+  const { batch, out } = world.state(Bakery);
+  return batch && out ? hoursAt(world) - batch.lit - BAKES : Infinity;
+};
+/** Somebody stands in line for bread, or will in a moment. */
+export const queues = (world: World, who: string): boolean => {
+  const { open, line, had } = world.state(Bakery);
+  return line.includes(who) || (open && !had.includes(who));
+};
+/** Somebody gives the loaf away that they were just handed. They go and stand in line once more for their own. */
+export const givesAway = (world: World, who: string): void => {
+  const s = world.state(Bakery);
+  s.had = s.had.filter((w) => w !== who);
 };
 /** Condition: there is smoke over the bakery that one can see from far off. */
 export const smokes = (world: World): boolean => world.hasState(Bakery) && burns(world) > 0.3;

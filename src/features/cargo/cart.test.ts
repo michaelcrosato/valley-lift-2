@@ -10,6 +10,7 @@ const cabin: Cabin = {
   step: { x: 1.8, z: -1.3 },
   slots: [vec3()],
   seats: [],
+  pilot: vec3(),
 };
 const body = (heading: number): BodyData =>
   ({ p: vec3(100, 5, 50), q: headingToQuat(heading) }) as unknown as BodyData;
