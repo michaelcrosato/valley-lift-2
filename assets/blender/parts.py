@@ -306,6 +306,64 @@ def drum(m, at=(0, 0, 0), r=None, colour=OLIVE, seed=0):
         m.lathe([(s, 0), (s, 0.02), (0, 0.022)], vec(*at) + q @ vec(x, 0.86, z), r, 8, colour=STEEL, surf=METAL, metal=0.7, rough=0.5)
 
 
+# Whose the drums of lamp oil were before: the paint of four owners.
+OIL = ("#6a6c4b", "#7f4330", "#7d786c", "#a07c39")
+
+
+def drop(high):
+    """The outline of a drop, its point up and 0 in its middle, as rows of (y, half its width) from below."""
+    round_ = high * 0.31
+    base = -high / 2
+    rows = []
+    for t in np.linspace(0, 1, 13):
+        y = high * t
+        if y <= round_ * 1.25:
+            w = math.sqrt(max(round_**2 - (y - round_) ** 2, 0.0))
+        else:
+            # From there the sides run in to the point, hollow at the end.
+            k = (y - round_ * 1.25) / (high - round_ * 1.25)
+            w = round_ * math.sqrt(1 - 0.25**2) * (1 - k) ** 1.15
+        rows.append((base + y, w))
+    return rows
+
+
+def oil_drum(m, k, at=(0, 0, 0), r=None, sides=24):
+    """A drum of lamp oil that has seen a few cellars: dented, rusty at its edges, and with a white drop on its lid and on
+    its side. `k` says which of the four it is. It stands on 0 and is 0.885 m tall, 0.298 m from its middle to a rib."""
+    rng = np.random.default_rng(520 + k)
+    rib = lambda y: [(0.285, y - 0.017), (0.298, y - 0.006), (0.298, y + 0.006), (0.285, y + 0.017)]
+    ribs = (0.295, 0.590)
+    profile = [(0, 0.028), (0.274, 0.028), (0.283, 0.0), (0.291, 0.010), (0.285, 0.040), (0.285, 0.095), (0.285, 0.165), (0.285, 0.230)]
+    profile += [*rib(ribs[0]), (0.285, 0.375), (0.285, 0.440), (0.285, 0.510), *rib(ribs[1]), (0.285, 0.655), (0.285, 0.715), (0.285, 0.790)]
+    profile += [(0.285, 0.842), (0.291, 0.872), (0.284, 0.885), (0.273, 0.862), (0, 0.862)]
+    dents = [(rng.uniform(0, 2 * math.pi), rng.choice((0.165, 0.44, 0.715)) + rng.uniform(-0.04, 0.04), rng.uniform(0.09, 0.15), rng.uniform(0.014, 0.030)) for _ in range(4)]
+    with m.put(*at, r=np.eye(3) if r is None else r):
+        m.lathe(profile, sides=sides, colour=OIL[k], surf=WORN, rough=0.5, metal=0.1, smooth=35)
+        steel = m.nodes[m.at]["chunks"][-1]
+        p = steel["local"].copy()
+        away = np.hypot(p[:, 0], p[:, 2])
+        side = away > 0.28
+        for a, y, wide, deep in dents:
+            d = (p[:, 0] - 0.285 * math.cos(a)) ** 2 + (p[:, 1] - y) ** 2 + (p[:, 2] - 0.285 * math.sin(a)) ** 2
+            p -= np.column_stack([p[:, 0], 0 * away, p[:, 2]]) / np.maximum(away, 0.1)[:, None] * (deep * np.exp(-d / wide**2) * side)[:, None]
+        # Rust where it is set down and where it is rolled.
+        edge = np.where(side, np.minimum.reduce([np.abs(p[:, 1] - e) for e in (0.0, *ribs, 0.885)]), 0.05)
+        rust = np.clip(1.1 * smooth(0.055, 0.0, edge) * smooth(0.25, 0.75, noise3(p * 8, 524 + k)) + 0.55 * smooth(0.60, 0.80, noise3(p * 6, 528 + k)), 0, 0.8)
+        fade = 0.86 + 0.26 * noise3(p * 3.0, 532 + k)
+        steel["c"] = np.clip(steel["c"] * fade[:, None] * (1 - rust[:, None]) + np.asarray(hexc("#543726")) * rust[:, None], 0, 1)
+        turned, moved = m.frame
+        steel["local"], steel["v"] = p, p @ turned.T + moved
+        for x, z, s in ((0.18, 0.06, 0.035), (-0.17, -0.09, 0.022)):
+            m.lathe([(s, 0), (s, 0.016), (s * 0.8, 0.020), (0, 0.020)], (x, 0.862, z), None, 10, colour="#9c8a58", surf=METAL, metal=0.8, rough=0.4)
+        white = {"colour": "#d8d1bd", "surf": WORN, "rough": 0.65, "tint": lambda v: 0.80 + 0.3 * noise3(v * 14, 536 + k), "least": 0.5}
+        rows = drop(0.27)
+        across = np.linspace(-1, 1, 7)
+        m.grid([[(u * w, 0.8645, -y) for u in across] for y, w in rows], **white)
+        a0 = rng.uniform(0, 2 * math.pi)
+        wall = [[(0.2885 * math.cos(a0 + u * w / 0.285), 0.442 + y, 0.2885 * math.sin(a0 + u * w / 0.285)) for u in across] for y, w in drop(0.215)]
+        m.grid(wall, **white)
+
+
 def can(m, at, turn=0.0, colour=OLIVE):
     """A jerrycan."""
     with m.put(*at, turn):

@@ -29,6 +29,8 @@ const TOOLS: readonly string[] = [
   'little-spoon',
   'peel',
   'pole',
+  'lighter',
+  'netting',
   'handset',
   'sack',
   'loaf',

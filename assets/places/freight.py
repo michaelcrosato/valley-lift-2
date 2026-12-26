@@ -565,6 +565,39 @@ def pole(m):
     m.grid(sheet, both=True, flag="cloth", tint=lambda v: 0.84 + 0.3 * noise3(v * 9, 512), **red)
 
 
+def lighter(m):
+    """What street lamps are lit with: an ash pole with a brass head, a wick that burns behind holes in it, and a hook for the
+    little doors. The fist is at 0, and its tip points to -z, 1.75 m from there."""
+    wood = {"colour": "#8b7350", "surf": TIMBER, "rough": 0.75, "along": 2, "tint": lambda v: (0.80 + 0.34 * noise3(v * [50, 50, 5], 513))[:, None] * (1 - 0.30 * np.exp(-((v[:, 2] / 0.22) ** 2)))[:, None]}
+    m.tube([(0, 0, 0.62), (0.003, 0, 0.05), (0, 0.001, -0.75), (0, 0, -1.56)], [0.0150, 0.0145, 0.0125, 0.0105], 10, **wood)
+    m.lathe([(0.0155, -0.004), (0.0165, 0.004), (0.0165, 0.045), (0.0150, 0.052)], (0, 0, 0.625), rot(x=-90), 10, colour="#6d6f6a", surf=METAL, metal=0.7, rough=0.5)
+    brass = {"colour": "#a98a45", "surf": METAL, "metal": 0.85, "rough": 0.35}
+    m.lathe([(0.0108, 0), (0.0145, 0.004), (0.0145, 0.075), (0.0120, 0.085), (0.0120, 0.110), (0.0190, 0.122), (0.0190, 0.168), (0.0150, 0.176)], (0, 0, -1.54), rot(x=-90), 12, **brass)
+    m.tube([(0.015, 0, -1.565), (0.032, 0, -1.60), (0.036, 0, -1.655), (0.026, 0, -1.690), (0.018, 0, -1.672)], [0.0045, 0.0045, 0.0045, 0.004, 0.003], 6, **brass)
+    m.ball((0.0125, 0.0125, 0.026), (0, 0, -1.735), None, 6, 8, colour="#ffd79a", surf=PAINT, flag="glow", least=1.0, tint=lambda v: 1.6 * np.ones(len(v)))
+    m.lamp((0, 0, -1.74), colour="#ffb765", bright=0.55, reach=5.0, glow=0.26, flicker=0.45)
+
+
+def netting(m):
+    """The net of the oil, gathered up as well as one can gather up a net. Held in both arms."""
+    half, mid = vec(0.40, 0.17, 0.22), vec(0, 0.175, 0)
+    m.ball(tuple(half * 0.62), tuple(mid - vec(0, 0.02, 0)), None, 6, 10, colour="#54452f", surf=SACK, rough=1.0)
+
+    def crumpled(u, v):
+        """Where a knot of it has ended up: neighbours stay neighbours, but the sheet is folded over and over."""
+        n = noise3(np.array([[u * 1.5 + 3, 0.2, v * 1.5], [u * 1.7, 5.2, v * 1.7 + 7], [u * 1.6 + 9, 9.0, v * 1.6]]), 514)
+        q = (n - 0.5) * 6.5
+        q = q / math.sqrt(1 + float(q @ q)) * 1.04
+        # It sags over the arms at both ends.
+        return mid + half * q - vec(0, 0.13 * max(0.0, abs(q[0]) - 0.55), 0)
+
+    lines, fine = np.linspace(-1.6, 1.6, 14), np.linspace(-1.6, 1.6, 40)
+    for swap in (False, True):
+        for i, a in enumerate(lines):
+            edge = i in (0, len(lines) - 1)
+            m.tube([crumpled(*((a, b) if swap else (b, a))) for b in fine], 0.0135 if edge else 0.0080, 5 if edge else 4, colour="#7f6a44" if edge else "#8f7850", surf=SACK, rough=0.95, smooth=100, least=0.22)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -635,6 +668,10 @@ def build():
     peel(m)
     m.node("pole")
     pole(m)
+    m.node("lighter")
+    lighter(m)
+    m.node("netting")
+    netting(m)
     m.node("sheetful")
     sheetful(m)
     m.node("radio")

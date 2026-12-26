@@ -192,9 +192,186 @@ def ring(m):
     m.lathe([(0.013, -0.42), (0.019, -0.40), (0.020, -0.31), (0.015, -0.29)], (0, 0, 0), None, 9, colour="#4b3a28", surf=SACK, rough=0.95)
 
 
+# Four drums of lamp oil in a net: how far from the middle each stands, how high their lids are, and where the four corners
+# of the net come together once it is drawn up. The last two are also in src/features/oil/net.ts.
+APART, LID, GATHER = 0.302, 0.885, 1.78
+# Half a side of the net while it lies flat, and into how many meshes it is knotted.
+NET, MESHES = 1.62, 18
+MANILA = {"colour": "#8f7850", "surf": SACK, "rough": 0.95, "smooth": 100}
+THICK = 0.0078
+
+
+def ways(u, v):
+    """Which way a knot of the net lies from its middle, how far that is, and how far it is from there to the outside of the
+    drums."""
+    r = math.hypot(u, v)
+    if r < 1e-9:
+        return vec(1, 0, 0), 0.0, 9.0
+    x, z = sorted((abs(u) / r, abs(v) / r), reverse=True)
+    round_ = 0.298 + 0.012
+    out = (APART + round_) / x
+    if out * z > APART:
+        c = APART * (x + z)
+        out = c + math.sqrt(max(c * c - 2 * APART**2 + round_**2, 0.0))
+    return vec(u / r, 0, v / r), r, out
+
+
+def taut(u, v):
+    """Where a knot is while the net hangs: it goes under the drums, up their sides, and together above them."""
+    d, r, out = ways(u, v)
+    up = r - out
+    if up <= 0:
+        return d * r + vec(0, 0.006, 0)
+    if up <= LID:
+        return d * out + vec(0, up + 0.006, 0)
+    t = min((up - LID) / math.hypot(out, GATHER - LID), 1.0)
+    return d * out * (1 - t) + vec(0, LID + (GATHER - LID) * t, 0)
+
+
+def slack(u, v):
+    """And while nothing pulls at it: what was above the drums has come down on their lids, any old how."""
+    d, r, out = ways(u, v)
+    rest = r - out - LID
+    if rest <= 0:
+        return taut(u, v)
+    n = noise3(np.array([[u * 2.1 + 3, 0.2, v * 2.1], [u * 2.1, 5.2, v * 2.1 + 7], [u * 4, 9.0, v * 4]]), 541)
+    k = smooth(0.0, 0.25, rest)
+    aside = vec(-d[2], 0, d[0])
+    return d * (out - rest * 0.94) + aside * (n[0] - 0.5) * 0.42 * k + vec(0, LID + 0.012 + 0.10 * n[2] * k, 0)
+
+
+def flat(u, v):
+    """And once it has been opened: on the ground, a little crumpled."""
+    n = noise3(np.array([[u * 1.1 + 3, 0.2, v * 1.1], [u * 1.1, 5.2, v * 1.1 + 7], [u * 3, 9.0, v * 3], [u * 3.1, 2.0, v * 3.1]]), 542)
+    much = smooth(0.4, 1.4, math.hypot(u, v))
+    return vec(u + (0.34 * (n[0] - 0.5) + 0.09 * (n[3] - 0.5)) * much, 0.008 + 0.035 * max(0.0, n[2] - 0.4) * much, v + 0.34 * (n[1] - 0.5) * much)
+
+
+def straightened(p, least=0.0035):
+    """Leaves out points of a line that hardly change where it goes."""
+    if len(p) < 3:
+        return p
+    a, b = p[0], p[-1]
+    along = unit(b - a) if np.linalg.norm(b - a) > 1e-9 else vec(1, 0, 0)
+    off = [np.linalg.norm((q - a) - along * np.dot(q - a, along)) for q in p[1:-1]]
+    i = int(np.argmax(off))
+    if off[i] < least:
+        return [a, b]
+    return straightened(p[: i + 2], least)[:-1] + straightened(p[i + 1 :], least)
+
+
+def knotted(m, where, keep=lambda up: True):
+    """The part of the net for which `keep` says yes, by how far a knot is above the lower edge of the drums. Lines both
+    ways, a thicker one round the outside, and a knot wherever two cross."""
+    lines = np.linspace(-NET, NET, MESHES + 1)
+    fine = np.linspace(-NET, NET, 6 * MESHES + 1)
+    above = lambda u, v: ways(u, v)[1] - ways(u, v)[2]
+    for swap in (False, True):
+        for i, a in enumerate(lines):
+            run = []
+            thick = THICK * (1.75 if i in (0, MESHES) else 1.0)
+            for b in [*fine, None]:
+                q = (a, b) if swap else (b, a)
+                if b is not None and keep(above(*q)):
+                    run.append(where(*q))
+                    continue
+                if len(run) > 1:
+                    m.tube(straightened(run), thick, 5 if i in (0, MESHES) else 4, caps=False, **MANILA)
+                run = []
+    for a in lines:
+        for b in lines:
+            if keep(above(a, b)):
+                m.ball(0.0155, where(a, b), rot(y=45), 2, 4, **{**MANILA, "colour": "#84703f"})
+
+
+def splice(m, a, b, **k):
+    """A rope with an eye spliced into its end at `b`."""
+    a, b = vec(*a), vec(*b)
+    m.tube([a, a * 0.5 + b * 0.5, a * 0.22 + b * 0.78, a * 0.08 + b * 0.92, b], [0.0135, 0.0135, 0.0135, 0.0195, 0.0165], 7, **{**MANILA, "colour": "#7f6a44", **k})
+
+
+def thimble(m, at, r=0.045, turn=0.0):
+    a = np.linspace(0, 2 * math.pi, 15)
+    side = vec(math.cos(turn), 0, math.sin(turn))
+    m.tube([vec(*at) + side * r * math.cos(t) + vec(0, r * math.sin(t), 0) for t in a], r * 0.21, 7, caps=False, colour=STEEL, surf=METAL, metal=0.8, rough=0.38, smooth=80)
+
+
+CORNERS = [(x, z) for x in (-1, 1) for z in (-1, 1)]
+# Which way the drop on the side of each drum looks.
+LOOKS = (200, 95, -70, 15)
+
+
+def drums(m, k=None):
+    for i, (x, z) in enumerate(CORNERS):
+        if k is None or k == i:
+            oil_drum(m, i, (x * APART, 0.012, z * APART), rot(y=LOOKS[i]))
+
+
+def spilt(m, seed):
+    """What has run out of them: a pool with an arm that found its way downhill."""
+    rng = np.random.default_rng(seed)
+    n = 30
+    a = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    lobe = np.exp(-((((a - 2.2 + math.pi) % (2 * math.pi) - math.pi) / 0.34) ** 2))
+    r = 0.80 + 0.13 * np.sin(2 * a + rng.uniform(0, 6)) + 0.09 * np.sin(5 * a + rng.uniform(0, 6)) + 0.05 * np.sin(9 * a) + 0.62 * lobe
+    ring = lambda k, y: [(k * q * math.cos(t), y, k * q * math.sin(t)) for q, t in zip(r, a)]
+    v = [(0, 0.005, 0), *ring(0.55, 0.005), *ring(0.97, 0.004), *ring(1.0, 0.0)]
+    f = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]
+    for k in range(2):
+        f += [(1 + k * n + i, 1 + k * n + (i + 1) % n, 1 + (k + 1) * n + (i + 1) % n, 1 + (k + 1) * n + i) for i in range(n)]
+    m.add(v, f, colour="#1a140d", surf=PAINT, rough=0.07, smooth=60, least=0.8)
+
+
+def netted(m):
+    """The net with the drums in it. What is above the lids comes down when nothing pulls at it, and is pulled up again."""
+    m.node("oil")
+    drums(m)
+    knotted(m, taut, lambda up: up <= LID + 1e-6)
+    m.node("oil-top", (0, LID, 0), "oil")
+    knotted(m, taut, lambda up: up >= LID - 0.03)
+    for x, z in CORNERS:
+        at = taut(x * NET, z * NET)
+        thimble(m, at + vec(0, 0.02, 0), 0.026, math.atan2(z, x) + math.pi / 2)
+        splice(m, at + vec(0, 0.025, 0), (0.012 * x, GATHER, 0.012 * z))
+    thimble(m, (0, GATHER + 0.035, 0), 0.048)
+    m.node("oil-loose", (0, 0, 0), "oil")
+    knotted(m, slack, lambda up: up >= LID - 0.03)
+    rng = np.random.default_rng(543)
+    for x, z in CORNERS:
+        at = slack(x * NET, z * NET)
+        b = rng.uniform(0, 2 * math.pi)
+        run = [at, at + vec(0.10 * math.cos(b), 0.012, 0.10 * math.sin(b)), at + vec(0.17 * math.cos(b + 1.1), 0.02, 0.17 * math.sin(b + 1.1)), at + vec(0.12 * math.cos(b + 2.4), 0.03, 0.12 * math.sin(b + 2.4)), vec(0.05 * x, LID + 0.05, 0.05 * z)]
+        m.tube(run, [0.0135, 0.0135, 0.0135, 0.0195, 0.0165], 6, **{**MANILA, "colour": "#7f6a44"})
+    with m.put(0, LID + 0.05, 0, r=rot(x=78)):
+        thimble(m, (0, 0, 0), 0.048)
+    m.node("oil-pool", (0, 0, 0), "oil")
+    spilt(m, 544)
+
+
+def opened(m):
+    """The net on the ground, and on it as many of the drums as nobody has rolled away yet."""
+    m.node("oil-open")
+    knotted(m, flat)
+    rng = np.random.default_rng(545)
+    for x, z in CORNERS:
+        at = flat(x * NET, z * NET)
+        b = math.atan2(z, x) + rng.uniform(-0.7, 0.7)
+        c = b + rng.choice((-1, 1)) * rng.uniform(0.9, 1.6)
+        run = [at, at + vec(0.16 * math.cos(b), 0.006, 0.16 * math.sin(b)), at + vec(0.16 * math.cos(b) + 0.15 * math.cos(c), 0.004, 0.16 * math.sin(b) + 0.15 * math.sin(c)), at + vec(0.10 * math.cos(b) + 0.32 * math.cos(c), 0.006, 0.10 * math.sin(b) + 0.32 * math.sin(c))]
+        m.tube(run, [0.0135, 0.0135, 0.0185, 0.0160], 6, **{**MANILA, "colour": "#7f6a44"})
+    for i in range(4):
+        x, z = CORNERS[i]
+        m.node(f"oil-open-{i}", (x * APART, 0, z * APART), "oil-open")
+        drums(m, i)
+    m.node("oil-open-pool", (0, 0, 0), "oil-open")
+    spilt(m, 544)
+
+
 def build():
     m = Model()
     m.apart = True
+    netted(m)
+    opened(m)
     m.node("reel")
     stand(m)
     m.node("reel-drum", (0, AXLE, 0), "reel")

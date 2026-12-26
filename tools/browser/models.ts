@@ -6,6 +6,7 @@
  *   options: --turn 30      degrees each part is turned, seen from above. 0 shows its front
  *            --high 0.35    how far the camera stands above it, as a share of its distance
  *            --close 0.6    nearer than usual, or further with more than 1
+ *            --hide a,b     leaves out parts that hang on others
  *            --size 480x360 --quality high --columns 4 --out folder --clouds
  *
  * Parts called x-near, x-mid and x-far stand side by side in one picture, so a jump between them is easy to spot.
@@ -24,6 +25,7 @@ const { values: o, positionals } = parseArgs({
     turn: { type: 'string', default: '32' },
     high: { type: 'string', default: '0.3' },
     close: { type: 'string', default: '1' },
+    hide: { type: 'string', default: '' },
     size: { type: 'string', default: '480x360' },
     quality: { type: 'string', default: 'high' },
     columns: { type: 'string', default: '4' },
@@ -44,7 +46,7 @@ interface Tool {
 const g = await open({ width, height, query: { quality: o.quality, held: '', play: '', debug: '' } });
 await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 const parts = await g.page.evaluate(
-  async ({ model, clouds }) => {
+  async ({ model, clouds, hide }) => {
     const w = window as unknown as Tool;
     const { lift } = w;
     const { stage } = lift;
@@ -67,6 +69,10 @@ const parts = await g.page.evaluate(
       let count = '';
       const built = names.map((n) => {
         const b = solids.build(gltf, { only: [n], reach: { near: true, mid: true } });
+        for (const h of hide) {
+          const part = b.find(h);
+          if (part) part.visible = false;
+        }
         b.root.rotation.y = Math.PI - (turn * Math.PI) / 180;
         b.root.updateMatrixWorld(true);
         const size = box3().setFromObject(b.root);
@@ -109,7 +115,7 @@ const parts = await g.page.evaluate(
     await w.settle(clouds);
     return gltf.scene.children.map((c) => c.name);
   },
-  { model, clouds: o.clouds },
+  { model, clouds: o.clouds, hide: o.hide.split(',').filter(Boolean) },
 );
 const groups = new Map<string, string[]>();
 for (const p of parts) {
