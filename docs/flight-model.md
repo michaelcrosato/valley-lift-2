@@ -99,7 +99,8 @@ and down and to the side), `wash` and `blow` (how hard the rotor blows on the gr
 - **Engine out.** Lower the lever and the falling air keeps the blades turning: about 13.5 m/s down at 42 knots. A flare
   at about 32 m gets every weight down in one piece. Much earlier or later does not.
 - **A hard landing.** Below 3 m/s the ground forgives it. From there to 6.2 m/s it breaks something, and above that it
-  breaks everything, as does landing at more than 14 m/s across the ground. Full help held right down is always soft.
+  breaks everything, as does landing at more than 14 m/s across the ground. Full help held right down is soft up to about
+  4,350 kg. Heavier than that there is little power left to stop with, as the next chapter says.
 - **Wires.** With the nose at 40 knots, about half of the helicopter; with the skids a third; with the blades four fifths.
   At a walking pace they only push back.
 - **Wind.** It comes from `src/features/weather` and pushes on everything, less near the ground. Land steers it
@@ -111,6 +112,36 @@ and down and to the side), `wash` and `blow` (how hard the rotor blows on the gr
 - **Fog.** The machine flies in it as it does anywhere. The pilot does not: one sees about 140 m, and the landing aid shows
   up 75 m from a pad, as it always does. Further out one goes by ear. A rotor that hangs just over the fog opens a hole in
   it in about a quarter of a minute.
+
+## With more aboard than the book allows
+
+At 4,200 kg the book ends. The machine does not, but it cannot do everything any more, and the help cannot either: it
+never asks the gearbox for more than it carries. Four crates of flour (`src/features/heavy`) make 4,646 kg.
+
+| Weight, full tanks                              | 4,200 kg | 4,486 kg    | 4,566 kg    | 4,646 kg  | 4,726 kg  |
+| ----------------------------------------------- | -------- | ----------- | ----------- | --------- | --------- |
+| Power to hover high up                          | 92%      | 99%         | too much    | too much  | too much  |
+| Pulled straight up: height after 6, 12 and 20 s |          | 7, 14, 21 m | 6, 10, 13 m | 5, 7, 7 m | 4, 4, 4 m |
+
+So it hangs on its cushion of air and goes no higher. Speed is the way out, because a rotor that moves forward needs less:
+stay low over open ground, push, and climb once it runs. Measured at 4,646 kg from 3.5 m above the grass, holding that
+height by hand:
+
+| Stick                | 0.35 | 0.5  | 0.65 | 0.8 | 1   |
+| -------------------- | ---- | ---- | ---- | --- | --- |
+| Until it does 14 m/s | 16 s | 12 s | 9 s  | 7 s | 6 s |
+| Until it does 18 m/s | 19 s | 14 s | 11 s | 9 s | 8 s |
+
+That takes 70 to 170 metres of meadow. Somebody who knows nothing of all this and holds everything forward and up gets
+away as well: 7 m high after 10 s, 23 m after 15, 49 m after 20. Straight at the trees it does not.
+
+Two rules in `assist.ts` make this flyable. Too heavy to hover, the help still leans forward by 0.6 of what the hand asks
+for (`GIVES`), instead of keeping every bit of push for the height and going nowhere. And when it has sunk for want of
+power it does not climb back to where it was by itself, but stays at most 1.5 m above where it caught itself (`KEEPS`).
+
+**Coming down** is where the weight shows once more. Held right down from 30 m, 3,960 kg touch at 0.4 m/s, 4,460 kg at 1.5
+and 4,590 kg at 2.6. Held half down all of them touch at less than 0.8. With hands off it no longer hangs still high up at
+4,590 kg: it sinks at 2.3 m/s until the ground holds it up, 3 m high.
 
 ## With something on a line
 

@@ -85,7 +85,11 @@ another way to fly, or for you to be somewhere before it is.
 6. **Supper for Emil.** He mends the line on the far bank, pole by pole, and sleeps beside the road with a can of beans and
    nothing to open it with. Hedda pays by the spoon for what is left in the pot. The first landing at dusk between trees
    and wires, by the light of one lantern, with something aboard that minds how one flies.
-7. **Somebody answers from further away.** The next silent place, seen before it is heard.
+7. **Four crates of flour.** Sorrel's oven smokes as long as it has flour, and one sees that from the air. Oleg would like to
+   go to bed once without counting his sacks, and orders more than the book for the Heron allows. She lifts it a few metres
+   and no further. So one takes a run at it, low over the meadow, and climbs when she is fast. And in the mornings there is
+   bread: a child runs out with a loaf for Dagny, and whether it is still warm is up to you.
+8. **Somebody answers from further away.** The next silent place, seen before it is heard.
 
 Later, in no fixed order: hire the first crew; a patient who must not be shaken; one skid on a ledge; weather that closes a
 valley; the first time two factions want the same thing from you.

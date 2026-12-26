@@ -13,6 +13,7 @@ import { livesAt, PEOPLE } from '#features/people/api.ts';
 import { onSite, playerAt, PLACES } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { rainy } from '#features/showers/api.ts';
+import { inStock } from '#features/stock/api.ts';
 import { remark, said, unsaid } from '#features/talk/api.ts';
 import { mended } from './clock.ts';
 import { beds, freight, roofs, solids, spots } from './layout.ts';
@@ -55,9 +56,16 @@ const by =
 
 /** What they live on comes in the morning and after dinner, when somebody is up to carry it, and not twice at once. */
 const STORES = 'sorrel.stores';
+/** And when there is flour enough, everything else. */
+const SHELVES = 'sorrel.shelves';
+const LISTS = [STORES, SHELVES];
 const [early, afternoon] = [between(6.8, 10.4), between(12.7, 16.3)];
 const hungry = (world: World): boolean =>
-  calls(world) && (early(world) || afternoon(world)) && hoursSince(world, STORES) > 4;
+  calls(world) && (early(world) || afternoon(world)) && LISTS.every((list) => hoursSince(world, list) > 4);
+/** The baker needs that much in a day and a half, kg. With less than that he begins to look at the sky. */
+const ENOUGH = 900;
+const flourless = (world: World): boolean => inStock(world, 'sorrel', 'flour') < ENOUGH;
+const floury = (world: World): boolean => !flourless(world);
 
 /** Past the bedtime of an eleven-year-old, and of nearly everybody else. */
 const late = between(21.4, 4.8);
@@ -65,7 +73,7 @@ const late = between(21.4, 4.8);
 /** A town that was silent for four years. Once it has a radio, a girl called Tilda does the talking. */
 export default defineSim({
   id: 'sorrel',
-  requires: ['clock', 'people', 'haul', 'net', 'talk', 'landmarks', 'lights'],
+  requires: ['clock', 'people', 'haul', 'net', 'talk', 'landmarks', 'lights', 'stock'],
   content: [
     PLACES.entry('sorrel', { name: 'places.sorrel', ...onSite(site), freight, solids, roofs, spots, beds }),
     LANDMARKS.entry('sorrel', { name: 'places.sorrel', x: site.x, z: site.z, radius: 1150 }),
@@ -169,7 +177,20 @@ export default defineSim({
       via,
       pay: 380,
       bonus: 90,
-      when: hungry,
+      when: (world) => hungry(world) && flourless(world),
+    }),
+    HAULS.entry(SHELVES, {
+      client: 'hands',
+      to: 'sorrel',
+      crates: [
+        { kind: 'batteries', mass: 140, fragile: 0.2 },
+        { kind: 'medicine', mass: 240, fragile: 0.7 },
+        { kind: 'tools', mass: 190, fragile: 0.3 },
+      ],
+      via,
+      pay: 360,
+      bonus: 90,
+      when: (world) => hungry(world) && floury(world),
     }),
 
     remark('sorrel.flour.call', {
@@ -194,10 +215,16 @@ export default defineSim({
       ways: 3,
       when: [about(STORES)],
     }),
+    remark('sorrel.shelves.call', {
+      on: 'jobs:offered',
+      who: 'tilda',
+      ways: 3,
+      when: [about(SHELVES)],
+    }),
     remark('sorrel.stores.gone', {
       on: 'jobs:withdrawn',
       who: 'dagny',
-      when: [about(STORES), (_, e) => e.offered],
+      when: [(_, e) => LISTS.includes(e.job.about), (_, e) => e.offered],
     }),
     remark('sorrel.near', {
       on: 'landmark:in',
@@ -351,6 +378,12 @@ export default defineSim({
       who: 'tilda',
       ways: 3,
       when: [paidFor(STORES), calls],
+    }),
+    remark('sorrel.shelves.thanks', {
+      on: 'jobs:paid',
+      who: 'tilda',
+      ways: 3,
+      when: [paidFor(SHELVES), calls],
     }),
   ],
 });

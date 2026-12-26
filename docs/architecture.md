@@ -311,14 +311,21 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   off, and an airframe says where its panels are and where to stand to reach them.
 - **What there is to see** at a parked helicopter is a registry too (`SIGHTS` in `camera/api.ts`): loading, mending and
   climbing in each say where they happen, and the camera goes round to that side. If the entry says from where to look, it
-  walks up, and looks up if that somebody is on a ladder (`up`). Trees give way around whatever it looks at, and the
-  sharpest shadows go there (`stage.sharp`). Something more than 14 m off that does not say so is watched over the machine
-  from its other side. A picture composed for a moment
-  when nobody flies is an entry in `SHOTS`.
+  walks up, and looks up if that somebody is on a ladder (`up`). What happens only once goes first (`rare`), and what is
+  always there comes last (`idle`). Trees give way around whatever it looks at, and the sharpest shadows go there
+  (`stage.sharp`). Something more than 14 m off that does not say so is watched over the machine from its other side. A
+  picture composed for a moment when nobody flies is an entry in `SHOTS`.
 - **People work.** Whoever a feature has engaged (`engage`) goes where it sends them (`walkTo`), round walls, hay and the
   helicopter (`ROUND`, `hullOf`), with something in their arms or over a shoulder (`holds`), and does things there
   (`push`, `hammer`, `works`, `climbs`, `rests`). What their hands and feet do is drawn and heard without that feature
-  doing anything for it. The rest live on by themselves: to bed, out of the rain, out to look at you.
+  doing anything for it. The rest live on by themselves: to bed, out of the rain, out to look at you, and between that
+  whatever an errand asks of them (`ERRANDS`): to the oven at half past five, into the line at the hatch. Nobody is engaged
+  for an errand, so everything else goes before it.
+- **Rooms** are few. Somebody who goes through a door is gone (`indoors`), unless the room has a hatch one can look in by
+  (`seen` in `layout.json`). Then they are drawn in there, in the dark of the room, and a helicopter does not frighten them
+  (`housed`).
+- **What a town has** (`stock`) is kilos of this and that. What arrives goes in, what is used goes out, and what is left shows:
+  Sorrel's bakery burns, smokes, sells and has a line before it as long as there is flour (`bakery`).
 - **Somebody with a working day of their own** is a feature too. `src/features/lineside` is the one to read. The state says
   what he is at and since when, `work.ts` finds what comes next from what is still to be done, and `moves.ts` moves him in
   between. So a saved game goes on in the middle of a step, and hours that go by at once (`hours.ts`) are worked off by
@@ -331,8 +338,9 @@ It follows from the hour and the game's seed, so little of it is saved, and test
 - **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where
   to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`. An
   `urgent` one comes before whatever is open and puts it aside. `ends` lets a job go on after the unloading, as when
-  somebody still has to knock on a door. `goal` says in the job's own words what to do next, and `terms` and `extras` what
-  is paid beside the fee.
+  somebody still has to knock on a door. `goal` says in the job's own words what to do next, and where to if that is not the
+  place it goes to: `heavy` sends an overladen machine out over the meadow first. `terms` and `extras` say what is paid
+  beside the fee.
 - **What is open slops** (`cargo/slop.ts`). An entry in `OPEN` says how wide and deep it is and how much of it there is. It
   swings like a pendulum as long as it is wide, driven by the pull one would feel in the cabin, and what stands above the
   rim goes over it. A helicopter leans into its turns, so what is flown clean stays in: quick rolls, sliding and hard

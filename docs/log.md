@@ -3,6 +3,36 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 26 December 2026, late: a town that lives on what you bring
+
+Until now a delivery was a number on a slip. Now it is flour, and one sees where it goes.
+
+- **What a town has** (`stock`): what is unloaded goes into its cellars, and somebody uses it up.
+- **Oleg's bakery** (`bakery`). With flour there is a fire at half past five, smoke one sees from the camp's side of the bridge,
+  bread at a quarter to eight, and a line at the hatch with everybody in it by name. Hedda sells, Oleg shoves loaves into the
+  oven and fetches sacks from beside the pad on his shoulder. Without flour the chimney is cold and the hatch shut. From a
+  parked helicopter one looks in.
+- **A loaf for Dagny** (`loaf`). When you are there while bread is sold, Tilda runs out with one, puts it on the seat beside
+  you, and waves. It is warm for an hour. She says so if it still is when you land, and it lies on her table after that.
+- **Four crates of flour** (`heavy`), one more than the book allows. She lifts them a few metres and no further: one has to
+  run up low over the meadow, away from the wood, and slow down in time at the other end. Dagny says all that at the moment
+  it helps, and says it when somebody pulls straight up or heads for the trees. How that flies, in numbers, is in
+  `flight-model.md`. Afterwards Oleg sits down on his flour. A hard landing bursts a sack, and Tilda asks whether that was snow.
+- **The flying help** no longer hangs over the grass for ever when it is too heavy to hover: it leans on and gives away some
+  height until speed carries it.
+- Sorrel asks for what it lacks: everything but flour as long as Oleg has enough of it.
+- **People** look the pilot in the face. Who runs from a rotor runs to a free spot, not into a wall. Nobody walks through a
+  crate. Whoever has a sack on the shoulder leans away from it.
+- **Fog** has a closed edge, without white dashes far away, and things close by are clearer in it.
+- **Tools**: `--next`, `--load`, `--still` with `--until`, and `--hover` with height 0 parks. See `CLAUDE.md`.
+- Cost by `browser:chips` (estimates): Sorrel with its bakery what it was (6.0 ms on an Iris Xe, 23.8 on a UHD 620), fog at
+  the camp 0.2 ms more (6.4 and 25.0).
+- Measured: the take-off with four crates is 2 to 4 dB louder than a light one, most of it below 80 Hz.
+- Checked: the autopilot has lived there for two and a half days, and I read every word that was said. Each job by itself in
+  tests, saved and loaded half-way, and with every feature switched off in turn. Pictures and films of all of it in the
+  browser. No graphics card, no real controller, and nobody has listened to it.
+- The owner's page had the new people and trees since 26 December, 15:56 UTC (`0e28a6d`).
+
 ## 26 December 2026, night: trees one can fly right up to
 
 Broadleaved trees were stacks of plates from close by, every crown had a straight edge between light and shade, and what

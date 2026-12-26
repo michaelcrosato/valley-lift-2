@@ -2,17 +2,19 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { SimFeature, Simulation } from '#kernel/index.ts';
 import { daysLater, storySoFar } from '#app/debug/story.ts';
-import { hourOf } from '#features/clock/api.ts';
+import { hourOf, hoursAt } from '#features/clock/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { mayRest } from '#features/rest/api.ts';
+import { putBy, useUp } from '#features/stock/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { Ear } from '../../../tests/support/heard.ts';
 import { play } from '../../../tests/support/journey.ts';
 
 const STORES = 'sorrel.stores';
+const SHELVES = 'sorrel.shelves';
 let features: SimFeature[];
 beforeAll(async () => {
   features = await allFeatures();
@@ -23,10 +25,15 @@ const TOLD = [
   ...['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats'],
   ...['wire-gap', 'casper.home', 'heavy.flour'],
 ];
-const campAt = async (hour: number): Promise<Simulation> => {
+const campAt = async (hour: number, flour = 400): Promise<Simulation> => {
   const sim = await startSim(features);
   storySoFar(sim, 8, TOLD);
   daysLater(sim, 1, hour);
+  // The big crates came yesterday, and nobody knows where the flour went.
+  const big = sim.world.state(Jobs).done.find((d) => d.about === 'heavy.flour')!;
+  Object.assign(big, { hour: hoursAt(sim.world) - 20 });
+  useUp(sim.world, 'sorrel', 'flour', Infinity);
+  putBy(sim.world, 'sorrel', 'flour', flour);
   sim.advance(18);
   return sim;
 };
@@ -41,6 +48,11 @@ describe('stores for Sorrel', () => {
     [21, undefined],
   ])('are wanted when somebody is up to unload them: at %s h %s', async (hour, about) => {
     expect(offer(await campAt(hour))).toBe(about);
+  });
+
+  it('are everything but flour while the baker has enough of it', async () => {
+    expect(offer(await campAt(7.5, 1400))).toBe(SHELVES);
+    expect(offer(await campAt(11.5, 1400))).toBe(undefined);
   });
 
   it('come in the morning, not again before the afternoon, and leave time to lie down', async () => {

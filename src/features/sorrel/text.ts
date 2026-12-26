@@ -54,6 +54,30 @@ const text = defineText({
   'sorrel.stores.thanks.2': ['We counted it twice, because it was nice to count. Over.'],
   'sorrel.stores.thanks.3': ['Yara says you can come back any time. She doesn’t say that a lot. Over.'],
 
+  'sorrel.shelves.title': [
+    'Everything but flour',
+    'A delivery to Sorrel. The baker there has more than enough flour for once.',
+  ],
+  'sorrel.shelves.brief': [
+    'Sorrel has flour. It has asked me to write down that it has flour. What it hasn’t got is batteries, nails, and anything for a cough.',
+    'Typed on a job slip by Dagny.',
+  ],
+  'sorrel.shelves.call.1': [
+    'We don’t need any flour! Oleg said I’ve got to say that. We need everything else. Over.',
+  ],
+  'sorrel.shelves.call.2': [
+    'The batteries are nearly flat. I only said goodnight to everybody once. Twice. Over.',
+    'The town’s radio runs on batteries.',
+  ],
+  'sorrel.shelves.call.3': [
+    'Hedda wants nails and Yara wants cough mixture. The cat wants fish, but I said I’d ask last. Over.',
+  ],
+  'sorrel.shelves.thanks.1': [
+    'Yara’s put the medicine on the top shelf, so I can’t reach it. I can reach it. Over.',
+  ],
+  'sorrel.shelves.thanks.2': ['It’s all in the cellar. Nothing’s allowed to stand next to the flour. Over.'],
+  'sorrel.shelves.thanks.3': ['Somebody’s hammering already. They say thank you, in between. Over.'],
+
   'sorrel.near.1': ['I can see you! I can see you! Over!'],
   'sorrel.near.2': ['I heard you before I saw you. Everybody did. The hens did. Over.'],
   'sorrel.near.3': ['Oleg says a bit to the left. No. The other left. Over.'],

@@ -21,8 +21,8 @@ const TOWN = 'sorrel';
  * metres up, whatever the wind does, and still gets away with a run-up. Fifty kilos less, and one only has to wait.
  */
 const CRATE = 440;
-/** Oleg asks again when there is less than this left for him to bake with, kg, and not sooner than so many hours later. */
-const LEAST = 330;
+/** Oleg asks again when he has begun to count what is left, kg, and not sooner than so many hours later. */
+const LEAST = 900;
 const AGAIN = 40;
 
 const about = (_: World, e: { readonly job: { readonly about: string } }): boolean => e.job.about === HEAVY;

@@ -15,9 +15,14 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
 
 ## Next: make it good before making it big
 
-1. **Everyday work that is worth doing.** After the story jobs only one delivery is left. It keeps sensible hours by now, but
-   it is always the same one. Calls that come out of what a town needs, each a flying problem of its own, and a town on
-   which one can see from the air what it has run out of.
+1. **Everyday work that is worth doing.** Calls that come out of what a town needs, each a flying problem of its own, and a
+   town on which one can see from the air what it has run out of. Flour is there (see the log): too heavy to go straight up,
+   and the chimney of the bakery shows whether there is any. Next, in this order:
+   - _Light_: lamp oil in a net under the hook. With it the windows are lit in the evening, without it the town goes dark.
+   - _Glass_: panes that rattle, crack one by one, and are paid by the pane. Boards come off the windows, house by house.
+   - More than one job on the table, so that one can choose.
+   - _Poles_ for Sorrel's half of the telegraph, set into their holes with the line.
+   - _Health_: one evening the child who always answers does not answer.
 2. **More kinds of flying in the same small area**, one after the other:
    - _A wire for Six Arch_ is there (see the log), Emil mends the line on the far side in the days after, and in the
      evening you bring him supper, a landing beside wires by the light of one lantern. Next: what the wire is for. Sorrel's
