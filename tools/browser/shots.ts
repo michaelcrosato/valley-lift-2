@@ -10,7 +10,7 @@
  *            --craft            --at is in the helicopter's own axes and moves along with it: -z is ahead, y -1.75 the skids
  *            --who hedda        --at is in this person's own axes and goes along with them: -z is ahead, y 0 the ground
  *            --hover=x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
- *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long
+ *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long. Height 0 is parked
  *            --sling reel       this hangs on a line under the helicopter, or stands ahead of it hooked on: a name in LOADS
  *            --condition 0.4    this much of the helicopter is in order, the rest is broken
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
@@ -178,10 +178,10 @@ const spot = view0 ? [view0[0], view0[2]] : o.hover?.split(',').slice(0, 2);
 const weather = (): Promise<void> => makeWeather(g.page, { rain: o.rain, fog: o.fog, spot });
 
 if (o.hover)
-  await g.page.evaluate(async ([x = 0, z = 0, height = 3, heading = 0, speed = 0]) => {
+  await g.page.evaluate(async (where) => {
     const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
-    const { hoverAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
-    hoverAt((window as unknown as Tool).lift.sim, x, z, height, (heading * Math.PI) / 180, speed);
+    const { putAt } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
+    putAt((window as unknown as Tool).lift.sim, where);
   }, o.hover.split(',').map(Number));
 await slingOn(g.page, o.sling);
 

@@ -33,6 +33,8 @@ import {
   litUp,
   Person,
   rainwear,
+  SHOVE,
+  shoves,
   throughHatch,
   upSteps,
   type Handiwork,
@@ -55,12 +57,19 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
   twist: ['pliers'],
   sup: ['little-spoon', 'bowl'],
   dip: ['little-spoon'],
+  shove: ['peel'],
 };
 /** What somebody without a headset speaks into. It comes out of a pocket, and is back there after so many seconds. */
 const HANDSET = 'handset';
 const POCKETS = 0.6;
 /** Seconds in which somebody pulls a cloth down over something. */
 const PULLS = 0.65;
+/** How far a board is in the oven: in slowly, a short jerk back that leaves the loaf where it is, and out again. */
+const shoved = (time: number): number => {
+  const u = (time / SHOVE) % 1;
+  if (!shoves(time)) return 0.2 * smoothstep(0, 0.2, u) * smoothstep(1, 0.8, u);
+  return smoothstep(0.03, 0.36, u) - 0.35 * smoothstep(0.43, 0.48, u) - 0.65 * smoothstep(0.56, 0.86, u);
+};
 /** So close, they hold it up for whoever comes. Whoever shows the way does so much sooner, and swings it until then. */
 const ALOFT = 110;
 const CALLS = 900;
@@ -185,10 +194,11 @@ export default defineView({
       doing.lift = works?.does === 'lift' ? 1 : 0;
       doing.sup = works?.does === 'sup' ? 1 : 0;
       doing.dip = works?.does === 'dip' ? 1 : 0;
+      doing.shove = works?.does === 'shove' ? 1 : 0;
       doing.reach = 0;
       if (!works) return;
       job.high = works.high;
-      job.blow = 1 - smoothstep(0.1, PULLS, works.until - time);
+      job.blow = doing.shove ? shoved(time) : 1 - smoothstep(0.1, PULLS, works.until - time);
     };
 
     /** Gives them a lantern, puts it down beside them, or takes it away. */
@@ -263,7 +273,8 @@ export default defineView({
           const near = nearest(world, who);
           if (near) between(near.body, alpha, p, q);
           const talking = speaker.value === who.who ? 1 : 0;
-          doing.talk = talking || (who.chats ?? 0) > world.time ? 1 : 0;
+          const chats = (who.chats ?? 0) > world.time;
+          doing.talk = talking || chats ? 1 : 0;
           if (who.aboard && near?.e === who.aboard.craft && near.cabin) {
             carry(s, undefined);
             cover(s, false);
@@ -333,6 +344,7 @@ export default defineView({
           const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
+          doing.tell = arms && chats ? 1 : 0;
           figure.look = null;
           const other = who.looks === null ? undefined : findPerson(world, who.looks);
           if (other)
@@ -342,15 +354,17 @@ export default defineView({
               z: other.z,
             };
           else if (
-            Math.max(doing.mend, doing.twist, doing.haul, doing.dip) > 0 ||
+            Math.max(doing.mend, doing.twist, doing.haul, doing.dip, doing.shove) > 0 ||
             (doing.lift > 0 && figure.job.high < 0.8)
-          )
+          ) {
+            // Into the oven, or at what their hands are on.
+            const off = doing.shove ? 1.3 : 0.52;
             figure.look = {
-              x: x + Math.sin(who.heading) * 0.52,
+              x: x + Math.sin(who.heading) * off,
               y: y + figure.job.high,
-              z: z - Math.cos(who.heading) * 0.52,
+              z: z - Math.cos(who.heading) * off,
             };
-          else if (near && away < 400 && !who.push && !walks && !climbs && !doing.sup)
+          } else if (near && away < 400 && !who.push && !walks && !climbs && !doing.sup)
             figure.look = { x: p.x, y: p.y + 0.6, z: p.z };
           figure.frame(dt, time);
         }

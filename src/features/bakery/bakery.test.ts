@@ -7,6 +7,7 @@ import { Jobs } from '#features/jobs/api.ts';
 import { engage, findPerson, housed, indoors, letGo } from '#features/people/api.ts';
 import { inStock, putBy } from '#features/stock/api.ts';
 import { allFeatures, only, startSim } from '../../../tests/support/headless.ts';
+import { Ear } from '../../../tests/support/heard.ts';
 import { play } from '../../../tests/support/journey.ts';
 import { Bakery, burns, queueing, smokes } from './api.ts';
 import { BAKES, heat, lights } from './oven.ts';
@@ -164,6 +165,56 @@ describe('the bakery', () => {
     letGo(world, 'yara', 'test');
     sim.advance(1);
     expect(s.line.at(-1)).toBe('yara');
+  });
+});
+
+describe('bread on the radio', () => {
+  /** With everybody who might say something, and an ear on the set. */
+  const listening = async (
+    hour: number,
+    jobs?: string[],
+  ): Promise<{ sim: Simulation; listen: (seconds: number) => void; said: () => string[] }> => {
+    const sim = await startSim(features);
+    sim.send('showers:none', { none: true });
+    storySoFar(sim, hour, jobs);
+    sim.advance(1);
+    const ear = await Ear.on(sim);
+    return {
+      sim,
+      listen: (seconds) => {
+        for (let t = 0; t < seconds; t += 0.1) {
+          sim.advance(0.1);
+          ear.frame(0.1);
+        }
+      },
+      said: () => ear.heard.filter((h) => h.id.startsWith('bakery.')).map((h) => `${h.who} ${h.id}`),
+    };
+  };
+
+  it('is about the first smoke since the spring, once, and after that only when it was missed', async () => {
+    const { sim, listen, said } = await listening(11.3, ['emil.radio']);
+    flour(sim.world, 330);
+    listen(60);
+    expect(said()).toEqual(['tilda bakery.lit.1', 'dagny bakery.lit.2']);
+    // Two mornings without.
+    pass(sim, 6.2);
+    listen(30);
+    expect(said().slice(2)).toEqual(['tilda bakery.bare']);
+    pass(sim, 6.2);
+    listen(30);
+    expect(said()[3]).toMatch(/^tilda bakery\.bare\.again\.\d$/);
+    pass(sim, 11.3);
+    flour(sim.world, 330);
+    listen(60);
+    expect(said()[4]).toMatch(/^tilda bakery\.lit\.again\.\d$/);
+  });
+
+  it('is nobody’s business before Sorrel has a radio', async () => {
+    const { sim, listen, said } = await listening(11.3, []);
+    flour(sim.world, 330);
+    listen(60);
+    expect(smokes(sim.world)).toBe(true);
+    expect(said()).toEqual([]);
   });
 });
 

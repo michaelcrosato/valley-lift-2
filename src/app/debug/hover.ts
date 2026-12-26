@@ -46,6 +46,19 @@ export const parkAt = (sim: Simulation, x: number, z: number, heading = 0): void
 };
 
 /**
+ * What the tools read from `--hover`: where, how many metres up, heading in degrees, speed. On the ground and not moving it is
+ * parked: with its engine running it would be light on its skids, and the next breeze would carry it off.
+ */
+export const putAt = (
+  sim: Simulation,
+  [x = 0, z = 0, height = 3, heading = 0, speed = 0]: readonly number[],
+): void => {
+  const h = (heading * Math.PI) / 180;
+  if (height === 0 && speed === 0) parkAt(sim, x, z, h);
+  else hoverAt(sim, x, z, height, h, speed);
+};
+
+/**
  * Hangs a load on the hook of the player's helicopter: right under it and as fast as it is, or on the ground ahead of it
  * where there is not that much room.
  */

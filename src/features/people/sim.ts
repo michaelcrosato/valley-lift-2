@@ -10,6 +10,7 @@ import {
   asleep,
   braves,
   ERRANDS,
+  freeAt,
   habit,
   halt,
   homeOf,
@@ -25,6 +26,7 @@ import {
   stepOf,
   WALK,
   walkTo,
+  wayTo,
   weigh,
   type Errand,
   type PersonData,
@@ -35,8 +37,9 @@ import type { Point } from './route.ts';
 /** How far off people hear a helicopter and come to meet it, metres. In bed, some hear it sooner than others. */
 const HEARD = 550;
 const WAKES = [230, 480] as const;
-/** Nearer than this under a rotor in the air, everybody runs. */
+/** Nearer than this under a rotor in the air, everybody runs. They see where it will be in a moment, seconds and metres. */
 const BLOWN = 9.5;
+const AHEAD = { time: 1, most: 7 } as const;
 /** Whoever keeps watch sees one come from as far as this. */
 const WATCHED = 700;
 /** Nobody walks further than this. They wait for a lift. */
@@ -117,9 +120,35 @@ const errand = (world: World, p: PersonData): Errand | undefined => {
   return undefined;
 };
 
+const soon = ({ x, z, v }: Point & { readonly v: Point }): Point => {
+  const k = Math.min(AHEAD.time, AHEAD.most / Math.max(0.01, Math.hypot(v.x, v.z)));
+  return { x: x + v.x * k, z: z + v.z * k };
+};
+
+/** The quickest way out from under a rotor that does not end in a wall, and does not lead past under it. */
+const refuge = (world: World, p: PersonData, low: Point): Point | undefined => {
+  const now = between(p, low);
+  const off = now > 0.5 ? toward(low, p) : 0;
+  let best: Point | undefined;
+  let least = Infinity;
+  for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6]) {
+    const h = off + turn;
+    const at = { x: low.x + Math.sin(h) * (BLOWN + 4), z: low.z - Math.cos(h) * (BLOWN + 4) };
+    if (!freeAt(world, at, 0.4, [p.who])) continue;
+    let long = 0;
+    let from: Point = p;
+    for (const q of wayTo(world, p, at)) {
+      long += between(from, q) + 4 * Math.max(0, now - between(q, low));
+      from = q;
+    }
+    if (long < least) [best, least] = [at, long];
+  }
+  return best;
+};
+
 /** What people do when nobody has asked them for anything. */
 const think = (world: World): void => {
-  const crafts = [...world.query(Craft, Body)].map(([, craft, { p }]) => ({ craft, x: p.x, z: p.z }));
+  const crafts = [...world.query(Craft, Body)].map(([, craft, { p, v }]) => ({ craft, v, x: p.x, z: p.z }));
   for (const [, p] of world.query(Person)) {
     const near = crafts.reduce<(typeof crafts)[number] | undefined>(
       (best, c) => (!best || between(c, p) < between(best, p) ? c : best),
@@ -176,18 +205,14 @@ const think = (world: World): void => {
                 ? 'dry'
                 : 'home',
         );
-    const low = near && !near.craft.read.landed && near.craft.read.height < 16 ? near : undefined;
+    const low = near && !near.craft.read.landed && near.craft.read.height < 16 ? soon(near) : undefined;
     // Under a roof it is only noise.
-    if (low && away < BLOWN && !housed(world, p)) {
-      const off = away > 0.5 ? toward(low, p) : 0;
+    if (low && between(p, low) < BLOWN && !housed(world, p)) {
       const end = p.way.at(-1);
-      if (!end || between(end, low) < BLOWN + 2)
-        walkTo(
-          world,
-          p,
-          { x: low.x + Math.sin(off) * (BLOWN + 4), z: low.z - Math.cos(off) * (BLOWN + 4) },
-          3.4,
-        );
+      if (end && between(end, low) >= BLOWN + 2) continue;
+      const to = refuge(world, p, low);
+      if (to) walkTo(world, p, to, 3.4);
+      else halt(p, toward(p, low));
       continue;
     }
     if (!goal || between(p, goal) > FAR) {

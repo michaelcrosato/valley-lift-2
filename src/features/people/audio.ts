@@ -1,4 +1,4 @@
-import { TICK, vec3, type World } from '#kernel/index.ts';
+import { clamp01, TICK, vec3, type World } from '#kernel/index.ts';
 import {
   burst,
   filter,
@@ -16,7 +16,7 @@ import {
 import { defineAudio } from '#audio/feature.ts';
 import { dip } from '#audio/pot.ts';
 import { Ground } from '#features/ground/api.ts';
-import { atHand, indoors, Person, RUNG, type Handiwork, type PersonData } from './api.ts';
+import { atHand, indoors, Person, RUNG, SHOVE, shoves, type Handiwork, type PersonData } from './api.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
 
@@ -89,6 +89,30 @@ const wheels = (): Samples => {
   return level(x, 0.12);
 };
 
+/** A board of beech over hot stones: in with a loaf on it, a jerk, and out again without. */
+const shove = (): Samples => {
+  const seconds = 0.88 * SHOVE;
+  const x = filter(filter(whiteNoise(seconds, 1176), 'band', 1150, 0.7, false), 'high', 380, 0.7, false);
+  const next = hiss(1177);
+  let rough = 0;
+  shape(x, (t) => {
+    rough += (next() - rough) * 0.004;
+    const u = t / SHOVE;
+    const slides =
+      Math.sin(Math.PI * clamp01((u - 0.05) / 0.31)) + 0.6 * Math.sin(Math.PI * clamp01((u - 0.57) / 0.28));
+    return Math.max(0, slides) * (0.6 + 6 * Math.abs(rough));
+  });
+  peak(x, 0.55);
+  const knock = ring(0.14, [
+    { hertz: 312, gain: 0.8, dies: 0.022 },
+    { hertz: 705, gain: 0.45, dies: 0.014 },
+    { hertz: 1530, gain: 0.2, dies: 0.007 },
+  ]);
+  add(x, knock, 0.5, at(0.44 * SHOVE));
+  add(x, knock, 0.3, at(0.855 * SHOVE));
+  return peak(x, 0.6);
+};
+
 /** Pliers, half a turn: copper gives, in many small steps. */
 const twist = (): Samples => {
   const x = samples(0.36);
@@ -136,7 +160,7 @@ const SOFT: readonly string[] = ['grass', 'forest'];
 /** What people do with their hands and feet. Beside a running engine nobody hears any of it. */
 export default defineAudio({
   id: 'people',
-  sounds: { gravel, grass, rung, wheels, twist, haul, dip },
+  sounds: { gravel, grass, rung, wheels, twist, haul, dip, shove },
   create(ctx) {
     const { mix, sound, stage } = ctx;
     const cart = mix.spot(5, 90);
@@ -147,6 +171,14 @@ export default defineAudio({
     const spot = vec3();
 
     const hands = (world: World, p: PersonData, dt: number): void => {
+      if (p.works?.does === 'shove') {
+        const turn = Math.floor(world.time / SHOVE);
+        const was = due.get(p.who);
+        due.set(p.who, turn);
+        if (was === undefined || was === turn || !shoves(world.time)) return;
+        mix.shot(sound('shove'), { at: atHand(world, p), near: HANDS, gain: 0.5 });
+        return;
+      }
       const goes = p.works && GOES[p.works.does];
       if (!goes) {
         due.delete(p.who);

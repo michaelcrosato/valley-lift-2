@@ -21,7 +21,7 @@ MOUTH = {"x": -0.85, "y": 1.02, "wide": 0.72, "high": 0.46}
 STACK = {"x": -1.05, "z": 0.85, "wide": 1.0, "long": 1.3, "over": 1.55}
 BRICK = "#a4604a"
 WHITE = "#dccfb6"
-GREEN = "#4b5238"
+GREEN = "#55543a"
 
 
 def arch(wide, high, n=10):
@@ -218,9 +218,13 @@ def boards(m, w, h, seed, up):
     s = 1 if up else -1
     for i in range(n):
         x = -w / 2 + (i + 0.5) * w / n
-        m.box((w / n - 0.001, h, 0.026), (x, s * h / 2, -0.013), None, 0.003, along=1, colour=shades(rng, GREEN, 0.10), surf=TIMBER, rough=0.7)
+        # Where bread lies it is not painted, but scrubbed.
+        thick = 0.017 if up else 0.026
+        if up:
+            m.box((w / n - 0.001, h, 0.009), (x, s * h / 2, -0.0045), None, 0.002, along=1, colour=shades(rng, "#a8926c", 0.12), surf=TIMBER, rough=0.75, scale=0.8)
+        m.box((w / n - 0.001, h, thick), (x, s * h / 2, -0.026 + thick / 2), None, 0.004, along=1, colour=shades(rng, GREEN, 0.16), surf=PAINT, rough=0.78)
     for y in (0.20, 0.80):
-        m.box((w - 0.10, 0.075, 0.022), (0, s * h * y, -0.036 if up else 0.010), None, 0.004, colour=shades(rng, "#545a41", 0.06), surf=TIMBER, rough=0.75)
+        m.box((w - 0.10, 0.075, 0.022), (0, s * h * y, -0.036 if up else 0.010), None, 0.004, colour=shades(rng, "#545a41", 0.06), surf=PAINT, rough=0.78)
     for x in (-w * 0.36, w * 0.36):
         m.box((0.045, h * 0.66, 0.008), (x, s * h * 0.33, -0.050 if up else -0.030), None, 0.002, along=1, colour="#3b3833", surf=WORN, metal=0.5, rough=0.6)
 
@@ -228,8 +232,8 @@ def boards(m, w, h, seed, up):
 def bread(m, at, turn, seed, size=1.0, shade=1.0):
     """A long loaf of dark bread with three cuts in its crust, and flour on its back."""
     rng = np.random.default_rng(seed)
-    long, wide, high = 0.205 * size, 0.088 * size, 0.128 * size
-    crust = np.asarray(hexc("#75492b")) * rng.uniform(0.84, 1.12) * (1 + rng.uniform(-0.05, 0.05) * vec(1, 0, -1))
+    long, wide, high = 0.178 * size, 0.084 * size, 0.128 * size
+    crust = np.asarray(hexc("#94693f")) * rng.uniform(0.84, 1.12) * (1 + rng.uniform(-0.05, 0.05) * vec(1, 0, -1))
     rows, sides = 16, 14
     r = rot(y=turn)
 
@@ -248,7 +252,7 @@ def bread(m, at, turn, seed, size=1.0, shade=1.0):
         for j in range(sides + 1):
             a = 2 * math.pi * j / sides
             c = crust * (0.60 + 0.45 * float(smooth(-0.6, 0.9, math.sin(a))))
-            dust = 0.60 * float(smooth(0.30, 0.95, math.sin(a))) * float(smooth(0.35, 0.75, noise3(np.array([[t * 7.5, a * 2.6, seed * 3.1]]), 276)[0]))
+            dust = 0.72 * float(smooth(0.30, 0.95, math.sin(a))) * float(smooth(0.35, 0.75, noise3(np.array([[t * 7.5, a * 2.6, seed * 3.1]]), 276)[0]))
             col.append(np.clip(c * (1 - dust) + vec(0.84, 0.78, 0.67) * dust, 0, 1))
             v.append(on(t, a))
             uv.append((t * long + seed * 0.13, a * wide))
@@ -261,7 +265,7 @@ def bread(m, at, turn, seed, size=1.0, shade=1.0):
         v, col, uv = [], [], []
         for s in np.linspace(-1, 1, 9):
             open_ = 0.115 * (1 - s * s) ** 0.7
-            for x, more, c in ((-1, 0.0005, "#7a4a26"), (-0.62, 0.0045, "#a8743f"), (0.1, 0.0030, "#c29763"), (0.78, 0.0060, "#8f5a2e"), (1, 0.0005, "#5a3419")):
+            for x, more, c in ((-1, 0.0005, "#94693f"), (-0.62, 0.0045, "#c39a62"), (0.1, 0.0030, "#dcbd8b"), (0.78, 0.0060, "#a97a45"), (1, 0.0005, "#6d4826")):
                 t = k + s * 0.17 + x * open_
                 v.append(on(t, math.pi / 2 - s * 0.95, more * size))
                 col.append(np.clip(np.asarray(hexc(c)) * (0.95 + 0.1 * rng.random()), 0, 1))

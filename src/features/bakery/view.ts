@@ -93,7 +93,8 @@ export default defineView({
       make(chance) {
         const off = (chance() - 0.5) * 0.36;
         const at = { x: mouth.x + beside.x * off, y: mouth.y, z: mouth.z + beside.z * off };
-        return flame(chance, at, still, 0.3);
+        // Under a low vault they lick along it and out, instead of standing up.
+        return { ...flame(chance, at, still, 0.26), vy: 0.24 + 0.2 * chance(), wy: 0.3 };
       },
     });
 

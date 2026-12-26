@@ -10,6 +10,7 @@ import { Bakery, burns } from './api.ts';
 import { catchUp } from './hours.ts';
 import { errand, lineUp, serve, takeHome } from './line.ts';
 import { MORNING } from './oven.ts';
+import { remarks } from './remarks.ts';
 import { far, hear, TOWN } from './town.ts';
 import { bake, shift } from './work.ts';
 
@@ -39,9 +40,27 @@ const run = (world: World): void => {
 /** Oleg bakes for Sorrel when there is flour. Then there is smoke over his roof, and people stand at his hatch. */
 export default defineSim({
   id: 'bakery',
-  requires: ['cargo', 'clock', 'jobs', 'people', 'physics', 'places', 'sorrel', 'stock'],
+  requires: [
+    'cargo',
+    'clock',
+    'flight',
+    'fog',
+    'ground',
+    'jobs',
+    'landmarks',
+    'net',
+    'outfit',
+    'people',
+    'physics',
+    'places',
+    'sorrel',
+    'stock',
+    'talk',
+    'weather',
+  ],
   states: [Bakery],
   content: [
+    ...remarks,
     ERRANDS.entry('bakery', (world, p) => {
       const s = world.state(Bakery);
       return shift(world, s, p) ?? errand(world, s, p);

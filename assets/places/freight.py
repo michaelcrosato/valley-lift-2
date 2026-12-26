@@ -448,6 +448,26 @@ def handset(m):
     m.tube([(0.015, 0.084, -0.018), (0.031, 0.060, -0.030), (0.040, 0.004, -0.032), (0.031, -0.062, -0.028), (0.015, -0.046, -0.018)], 0.0042, 6, squash=0.35, colour="#5a4a33", surf=CLOTH, rough=0.9)
 
 
+def peel(m):
+    """What a baker puts loaves into the oven with: a thin board on a long handle. Along z, its front to -z."""
+    rng = np.random.default_rng(320)
+    # Years of flour and fire: pale where hands are, dark at its front edge.
+    burnt = lambda v: (1 - 0.62 * smooth(-0.78, -0.95, v[:, 2] + 0.05 * noise3(v * 9, 321)))[:, None] * (0.92 + 0.16 * noise3(v * [30, 30, 5], 322))[:, None]
+    wood = {"surf": TIMBER, "rough": 0.8, "least": 0.35}
+    v, f = [], []
+    line = [(-0.945, 0.10, 0.003), (-0.93, 0.128, 0.004), (-0.90, 0.145, 0.005), (-0.72, 0.150, 0.008), (-0.60, 0.142, 0.010), (-0.55, 0.112, 0.012), (-0.52, 0.05, 0.014)]
+    for z, wide, thick in line:
+        v += [(-wide, -thick / 2, z), (wide, -thick / 2, z), (wide, thick / 2, z), (-wide, thick / 2, z)]
+    for i in range(len(line) - 1):
+        for j in range(4):
+            a, b = 4 * i + j, 4 * i + (j + 1) % 4
+            f.append((a, b, b + 4, a + 4))
+    n = 4 * (len(line) - 1)
+    f += [(3, 2, 1, 0), (n, n + 1, n + 2, n + 3)]
+    m.add(np.array(v), f, colour="#c4ab7f", along=2, tint=burnt, **wood)
+    m.tube([(0, 0.004, -0.60), (0.002, 0.003, -0.2), (-0.002, 0.0, 0.4), (0, 0, 1.0)], [0.015, 0.0175, 0.0180, 0.0175], 9, colour=shades(rng, "#b49a6e", 0.04), along=2, tint=burnt, **wood)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -512,6 +532,8 @@ def build():
     sack(m)
     m.node("loaf")
     bakery.bread(m, (0, 0, 0), 0, 301)
+    m.node("peel")
+    peel(m)
     m.node("sheetful")
     sheetful(m)
     m.node("radio")

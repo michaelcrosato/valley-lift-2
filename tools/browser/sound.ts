@@ -92,11 +92,9 @@ if (o.hover)
   await page.evaluate(
     async ({ hover, still }) => {
       const path = '/src/app/debug/hover.ts';
-      const { hoverAt, parkAt } = (await import(/* @vite-ignore */ path)) as typeof Hover;
-      const [x = 0, z = 0, height = 3, heading = 0, speed = 0] = hover;
-      const { sim } = (window as unknown as Tool).lift;
-      if (still) parkAt(sim, x, z, (heading * Math.PI) / 180);
-      else hoverAt(sim, x, z, height, (heading * Math.PI) / 180, speed);
+      const { putAt } = (await import(/* @vite-ignore */ path)) as typeof Hover;
+      const [x = 0, z = 0, height, ...more] = hover;
+      putAt((window as unknown as Tool).lift.sim, [x, z, still ? 0 : (height ?? 3), ...more]);
     },
     { hover: o.hover.split(',').map(Number), still: o.still },
   );

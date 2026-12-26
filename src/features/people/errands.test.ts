@@ -1,15 +1,16 @@
 /** People who are somewhere for a reason of their own: in a queue, or at work where one sees them through a hatch. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
-import { toSite } from '#world/site.ts';
+import { fromSite, toSite } from '#world/site.ts';
 import { hoverAt } from '#app/debug/hover.ts';
 import { hoursAt } from '#features/clock/api.ts';
-import { PLACES, standAt } from '#features/places/api.ts';
+import { PLACES, standAt, type Block } from '#features/places/api.ts';
 import { allFeatures, only, startSim } from '../../../tests/support/headless.ts';
 import {
   engage,
   ERRANDS,
   findPerson,
+  gapTo,
   homeOf,
   housed,
   indoors,
@@ -18,6 +19,7 @@ import {
   upSteps,
   type Errand,
   type PersonData,
+  type Wall,
 } from './api.ts';
 
 /** What the people in the test are out for. */
@@ -43,11 +45,37 @@ const spot = (world: World, name: string): Errand => {
   const p = world.define(PLACES, 'sorrel');
   return { ...standAt(p, p.spots![name]!) };
 };
+const wallOf = (world: World, b: Block): Wall => ({
+  ...standAt(world.define(PLACES, 'sorrel'), b),
+  wide: b.size[0],
+  long: b.size[2],
+});
 const person = (world: World, who: string): PersonData => findPerson(world, who)!;
 const away = (p: PersonData, q: { x: number; z: number } | undefined): number =>
   q ? Math.hypot(p.x - q.x, p.z - q.z) : Infinity;
 
 describe('people with a reason of their own', () => {
+  it('run from under a low rotor, but not into a house', async () => {
+    const sim = await start(10);
+    const { world } = sim;
+    const place = world.define(PLACES, 'sorrel');
+    const counter = spot(world, 'counter');
+    wants.yara = { ...counter, stays: true };
+    sim.advance(60);
+    expect(away(person(world, 'yara'), counter)).toBeLessThan(0.2);
+    // Between her and the helicopter there is nothing, and behind her is the baker's wall.
+    const from = fromSite(place.site, 9.4, 14.6);
+    let nearest = Infinity;
+    for (let i = 0; i < 60; i++) {
+      if (i % 4 === 0) hoverAt(sim, from.x, from.z, 5, 0);
+      sim.advance(0.25);
+      const p = person(world, 'yara');
+      for (const b of place.solids!) nearest = Math.min(nearest, gapTo(wallOf(world, b), p));
+    }
+    expect(nearest).toBeGreaterThan(0.1);
+    expect(away(person(world, 'yara'), from)).toBeGreaterThan(9.5);
+  });
+
   it('stay in a queue when a helicopter comes, while everybody else goes to meet it', async () => {
     const sim = await start(10);
     const { world } = sim;

@@ -87,12 +87,11 @@ await g.page.evaluate(
       lift.input.tap('view', false);
       lift.frame(0);
     }
-    const { hoverAt, slingOn } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
-    const [x = 0, z = 0, up = 3, heading = 0, speed = 0] = hover ?? [];
-    if (hover) hoverAt(lift.sim, x, z, up, (heading * Math.PI) / 180, speed);
+    const { putAt, slingOn } = (await load('/src/app/debug/hover.ts')) as typeof Hover;
+    if (hover) putAt(lift.sim, hover);
     if (sling) slingOn(lift.sim, sling);
     // Let it find its balance before anybody watches.
-    if (hover && speed === 0) for (let i = 0; i < 180; i++) lift.frame(1000 / 60);
+    if (hover && !hover[4]) for (let i = 0; i < 180; i++) lift.frame(1000 / 60);
     const { playerCraft } = (await load('/src/features/flight/api.ts')) as typeof FlightApi;
     playerCraft(lift.sim.world)!.craft.condition = condition;
     stage.drawing = true;

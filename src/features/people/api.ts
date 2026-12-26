@@ -2,6 +2,7 @@ import {
   approach,
   defineComponent,
   defineRegistry,
+  hash2,
   hashString,
   lerp,
   quatToHeading,
@@ -107,15 +108,19 @@ export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | 
 /**
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
  * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat with a spoon out of a bowl, or squat
- * down and fish with it in a pot on the ground.
+ * down and fish with it in a pot on the ground. Or they shove something into an oven, on a board with a long handle.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip';
+  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove';
   /** How far above their feet it is, metres. Whoever holds something up may move it. */
   high: number;
   /** When they are done with it. */
   readonly until: number;
 }
+
+/** Seconds for one loaf into an oven or out of it. Now and then they only look how it is getting on. */
+export const SHOVE = 4.2;
+export const shoves = (time: number): boolean => hash2(Math.floor(time / SHOVE), 5, 0) > 0.22;
 
 export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain'> {
   readonly who: string;
@@ -277,24 +282,27 @@ export const halt = (p: PersonData, face: number | null = null): void => {
   p.face = face;
 };
 
-/** Sends somebody somewhere on foot, round whatever is in the way, and in and out by the door. */
+/** Their way to a spot, corner by corner: round whatever stands there, and in and out by the door. */
+export const wayTo = (world: World, p: PersonData, to: Point): Point[] => {
+  const [from, into] = [behindDoor(world, p, p), behindDoor(world, p, to)];
+  const out = from ? wayOut(from, p) : [];
+  const way = into ? wayIn(into, to) : [];
+  const [start, end] = [out.at(-1) ?? p, way[0] ?? to];
+  // From one room to another.
+  if (from && into && Math.hypot(end.x - start.x, end.z - start.z) < 0.05)
+    return [...out.slice(0, -1), ...way.slice(1)];
+  const about = [...world.content(ROUND).values()].flatMap((find) => find(world, start, end));
+  return [...out, ...route(start, end, [...walls(world, p), ...about]), ...way.slice(1)];
+};
+
+/** Sends somebody somewhere on foot. */
 export const walkTo = (
   world: World,
   p: PersonData,
   to: Point & { readonly heading?: number },
   pace = WALK,
 ): void => {
-  const [from, into] = [behindDoor(world, p, p), behindDoor(world, p, to)];
-  const out = from ? wayOut(from, p) : [];
-  const way = into ? wayIn(into, to) : [];
-  const [start, end] = [out.at(-1) ?? p, way[0] ?? to];
-  if (from && into && Math.hypot(end.x - start.x, end.z - start.z) < 0.05) {
-    // From one room to another.
-    p.way = [...out.slice(0, -1), ...way.slice(1)];
-  } else {
-    const about = [...world.content(ROUND).values()].flatMap((find) => find(world, start, end));
-    p.way = [...out, ...route(start, end, [...walls(world, p), ...about]), ...way.slice(1)];
-  }
+  p.way = wayTo(world, p, to);
   p.face = to.heading ?? null;
   p.pace = pace;
 };
@@ -538,7 +546,8 @@ export const hullOf = (world: World, craft: CraftData, body: Readonly<BodyData>)
 
 /** Nothing stands within so many metres of a spot, and nobody does or is about to, except perhaps these. */
 export const freeAt = (world: World, at: Point, room: number, but: readonly string[] = []): boolean => {
-  if (walls(world, at).some((w) => gapTo(w, at) < room)) return false;
+  const about = [...world.content(ROUND).values()].flatMap((find) => find(world, at, at));
+  if ([...walls(world, at), ...about].some((w) => gapTo(w, at) < room)) return false;
   for (const [, p] of world.query(Person)) {
     if (p.aboard || but.includes(p.who)) continue;
     for (const q of [p, p.way.at(-1) ?? p]) if (Math.hypot(q.x - at.x, q.z - at.z) < room) return false;

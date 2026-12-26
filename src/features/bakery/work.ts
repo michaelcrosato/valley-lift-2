@@ -28,6 +28,8 @@ const LEAST = 1;
 /** He stands so far from the middle of a crate to take a sack out of it, metres, and needs so many seconds. */
 const BESIDE = 0.86;
 const HEAVES = 1.5;
+/** How high the floor of the oven is, metres above the street. */
+const HEARTH = 1.06;
 
 /** A new batch, begun at that hour. */
 export const fill = (world: World, s: BakeryData, lit: number): number => {
@@ -95,7 +97,13 @@ export const bake = (world: World, s: BakeryData): void => {
         const rare = isRare(s, now);
         world.emit('bakery:lit', { kg: fill(world, s, now), rare });
       }
-    } else if (wants(world, s) && !housed(world, he)) shoulder(world, he);
+      // The same long handle for the wood, the embers and the bread.
+      if (baking(s) || s.open) he.works = { does: 'shove', high: HEARTH, until: world.time + 1 };
+      else he.works = null;
+    } else {
+      if (he.works?.does === 'shove') he.works = null;
+      if (wants(world, s) && !housed(world, he)) shoulder(world, he);
+    }
   }
   // He did not get round to it today, or it is sold.
   if (s.loaves === 0 && !baking(s) && !wants(world, s)) s.news = null;

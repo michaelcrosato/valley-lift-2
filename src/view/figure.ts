@@ -115,6 +115,8 @@ export interface Doing {
   twist: number;
   /** Both hands under something, holding it up before them. */
   lift: number;
+  /** A board on a long handle: one hand far back pushes it, and it slides through the other. `job.blow` is how far in. */
+  shove: number;
   /** A bowl in the left hand, and what is in it goes into the mouth with a spoon, bite by bite. `job.high` is the mouth. */
   sup: number;
   /** On their heels before a pot on the ground, one hand on its rim, and the other goes in and out with a spoon. */
@@ -125,6 +127,8 @@ export interface Doing {
   reach: number;
   /** Something to say: their jaw moves. */
   talk: number;
+  /** To somebody who stands there, with their hands. */
+  tell: number;
 }
 const nothing = (): Doing => ({
   push: 0,
@@ -148,11 +152,13 @@ const nothing = (): Doing => ({
   haul: 0,
   twist: 0,
   lift: 0,
+  shove: 0,
   sup: 0,
   dip: 0,
   climb: 0,
   reach: 0,
   talk: 0,
+  tell: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
@@ -205,6 +211,11 @@ const SUPS = 1 / 3.6;
 const DIPS = 1.7;
 /** How often a light goes to and fro over somebody's head, radians a second. */
 const SWINGS = 2.6;
+/**
+ * A pole along their left side: how far out it is, where the front hand lets it slide, where its middle is before and after,
+ * and how far behind that the other hand holds it.
+ */
+const POLE = { x: -0.13, front: -0.4, out: 0.1, in: -0.26, back: 0.22 } as const;
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
@@ -246,7 +257,7 @@ export class Figure {
   readonly doing: Doing = nothing();
   /**
    * For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. For
-   * `drape` how high the top of it is, and how far down their hands have come. For `reach` where the hand is, in their own
+   * `drape` how high the top of it is, and how far down their hands have come, and for `shove` how far in. For `reach` where the hand is, in their own
    * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are.
    */
   readonly job = { high: 1.3, blow: 0, rung: 0, at: { x: 0.26, y: 0.86, z: -0.24 } };
@@ -463,17 +474,21 @@ export class Figure {
       0.95 * stoop +
       // Over the bowl, so that nothing goes on the coat.
       now.sup * (0.2 + 0.07 * mouth) +
+      now.shove * (0.06 + 0.13 * blow) +
       // Down to something low, and into every blow.
       now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
     const to = this.#aim(dt, t, walk);
     // Over a hip that drops, the shoulder goes up.
-    j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -1.5 * tilt);
+    const askew = 0.32 * now.shove;
+    j.chest.rotation.set(-lean, -twist + this.#turn * 0.3 + askew, -1.5 * tilt);
     j.head.rotation.set(
       lean * 0.72 +
         this.#nod -
         0.3 * now.brace -
-        now.sup * (0.4 * smoothstep(0.86, 0.72, bite) - 0.16 * mouth),
-      this.#turn * 0.7,
+        now.sup * (0.4 * smoothstep(0.86, 0.72, bite) - 0.16 * mouth) +
+        // Nobody keeps their head still while they talk.
+        0.06 * now.talk * noise1(t * 1.9, 38),
+      this.#turn * 0.7 - askew + 0.05 * now.talk * noise1(t * 1.3, 39),
       0.4 * tilt - 0.36 * now.hug,
       'YXZ',
     );
@@ -521,6 +536,19 @@ export class Figure {
     this.#hand('r', now.hips, 0.17, 1.0, -0.03, 1);
     this.#hand('l', now.folded, 0.085, 1.165, -0.2, 0.32, false, -0.3);
     this.#hand('r', now.folded, -0.085, 1.21, -0.235, 0.32, false, -0.3);
+    // Now with one hand and now with the other, and sometimes with neither.
+    for (const [side, s, seed] of [
+      ['l', -1, 41],
+      ['r', 1, 45],
+    ] as const)
+      this.#hand(
+        side,
+        now.tell * smoothstep(0.02, 0.34, noise1(t * 0.5, seed)),
+        s * (0.18 + 0.07 * noise1(t * 1.7, seed + 1)),
+        1.07 + 0.1 * noise1(t * 1.5, seed + 2),
+        -0.31 - 0.06 * noise1(t * 1.2, seed + 3),
+        0.4,
+      );
     this.#hand('l', now.lantern, -0.34, 0.98, -0.13 + 0.05 * Math.sin(phase) * walk, 0.3);
     const swings = now.signal * Math.sin(t * SWINGS);
     this.#hand(
@@ -589,6 +617,9 @@ export class Figure {
           high > 1.45,
         );
       }
+    const pole = lerp(POLE.out, POLE.in, blow);
+    this.#hand('l', now.shove, POLE.x - 0.02, high - 0.01, pole + POLE.back, 0.55);
+    this.#hand('r', now.shove, POLE.x + 0.02, high - 0.01, POLE.front, 0.5);
     this.#hand('l', now.twist, -0.11, high - 0.02, -0.4, 0.75, high > 1.45);
     this.#hand('r', now.twist, 0.1 + 0.012 * wrist, high - 0.055, -0.27, 0.75, high > 1.45);
     this.#hand('r', now.reach, reached.x, reached.y, reached.z, 0.4);
@@ -644,13 +675,15 @@ export class Figure {
     // Carried, a tool points where the fist points. At work the wrist lays it back and brings it down.
     const fore = j['fore-r'].matrixWorld;
     this.tool.position.set(0, -LOWER, 0).applyMatrix4(fore);
-    if (now.dip > 0.01) q2.copy(DRAWN).slerp(DUNKED, dunk);
+    this.tool.position.lerp(v1.set(POLE.x, high, pole), smoothstep(0, 1, now.shove));
+    if (now.shove > 0.01) q2.identity();
+    else if (now.dip > 0.01) q2.copy(DRAWN).slerp(DUNKED, dunk);
     else if (now.sup > 0.01) q2.copy(SCOOPS).slerp(SIPS, mouth);
     else if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
     else if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
     else if (now.mend > 0.01) q2.copy(RAISED).slerp(HITS, blow);
     else q2.setFromRotationMatrix(m1.extractRotation(j.head.matrixWorld)).multiply(SPEAKS);
-    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.speak);
+    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.shove, now.speak);
     this.tool.quaternion.setFromRotationMatrix(m1.extractRotation(fore)).slerp(q2, smoothstep(0, 1, turned));
   }
 

@@ -103,8 +103,8 @@ const STEP = 2;
 /** Seconds for the last sound to die away. */
 const TAIL = 0.05;
 
-/** Works out a line. `most` seconds is how long it may last. */
-export const murmur = (text: string, o: Speech, most: number): Samples => {
+/** Somebody who stands there and talks. `most` seconds is how long it may last. */
+export const speak = (text: string, o: Speech, most: number): Samples => {
   let list = pieces(text, o);
   const long = list.reduce((a, p) => a + p.seconds, 0);
   const room = most - TAIL;
@@ -169,15 +169,35 @@ export const murmur = (text: string, o: Speech, most: number): Samples => {
       x[at + 1] = y;
     }
   }
+  return x;
+};
+
+/** Fades the ends, so that nothing clicks. */
+const ends = (x: Samples): Samples => {
+  const n = x.length;
+  for (let i = 0; i < n; i++) x[i]! *= Math.min(1, i / 400, (n - i) / 900);
+  return x;
+};
+
+/** The same across a counter, where one hears that it is talk and not what is said. */
+export const chatter = (text: string, o: Speech, most: number): Samples => {
+  const x = speak(text, o, most);
+  filter(x, 'high', 130, 0.7, false);
+  filter(x, 'low', 3400, 0.7, false);
+  filter(x, 'low', 5200, 0.7, false);
+  return peak(ends(x), 0.8);
+};
+
+/** A line on the radio. */
+export const murmur = (text: string, o: Speech, most: number): Samples => {
+  const x = speak(text, o, most);
   // Through the set: thin, a little torn, with the hiss of the channel behind it.
   filter(x, 'high', 420, 0.8, false);
   filter(x, 'high', 260, 0.7, false);
   filter(x, 'low', 2900, 0.8, false);
   peak(x, 1);
   drive(x, 1.5);
-  const n = x.length;
-  for (let i = 0; i < n; i++) x[i]! *= Math.min(1, i / 400, (n - i) / 900);
-  return peak(x, 0.9);
+  return peak(ends(x), 0.9);
 };
 
 /** The key going down or coming up on a radio: a click, and a gasp of noise. */
