@@ -182,7 +182,12 @@ const CLANGS = held(new Vector3(-0.84, 0.44, -0.3), new Vector3(-0.8, -0.2, 0.55
 const BITES = held(new Vector3(-0.42, 0.2, -0.88), new Vector3(0, -1, 0));
 /** A spoon: down in the bowl, at the lips, deep in a pot, and out of it again to be looked at. */
 const SCOOPS = held(new Vector3(-0.55, -0.76, -0.3), new Vector3(0.4, -0.5, -0.4));
-const SIPS = held(new Vector3(-0.92, 0.14, 0.32), new Vector3(0, -1, 0));
+const LEVEL = new Vector3(-0.92, 0.14, 0.32).normalize();
+const SIPS = held(LEVEL.clone(), new Vector3(0, -1, 0));
+/** Metres from the fist to where one sips from a spoon. */
+const SPOON = 0.142;
+/** Where the lips are, seen from the joint of the neck. */
+const LIPS = [0, 0.0765, -0.121] as const;
 const DUNKED = held(new Vector3(-0.28, -0.92, -0.26), new Vector3(0.1, -0.3, -0.9));
 const DRAWN = held(new Vector3(-0.72, -0.1, -0.68), new Vector3(0, -1, 0));
 const AHEAD = new Vector3(0, 0, 1);
@@ -588,14 +593,18 @@ export class Figure {
     // Whoever bends that low holds on to their knee.
     this.#hand('l', low, -0.15, 0.56, -0.36, 0.6);
     this.#hand('l', now.sup, -0.075, high - 0.3, -0.255, 0.4);
-    this.#hand(
-      'r',
-      now.sup,
-      lerp(0.055, 0.12, mouth),
-      high - lerp(0.135 + 0.045 * scoops, 0.02, mouth),
-      lerp(-0.33, -0.225, mouth),
-      0.75,
-    );
+    if (now.sup > 0.01) {
+      // Out of the bowl, and to wherever the mouth is.
+      const { x, y, z } = this.#beside(...LIPS).addScaledVector(LEVEL, -SPOON);
+      this.#hand(
+        'r',
+        now.sup,
+        lerp(0.055, x, mouth),
+        lerp(high - 0.135 - 0.045 * scoops, y, mouth),
+        lerp(-0.33, z, mouth),
+        0.75,
+      );
+    }
     const dips = (t * DIPS) % 1;
     const dunk = smoothstep(0, 0.32, dips) * (1 - smoothstep(0.45, 0.78, dips));
     this.#hand('l', now.dip, -0.15, 0.385, -0.49, 0.7);

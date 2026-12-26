@@ -220,5 +220,5 @@ Never skip or loosen a test to get it green. Say plainly what was not checked.
   names, so it is enough to send `index.html`, the scripts and styles, and what changed in `assets/built` since the
   commit in the corner of its title screen. Do not share it, and do not put its link in the repository. The page called
   “Valley Lift” is the first version of the game: leave it alone.
-- Rebuilding art fetches Blender once (370 MB, into `~/.cache/valley-lift`). Everything takes about ten minutes, one place
-  under two.
+- Rebuilding art fetches Blender once (370 MB, into `~/.cache/valley-lift`). One place takes under two minutes, somebody
+  (`npm run assets -- hedda`) half a minute, or two to three when their clothes have to fall anew. Everything: half an hour.

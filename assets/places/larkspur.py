@@ -101,6 +101,10 @@ def ops_tent(m, w, h, l):
     m.lathe([(0, 0), (0.07, 0.01), (0.08, 0.05), (0.06, 0.18), (0.03, 0.21), (0, 0.215)], (0.3, 2.15, -l / 2 + 0.9), None, 10, colour="#ffcf8a", surf=PAINT, flag="glow")
     m.lamp((0.3, 2.12, -l / 2 + 0.9), name="lamp-tent", colour="#ffb765", bright=4.5, reach=13, glow=0.6)
     m.tube([(0.3, 2.35, -l / 2 + 0.9), (0.3, 3.0, -l / 2 + 0.9)], 0.006, 4, caps=False, colour=BLACK)
+    # And a lantern on a pole of the fly, so that one sees by night who is talking.
+    x, z = 0.1 - w / 2, -l / 2 - 3.1
+    m.tube([(x, 2.07, z), (x + 0.08, 2.085, z), (x + 0.15, 2.055, z), (x + 0.165, 2.075, z)], 0.006, 5, colour=IRONGREY, surf=METAL, metal=0.6, rough=0.5)
+    lantern(m, x + 0.15, 1.695, z, colour="#8d3a2a", bright=4.2, reach=12, lift=0)
     # Stove pipe.
     m.tube([(1.2, 0.3, 2.4), (1.2, 3.0, 2.4), (1.2, 3.55, 2.4)], 0.06, 10, colour="#5b554d", surf=WORN, rough=0.6, metal=0.4)
     m.lathe([(0.13, 0), (0.0, 0.10)], (1.2, 3.6, 2.4), None, 10, colour="#5b554d", surf=WORN, rough=0.6, metal=0.4)

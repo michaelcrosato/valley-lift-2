@@ -133,6 +133,11 @@ in `assets/`, run by Blender without a window. A script can be read, reviewed an
 Blender's renderer gives us real baked shading. Ground textures are made the same way as a photo scan, except that the
 patch of ground is modelled first.
 
+People are made the way a tailor would. A body is sculpted as a distance field: shapes that melt into one another, turned
+into one skin. Clothes are cut from flat pieces and fall onto it in Blender's cloth solver, and what is sewn on comes last.
+Folds painted by hand always looked painted. A garment falls for a minute, so the result is kept in
+`~/.cache/valley-lift/cloth` until its cut or the body under it changes.
+
 Built files are committed under `assets/built`, so nobody needs Blender to run the game. `npm run assets` rebuilds them,
 and fetches the right Blender by itself.
 

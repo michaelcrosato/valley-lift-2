@@ -383,7 +383,7 @@ def bowl(m):
 def little_spoon(m):
     """One to eat with, held like the hammer: the handle along -z, the round of it towards -y."""
     tin = {"colour": "#a9aca8", "surf": METAL, "metal": 0.85, "rough": 0.3}
-    m.tube([(0, 0.004, 0.030), (0, 0.003, 0.0), (0, 0, -0.060), (0, 0.002, -0.105)], [0.0052, 0.0050, 0.0032, 0.0034], 7, squash=0.5, **tin)
+    m.tube([(0, 0.003, 0.010), (0, 0.002, -0.012), (0, 0, -0.060), (0, 0.002, -0.105)], [0.0052, 0.0050, 0.0032, 0.0034], 7, squash=0.5, **tin)
     m.ball((0.0195, 0.0070, 0.0280), (0, 0.0005, -0.130), None, 6, 14, **tin)
     m.ball((0.0160, 0.0030, 0.0235), (0, 0.0060, -0.130), None, 5, 12, colour="#a8602a", surf=PAINT, rough=0.15, least=0.5)
 

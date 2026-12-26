@@ -3,6 +3,29 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 26 December 2026, evening: people one can look in the eye
+
+The parked camera walks right up to people, and from three metres they were dolls. All eight are new.
+
+- **Bodies and clothes** (`assets/people`). A body is sculpted once per person as a distance field, so shoulders, necks and
+  hands run into each other as they do on people. Trousers, shirts, coats and skirts are cut from flat pieces and fall onto
+  it in Blender's cloth solver, so folds are where cloth makes them. Buttons, hems, plackets, collars, pockets, belts and
+  straps are laid on afterwards. Tilda, Oleg, Yara and Ylva have a raincoat, Casper has clothes of his own at home.
+- **Heads** with eyes that turn, lids that blink, lips that move while somebody speaks, brows, beards, plaits and hair in
+  locks. They look at whoever is there with their eyes first and the head after that.
+- **In the game** a corner follows up to four of 19 bones, so nothing gapes at a waist, an elbow or a neck. They stand on
+  one leg and shift their weight. Whoever has no headset takes a small radio out of the pocket to speak. A spoon goes where
+  the mouth is.
+- Skin has a light of its own: creases glow instead of turning grey, and the edge of a shade on it is soft and warm.
+- Three shapes each: from 150 pixels tall, from 30, and below. By `browser:chips` the camp and Sorrel cost what they cost
+  before (5.8 and 5.9 ms on an Iris Xe, 22.8 and 23.3 on a UHD 620; estimates). The files are 5.5 MB together, which could
+  be less: somebody's raincoat brings a second head along.
+- Checked: everybody from the front, the side and behind, in every pose, at their places by day, in rain, at night with
+  lanterns, in the cabin, on the ladder and at supper, at high, medium and low; all 125 screens; one person built again
+  through `npm run assets`, the same to the byte. No graphics card.
+- A lantern hangs on a pole of Dagny's awning now, or one saw by night only that somebody was standing there.
+- Still weak: Hedda's scarf sits like a hood.
+
 ## 26 December 2026, later: supper for Emil
 
 A job for every evening on which he sleeps where one can land.
