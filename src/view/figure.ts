@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Object3D, Quaternion, Vector3, Vector4 } from 'three';
 import {
   clamp,
   damp,
@@ -260,6 +260,8 @@ export class Figure {
   readonly #reach = new Vector3(0.26, 0.86, -0.24);
   /** What to do to a corner that hangs on each of the bones, from where the model has it. */
   readonly bones: readonly Matrix4[];
+  /** In a room: which way its window is, and how much of the sky one sees in it. Outside that is 1. */
+  readonly room = new Vector4(0, 0, 0, 1);
   readonly #joints: Record<Joint, Object3D>;
   /** In the order of SKIRT. */
   readonly #skirt: readonly Object3D[];

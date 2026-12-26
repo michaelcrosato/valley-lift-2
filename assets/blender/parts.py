@@ -486,8 +486,11 @@ def wall(m, w, h, holes=(), gable=0.0, step=1.1, deep=0.24, top=None, thick=0.0,
     def inside(x, y):
         return any(a < x < c and b < y < d for a, b, c, d in holes)
 
+    # The corners of an opening lie under its lintel and its frame. Without a limit the wall round it would go black.
+    on = lambda x, y: any(min(abs(x - a), abs(x - c)) < 1e-6 and b - 1e-6 <= y <= d + 1e-6 or min(abs(y - b), abs(y - d)) < 1e-6 and a - 1e-6 <= x <= c + 1e-6 for a, b, c, d in holes)
     for z, turned in ((0.0, False), (thick, True)) if thick else ((0.0, False),):
         v = [(x, min(y, lid[i]), z) for y in ys for i, x in enumerate(xs)]
+        open_ = [0.62 if on(x, y) else 0.0 for y in ys for x in xs]
         f = []
         for j in range(len(ys) - 1):
             for i in range(nx - 1):
@@ -495,7 +498,7 @@ def wall(m, w, h, holes=(), gable=0.0, step=1.1, deep=0.24, top=None, thick=0.0,
                     continue
                 q = (j * nx + i, (j + 1) * nx + i, (j + 1) * nx + i + 1, j * nx + i + 1)
                 f.append(q[::-1] if turned else q)
-        m.add(v, f, **k)
+        m.add(v, f, least=open_, **k)
     # The depth of the wall, seen at the sides of every opening. Without it you look past the frame into the house.
     for x0, y0, x1, y1 in holes:
         d, high = thick or deep, y1 if top is None else min(y1, top(x0), top(x1))
@@ -528,13 +531,6 @@ def wall(m, w, h, holes=(), gable=0.0, step=1.1, deep=0.24, top=None, thick=0.0,
             f += [(j * c + i, (j + 1) * c + i, (j + 1) * c + i + 1, j * c + i + 1)[: 4 if j < n - 1 else 4] for i in range(cols)]
         f = [q if q[0] // c < n - 1 else (q[0], q[1], q[3]) for q in f]
         m.add(v, f, **k)
-    d = thick or deep
-    for x0, y0, x1, y1 in holes:
-        r = {**k, "uv": None}
-        m.add([(x0, y0, 0), (x0, y0, d), (x0, y1, d), (x0, y1, 0)], [(0, 1, 2, 3)], **r)
-        m.add([(x1, y0, 0), (x1, y1, 0), (x1, y1, d), (x1, y0, d)], [(0, 1, 2, 3)], **r)
-        m.add([(x0, y1, 0), (x0, y1, d), (x1, y1, d), (x1, y1, 0)], [(0, 1, 2, 3)], **r)
-        m.add([(x0, y0, 0), (x1, y0, 0), (x1, y0, d), (x0, y0, d)], [(0, 1, 2, 3)], **r)
 
 
 def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng=None, deep=0.24, sill=STONE, home=None):

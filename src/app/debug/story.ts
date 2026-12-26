@@ -1,10 +1,12 @@
 import type { Simulation } from '#kernel/index.ts';
 import { Casper, LIVES } from '#features/casper/api.ts';
 import { rushing } from '#features/clock/api.ts';
+import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
 import { onRoad } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { findPerson, sendHome } from '#features/people/api.ts';
+import { putBy, Stock } from '#features/stock/api.ts';
 import { Talk } from '#features/talk/api.ts';
 import { Wire, WIRE } from '#features/wire/api.ts';
 
@@ -63,6 +65,9 @@ export const storySoFar = (
       total: 400,
       time: 0,
     });
+  // What they brought is in the cellars.
+  for (const { to, crates = [] } of done.flatMap((id) => world.content(HAULS).get(id) ?? []))
+    if (world.hasState(Stock)) for (const { kind, mass } of crates) putBy(world, to, kind, mass);
   const emil = findPerson(world, 'emil');
   if (emil && done.includes('emil.radio')) {
     emil.lives = { place: 'sorrel', home: 'shop', meet: 'pad-left' };

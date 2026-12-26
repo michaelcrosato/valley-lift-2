@@ -1,0 +1,130 @@
+/** People who are somewhere for a reason of their own: in a queue, or at work where one sees them through a hatch. */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { defineSim, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
+import { toSite } from '#world/site.ts';
+import { hoverAt } from '#app/debug/hover.ts';
+import { hoursAt } from '#features/clock/api.ts';
+import { PLACES, standAt } from '#features/places/api.ts';
+import { allFeatures, only, startSim } from '../../../tests/support/headless.ts';
+import {
+  engage,
+  ERRANDS,
+  findPerson,
+  homeOf,
+  housed,
+  indoors,
+  letGo,
+  passing,
+  upSteps,
+  type Errand,
+  type PersonData,
+} from './api.ts';
+
+/** What the people in the test are out for. */
+const wants: Record<string, Errand | undefined> = {};
+const reasons = defineSim({
+  id: 'test',
+  requires: ['people'],
+  content: [ERRANDS.entry('test', (_, p) => wants[p.who])],
+});
+
+let features: SimFeature[];
+beforeAll(async () => {
+  features = [...only(await allFeatures(), 'sorrel', 'player', 'showers'), reasons];
+});
+const start = async (hour: number): Promise<Simulation> => {
+  for (const who of Object.keys(wants)) wants[who] = undefined;
+  const sim = await startSim(features);
+  sim.send('clock:pass', { until: hour });
+  sim.advance(1);
+  return sim;
+};
+const spot = (world: World, name: string): Errand => {
+  const p = world.define(PLACES, 'sorrel');
+  return { ...standAt(p, p.spots![name]!) };
+};
+const person = (world: World, who: string): PersonData => findPerson(world, who)!;
+const away = (p: PersonData, q: { x: number; z: number } | undefined): number =>
+  q ? Math.hypot(p.x - q.x, p.z - q.z) : Infinity;
+
+describe('people with a reason of their own', () => {
+  it('stay in a queue when a helicopter comes, while everybody else goes to meet it', async () => {
+    const sim = await start(10);
+    const { world } = sim;
+    const [queue, well] = [spot(world, 'queue'), spot(world, 'shop')];
+    wants.yara = { ...queue, stays: true };
+    wants.oleg = well;
+    sim.advance(60);
+    expect(away(person(world, 'yara'), queue)).toBeLessThan(0.2);
+    expect(away(person(world, 'oleg'), well)).toBeLessThan(0.2);
+    const { x, z } = world.define(PLACES, 'sorrel');
+    for (let t = 0; t < 30; t += 0.25) {
+      hoverAt(sim, x + 60, z - 60, 40);
+      sim.advance(0.25);
+    }
+    expect(away(person(world, 'yara'), queue)).toBeLessThan(0.2);
+    expect(away(person(world, 'oleg'), homeOf(world, person(world, 'oleg'), 'meet'))).toBeLessThan(0.5);
+    // Somebody who needs her gets her all the same, and then she goes back.
+    expect(engage(world, 'yara', 'test')).toBeDefined();
+    letGo(world, 'yara', 'test');
+    wants.yara = undefined;
+    sim.advance(60);
+    expect(away(person(world, 'yara'), queue)).toBeGreaterThan(5);
+  });
+
+  it('leave it for a shower, unless they have something to put on', async () => {
+    const sim = await start(13.5);
+    const { world } = sim;
+    sim.send('showers:none', { none: true });
+    const queue = spot(world, 'queue');
+    for (const who of ['hedda', 'tilda']) wants[who] = { ...queue, stays: true };
+    sim.advance(60);
+    const { x, z } = world.define(PLACES, 'sorrel');
+    sim.send('showers:add', { from: hoursAt(world), lasts: 4, x, z, vx: 0, vz: 0, wide: 700, hard: 0.9 });
+    sim.advance(90);
+    expect(away(person(world, 'tilda'), queue)).toBeLessThan(0.2);
+    expect(away(person(world, 'hedda'), homeOf(world, person(world, 'hedda'), 'dry'))).toBeLessThan(0.5);
+  });
+
+  it('are up in the middle of the night if it has to be', async () => {
+    const sim = await start(3);
+    const { world } = sim;
+    wants.yara = { ...spot(world, 'well'), stays: true };
+    wants.oleg = { ...spot(world, 'well-side'), stays: true, wakes: true };
+    sim.advance(60);
+    expect(indoors(world, person(world, 'yara'))).toBe(true);
+    expect(away(person(world, 'oleg'), spot(world, 'well-side'))).toBeLessThan(0.2);
+  });
+
+  it('go in by the door, and are seen again behind the hatch, as high as the street', async () => {
+    const sim = await start(10);
+    const { world } = sim;
+    const place = world.define(PLACES, 'sorrel');
+    const door = place.spots!['oleg-in']!;
+    const hedda = person(world, 'hedda');
+    wants.hedda = { ...spot(world, 'bakery'), stays: true };
+    const seen: string[] = [];
+    let opened = false;
+    for (let t = 0; t < 90; t += 0.1) {
+      sim.advance(0.1);
+      opened ||= passing(world, place, door);
+      const now = indoors(world, hedda) ? 'in' : housed(world, hedda) ? 'hatch' : 'out';
+      if (seen.at(-1) !== now) seen.push(now);
+      // Nobody walks through a wall of that house: outside its door, she is either before it or out of sight.
+      const { x, z } = toSite(world.define(PLACES, 'sorrel'), hedda.x, hedda.z);
+      if (now === 'out') expect(Math.hypot(x - 19.5, z - 24)).toBeGreaterThan(3.2);
+    }
+    expect(seen).toEqual(['out', 'in', 'hatch']);
+    expect(opened).toBe(true);
+    expect(away(hedda, spot(world, 'bakery'))).toBeLessThan(0.2);
+    expect(upSteps(world, hedda)).toBe(0);
+    // And from there to the oven, in the same house.
+    wants.hedda = { ...spot(world, 'oven'), stays: true };
+    seen.length = 0;
+    for (let t = 0; t < 20; t += 0.1) {
+      sim.advance(0.1);
+      expect(housed(world, hedda)).toBe(true);
+    }
+    expect(away(hedda, spot(world, 'oven'))).toBeLessThan(0.2);
+  });
+});

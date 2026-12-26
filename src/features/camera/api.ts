@@ -7,11 +7,14 @@ export interface Spot {
   readonly up?: number;
   /** Small, and worth walking up to: the camera goes and stands here, and looks at it from close by. */
   readonly from?: Readonly<{ x: number; z: number }>;
+  /** Only something to look at while there is nothing else to see. */
+  readonly idle?: true;
 }
 
 /**
  * What there is to see around a helicopter that stands: somebody at work on it, a crate on its way. Each entry looks for
- * one thing and says where it is, or nothing. The camera goes round to the side of the first that has something.
+ * one thing and says where it is, or nothing. The camera goes round to the side of the first that has something, and only
+ * looks at what is `idle` if none has.
  */
 export const SIGHTS = defineRegistry<(world: World, craft: Entity) => Spot | undefined>('camera.sights');
 

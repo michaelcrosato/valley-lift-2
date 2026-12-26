@@ -24,8 +24,8 @@ import {
 } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
-import { PLACES, standAt, type Place, type Spot } from '#features/places/api.ts';
-import { climbed, doorways, goesThrough, hides, type Doorway } from './doors.ts';
+import { PLACES, standAt, underRoof, type Place, type Spot } from '#features/places/api.ts';
+import { climbed, doorways, goesThrough, hides, holds, wayIn, wayOut, type Doorway } from './doors.ts';
 import { gapTo, route, type Point, type Wall } from './route.ts';
 
 export { gapTo, type Point, type Wall } from './route.ts';
@@ -57,6 +57,8 @@ export interface Held {
   /** 1 is whole, 0 is ruined. */
   condition: number;
   readonly shouldered?: true;
+  /** It is theirs, and away as soon as somebody needs their hands. */
+  readonly own?: true;
 }
 
 /** Somebody with a body. Whoever also speaks on the radio has the same id among the SPEAKERS. */
@@ -87,6 +89,20 @@ export const PEOPLE = defineRegistry<Someone>('people');
 /** What else people walk round on their way from one spot to another, besides what stands in the places. */
 export const ROUND =
   defineRegistry<(world: World, from: Point, to: Point) => readonly Wall[]>('people.round');
+
+/** Somewhere to be for a reason of their own: in a queue, at work in a shop, on a bench in the sun. */
+export interface Errand extends Point {
+  readonly heading: number;
+  /** They do not leave it to meet a helicopter, but look at that from there. */
+  readonly stays?: true;
+  /** It gets them out of bed, however late it is. */
+  readonly wakes?: true;
+}
+/**
+ * What takes people away from home when nobody has asked them for anything. The first answer counts. Rain they have
+ * nothing against and a rotor over their heads come before it, and so does whoever engages them.
+ */
+export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | undefined>('people.errands');
 
 /**
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
@@ -141,6 +157,8 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   waves: number;
   /** They have both arms round whoever stands before them until then. */
   hugs: number;
+  /** They talk to whoever is there until then, without a radio. */
+  chats?: number;
   /** Where they have put their lantern down, if somebody told them where. */
   lamp: Point | null;
   /** They have it with them whatever the hour, to show a helicopter the way, and hold it up while that is in the air. */
@@ -202,6 +220,9 @@ export const engage = (world: World, who: string, by: string): PersonData | unde
   if (p.busy === null) {
     p.busy = by;
     halt(p);
+    // What they were about to do for themselves can wait.
+    p.works = null;
+    if (p.holds?.own) p.holds = null;
   }
   return p;
 };
@@ -263,15 +284,17 @@ export const walkTo = (
   to: Point & { readonly heading?: number },
   pace = WALK,
 ): void => {
-  const out = doorOf(world, p, p);
-  const into = doorOf(world, p, to);
-  const [from, end] = [out ?? p, into ?? to];
-  const about = [...world.content(ROUND).values()].flatMap((find) => find(world, from, end));
-  p.way = [
-    ...(out ? [out] : []),
-    ...route(from, end, [...walls(world, p), ...about]),
-    ...(into ? [{ x: to.x, z: to.z }] : []),
-  ];
+  const [from, into] = [behindDoor(world, p, p), behindDoor(world, p, to)];
+  const out = from ? wayOut(from, p) : [];
+  const way = into ? wayIn(into, to) : [];
+  const [start, end] = [out.at(-1) ?? p, way[0] ?? to];
+  if (from && into && Math.hypot(end.x - start.x, end.z - start.z) < 0.05) {
+    // From one room to another.
+    p.way = [...out.slice(0, -1), ...way.slice(1)];
+  } else {
+    const about = [...world.content(ROUND).values()].flatMap((find) => find(world, start, end));
+    p.way = [...out, ...route(start, end, [...walls(world, p), ...about]), ...way.slice(1)];
+  }
   p.face = to.heading ?? null;
   p.pace = pace;
 };
@@ -353,12 +376,41 @@ const doors = (world: World, { lives }: Pick<PersonData, 'lives'>, at: Point): r
   const place = 'y' in lives ? undefined : world.content(PLACES).get(lives.place);
   return place && Math.hypot(place.x - at.x, place.z - at.z) < 200 ? doorways(place) : [];
 };
+const behindDoor = (world: World, p: Pick<PersonData, 'lives'>, at: Point): Doorway | undefined =>
+  doors(world, p, at).find((d) => holds(d, at));
 /** The step outside the door, when somewhere is indoors in the place where they live. */
 export const doorOf = (world: World, p: Pick<PersonData, 'lives'>, at: Point): Point | undefined =>
-  doors(world, p, at).find((d) => hides(d, at))?.step;
+  behindDoor(world, p, at)?.step;
+/** They are in a house, even if one sees them in a hatch or a window. */
+export const housed = (world: World, p: PersonData): boolean =>
+  p.aboard === null && p.y === null && doorOf(world, p, p) !== undefined;
 /** They are inside, and nobody can see them. */
 export const indoors = (world: World, p: PersonData): boolean =>
-  p.aboard === null && p.y === null && doorOf(world, p, p) !== undefined;
+  p.aboard === null && p.y === null && doors(world, p, p).some((d) => hides(d, p));
+/** Daylight that comes to them through a hatch: where that is, seen from them, and how much of the sky is in it, 0 to 1. */
+export const throughHatch = (
+  world: World,
+  p: PersonData,
+): { readonly x: number; readonly z: number; readonly open: number } | undefined => {
+  const hatch = housed(world, p) ? doors(world, p, p).find((d) => d.hatch && !hides(d, p))?.hatch : undefined;
+  if (!hatch) return undefined;
+  const [x, z] = [hatch.x - p.x, hatch.z - p.z];
+  const far = Math.max(0.2, Math.hypot(x, z));
+  // Two and a half square metres of it.
+  return { x: x / far, z: z / far, open: 2.5 / (Math.PI * far * far + 2.5) };
+};
+/** The rain would not keep them from a spot, or from staying there. */
+export const braves = (world: World, p: PersonData, at: Point): boolean => {
+  const { coat, umbrella, stays } = rainwear(world, p.who);
+  return (
+    p.wet <= world.time ||
+    stays === true ||
+    umbrella === true ||
+    (coat !== undefined && p.coated) ||
+    doorOf(world, p, at) !== undefined ||
+    underRoof(world, at.x, at.z)
+  );
+};
 /** Somebody is on their way in or out by the door of this spot. */
 export const passing = (world: World, place: Place, spot: Spot): boolean => {
   const d = doorways(place).find((w) => w.spot === spot);

@@ -377,6 +377,8 @@ class Model:
                     fs += [tuple(i + base for i in q) for q in ch["f"]]
                     away += [float(ch["apart"][q[0]]) for q in ch["f"]]
                     base += len(ch["v"])
+        if not vs:
+            return
         if ground is not None:
             away.append(0.0)
             vs.append(np.array([[-60, ground, -60], [60, ground, -60], [60, ground, 60], [-60, ground, 60]], dtype=float))

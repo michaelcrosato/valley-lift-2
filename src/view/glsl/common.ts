@@ -509,19 +509,22 @@ vec4 hazeBetween(vec2 uv, float dist) {
   vec4 a = i < 0.0 ? vec4(0.0, 0.0, 0.0, 1.0) : airSlice(uv, i);
   return mix(a, airSlice(uv, min(i + 1.0, AIR_SLICES - 1.0)), s - i);
 }
-// Rain and fog, see src/view/veil.ts: how far away they begin that way, how much of the light they take with every metre
-// from there on, and how often they take it by a third in all. Last, how much rain around the eye takes with every metre:
-// the thick of a shower may begin further off, but what stands close by is in the rain too. And the light that comes from
-// them.
+// Rain and fog, see src/view/veil.ts. The second number is how much of the light they take with every metre, the first is
+// that times how far away they begin, and the third how often they take it by a third in all. Between two pixels, one with a
+// little fog close by and one with a wall of it far away, the beginning alone would be somewhere in the middle, and the
+// wall would stand there. Last, how much rain around the eye takes with every metre: the thick of a shower may begin
+// further off, but what stands close by is in the rain too. And the light that comes from them.
 uniform sampler2D uVeil;
 uniform sampler2D uVeilLight;
 // How much is left of what is that far away.
-float pastVeil(vec4 v, float dist) { return exp(-min(max((dist - v.x) * v.y, dist * v.w), v.z)); }
+float pastVeil(vec4 v, float dist) { return exp(-min(max(dist * v.y - v.x, dist * v.w), v.z)); }
+// How far one sees into it.
+float intoVeil(vec4 v) { return (v.x + 0.6) / max(v.y, 1e-5); }
 // Where the view ends in rain or fog, there is only the haze in front of that. It counts as equally thick all the way,
 // which saves looking twice.
 vec4 hazeBefore(vec2 uv, float dist, vec4 v, float left) {
   vec4 all = hazeBetween(uv, dist);
-  float part = pow(max(all.a, 1e-4), min((v.x + 0.6 / max(v.y, 1e-5)) / max(dist, 1.0), 1.0));
+  float part = pow(max(all.a, 1e-4), min(intoVeil(v) / max(dist, 1.0), 1.0));
   return mix(vec4(all.rgb * (1.0 - part) / max(1.0 - all.a, 1e-4), part), all, left);
 }
 // The air between the eye and something: its own light, and how much is left of what is behind it.

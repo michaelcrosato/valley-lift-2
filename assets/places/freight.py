@@ -2,6 +2,7 @@
 
 import math
 
+import bakery
 import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
@@ -356,6 +357,48 @@ def sheetful(m):
     folded(m, 3, 0.98, 0.27, 0.026, 44, lies=shouldered, flat=False, lines=lines, colour="#efece3", surf=CLOTH, tint=stripe)
 
 
+def drooping(p, r=0.33):
+    """Over a shoulder, but too full to fold: it only bends. What is along x goes from the front to the back."""
+    q = p[0] / r
+    return vec(-p[2], math.cos(q) * (r + p[1]) - r, math.sin(q) * (r + p[1]))
+
+
+def sack(m):
+    """Twenty-five kilos of flour, the way a baker carries them."""
+    long, high, wide = 0.78, 0.215, 0.37
+    rows, sides = 18, 18
+    v, uv, col = [], [], []
+    linen, stripe = vec(*hexc("#d3c6a4")), vec(*hexc("#6f8397"))
+    # Lines of corners where its two stripes begin and end.
+    around = sorted([2 * math.pi * j / sides for j in range(sides + 1)] + [math.pi / 2 + s * a for s in (-1, 1) for a in (0.27, 0.30, 0.42, 0.45)])
+    for i in range(rows + 1):
+        t = -math.cos(math.pi * i / rows)
+        # Sewn shut at one end and tied at the other, and fullest where it hangs down.
+        full = max(0.0, 1 - abs(t) ** 5) ** 0.42 * (1 + 0.10 * math.cos(t * math.pi * 2))
+        for a in around:
+            c, s = math.cos(a), math.sin(a)
+            z = math.copysign(abs(c) ** 0.80, c) * wide / 2 * (0.62 + 0.38 * full)
+            y = high / 2 + math.copysign(abs(s) ** 0.90, s) * high / 2 * full
+            x = t * long / 2 * (1 - 0.05 * abs(s))
+            # Folds run from the tied ends to where it is full.
+            fold = 0.014 * (1 - 0.6 * full) * float(noise3(np.array([[x * 3, z * 26, 3.0 + s]]), 302)[0] - 0.5) * 2
+            v.append(drooping(vec(x, y + fold, z)))
+            uv.append((x * 1.0, z + y))
+            band = 1.0 if 0.285 < abs(a - math.pi / 2) < 0.435 else 0.0
+            shade = 0.92 + 0.14 * float(noise3(np.array([[x * 7, y * 9, z * 7]]), 303)[0])
+            dust = 0.45 * float(noise3(np.array([[x * 11, y * 5, z * 11 + 4]]), 304)[0]) * max(0.0, s)
+            q = (linen * (1 - band * 0.8) + stripe * band * 0.8) * shade
+            col.append(np.clip(q * (1 - dust) + vec(0.92, 0.89, 0.82) * dust, 0, 1))
+    w = len(around)
+    f = [(i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j) for i in range(rows) for j in range(w - 1)]
+    m.add(np.array(v), f, np.array(col), CLOTH, 0.94, uv=np.array(uv), smooth=80)
+    # Two ears where it is tied, and string round them.
+    for s in (-1, 1):
+        e = [drooping(vec(-long / 2 + 0.012 - 0.055 * k, high * 0.52 + 0.012 * k, s * (wide * 0.26 + 0.045 * k))) for k in (0, 0.45, 1.0)]
+        m.tube(e, [0.036, 0.013, 0.030], 7, squash=0.6, colour="#cdbf9c", surf=CLOTH, rough=0.94)
+        m.tube([e[1] - vec(0, 0.004, 0), e[1] + vec(0, 0.004, 0)], 0.0185, 7, colour="#8a7550", surf=SACK, rough=0.96)
+
+
 def pliers(m):
     """The good pair. The fist is at 0, and the jaws point to -z."""
     steel = {"colour": "#8b8f90", "surf": METAL, "metal": 0.85, "rough": 0.34}
@@ -465,6 +508,10 @@ def build():
     hats(m)
     m.node("armful")
     armful(m)
+    m.node("sack")
+    sack(m)
+    m.node("loaf")
+    bakery.bread(m, (0, 0, 0), 0, 301)
     m.node("sheetful")
     sheetful(m)
     m.node("radio")

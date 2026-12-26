@@ -82,7 +82,10 @@ const load = async (stage: Stage, assets: Assets): Promise<People> => {
         throw new Error(`There is nobody called "${name}". There is: ${[...shapes.keys()].join(', ')}`);
       const { levels, body } = shape;
       const figure = new Figure(name, size, body);
-      const o = { bones: BONES, uniforms: { uBones: { value: figure.bones } } };
+      const o = {
+        bones: BONES,
+        uniforms: { uBones: { value: figure.bones }, uRoom: { value: figure.room } },
+      };
       const solid = solids.material(o);
       const shadow = solids.shadow(o);
       all.set(

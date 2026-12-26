@@ -50,7 +50,18 @@ export interface Spot {
    * For a spot indoors: where people come and go, a metre outside the door, straight in front of it. `up` is how high its
    * sill is above the ground, with steps up to it. Nobody sees who is in there.
    */
-  readonly door?: { readonly x: number; readonly z: number; readonly up?: number };
+  readonly door?: {
+    readonly x: number;
+    readonly z: number;
+    readonly up?: number;
+    /** When the spot is not right behind the door: the way there, from the spot that is, corner by corner. */
+    readonly via?: readonly { readonly x: number; readonly z: number }[];
+    /**
+     * There is a hatch or a window in the wall here, and whoever is in the same room as the spot is seen in it. `up` is how
+     * high the floor of that room is above the ground.
+     */
+    readonly seen?: { readonly x: number; readonly z: number; readonly up: number };
+  };
   /** A lamp burns here at night, so nobody has to bring one. */
   readonly lit?: boolean;
 }

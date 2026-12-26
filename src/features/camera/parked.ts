@@ -66,7 +66,8 @@ export class Parked {
     const stands = read.landed && read.landedFor > 1.2 && !wrecked && stick.climb < 0.05;
     let spot: Spot | undefined;
     if (stands) {
-      for (const find of world.content(SIGHTS).values()) if ((spot = find(world, craft.entity))) break;
+      const all = [...world.content(SIGHTS).values()].flatMap((find) => find(world, craft.entity) ?? []);
+      spot = all.find((s) => !s.idle) ?? all[0];
       if (spot) {
         const { x, z } = spot.from ?? spot;
         const at = toSite({ x: body.p.x, z: body.p.z, heading: quatToHeading(body.q) }, x, z);

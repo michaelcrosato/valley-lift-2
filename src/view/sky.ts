@@ -410,7 +410,7 @@ export class Sky {
             L = mix(L, L * a.a + a.rgb, low * 0.85);
           }
           if (uVeils > 0) {
-            vec4 v = textureLod(uVeil, uv, 0.0), a = hazeBetween(uv, v.x + 0.6 / v.y);
+            vec4 v = textureLod(uVeil, uv, 0.0), a = hazeBetween(uv, intoVeil(v));
             L = mix(textureLod(uVeilLight, uv, 0.0).rgb * a.a + a.rgb, L, exp(-v.z));
           }
           o = vec4(L, 1.0);

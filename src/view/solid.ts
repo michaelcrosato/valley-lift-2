@@ -213,6 +213,9 @@ in vec3 vOwn;
 #endif
 uniform float uGlow;
 uniform float uAwake; // share of the windows with somebody up behind them
+#ifdef BONES
+uniform vec4 uRoom; // for somebody indoors: the way to the window, and how much of the sky is in it
+#endif
 in vec3 vP;
 in vec3 vN;
 in vec2 vUv;
@@ -242,6 +245,12 @@ void main() {
   int layer = int(vSurf.x * 255.0 + 0.5);
   // Where a part is far thinner than a pixel, what lies between its corners can overshoot by any amount.
   vec4 tint = clamp(vTint, 0.0, 1.5);
+  #ifdef BONES
+  if (uRoom.w < 1.0) {
+    float to = dot(n, uRoom.xyz) * 0.5 + 0.5;
+    tint.a *= uRoom.w * (0.16 + 0.84 * to * to);
+  }
+  #endif
   vec3 albedo;
   float rough;
   vec2 s;

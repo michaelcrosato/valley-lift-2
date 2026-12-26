@@ -8,9 +8,12 @@ import { placeAt, PLACES } from '#features/places/api.ts';
 import { rainAt } from '#features/showers/api.ts';
 import {
   asleep,
+  braves,
+  ERRANDS,
   habit,
   halt,
   homeOf,
+  housed,
   HURRY,
   indoors,
   leave,
@@ -23,6 +26,7 @@ import {
   WALK,
   walkTo,
   weigh,
+  type Errand,
   type PersonData,
   type Someone,
 } from './api.ts';
@@ -105,6 +109,14 @@ const settle = (world: World): void => {
   for (const [who, someone] of world.content(PEOPLE)) if (!here.has(who)) arrive(world, who, someone);
 };
 
+const errand = (world: World, p: PersonData): Errand | undefined => {
+  for (const find of world.content(ERRANDS).values()) {
+    const at = find(world, p);
+    if (at) return at;
+  }
+  return undefined;
+};
+
 /** What people do when nobody has asked them for anything. */
 const think = (world: World): void => {
   const crafts = [...world.query(Craft, Body)].map(([, craft, { p }]) => ({ craft, x: p.x, z: p.z }));
@@ -143,15 +155,30 @@ const think = (world: World): void => {
       between(near, place) < LANDS[1];
     const covered = !wet || stays || (lands && (dressed || umbrella === true));
     const comes = hears && covered && !fetches;
+    // What they are out for keeps them there, also in rain if they have something against it.
+    const own = errand(world, p);
+    const keeps =
+      own !== undefined &&
+      (!late || own.wakes === true) &&
+      (own.stays === true || !comes) &&
+      braves(world, p, own);
     // Where they come to, unless they would rather not be seen.
-    const goal = homeOf(
-      world,
-      p,
-      comes && p.lives.meet !== undefined ? 'meet' : late || fetches ? 'bed' : wet && !stays ? 'dry' : 'home',
-    );
+    const goal = keeps
+      ? own
+      : homeOf(
+          world,
+          p,
+          comes && p.lives.meet !== undefined
+            ? 'meet'
+            : late || fetches
+              ? 'bed'
+              : wet && !stays
+                ? 'dry'
+                : 'home',
+        );
     const low = near && !near.craft.read.landed && near.craft.read.height < 16 ? near : undefined;
     // Under a roof it is only noise.
-    if (low && away < BLOWN && !indoors(world, p)) {
+    if (low && away < BLOWN && !housed(world, p)) {
       const off = away > 0.5 ? toward(low, p) : 0;
       const end = p.way.at(-1);
       if (!end || between(end, low) < BLOWN + 2)
@@ -167,12 +194,14 @@ const think = (world: World): void => {
       if (near && away < 95) p.face = toward(p, near);
       continue;
     }
-    const face = near && away < 95 ? toward(p, near) : goal.heading;
+    // Nobody turns their back on it, except in a queue once it stands.
+    const watches = near && away < 95 && !(keeps && near.craft.read.landed);
+    const face = watches ? toward(p, near) : goal.heading;
     if (low && between(goal, low) < BLOWN + 1.5) halt(p, face);
-    else if (between(p, goal) < 0.4) {
+    else if (between(p, goal) < (keeps ? 0.15 : 0.4)) {
       if (p.way.length === 0) p.face = face;
-    } else if (between(p.way.at(-1) ?? p, goal) > 0.3)
-      walkTo(world, p, goal, comes || wet ? HURRY * 0.7 : WALK);
+    } else if (between(p.way.at(-1) ?? p, goal) > (keeps ? 0.1 : 0.3))
+      walkTo(world, p, goal, !keeps && (comes || wet) ? HURRY * 0.7 : WALK);
   }
 };
 
@@ -210,7 +239,7 @@ const waiting = (world: World, at: Point): Point | undefined => {
     if (
       !p.aboard &&
       between(p, at) < 40 &&
-      !indoors(world, p) &&
+      !housed(world, p) &&
       (!best || between(p, at) < between(best, at))
     )
       best = p;

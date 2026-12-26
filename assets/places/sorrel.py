@@ -2,6 +2,7 @@
 
 import math
 
+import bakery
 import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
@@ -65,6 +66,8 @@ def attic(m, x, y, w, h, frame, home):
 
 # Whose front door is on which house, by its seed. The names are those of the spots in layout.json.
 LIVES = {1: "oleg-in", 2: "yara-in", 5: "hedda-in"}
+# And whose house has a bakery in it, behind the long wall on its left.
+BAKES = 1
 
 
 def house(m, w, h, l, seed, timber=False):
@@ -106,6 +109,9 @@ def house(m, w, h, l, seed, timber=False):
                 # On top of the stone base, and high enough for a grown man in a hat.
                 entry = (x - 0.55, 0.48, x + 0.55, 2.55)
                 low[i] = entry
+            baking = seed == BAKES and turn == -90
+            if baking:
+                low[1] = bakery.HOLE
             high = openings(wide, split + 0.62, split + 0.62 + min(1.2, top - split - 0.8), 2 if end == "back" else 3, 0.85) if top - split > 1.5 else []
             states = {q: pick() for q in low + high}
             spots = [((q[0] + q[2]) / 2, q[3], 0) for q, s in states.items() if s == "gone"]
@@ -126,6 +132,11 @@ def house(m, w, h, l, seed, timber=False):
                     for i in range(int(top / 0.42)):
                         m.box((0.5 if i % 2 else 0.32, 0.38, 0.04), (s * (wide / 2 - (0.25 if i % 2 else 0.16)), 0.65 + i * 0.42, -0.008), None, 0, colour=shades(rng, "#b3a78f", 0.08), surf=CONCRETE, rough=0.95)
             for q, s in states.items():
+                if baking and q == bakery.HOLE:
+                    bakery.room(m)
+                    bakery.hatch(m)
+                    bakery.logs(m, -4.95, -2.55, 0.86, -0.38, 269)
+                    continue
                 if q == entry:
                     with m.put(0, q[1], 0):
                         door(m, q[0], q[2], q[3] - q[1], shades(rng, paint, 0.1) if s != "gone" else "#2a231c", rng, sill=q[1], name=LIVES.get(seed))
@@ -164,6 +175,8 @@ def house(m, w, h, l, seed, timber=False):
                         m.ball((0.12, 0.11, 0.11), (x - 0.5 + i * 0.165, split + 1.15 + rng.uniform(0, 0.05), -0.22 - d - 0.08), None, 4, 6, colour=("#c23c33", "#5d7a3c", "#d9694c", "#5d7a3c")[int(rng.integers(4))], surf=CLOTH, rough=0.95)
     extra = 0.22 if timber else 0
     spot = roof(m, w + 2 * extra, l + 2 * extra, top, rise, 0.62, 0.7 if timber else 0.42, 0.06 + 0.05 * (seed % 3), SLATE, tile, seed, holes=2 if burnt else 1 if seed % 5 == 0 else 0)
+    if seed == BAKES:
+        bakery.stack(m, h, rise / (w / 2))
     if not burnt or seed == 8:
         x = w * 0.18 * (1 if seed % 2 else -1)
         z = l * (0.22 if seed % 3 else -0.18)

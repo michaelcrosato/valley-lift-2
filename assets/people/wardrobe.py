@@ -155,6 +155,27 @@ def skirt(b, waist=1.045, hem=0.36, flare=0.24, **how):
     return Cut(b, v, q, pins, None, **{"bend": 5.0, "stiff": 25.0, "mass": 0.45, **how})
 
 
+def apron(b, waist=1.040, hem=0.40, flare=0.10, under=0.020, round_=100, **how):
+    """Tied at the waist over whatever is worn `under` it, and only in front: so many degrees to either side."""
+    r0 = 0.142 * b.wide + b.hip * 0.7 + under + 0.012
+
+    def f(p):
+        r = r0 + np.maximum(waist - p[:, 1], 0) * flare
+        bell = (np.sqrt(p[:, 0] ** 2 + ((p[:, 2] - 0.010) / 0.84) ** 2) - r) * 0.88
+        return F.smin(bell, b.trunk(p, under + 0.012), 0.02)
+
+    def kept(v):
+        a = np.abs(np.arctan2(v[:, 0], 0.010 - v[:, 2]))
+        # Its lower corners are cut round.
+        low = np.maximum(hem + 0.16 - v[:, 1], 0) / 0.16
+        side = (np.radians(round_) - a) * 0.18 - 0.055 * low**2.5
+        return np.minimum(np.minimum(waist - v[:, 1], v[:, 1] - hem), side)
+
+    v, q = laid(f, kept, lo=(-0.42, hem - 0.05, -0.42), hi=(0.42, waist + 0.08, 0.35))
+    pins = np.where(v[:, 1] > waist - 0.022, 1.0, 0.0)
+    return Cut(b, v, q, pins, None, under=under, **{"bend": 9.0, "stiff": 25.0, "mass": 0.45, **how})
+
+
 def top(b, trunk=0.016, hem=1.00, blouse=0.0, sleeves=(0.066, 0.056, 0.042), cuff=UPPER + WRIST - 0.01, long=0.045, neck=1.482, slant=0.35, throat=0.012, gap=None, flare=0.0, sag=None, pinned_hem=True, pinned_cuff=True, under=0.0, arms=True, shoulder=0.0, wanted=None, girt=None, **how):
     """Anything for the upper half: shirts, jackets, coats and vests.
 

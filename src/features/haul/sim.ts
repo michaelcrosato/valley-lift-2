@@ -49,6 +49,8 @@ const hand = (d: HaulData, crate: number, condition: number): void => {
   d.handed.push(condition);
 };
 const by = (job: Job): string => `haul:${job.id}`;
+/** Metres from a place at which nobody sees any more what lies on the ground there. */
+const UNSEEN = 500;
 
 type Choice = readonly [id: string, haul: Haul];
 
@@ -304,10 +306,25 @@ const haul: JobType = {
   end(world, job) {
     removeCrates(world, data(job).crates);
     for (const p of riders(world, job)) letGo(world, p.who, by(job));
-    // What was delivered is carried indoors before long.
-    const there = depot(world, job.to);
-    if (there.length > 6) there.splice(0, there.length - 6);
   },
+};
+
+/** What was delivered is carried indoors while nobody looks on, unless a job still counts it. */
+const tidy = (world: World): void => {
+  const { coming, offer, active, aside } = world.state(Jobs);
+  const counted = new Set(
+    [coming, offer, active, aside].flatMap((j) => (j?.type === 'haul' ? data(j).crates : [])),
+  );
+  const you = playerAt(world);
+  for (const [id, place] of world.content(PLACES)) {
+    if (you && Math.hypot(you.x - place.x, you.z - place.z) < UNSEEN) continue;
+    const gone = depot(world, id).filter((c) => c.to === id && !counted.has(c.id));
+    if (gone.length > 0)
+      removeCrates(
+        world,
+        gone.map((c) => c.id),
+      );
+  }
 };
 
 /** A landmark is behind you when you reach it, or when you are past it some other way. */
@@ -326,6 +343,7 @@ export default defineSim({
   id: 'haul',
   requires: ['jobs', 'cargo', 'people', 'landmarks', 'clock'],
   content: [JOB_TYPES.entry('haul', haul)],
+  systems: [{ id: 'haul.tidy', phase: 'story', every: 2, run: tidy }],
   on: {
     // Where there is no cart nothing is left lying: somebody has walked off with it.
     'cargo:unloaded'({ crate, condition, place }, world) {

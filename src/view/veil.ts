@@ -58,7 +58,7 @@ void lay(float t, float ds, float takes, vec3 L) {
 // where that begins, and how much it takes with every metre. Where nothing comes through any more only the near end
 // matters, and otherwise its middle and its length. 'near' is where it would be if there was any.
 vec2 fitted(float near) {
-  if (seen.x < 1e-3) return vec2(near, 1.0 / 30.0);
+  if (seen.x < 1e-3) return vec2(near, 1e-4);
   // Never sharper than so many metres, or its far edge would be made of blocks.
   float mean = seen.y / seen.x, least = 2.0 + 0.05 * (begins + mean);
   float wide = sqrt(max(seen.z / seen.x - mean * mean, least * least)), solid = smoothstep(0.55, 0.97, seen.x);
@@ -157,7 +157,7 @@ vec3 fogSkin(vec3 p, vec3 d, float t, vec3 amb) {
 void fogOn(vec3 d, vec3 sides, inout float near) {
   float t = 0.0, prev = 0.0, was = 0.0, eye = 0.0, under = 0.0, last = 0.0, least = 1e9, above = 0.0;
   float crest = 9.0 * min(uFog.x / 34.0, 1.0);
-  for (int i = 0; i < 32; i++) {
+  for (int i = 0; i < 56; i++) {
     vec3 p = uEye + d * t;
     // How far it goes at a time where the waves are.
     float far = 4.0 + 0.15 * t, go = clamp(1.4 / (abs(d.y) + 0.012), 1.5 + 0.02 * t, far);
@@ -222,7 +222,8 @@ void main() {
     if (uFog.y <= 0.0) near = way;
     if (seen.x < 1e-3) light = amb * max(seen.x, 1e-3);
   }
-  oVeil = vec4(fitted(near), tau, around);
+  vec2 v = fitted(near);
+  oVeil = vec4(v.x * v.y, v.y, tau, around);
   oLight = vec4(light / max(seen.x, 1e-3), 1.0);
 }
 `;

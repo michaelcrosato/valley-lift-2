@@ -28,10 +28,12 @@ import { peopleFor } from '#view/people.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import {
   findPerson,
+  housed,
   indoors,
   litUp,
   Person,
   rainwear,
+  throughHatch,
   upSteps,
   type Handiwork,
   type PersonData,
@@ -245,6 +247,8 @@ export default defineView({
             !indoors(world, who);
           if (figure.root.visible !== seen) figure.root.visible = seen;
           if (!seen) continue;
+          const lights = throughHatch(world, who);
+          figure.room.set(lights?.x ?? 0, 0, lights?.z ?? 0, lights?.open ?? 1);
           hand(s, who.holds);
           const full = who.holds !== null && !who.holds.shouldered;
           doing.hold = full ? 1 : 0;
@@ -259,7 +263,7 @@ export default defineView({
           const near = nearest(world, who);
           if (near) between(near.body, alpha, p, q);
           const talking = speaker.value === who.who ? 1 : 0;
-          doing.talk = talking;
+          doing.talk = talking || (who.chats ?? 0) > world.time ? 1 : 0;
           if (who.aboard && near?.e === who.aboard.craft && near.cabin) {
             carry(s, undefined);
             cover(s, false);
@@ -299,7 +303,7 @@ export default defineView({
           // burns at any hour, also where they have put it down.
           const lit = who.beacon
             ? !full || who.lamp !== null
-            : dark && !who.push && !full && !climbs && !litUp(world, who);
+            : dark && !who.push && !full && !climbs && !litUp(world, who) && !housed(world, who);
           const taken =
             doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || who.works !== null || who.lamp !== null;
           carry(s, !lit ? undefined : taken ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');

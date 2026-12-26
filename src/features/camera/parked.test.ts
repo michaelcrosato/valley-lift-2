@@ -48,6 +48,19 @@ describe('the camera at a parked helicopter', () => {
     expect(view.swing).toBeGreaterThan(0.6);
   });
 
+  it('has an eye for what is only nice to look at while nobody is at work', () => {
+    const { world } = sim;
+    const { craft, entity } = playerCraft(world)!;
+    const { p, q } = world.need(entity, Body);
+    small = { ...fromSite({ x: p.x, z: p.z, heading: quatToHeading(q) }, 6, -1), idle: true };
+    watch(8);
+    expect(view.swing).toBeLessThan(-0.6);
+    // The panels that are loose are on the left.
+    craft.condition = 0.6;
+    watch(8);
+    expect(view.swing).toBeGreaterThan(0.6);
+  });
+
   it('shows the loading, and is behind the tail again before the skids leave the ground', () => {
     let widest = 0;
     const lifts: number[] = [];
