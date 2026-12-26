@@ -15,7 +15,17 @@ import {
 } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
 import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
-import { engage, findPerson, halt, HURRY, letGo, Person, walkTo } from '#features/people/api.ts';
+import {
+  engage,
+  findPerson,
+  halt,
+  HURRY,
+  letGo,
+  Person,
+  ROUND,
+  walkTo,
+  type Wall,
+} from '#features/people/api.ts';
 import { Body, speedAt, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES, standAt, type Place } from '#features/places/api.ts';
 import {
@@ -44,6 +54,9 @@ const ALONE = 0.7;
 /** Where hands go on the bar: metres behind the middle of the cart, and to either side. */
 const BEHIND = 1.13;
 const BESIDE = 0.29;
+
+/** What a crate takes up on the ground, metres. */
+const PALLET = { wide: 0.98, long: 0.84 } as const;
 
 /** A craft that stands at a place and can be loaded. */
 interface Visit {
@@ -258,6 +271,14 @@ export default defineSim({
   content: [
     // Forty spoons, in a pot that is a good foot wide.
     OPEN.entry('soup', { half: 0.15, deep: 0.2, rim: 0.03, holds: 40, of: 'cargo.spoons' }),
+    // Nobody walks through what stands beside the cart.
+    ROUND.entry('cargo', (world, from) => {
+      const out: Wall[] = [];
+      for (const list of Object.values(world.state(Depot).at))
+        for (const { at: p } of list)
+          if ('x' in p && Math.hypot(p.x - from.x, p.z - from.z) < 60) out.push({ ...p, ...PALLET });
+      return out;
+    }),
     // Between the door and the cart, so both are in the picture.
     SIGHTS.entry('cargo', (world, craft) => {
       const cart = Object.values(world.state(Carts)).find((c) => c.task?.craft === craft);

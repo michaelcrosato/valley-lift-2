@@ -482,7 +482,8 @@ export class Figure {
     const askew = 0.32 * now.shove;
     // Nobody looks straight up with their neck alone.
     const bends = 0.36 * Math.max(0, this.#nod - 0.2);
-    j.chest.rotation.set(bends - lean, -twist + this.#turn * 0.3 + askew, -1.5 * tilt);
+    // Whoever has something on their left shoulder leans away from it, and keeps their head out of its way.
+    j.chest.rotation.set(bends - lean, -twist + this.#turn * 0.3 + askew, -1.5 * tilt - 0.05 * now.steady);
     j.head.rotation.set(
       lean * 0.72 +
         this.#nod -
@@ -492,7 +493,7 @@ export class Figure {
         // Nobody keeps their head still while they talk.
         0.06 * now.talk * noise1(t * 1.9, 38),
       this.#turn * 0.7 - askew + 0.05 * now.talk * noise1(t * 1.3, 39),
-      0.4 * tilt - 0.36 * now.hug,
+      0.4 * tilt - 0.36 * now.hug - 0.15 * now.steady,
       'YXZ',
     );
 

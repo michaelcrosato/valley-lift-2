@@ -1,18 +1,21 @@
 /** Four crates of flour, one more than the book allows: a run-up over the meadow, or no way out of the camp. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { SaveData, SimFeature, Simulation, World } from '#kernel/index.ts';
+import { wrapAngle, type SaveData, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
 import { hoverAt } from '#app/debug/hover.ts';
 import { nextUp, storySoFar } from '#app/debug/story.ts';
 import { hoursAt, rushing } from '#features/clock/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
+import { findPerson, freeAt, type PersonData } from '#features/people/api.ts';
 import { PLACES, playerAt } from '#features/places/api.ts';
 import { inStock, useUp } from '#features/stock/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { follow, play, type Happened } from '../../../tests/support/journey.ts';
 import { HEAVY, heavy } from './api.ts';
+import { sight } from './oleg.ts';
 import { OUT } from './way.ts';
 
 let features: SimFeature[];
@@ -70,6 +73,35 @@ describe('four crates of flour', () => {
     expect(lines.some((l) => l.startsWith('heavy.flies.'))).toBe(true);
     expect(lines).toContain('heavy.down');
     expect(lines.filter((l) => /stuck|stops|trees|mast|sinks|still/.test(l))).toEqual([]);
+  });
+
+  it('end with Oleg sitting on them, until he has rested or you come too close', async () => {
+    const { sim, log } = await start();
+    const { world } = sim;
+    const town = world.define(PLACES, 'sorrel');
+    hoverAt(sim, town.x, town.z, 8, town.heading);
+    play(sim, () => world.state(Jobs).slip !== null, 200);
+    expect(said(log)).toContain('heavy.thanks');
+    const oleg = (): PersonData => findPerson(world, 'oleg')!;
+    const you = playerCraft(world)!;
+    // Looks at whoever brought it, and somebody who walks over to see it stands clear of everything.
+    sim.advance(6);
+    const he = oleg();
+    expect(he).toMatchObject({ rests: 'sits', busy: 'heavy' });
+    expect(he.y! - world.use(Ground).height(he.x, he.z)).toBeGreaterThan(0.4);
+    const from = sight(world, you.entity)!.from!;
+    expect(freeAt(world, from, 0.35, ['oleg'])).toBe(true);
+    const looks = Math.atan2(from.x - he.x, he.z - from.z);
+    expect(Math.abs(wrapAngle(looks - he.heading))).toBeLessThan(0.9);
+
+    const later = await startSim(features, { save: sim.save() });
+    later.advance(80);
+    expect(findPerson(later.world, 'oleg')).toMatchObject({ rests: null, y: null, busy: null });
+
+    // A rotor that comes over him is another matter.
+    hoverAt(sim, he.x + 2, he.z, 5, 0);
+    sim.advance(3);
+    expect(oleg()).toMatchObject({ rests: null, y: null, busy: null });
   });
 
   it('do not go straight up, and Dagny says what to do instead', async () => {

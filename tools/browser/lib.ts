@@ -1,5 +1,5 @@
 /** Opens the real game in a real browser, for the tools beside this file. */
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { createServer, preview } from 'vite';
 import type { Autopilot } from '#app/debug/autopilot.ts';
@@ -7,6 +7,7 @@ import type * as Hover from '#app/debug/hover.ts';
 import type * as Story from '#app/debug/story.ts';
 import type { Game } from '#app/game.ts';
 import type { Clock } from '#features/clock/api.ts';
+import type { SaveData } from '#kernel/index.ts';
 
 export interface Opened {
   readonly page: Page;
@@ -105,6 +106,22 @@ export const tellStory = (page: Page, hour: number, jobs: number, next?: string)
       done: [...TOLD.slice(0, jobs), ...(jobs > TOLD.length ? BY_NIGHT : [])],
     },
   );
+
+/** Goes on from a saved game: a file with what `sim.save()` of a test or a script has given. */
+export const loadGame = async (page: Page, file: string | undefined): Promise<void> => {
+  if (file === undefined) return;
+  await page.evaluate(
+    async (save) => {
+      const { lift } = window as unknown as { lift: Game };
+      await lift.restart(save);
+      const { drawing } = lift.stage;
+      lift.stage.drawing = false;
+      lift.frame(50);
+      lift.stage.drawing = drawing;
+    },
+    JSON.parse(await readFile(file, 'utf8')) as SaveData,
+  );
+};
 
 /** The weather somebody wants to see, as they typed it. */
 export interface Weather {

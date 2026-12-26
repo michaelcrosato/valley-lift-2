@@ -9,8 +9,10 @@ export { above, type Open, type Wave } from './slop.ts';
 /** One thing to carry. */
 export interface Crate {
   readonly id: number;
-  /** What it looks like and what it is called: message `cargo.<kind>`. */
+  /** What it is called: message `cargo.<kind>`. */
   readonly kind: string;
+  /** What it looks like, if that is not the model called like its kind: a bigger pile of the same. */
+  readonly look?: string;
   readonly mass: number;
   /** How easily it breaks. 0 is sand, 1 is glass. */
   readonly fragile: number;

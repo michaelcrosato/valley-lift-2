@@ -6,9 +6,11 @@ import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place } from '#features/places/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
+import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import { cartAt, Depot, freeSlot, freeSpot, Hold, type CartData, type Crate } from './api.ts';
 import { along, type Stop } from './cart.ts';
+import { Dust } from './view/dust.ts';
 
 /** What is in the freight model and is not freight. */
 const CART = 'cart';
@@ -73,7 +75,8 @@ const HALF = new Quaternion(0, 1, 0, 0);
 export default defineView({
   id: 'cargo',
   order: 62,
-  async create({ stage, assets, sim }) {
+  async create(ctx) {
+    const { stage, assets, sim } = ctx;
     const [solids, file] = await Promise.all([solidsFor(stage, assets), assets.model('places/freight.glb')]);
     const piles = new Map<string, InstancedMesh>();
     for (const { name: kind } of file.scene.children) {
@@ -125,12 +128,21 @@ export default defineView({
       rest.at.lerp(deck.at, on);
       rest.at.y = lerp(rest.at.y, high, Math.sin(Math.PI * clamp01(on)) * 0.8);
       rest.turn.slerp(deck.turn, on);
-      put(crate.kind, rest);
+      put(crate.look ?? crate.kind, rest);
     };
 
+    const dust = new Dust(stage, puffsFor(stage));
+
     return {
+      reset() {
+        dust.clear();
+      },
+      event(e) {
+        if (e.type === 'cargo:hurt') dust.burst(ctx.sim.world, e.data.craft, e.data.by);
+      },
       frame(f) {
         const { world, alpha } = f;
+        dust.frame(world, f.dt);
         const ground = world.use(Ground);
         for (const mesh of piles.values()) mesh.count = 0;
         const eye = stage.camera.position;
@@ -167,14 +179,14 @@ export default defineView({
           for (const crate of depot) {
             if (moving.has(crate.id) || !('x' in crate.at)) continue;
             onGround(y, world, crate.at, rest);
-            put(crate.kind, rest);
+            put(crate.look ?? crate.kind, rest);
           }
         }
         for (const [, craft, hold, body] of world.query(Craft, Hold, Body))
           for (const crate of hold.crates) {
             if (moving.has(crate.id) || !('slot' in crate.at)) continue;
             inCabin(f, craft, body, crate.at.slot, rest);
-            put(crate.kind, rest);
+            put(crate.look ?? crate.kind, rest);
           }
         for (const mesh of piles.values()) mesh.visible = mesh.count > 0;
       },

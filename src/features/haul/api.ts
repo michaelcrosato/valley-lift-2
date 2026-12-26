@@ -27,7 +27,7 @@ export interface Haul {
   readonly from?: string;
   /** A place, or one of the LANDINGS. There somebody has to take the crates out by hand: `takeOut` in cargo/api.ts. */
   readonly to: string;
-  readonly crates?: readonly Pick<Crate, 'kind' | 'mass' | 'fragile'>[];
+  readonly crates?: readonly Pick<Crate, 'kind' | 'look' | 'mass' | 'fragile'>[];
   readonly riders?: readonly Rider[];
   /** Landmarks on the way round, for a pilot who does not know the way. */
   readonly via?: readonly string[];

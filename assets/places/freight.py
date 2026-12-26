@@ -363,40 +363,85 @@ def drooping(p, r=0.33):
     return vec(-p[2], math.cos(q) * (r + p[1]) - r, math.sin(q) * (r + p[1]))
 
 
-def sack(m):
-    """Twenty-five kilos of flour, the way a baker carries them."""
-    long, high, wide = 0.78, 0.215, 0.37
-    rows, sides = 18, 18
+def flour_sack(m, lies, size=(0.78, 0.215, 0.37), rows=18, sides=18, seed=302, colour="#d3c6a4", least=0.0):
+    """A sack of flour of linen with two stripes in it, long side along x, underside at 0. `lies` puts each of its corners
+    where it lies. It is sewn shut at one end and tied at the other."""
+    long, high, wide = size
     v, uv, col = [], [], []
-    linen, stripe = vec(*hexc("#d3c6a4")), vec(*hexc("#6f8397"))
+    linen, stripe = vec(*(hexc(colour) if isinstance(colour, str) else colour)), vec(*hexc("#6f8397"))
     # Lines of corners where its two stripes begin and end.
     around = sorted([2 * math.pi * j / sides for j in range(sides + 1)] + [math.pi / 2 + s * a for s in (-1, 1) for a in (0.27, 0.30, 0.42, 0.45)])
     for i in range(rows + 1):
         t = -math.cos(math.pi * i / rows)
-        # Sewn shut at one end and tied at the other, and fullest where it hangs down.
+        # Fullest where it hangs down.
         full = max(0.0, 1 - abs(t) ** 5) ** 0.42 * (1 + 0.10 * math.cos(t * math.pi * 2))
         for a in around:
             c, s = math.cos(a), math.sin(a)
             z = math.copysign(abs(c) ** 0.80, c) * wide / 2 * (0.62 + 0.38 * full)
             y = high / 2 + math.copysign(abs(s) ** 0.90, s) * high / 2 * full
             x = t * long / 2 * (1 - 0.05 * abs(s))
-            # Folds run from the tied ends to where it is full.
-            fold = 0.014 * (1 - 0.6 * full) * float(noise3(np.array([[x * 3, z * 26, 3.0 + s]]), 302)[0] - 0.5) * 2
-            v.append(drooping(vec(x, y + fold, z)))
+            # Folds run from the tied ends to where it is full. In the seam both sides are one.
+            fold = 0.014 * (1 - 0.6 * full) * (1 - abs(t) ** 14) * float(noise3(np.array([[x * 3, z * 26, 3.0 + s]]), seed)[0] - 0.5) * 2
+            v.append(lies(vec(x, y + fold, z)))
             uv.append((x * 1.0, z + y))
             band = 1.0 if 0.285 < abs(a - math.pi / 2) < 0.435 else 0.0
-            shade = 0.92 + 0.14 * float(noise3(np.array([[x * 7, y * 9, z * 7]]), 303)[0])
-            dust = 0.45 * float(noise3(np.array([[x * 11, y * 5, z * 11 + 4]]), 304)[0]) * max(0.0, s)
+            shade = 0.92 + 0.14 * float(noise3(np.array([[x * 7, y * 9, z * 7]]), seed + 1)[0])
+            dust = 0.45 * float(noise3(np.array([[x * 11, y * 5, z * 11 + 4]]), seed + 2)[0]) * max(0.0, s)
             q = (linen * (1 - band * 0.8) + stripe * band * 0.8) * shade
             col.append(np.clip(q * (1 - dust) + vec(0.92, 0.89, 0.82) * dust, 0, 1))
     w = len(around)
     f = [(i * w + j, i * w + j + 1, (i + 1) * w + j + 1, (i + 1) * w + j) for i in range(rows) for j in range(w - 1)]
-    m.add(np.array(v), f, np.array(col), CLOTH, 0.94, uv=np.array(uv), smooth=80)
+    m.add(np.array(v), f, np.array(col), CLOTH, 0.94, uv=np.array(uv), smooth=80, least=least)
+    # What is left of the cloth outside the seams.
+    for end in (-1, 1):
+        rows_ = []
+        for out in (0.0, 0.5, 1.0):
+            edge = []
+            for k in np.linspace(-1, 1, 9):
+                x = end * (long / 2 * (0.95 + 0.05 * k * k) - 0.004 + 0.024 * out)
+                y = high / 2 + 0.007 * out * math.sin(k * 11 + seed) + 0.006 * out * math.sin(k * 23 + seed * 2)
+                edge.append(lies(vec(x, y, k * wide * 0.306)))
+            rows_.append(edge)
+        m.grid(np.array(rows_), both=True, colour="#cdbf9c", surf=CLOTH, rough=0.94, smooth=80, least=max(least, 0.3))
     # Two ears where it is tied, and string round them.
     for s in (-1, 1):
-        e = [drooping(vec(-long / 2 + 0.012 - 0.055 * k, high * 0.52 + 0.012 * k, s * (wide * 0.26 + 0.045 * k))) for k in (0, 0.45, 1.0)]
+        e = [lies(vec(-long / 2 + 0.012 - 0.055 * k, high * 0.52 + 0.012 * k, s * (wide * 0.26 + 0.045 * k))) for k in (0, 0.45, 1.0)]
         m.tube(e, [0.036, 0.013, 0.030], 7, squash=0.6, colour="#cdbf9c", surf=CLOTH, rough=0.94)
         m.tube([e[1] - vec(0, 0.004, 0), e[1] + vec(0, 0.004, 0)], 0.0185, 7, colour="#8a7550", surf=SACK, rough=0.96)
+
+
+def sack(m):
+    """Twenty-five kilos of flour, the way a baker carries them: well out on the shoulder, so that he sees where he goes."""
+
+    def lies(p):
+        q = drooping(p)
+        return vec(q[0] - 0.075, q[1] + 0.34 * q[0], q[2])
+
+    flour_sack(m, lies)
+
+
+def flour(m, layers, size, seed):
+    """Sacks on a pallet, two and two, every other layer the other way round."""
+    long, high, wide = size
+    pallet(m, long + 0.18, 0.84, seed=seed)
+    rng = np.random.default_rng(seed + 326)
+    step = high * 0.76
+    for i in range(layers):
+        for j in range(2):
+            wave = rng.uniform(0, 9)
+
+            # Its own weight has flattened it underneath, and pressed it into the gap between the two below.
+            def lies(p, wave=wave):
+                y = p[1] if p[1] > 0.055 else 0.03 + 0.025 * p[1] / 0.055
+                sinks = 0.016 * math.exp(-((p[0] / 0.09) ** 2)) + 0.010 * math.sin(p[0] * 9 + wave) * p[1] / high
+                return vec(p[0], y - 0.03 - sinks, p[2])
+
+            side = j * 2 - 1
+            turn = 90 * (i % 2) + rng.uniform(-3, 3)
+            with m.put(rng.uniform(-0.01, 0.01), 0.134 + i * step, rng.uniform(-0.01, 0.01), turn):
+                # The tied end looks to either side in turn.
+                with m.put(rng.uniform(-0.015, 0.015), 0, side * wide * 0.495, 180 * int(rng.integers(2))):
+                    flour_sack(m, lies, size, 12, 12, 330 + 3 * (seed * 10 + i * 2 + j), shades(rng, "#d3c6a4", 0.05), 0.16)
 
 
 def pliers(m):
@@ -583,13 +628,10 @@ def build():
     m.box((0.10, 0.06, 0.01), (0.27, 0.40, -0.313), None, 0, colour="#8fd0ff", surf=PAINT, flag="glow")
 
     m.node("flour")
-    pallet(m, 0.96, 0.80, seed=3)
-    rng = np.random.default_rng(4)
-    for i in range(4):
-        for j in range(2):
-            c = shades(rng, "#d9ceb0", 0.06)
-            with m.put(0, 0.15 + i * 0.15, 0, 90 * (i % 2)):
-                bag(m, ((j - 0.5) * 0.42, 0.07, 0), 90 + rng.uniform(-5, 5), 0, c, (0.78, 0.19, 0.42), i * 2 + j)
+    flour(m, 4, (0.78, 0.205, 0.40), 3)
+    # The same on a bad day: fuller sacks, and one layer more. Its top is where Oleg sits (src/features/heavy/oleg.ts).
+    m.node("flour-big")
+    flour(m, 5, (0.80, 0.225, 0.42), 5)
 
     m.node("blankets")
     rng = np.random.default_rng(6)

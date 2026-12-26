@@ -1,6 +1,7 @@
 import { vec3, type ContentEntry, type GameEvents, type World } from '#kernel/index.ts';
+import { Hold } from '#features/cargo/api.ts';
 import { hoursAt, isDark } from '#features/clock/api.ts';
-import { mine } from '#features/flight/api.ts';
+import { Craft, mine } from '#features/flight/api.ts';
 import { blind } from '#features/fog/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs, idle, perJob, workedBefore, working } from '#features/jobs/api.ts';
@@ -42,7 +43,18 @@ const smells = (world: World): boolean => {
   return along > DRIFTS && along > 0.6 * Math.hypot(air.x, air.z);
 };
 
+/** A sack has burst in there, and what comes out of the door is white. */
+const flies = (world: World, { craft }: GameEvents['cargo:hurt']): boolean =>
+  !world.need(craft, Craft).wrecked && world.need(craft, Hold).crates.some((c) => c.kind === 'flour');
+
 export const remarks: readonly ContentEntry[] = [
+  remark('bakery.snow', {
+    on: 'cargo:hurt',
+    who: FIRST,
+    when: [mine, calls, flies, (world) => playerAt(world)?.place === TOWN],
+    once: true,
+    after: 3,
+  }),
   remark('bakery.lit', {
     on: 'bakery:lit',
     who: [FIRST, 'dagny'],

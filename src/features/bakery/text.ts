@@ -23,6 +23,10 @@ const text = defineText({
     'People queue for bread at the hatch of the bakery.',
   ],
   'bakery.sold': ['I’ve got mine! I’ve eaten the end of it. That’s allowed. Over.', 'The end of a loaf.'],
+  'bakery.snow': [
+    'Was that snow? Oleg says it wasn’t snow. Over.',
+    'After a hard landing a sack of flour has burst, and a white cloud comes out of the helicopter. She takes it for snow.',
+  ],
   'bakery.bare': [
     'There’s no smoke this morning. Everybody’s very polite. It’s awful. Over.',
     'The baker has no flour left, so his chimney does not smoke.',

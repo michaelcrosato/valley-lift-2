@@ -1,5 +1,6 @@
 import { defineSim, type GameEvents, type World } from '#kernel/index.ts';
-import '#features/cargo/api.ts';
+import { SIGHTS } from '#features/camera/api.ts';
+import { Hold } from '#features/cargo/api.ts';
 import { between } from '#features/clock/api.ts';
 import { mine, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { blind } from '#features/fog/api.ts';
@@ -10,7 +11,8 @@ import { HOME } from '#features/outfit/api.ts';
 import { goalOf, playerAt } from '#features/places/api.ts';
 import { inStock } from '#features/stock/api.ts';
 import { remark, unsaid } from '#features/talk/api.ts';
-import { Heavy, HEAVY, heavy } from './api.ts';
+import { Heavy, HEAVY, heavy, SACKS } from './api.ts';
+import { getUp, rest, sight } from './oleg.ts';
 import { ahead, facing, FLIES, leaving, OUT, sags, watch } from './way.ts';
 
 const TOWN = 'sorrel';
@@ -62,10 +64,14 @@ const tooFast = (world: World): boolean => {
 /** It hangs there with the lever up, and gets no higher. */
 const stuck = aloft((c) => c.read.airborneFor > 6 && c.read.speed < 5 && c.stick.climb > 0.4);
 const inSorrel = (world: World): boolean => playerAt(world)?.place === TOWN;
+type Touchdown = GameEvents['flight:touchdown'];
 const grade =
-  (...these: readonly GameEvents['flight:touchdown']['grade'][]) =>
-  (_: World, e: GameEvents['flight:touchdown']): boolean =>
+  (...these: readonly Touchdown['grade'][]) =>
+  (_: World, e: Touchdown): boolean =>
     these.includes(e.grade);
+/** Not one of the sacks has burst. */
+const whole = (world: World, { craft }: Touchdown): boolean =>
+  world.need(craft, Hold).crates.every((c) => c.condition === 1);
 
 /**
  * Nearly eighteen hundred kilos of flour. The Heron cannot hold that up by itself: it hangs on the cushion of air over the
@@ -74,17 +80,29 @@ const grade =
 export default defineSim({
   id: 'heavy',
   requires: [
-    ...['cargo', 'clock', 'flight', 'fog', 'ground', 'haul', 'jobs', 'net', 'outfit', 'physics', 'places'],
-    ...['stock', 'talk', 'dagny', 'larkspur', 'narrows', 'sorrel'],
+    ...['cargo', 'clock', 'flight', 'fog', 'ground', 'haul', 'jobs', 'net', 'outfit', 'people', 'physics'],
+    ...['places', 'stock', 'talk', 'dagny', 'larkspur', 'narrows', 'sorrel'],
   ],
   states: [Heavy],
-  systems: [{ id: 'heavy.watch', phase: 'story', every: 0.25, run: watch }],
+  systems: [
+    { id: 'heavy.watch', phase: 'story', every: 0.25, run: watch },
+    { id: 'heavy.rest', phase: 'decide', run: rest },
+  ],
+  on: {
+    'jobs:paid'({ slip }, world) {
+      if (slip.job.about === HEAVY) world.state(Heavy).rests = { at: 'waits', since: world.time };
+    },
+    'clock:passed'(_, world) {
+      if (world.state(Heavy).rests) getUp(world);
+    },
+  },
   content: [
+    SIGHTS.entry('heavy', sight),
     HAULS.entry(HEAVY, {
       client: TOWN,
       asks: 'sorrel.oleg.name',
       to: TOWN,
-      crates: Array.from({ length: 4 }, () => ({ kind: 'flour', mass: CRATE, fragile: 0.15 })),
+      crates: Array.from({ length: 4 }, () => ({ kind: 'flour', look: SACKS, mass: CRATE, fragile: 0.15 })),
       via: ['gorge', 'six-arch'],
       pay: 520,
       bonus: 80,
@@ -217,7 +235,10 @@ export default defineSim({
     remark('heavy.down', {
       on: 'flight:touchdown',
       who: 'dagny',
-      when: [mine, heavy, inSorrel, (_, e) => e.aloft >= 8, grade('soft', 'firm'), unsaid('heavy.down')],
+      when: [
+        ...[mine, heavy, inSorrel, whole, unsaid('heavy.down')],
+        ...[(_: World, e: Touchdown) => e.aloft >= 8, grade('soft', 'firm')],
+      ],
       once: true,
       after: 0.8,
     }),

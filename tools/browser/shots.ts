@@ -21,6 +21,7 @@
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
  *            --next heavy.flour which delivery comes next, by its name in HAULS. Needs a --story
+ *            --load game.json   goes on from this saved game, as `sim.save()` of a test or a script gives it
  *            --rain 0.9         a shower where the camera looks, and how hard it rains, 0 to 1. --rain=0.9,x,z puts it there,
  *                               and --rain none is a dry day
  *            --fog 40           so many metres of fog over the river
@@ -38,7 +39,18 @@ import type * as PeopleApi from '#features/people/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
-import { folder, makeWeather, momentsOf, open, passTo, playTo, remember, slingOn, tellStory } from './lib.ts';
+import {
+  folder,
+  loadGame,
+  makeWeather,
+  momentsOf,
+  open,
+  passTo,
+  playTo,
+  remember,
+  slingOn,
+  tellStory,
+} from './lib.ts';
 
 interface Tool {
   lift: Game;
@@ -83,6 +95,7 @@ const { values: o, positionals } = parseArgs({
     hour: { type: 'string' },
     story: { type: 'string' },
     next: { type: 'string' },
+    load: { type: 'string' },
     rain: { type: 'string' },
     fog: { type: 'string' },
     set: { type: 'string', default: '' },
@@ -132,6 +145,7 @@ const g = await open({
 const driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
 say(`ready, drawn by ${driver}`);
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
+await loadGame(g.page, o.load);
 await g.page.evaluate(
   (set) => {
     const { stage } = (window as unknown as { lift: Game }).lift;
