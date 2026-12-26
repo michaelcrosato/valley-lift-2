@@ -61,6 +61,7 @@ class Batch {
     this.#most = most;
     const g = new InstancedBufferGeometry();
     for (const name of ['position', 'normal', 'uv', 'color']) g.setAttribute(name, model.getAttribute(name));
+    g.setAttribute('aSun', model.getAttribute('_sun'));
     g.setIndex(model.getIndex());
     this.#place = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage);
     this.#look = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage);
@@ -242,6 +243,7 @@ export default defineView({
           uniforms: { ...uniforms, uThin: { value: thin } },
           side: DoubleSide,
           coverage: quality.samples > 0,
+          defines: quality.samples > 0 ? { SAMPLES: quality.samples } : {},
         }),
       );
       mesh.renderOrder = ORDER.woods;

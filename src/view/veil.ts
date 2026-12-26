@@ -37,6 +37,8 @@ float spreads(float g, float c) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g
 // of it is, as a sum of distances and of their squares. Those are counted from where it began, or they would be too big.
 float tau = 0.0, begins = -1.0;
 vec3 light = vec3(0.0), seen = vec3(0.0);
+// How much the rain around the eye takes with every metre.
+float around = 0.0;
 // So many metres of something that takes this much and shines like that.
 void lay(float t, float ds, float takes, vec3 L) {
   if (takes < 1e-5) return;
@@ -110,6 +112,7 @@ void rainOn(int k, vec3 d, vec3 amb, vec3 sun, float phase, inout float near) {
     float rim = 0.75 * max(1.0 - up, 0.0);
     float open = (0.24 + rim / sqrt(1.0 + rim * rim)) * mix(1.2, 0.86, core) * mix(1.3, 0.72, s);
     if (i % 3 == 0) past = highLight(p);
+    if (i == 0 && t0 <= 0.0) around += here * RAIN_TAKES;
     if (here > 0.0) lay(prev, ds, here * RAIN_TAKES * ds, amb * open + sun * (past * rainShadow(p) * (phase + bow)));
     prev = end;
   }
@@ -219,7 +222,7 @@ void main() {
     if (uFog.y <= 0.0) near = way;
     if (seen.x < 1e-3) light = amb * max(seen.x, 1e-3);
   }
-  oVeil = vec4(fitted(near), tau, 0.0);
+  oVeil = vec4(fitted(near), tau, around);
   oLight = vec4(light / max(seen.x, 1e-3), 1.0);
 }
 `;

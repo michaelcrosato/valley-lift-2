@@ -160,7 +160,8 @@ picture, the collisions and the tests, so no two can disagree:
 
 - `src/world/plots.ts`: fields and what is sown. Also written as GLSL, because the ground shader draws them.
 - `src/world/drifts.ts`: where the wild flower of a place grows. Also written as GLSL.
-- `src/world/scatter.ts`: every tree and bush. The kinds are numbered like the rows in `assets/trees/trees.py`.
+- `src/world/scatter.ts`: every tree and bush. The kinds are numbered like `KINDS` in `assets/trees/leaves.py`, where their
+  branches are modelled. `grow.py` beside it grows them, `light.py` works out how much sun gets to every leaf.
 - `src/world/farm.ts`: walls, fences, barns, hay, boulders. The kinds are numbered like the models in
   `assets/places/countryside.py`. A place adds its own under `farm` in its `site.json`, and needs no rebuilt map for it.
 - `src/world/line.ts`: the telegraph along the road. `line` in a `site.json` brings a branch to a place.

@@ -510,11 +510,13 @@ vec4 hazeBetween(vec2 uv, float dist) {
   return mix(a, airSlice(uv, min(i + 1.0, AIR_SLICES - 1.0)), s - i);
 }
 // Rain and fog, see src/view/veil.ts: how far away they begin that way, how much of the light they take with every metre
-// from there on, and how often they take it by a third in all. And the light that comes from them.
+// from there on, and how often they take it by a third in all. Last, how much rain around the eye takes with every metre:
+// the thick of a shower may begin further off, but what stands close by is in the rain too. And the light that comes from
+// them.
 uniform sampler2D uVeil;
 uniform sampler2D uVeilLight;
 // How much is left of what is that far away.
-float pastVeil(vec4 v, float dist) { return exp(-min(max(dist - v.x, 0.0) * v.y, v.z)); }
+float pastVeil(vec4 v, float dist) { return exp(-min(max((dist - v.x) * v.y, dist * v.w), v.z)); }
 // Where the view ends in rain or fog, there is only the haze in front of that. It counts as equally thick all the way,
 // which saves looking twice.
 vec4 hazeBefore(vec2 uv, float dist, vec4 v, float left) {

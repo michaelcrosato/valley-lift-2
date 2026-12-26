@@ -63,6 +63,7 @@ struct Ground {
   float rough;     // how much of it is rough pasture, with tussocks and hummocks
   float tall;      // how high it stands, where 1 is what is usual for the layer
   vec2 lean;       // furrows: slope to east and to south
+  float sliced;    // laid in slices by a plough: the lumps on them are flatter than on bare earth
   vec2 rows;       // where this is along and across its field, for scans that have rows
   bool turned;
   float fine;      // how much smaller the stones of the gravel are than by the river
@@ -163,7 +164,8 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
     g.wet = max(g.wet, MUD * farmed * rut * smoothstep(0.62, 0.8, n1) * step(foot, 1.0));
     g.kept = max(g.kept, farmed * smoothstep(2.6, 1.3, t + wander * 0.6) * mix(0.5, 1.0, rut));
   }
-  float x = f.at.x, y = f.at.y + (n4 - 0.5) * 0.5;
+  // Rows are nearly straight. Shifted by more than a tenth of their width, furrows would come apart into worms.
+  float x = f.at.x, y = f.at.y + (n4 - 0.5) * 0.08 + (n1 - 0.5) * 0.7;
   // Around the ends the machine turns, and works along the border.
   float head = smoothstep(9.0, 8.4, end);
   if (head > 0.5) { float t = x; x = y; y = t; }
@@ -171,7 +173,7 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
   if (head > 0.5) across = vec2(-across.y, across.x);
 
   vec4 paint = vec4(0.0);
-  float shade = 1.0, tall = 1.0, rough = 0.0, wave = 0.0;
+  float shade = 1.0, tall = 1.0, rough = 0.0, wave = 0.0, sliced = 0.0;
   int layer = -1;
   float cover = 1.0;
   if (f.use == USE_HAY) {
@@ -195,7 +197,8 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
     paint = vec4(mix(vec3(0.062, 0.040, 0.024), vec3(0.105, 0.072, 0.045), luck * 0.7 + 0.3 * n2), 0.7);
     wave = 0.42;
     shade = 1.0 + 0.13 * crests(y, wave, foot) - 0.42 * lines(y, 11.0, 0.42, foot) + 0.1 * crests(y, 11.0, foot);
-    g.lean += across * (0.55 * sin(6.2832 * y / wave) * smoothstep(0.5, 0.2, foot / wave));
+    g.lean += across * (0.5 * sin(6.2832 * y / wave) * smoothstep(0.5, 0.2, foot / wave));
+    sliced = 1.0;
   } else if (f.use == USE_SPROUTING) {
     // Sown in autumn, a hand high, thin where the birds or the water got at it.
     layer = DIRT;
@@ -219,6 +222,7 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
     paint = vec4(mix(vec3(0.030, 0.058, 0.018), vec3(0.055, 0.07, 0.022), luck), smoothstep(0.25, 0.7, row) * 0.9 * (1.0 - dug));
     shade = 0.82;
     g.lean += across * (0.4 * sin(6.2832 * y / 0.8) * smoothstep(0.5, 0.2, foot / 0.8));
+    sliced = 0.6;
   }
   if (layer < 0) return;
   float sown = left * inside;
@@ -230,6 +234,7 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
   g.paint = mix(g.paint, paint, sown);
   g.shade = mix(g.shade, shade, sown);
   g.rough = mix(g.rough, rough, sown);
+  g.sliced = mix(g.sliced, sliced, sown);
   g.tall = mix(g.tall, tall, sown);
   left -= sown;
   // What the plough cannot reach grows rank.
@@ -244,7 +249,7 @@ Ground nothingAt(vec2 xz) {
   Ground g;
   for (int i = 0; i < 9; i++) g.w[i] = 0.0;
   g.mask = g.tint = g.paint = vec4(0.0);
-  g.wet = g.kept = g.pressed = 0.0;
+  g.wet = g.kept = g.pressed = g.sliced = 0.0;
   g.shade = g.rough = g.tall = 1.0;
   g.lean = g.stripe = vec2(0.0);
   g.rows = xz;

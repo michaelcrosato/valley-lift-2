@@ -9,11 +9,10 @@ corner can see, then packs it for the game's "solid" material (src/view/solid.ts
 """
 
 import contextlib
-import json
 import math
-import struct
 
 import numpy as np
+from glb import Glb
 
 # Surfaces, in the order assets/surfaces/surfaces.py makes them.
 PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SACK, RUBBER, CLOTH, WORN, TIMBER, SHINGLE, DRYSTONE, ROCK, HAY, SQUARED, HAIR, KNIT, FLESH, LEATHER, OILSKIN, FLEECE = range(26)
@@ -549,24 +548,7 @@ class Model:
 
     def write(self, path):
         """One GLB, one mesh per node, glass kept apart as "<node>-glass"."""
-        blob, views, accessors, meshes, nodes = bytearray(), [], [], [], []
-
-        def view(data, target):
-            while len(blob) % 4:
-                blob.append(0)
-            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data), "target": target})
-            blob.extend(data)
-            return len(views) - 1
-
-        def accessor(a, comp, kind, norm=False, target=34962, bounds=False):
-            acc = {"bufferView": view(a.tobytes(), target), "componentType": comp, "count": len(a), "type": kind}
-            if norm:
-                acc["normalized"] = True
-            if bounds:
-                acc["min"], acc["max"] = [float(x) for x in a.min(0)], [float(x) for x in a.max(0)]
-            accessors.append(acc)
-            return len(accessors) - 1
-
+        glb, meshes, nodes = Glb(), [], []
         ids, total = {}, 0
         for name in self.order:
             node = self.nodes[name]
@@ -589,26 +571,19 @@ class Model:
                     base += len(c["v"])
                 index = np.concatenate(index)
                 total += len(index) // 3
-                n8 = np.zeros((len(n), 4), dtype=np.int8)
-                n8[:, :3] = np.round(unit(n) * 127)
-                byte = lambda a: np.clip(np.round(a * 255), 0, 255).astype(np.uint8)
                 attrs = {
-                    "POSITION": accessor(v.astype(np.float32), 5126, "VEC3", bounds=True),
+                    "POSITION": glb.places(v),
                     "NORMAL": None,
-                    "TEXCOORD_0": accessor(uv.astype(np.float32), 5126, "VEC2"),
-                    "COLOR_0": accessor(byte(colour), 5121, "VEC4", norm=True),
-                    "_SURF": accessor(byte(surf), 5121, "VEC4", norm=True),
+                    "TEXCOORD_0": glb.spots(uv),
+                    "COLOR_0": glb.shares(colour),
+                    "_SURF": glb.shares(surf),
                 }
                 if chunks[0]["bones"] is not None:
                     which, much = four(np.concatenate([c["bones"] for c in chunks]))
-                    attrs["_BONE"] = accessor(which, 5121, "VEC4")
-                    attrs["_PART"] = accessor(much, 5121, "VEC4", norm=True)
-                nv = view(n8.tobytes(), 34962)
-                views[nv]["byteStride"] = 4
-                accessors.append({"bufferView": nv, "componentType": 5120, "count": len(n8), "type": "VEC3", "normalized": True})
-                attrs["NORMAL"] = len(accessors) - 1
-                big = len(v) > 65535
-                ind = accessor(index.astype(np.uint32 if big else np.uint16), 5125 if big else 5123, "SCALAR", target=34963)
+                    attrs["_BONE"] = glb.accessor(which, 5121, "VEC4")
+                    attrs["_PART"] = glb.accessor(much, 5121, "VEC4", norm=True)
+                attrs["NORMAL"] = glb.directions(n)
+                ind = glb.order(index, len(v))
                 meshes.append({"name": name, "primitives": [{"attributes": attrs, "indices": ind}]})
                 if glass:
                     nodes.append({"name": f"{name}-glass", "mesh": len(meshes) - 1})
@@ -623,26 +598,7 @@ class Model:
                 nodes[ids[parent]].setdefault("children", []).append(ids[name])
             else:
                 roots.append(ids[name])
-        while len(blob) % 4:
-            blob.append(0)
-        doc = {
-            "asset": {"version": "2.0", "generator": "valley-lift"},
-            "extensionsUsed": ["KHR_mesh_quantization"],
-            "extensionsRequired": ["KHR_mesh_quantization"],
-            "scene": 0,
-            "scenes": [{"nodes": roots}],
-            "nodes": nodes,
-            "meshes": meshes,
-            "accessors": accessors,
-            "bufferViews": views,
-            "buffers": [{"byteLength": len(blob)}],
-        }
-        text = json.dumps(doc, separators=(",", ":")).encode()
-        text += b" " * (-len(text) % 4)
-        with open(path, "wb") as f:
-            f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(text) + 8 + len(blob)))
-            f.write(struct.pack("<II", len(text), 0x4E4F534A) + text)
-            f.write(struct.pack("<II", len(blob), 0x004E4942) + blob)
+        glb.save(path, nodes, meshes, roots)
         return total
 
     def _node(self, name, node):

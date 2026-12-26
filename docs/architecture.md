@@ -229,6 +229,14 @@ right light and the right distance without knowing how.
 - **What hangs around the camera**, such as drops of rain and the fog, is placed in `stage.before`. A view's `frame()` still
   knows the camera of the picture before.
 - **The lens** (`lens.ts`) gets wet only in the view that is bolted to the machine.
+- **Trees** come out of a script (`assets/trees`). Branches are modelled leaf by leaf and photographed, and hung as bent
+  cards on trunks and limbs. From every leaf the script then looks out through the crown and notes how open it is to the
+  sky and how much of the sun gets there from any side, in four numbers a corner. So a crown is bright at its rim and dark
+  inside wherever the sun stands, and no shadow map has to know about leaves. A tree throws its own shadow as a picture
+  that faces the sun and stands in its middle, and its leaves ask for shade from in front of that (`before` in
+  `forest/view/tree.glsl.ts`). There are three shapes: full, simple, and beyond some hundred metres one of 64 pictures.
+  They have to look alike in the game's light, or a tree changes as one flies up to it: `DIMMED` in `grow.py` and `self` in
+  the shader of the pictures come from comparing them.
 - **Things in several shapes.** `solids.many(…, { range: shapeRange(from, to) })` lets one shape sink into the next with the
   distance, and lets only one of the two throw a shadow.
 - **What lies on the grass presses it down** (`stage.land.press`), or blades stick through it.

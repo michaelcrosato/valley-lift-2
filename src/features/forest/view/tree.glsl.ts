@@ -7,11 +7,17 @@ float through(float kind) { return turns(kind) ? 0.85 : kind > 4.5 ? 0.0 : 0.4; 
 // Leaves scatter light all through the crown, so they are lit more softly than solid things. How strongly light comes
 // through them depends only on where the eye is: brightest looking toward the sun.
 float backlight(vec3 v, float through) { return (0.22 + 0.9 * pow(sat(dot(-v, uSun)), 4.0)) * through; }
+// What sees little of the sky is lit by what other leaves let through and throw back: less blue, more green.
 vec3 leafLight(vec3 n, float ao, vec3 sun, float back) {
   float nl = dot(n, uSun);
   float front = sat(nl * 0.72 + 0.28);
-  return sun * (front * mix(0.55, 1.0, ao) + back * sat(0.62 - nl * 0.5) * vec3(1.1, 1.05, 0.6)) + ambientAt(n) * ao * 1.05;
+  vec3 deep = mix(vec3(1.12, 1.16, 0.66), vec3(1.0), smoothstep(0.1, 0.8, ao));
+  return sun * (front + back * sat(0.62 - nl * 0.5) * vec3(1.1, 1.05, 0.6)) + ambientAt(n) * deep * (ao + 0.1 * (1.0 - ao)) * 1.05;
 }
+// Every tree throws its shadow with a picture that stands in the middle of it and faces the sun. Whoever asks whether a leaf
+// of it is in shade has to ask from in front of that picture, or half the tree would be dark behind a straight edge. What
+// it takes from itself is known already.
+vec3 before(vec3 p, vec4 mid) { return p + uSun * max(0.0, dot(mid.xyz - p, uSun) + mid.w); }
 // A little of the sky in every leaf, for one pale enough to show all of it.
 vec3 sheen(vec3 n, vec3 v) { return 0.035 * roughSky(reflect(-v, n), 0.6) * sat(1.0 + n.y); }
 // Every tree a little different: dark or pale, green or turning. Whatever sheds its leaves stands at some stage between
@@ -22,7 +28,12 @@ vec4 toneOf(float t, float kind, float branch) {
   return vec4(mix(vec3(0.94, 1.03, 0.98), vec3(1.05, 0.98, 0.92), turned), turns(kind) ? 0.85 * smoothstep(0.75, 0.15, here) : 0.0);
 }
 float paleness(float t, float branch) { return mix(0.7, 1.25, t + (branch - 0.5) * 0.4); }
-vec3 toned(vec3 c, vec4 tone) { return mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * vec3(0.72, 0.92, 0.30), tone.a) * tone.rgb; }
+// Only leaves turn. Bark has the same colour all year, and is greyer than any leaf.
+vec3 toned(vec3 c, vec4 tone) {
+  float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b));
+  float leaf = smoothstep(0.66, 0.74, 1.0 - least / max(most, 1e-4));
+  return mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * vec3(0.56, 0.76, 0.22), tone.a * leaf) * tone.rgb;
+}
 `;
 
 /**
@@ -33,9 +44,11 @@ export const TREE_VERTEX = /* glsl */ `
 ${LEAVES}
 in vec3 position, normal;
 in vec2 uv;
-in vec4 color;
+in vec4 color, aSun;
 in vec4 aPlace, aLook;
 uniform vec2 uRange;
+// For each kind: how big its pictures are, how high their middle is, and from how far away they stand in for the model.
+uniform vec3 uKind[8];
 out vec2 vUv;
 flat out float vFade;
 flat out vec4 vTone;
@@ -44,8 +57,8 @@ flat out vec4 vTone;
   centroid out vec4 vLight, vAir;
 #else
   flat out float vKind, vSun;
-  out vec3 vP, vN;
-  out vec2 vAo;
+  flat out vec4 vMid;
+  out vec3 vP, vN, vAo;
 #endif
 void main() {
   float s = aPlace.w;
@@ -64,6 +77,13 @@ void main() {
   // The next simpler tree is all there before this one starts to go, so you never see through either.
   vFade = min(smoothstep(uRange.y, uRange.y * 0.93, d), uRange.x > 1.0 ? smoothstep(uRange.x * 0.86, uRange.x * 0.93, d) : 1.0);
   float sun = farLight(aPlace.xyz + vec3(0.0, 6.0, 0.0));
+  // How much of the sun gets through the crown to this leaf. Worked out when the tree was made, wherever the sun stands.
+  vec3 own = uSun;
+  own.xz = own.xz * r;
+  float self = sat(aSun.x + dot(aSun.yzw * 2.0 - 1.0, own));
+  // The middle of the picture that throws its shadow, and how far that picture leans.
+  vec3 kind = uKind[int(aLook.y + 0.5)] * s;
+  vec4 mid = vec4(aPlace.xyz + vec3(0.0, kind.y, 0.0), kind.x * 0.09);
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   vTone = toneOf(aLook.z, aLook.y, color.b);
   vTone.rgb *= 1.0 - 0.26 * wetAt(aPlace.xz).x;
@@ -71,7 +91,7 @@ void main() {
     float dist = distance(world, uEye);
     vec3 v = (uEye - world) / dist;
     bool wood = uv.x > 0.75;
-    vec3 light = leafLight(n, color.r, uSunLight * sun * shadeAt(world, 1), backlight(v, wood ? 0.0 : through(aLook.y)));
+    vec3 light = leafLight(n, color.r, uSunLight * sun * self * shadeAt(before(world, mid), 1), backlight(v, wood ? 0.0 : through(aLook.y)));
     light += lampsOn(world, n, wood ? 0.0 : 0.7) * mix(0.5, 1.0, color.r);
     vLight = vec4(light * paleness(aLook.z, color.b), 1.0 - inTheWay(world));
     vAir = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);
@@ -79,7 +99,8 @@ void main() {
   #else
     vKind = aLook.y;
     vSun = sun;
-    vAo = vec2(color.r, paleness(aLook.z, color.b));
+    vAo = vec3(color.r, paleness(aLook.z, color.b), self);
+    vMid = mid;
     vP = world;
     vN = n;
   #endif
@@ -96,21 +117,31 @@ flat in vec4 vTone;
   centroid in vec4 vLight, vAir;
 #else
   flat in float vKind, vSun;
+  flat in vec4 vMid;
   in vec3 vP, vN;
-  in vec2 vAo; // and how pale this branch is
+  in vec3 vAo; // and how pale this branch is, and how much of the sun gets to it
 #endif
 void main() {
-  if (vFade < 1.0 && dither(gl_FragCoord.xy) > vFade) discard;
+  #ifdef SAMPLES
+    // It goes a quarter of a pixel at a time.
+    float there = min(floor(vFade * float(SAMPLES) + dither(gl_FragCoord.xy)) / float(SAMPLES), 1.0);
+  #else
+    float there = step(dither(gl_FragCoord.xy), vFade);
+  #endif
+  if (there <= 0.0) discard;
   vec3 shape = texture(uSheetShape, vUv).rgb;
   // Up close a twig is there or it is not. Where twigs are finer than a pixel, some of what is behind them shows.
   vec2 dx = dFdx(vUv), dy = dFdy(vUv);
   float lod = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * 4194304.0), 0.0, 6.0);
   float a = (shape.b * (1.0 + lod * 0.1) - 0.42) / max(fwidth(shape.b), 0.02) + 0.5;
   a = mix(a, shape.b * 1.35, smoothstep(1.2, 3.6, lod));
+  // A card seen edge-on would be a line with leaves on it. How far it is turned away shows in how the picture is squeezed.
+  bool wood = vUv.x > 0.75;
+  if (!wood) a *= smoothstep(0.06, 0.26, abs(dx.x * dy.y - dx.y * dy.x) / max(max(dot(dx, dx), dot(dy, dy)), 1e-12));
   #ifdef CORNERS
-    a = sat(a) * vLight.a;
+    a = sat(a) * vLight.a * there;
   #else
-    a = sat(a) * (1.0 - inTheWay(vP));
+    a = sat(a) * (1.0 - inTheWay(vP)) * there;
   #endif
   #ifdef SAMPLES
     if (a < 0.02) discard;
@@ -125,12 +156,11 @@ void main() {
     c *= vAo.y;
     float dist = distance(vP, uEye);
     vec3 v = (uEye - vP) / dist;
-    bool wood = vUv.x > 0.75;
     vec3 n = normalize(vN);
     vec2 t = shape.rg * 2.0 - 1.0;
     vec3 side = normalize(cross(abs(n.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), n));
     n = normalize(n + (side * t.x + cross(n, side) * t.y) * (wood ? 1.1 : 0.7));
-    float sun = vSun * nearShadow(vP, n * 0.3);
+    float sun = vSun * vAo.z * nearShadow(before(vP, vMid), n * 0.3);
     vec3 L;
     if (wood) L = lit(Surface(c, 0.9, 0.0, n, vAo.x, 0.0, 0.5), vP, v, sun);
     else L = c * (leafLight(n, vAo.x, uSunLight * sun, backlight(v, through(vKind))) + lampsOn(vP, n, 0.7) * mix(0.5, 1.0, vAo.x)) + sheen(n, v) * vAo.x;
@@ -238,15 +268,24 @@ void main() {
   if (vSun.a < 1.0 && dither(gl_FragCoord.xy) > vSun.a) discard;
   vec3 uv = vec3(clamp(vUv, vBox.xy, vBox.zw), vTurn.w);
   vec3 shape = texture(uFarShape, uv).rgb;
-  float a = (shape.b - 0.3) / max(fwidth(shape.b), 0.12) + 0.5;
-  if (a < 0.03) discard;
+  #ifdef SAMPLES
+    // Twigs and the gaps between them are finer than a point of the picture. As much of what is behind shows as in truth.
+    // Far off, where each tree stands for several, it hides more.
+    float a = shape.b * mix(1.25, 2.1, smoothstep(400.0, 1200.0, vLamp.a)) - 0.06;
+    if (a < 0.03) discard;
+  #else
+    float a = 1.0;
+    if (shape.b < 0.36) discard;
+  #endif
   vec3 c = toned(texture(uFarColour, uv).rgb, vTone);
   vec3 n = octDir(shape.rg);
   n.xz = vec2(n.x * vTurn.y + n.z * vTurn.x, n.z * vTurn.y - n.x * vTurn.x);
-  // Pictures are flat and cannot shade themselves: darken the low, inner part instead.
-  float ao = mix(0.42, 1.0, smoothstep(-0.85, 0.55, vUp));
-  float self = mix(0.5, 1.0, smoothstep(-0.9, 0.2, vUp + n.y * 0.4));
-  vec3 L = min(c * (leafLight(n, ao, vSun.rgb * self, vTurn.z) + vLamp.rgb * ao), vec3(60.0));
+  // The picture is darker where leaves see little of the sky. What stands around the tree darkens its lower part as well.
+  float ao = mix(0.5, 1.0, smoothstep(-0.85, 0.45, vUp));
+  // How much sun gets through the crown to the leaves one sees, by the way they face: the mean of what the models know for
+  // each of their leaves (light.py).
+  float self = 0.84 + 0.44 * dot(n, uSun);
+  vec3 L = min(c * (leafLight(n, ao, vSun.rgb * self * mix(0.6, 1.0, ao), vTurn.z) + vLamp.rgb * ao), vec3(60.0));
   // Fog may hide its foot and not its top.
   if (uVeils > 0) {
     vec2 here = gl_FragCoord.xy / uScreen;

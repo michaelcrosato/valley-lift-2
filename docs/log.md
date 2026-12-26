@@ -3,6 +3,31 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 26 December 2026, night: trees one can fly right up to
+
+Broadleaved trees were stacks of plates from close by, every crown had a straight edge between light and shade, and what
+was green on a birch included its trunk. All eight kinds of trees and bushes are new.
+
+- **Branches** (`assets/trees/leaves.py`) have more and thinner twigs, needles as fine as real ones, and end before their
+  picture does. **Crowns** (`grow.py`): twigs sit all along the limbs and turn their faces to the light.
+- **Light** (`light.py`): every leaf knows how open it is to the sky and how much of the sun gets through the crown to it,
+  wherever the sun stands. Shadow maps only add what others throw on a tree. Deep in a crown the light is greener.
+- **Three shapes that agree.** The full model, the simple one and the picture for the distance were photographed in the game
+  side by side, in 42 views. On average over all kinds the simple one is within 7 % of the full one's brightness, and the
+  pictures are 3 to 21 % brighter, depending on where the sun stands. Distant trees have real gaps between their twigs, and
+  no bits of the next picture float above their tips any more.
+- **Rows on fields.** Furrows were pushed about by more than half their width and looked like worms in the afternoon sun.
+  They are nearly straight now, and so are stubble, beet and what has just come up.
+- **The ground** showed the leaves and stones of its scans a second time, five times too big. That copy is soft now.
+- **A seam in the rain.** Left of a straight upright line things close by were greyed, right of it they were not. The veil
+  knows now how thick the rain around the eye is.
+- What it costs, by `browser:chips` (estimates): 0.1 ms more on an Iris Xe at the camp and in Sorrel, 0.6 ms in a wood and
+  low over the river.
+- Checked: every kind from 4 to 110 metres, by day, against the sun, at dusk, by moonlight, in fog and rain, at high, medium
+  and low; two low flights past them on film; the whole build once more through `npm run assets -- trees`, the same to the
+  byte. No graphics card.
+- `shots` says when it does not know a viewpoint, instead of leaving it out.
+
 ## 26 December 2026, evening: people one can look in the eye
 
 The parked camera walks right up to people, and from three metres they were dolls. All eight are new.
@@ -25,6 +50,7 @@ The parked camera walks right up to people, and from three metres they were doll
   through `npm run assets`, the same to the byte. No graphics card.
 - A lantern hangs on a pole of Dagny's awning now, or one saw by night only that somebody was standing there.
 - Still weak: Hedda's scarf sits like a hood.
+- The owner's page has all of this since 26 December, 14:11 UTC (`d412359`).
 
 ## 26 December 2026, later: supper for Emil
 

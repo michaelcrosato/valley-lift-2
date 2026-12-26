@@ -23,6 +23,9 @@ Milliseconds a picture at 1280×720, Iris Xe and after the stroke UHD 620:
 | Medium, cruising        | 4.3 / 16.8 | 4.8 / 18.8 | 4.6 / 18.1 | 5.0 / 19.9 |               |
 | Medium, low over river  | 4.4 / 17.0 | 4.8 / 18.6 | 4.6 / 17.9 | 6.9 / 27.1 |               |
 
+The trees of 26 December have more leaves and know how much sun gets through a crown. On a dry day that adds 0.1 / 0.3 ms at
+the camp and in Sorrel, 0.6 / 2.3 beside a wood and low over a river. The table does not have it yet.
+
 Before trees, grass and ground were taken apart on 23 December, high came to 12 to 14 ms on the Iris Xe and 48 to 56 on the
 UHD 620. The sky that can change took 0.2 to 0.4 ms of that back. On a dry day the weather costs nothing.
 
@@ -37,7 +40,7 @@ The UHD 620 is a common chip from 2017. The game picks medium for Intel chips by
 pictures take too long.
 
 Dearest at the camp, high, Iris Xe: ground 1.8 ms, film 1.1, distant trees 0.8, smoke and dust 0.3, grass 0.2. Close to a
-wood: the nearest trees 2.0, middle ones 1.1.
+wood: the nearest trees 2.3, middle ones 1.5.
 
 Measured on a cloud machine, 4 cores and **no graphics card**: a picture of the camp took 5.7 s before and 2.8 s now. That
 says how much less work it is, and nothing about a player's machine.

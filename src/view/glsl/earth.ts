@@ -13,6 +13,8 @@ in vec3 vDeck; // metres from the middle of the road, how broken it is, and how 
 #endif
 
 struct Scan { vec3 colour, mean; float height; vec2 tilt; };
+// How soft its larger copy is: so many times halved, a scan is one point.
+#define SOFT 5.0
 
 /** One layer of ground close up. 'foot' is the size of a pixel on the ground, as a power of two of metres. */
 Scan scan(int i, vec2 q, vec2 dx, vec2 dy, float foot, float far, float fine) {
@@ -26,11 +28,12 @@ Scan scan(int i, vec2 q, vec2 dx, vec2 dy, float foot, float far, float fine) {
     c = mix(mean, textureGrad(uGroundColour, vec3(q * s, float(i)), dx * s, dy * s).rgb, fade);
     h = mix(h, textureGrad(uGroundShape, vec3(q * s, float(i)), dx * s, dy * s).rgb, fade);
   }
-  // The same scan again, larger and turned, breaks up the repeat. It is soft, so it needs no costly filter.
+  // The same scan again, larger and turned, breaks up the repeat. It is soft, so it needs no costly filter, and nobody can
+  // tell that the leaves and stones in it are as big as plates.
   const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
   const float S2 = 0.173, S3 = 0.041;
   vec3 at2 = vec3(turn * q * s * S2 + 0.37, float(i));
-  vec3 c2 = textureLod(uGroundColour, at2, lod + log2(S2)).rgb;
+  vec3 c2 = textureLod(uGroundColour, at2, max(lod + log2(S2), log2(SCAN) - SOFT)).rgb;
   r.mean = mean;
   r.colour = c * mix(vec3(1.0), c2 / max(mean, 0.004), i == ROCK ? 0.85 : 0.4 + 0.35 * far);
   r.height = h.b;
@@ -108,6 +111,7 @@ void main() {
   // What grows here has its own colour, and keeps the light and dark of the scan below it.
   colour = mix(colour, g.paint.rgb * (colour / max(mean, 0.004)), g.paint.a) * g.shade * (1.0 + dot(g.stripe, normalize(vP.xz - uEye.xz + 1e-3)));
   colour *= mix(groundPatch(vP.xz), 1.0, g.w[SNOW]);
+  tilt *= 1.0 - 0.62 * g.sliced;
   tilt.xz += g.lean;
   float open_ = pasture(g);
   vec2 hummock = vec2(0.0);

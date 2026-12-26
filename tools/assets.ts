@@ -2,7 +2,7 @@
  * Makes every model, picture and map in assets/built from the scripts in assets/. Only needed after changing one of
  * those scripts, because the results are in the repo.
  *
- *   npm run assets                    everything, about ten minutes on four cores
+ *   npm run assets                    everything, about half an hour on four cores
  *   npm run assets -- heron sorrel    only these
  *
  * The art is made with Blender. This fetches the right version once, checks it, and keeps it in ~/.cache/valley-lift.

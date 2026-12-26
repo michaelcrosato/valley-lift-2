@@ -100,6 +100,11 @@ const placed = (v: readonly number[]): number[] => {
   const base = site.level?.ground ?? 0;
   return [eye.x, base + y, eye.z, to.x, base + ty, to.z, ...lens];
 };
+const unknown = positionals.filter((n) => n !== 'player' && !(n in VIEWS));
+if (unknown.length > 0)
+  throw new Error(
+    `No viewpoint is called ${unknown.join(', ')}. There are ${Object.keys(VIEWS).join(', ')}.`,
+  );
 const wanted: [string, readonly number[] | null][] = o.at
   ? o.at
       .split(';')
