@@ -31,7 +31,9 @@ Until now a delivery was a number on a slip. Now it is flour, and one sees where
 - Checked: the autopilot has lived there for two and a half days, and I read every word that was said. Each job by itself in
   tests, saved and loaded half-way, and with every feature switched off in turn. Pictures and films of all of it in the
   browser. No graphics card, no real controller, and nobody has listened to it.
-- The owner's page had the new people and trees since 26 December, 15:56 UTC (`0e28a6d`).
+- The whole first job in the finished build with pad, keys and touch: paid each time. All menus in 125 pictures: nothing
+  overlaps.
+- The owner's page has this since 26 December, 21:20 UTC (`efaa794`), and `tests/saves` two games saved by it.
 
 ## 26 December 2026, night: trees one can fly right up to
 
