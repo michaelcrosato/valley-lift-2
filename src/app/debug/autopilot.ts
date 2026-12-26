@@ -10,6 +10,7 @@ import {
 } from '#kernel/index.ts';
 import { Hanging, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
+import { heavy } from '#features/heavy/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
 import { Loaf } from '#features/loaf/api.ts';
 import { HOME } from '#features/outfit/api.ts';
@@ -72,6 +73,13 @@ const roomAt = (world: World, at: Pick<Aim, 'x' | 'z'>): number | undefined => {
 const TALL = 1.2;
 /** It passes over a wire if the middle of the helicopter comes this close to it, metres. Blades are seven long. */
 const BLADES = 9.5;
+
+/**
+ * With more in it than it can hold up, it stays so many metres above the grass until it is as fast as this, m/s, and does not
+ * get slower again before it is there.
+ */
+const SKIMS = 4;
+const CARRIED = 18;
 
 /** Somebody runs towards it with a loaf for Dagny. Nobody with any manners takes off then, for so many seconds at most. */
 const awaited = (world: World): boolean => world.hasState(Loaf) && world.state(Loaf).at === 'comes';
@@ -137,8 +145,11 @@ export class Autopilot {
       else if (goal.heading !== undefined)
         stick.yaw = clamp(wrapAngle(goal.heading - craft.read.heading) * 1.2, -0.7, 0.7);
       // As fast as still lets it stop in time.
+      const landing = (goal.land || sets) && away < 260;
+      const full = heavy(world);
       const want =
-        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * 1.35)) * Math.max(0, Math.cos(turn));
+        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * 1.35)) *
+        Math.max(full && !landing ? 0.55 : 0, Math.cos(turn));
       if (away > 25) {
         stick.pitch = clamp((want - ahead) * 0.11 + (want / 60) * 0.55, -0.75, 1);
         stick.roll = clamp(turn * 0.9 * clamp(ahead / 25, 0, 1) - side * 0.05, -0.8, 0.8);
@@ -159,7 +170,6 @@ export class Autopilot {
         }
       }
 
-      const landing = (goal.land || sets) && away < 260;
       // The highest thing ahead. A tree counts from 20 m below its tip, so it is passed with room to spare. For something
       // that swings about below, it counts nearly whole, and on the way down all of it.
       const tips = tows ? 6 : landing ? 0 : 20;
@@ -177,10 +187,13 @@ export class Autopilot {
       // What hangs under it has to clear that too.
       const hangs = tows ? TALL - tows.off.y : 0;
       const over = b.p.y - 1.75 - hangs - top;
+      const runs = full && !landing && craft.read.height < 28;
       // Straight up until it is clear of the trees, then away.
-      if (!landing) stick.pitch *= smoothstep(8, 26, craft.read.height);
+      if (!landing && !full) stick.pitch *= smoothstep(8, 26, craft.read.height);
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
-      if (over < 24 && ahead > 18) stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
+      if (over < 24 && ahead > (full ? CARRIED + 8 : 18))
+        stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
+      if (runs && ahead < CARRIED + 4) stick.pitch = Math.abs(turn) < 0.3 ? (ahead < CARRIED ? 0.9 : 0.4) : 0;
       // What stands on the ground has to come off it first, or it is dragged along.
       if (tows && tows.low < 0.4 && !(sets && away < near)) {
         stick.pitch = 0;
@@ -202,7 +215,8 @@ export class Autopilot {
             : 0
           : clamp((h - Math.min(over, low)) * 0.16, -0.75, 1);
         if (sets && tows.low < 0.05 && still && tows.slack > 0.1) this.#hands.drop();
-      } else stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, 1);
+      } else if (runs && ahead < CARRIED) stick.climb = clamp((SKIMS - craft.read.height) * 0.3, -0.4, 1);
+      else stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, 1);
     }
     this.#hands.stick(stick);
   }

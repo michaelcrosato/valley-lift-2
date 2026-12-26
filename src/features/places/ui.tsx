@@ -22,6 +22,8 @@ import './ui.css';
 const LOW = 45;
 const NEAR = 75;
 const SLOW = 22;
+/** Away from the pad this fast it is leaving, m/s. Any faster, and the aid would show red first. */
+const AWAY = 2.4;
 /** With something on a line it is that which has to come down softly. Then this is shown anywhere, from this height on. */
 const LOADED = 14;
 /** Metres from the middle of the picture to its edge, far out and close in. Where the wind does harm one sees it all. */
@@ -66,6 +68,8 @@ export default defineUi({
     let reach: number = REACH[0];
     let strung: readonly Strung[] = [];
     let look = 0;
+    let begun = false;
+    let leaves = false;
     let vx = 0;
     let vz = 0;
 
@@ -170,12 +174,16 @@ export default defineUi({
         const near = strung.map((s) => closest(s, b.p.x, b.p.z));
         const wire = near.reduce((n, w) => Math.min(n, w.y + SPARE > b.p.y - SKIDS ? w.away : n), Infinity);
         const wired = wire < WIRES.close && read.height < WIRES.low && read.speed < WIRES.slow;
+        // Whoever has taken off here and flies away is not shown how to land.
+        begun = read.landed || (begun && best !== undefined);
+        const away = best && far > 3 ? ((down.x - best.x) * b.v.x + (down.z - best.z) * b.v.z) / far : 0;
+        leaves = begun && away > (leaves ? 1 : AWAY);
         const on =
           !wrecked &&
           !read.landed &&
           read.speed < SLOW &&
           (wired ||
-            ((best ?? floor) !== undefined && height < LOW) ||
+            ((floor !== undefined || (best !== undefined && !leaves)) && height < LOW) ||
             (hangs !== undefined && height < LOADED));
         box.current.classList.toggle('on', on);
         if (!on) return;

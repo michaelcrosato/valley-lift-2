@@ -331,12 +331,13 @@ export default defineView({
 
       const speed = c.rotor.speed;
       const share = speed / HERON.rotor.speed;
-      // The disc leans with the stick, and its blades lift into a shallow cone under load.
+      // The disc leans with the stick, and its blades lift into a cone under load. Empty it is nearly flat, and with more
+      // aboard than it should have the tips stand three quarters of a metre above the hub.
       axis.set(-c.rotor.forward - HERON.rotor.mastTilt, 0, -c.rotor.right);
       const angle = axis.length();
       if (angle > 1e-5) lean.setFromAxisAngle(axis.divideScalar(angle), angle);
       else lean.identity();
-      const coning = clamp((c.rotor.thrust / 40000) * 0.055, 0, 0.09) * smoothstep(0.3, 0.8, share);
+      const coning = clamp(0.022 + (c.rotor.thrust - 27000) * 4.4e-6, 0, 0.125) * smoothstep(0.3, 0.8, share);
       s.cone.value = coning - (1 - smoothstep(0.05, 0.5, share)) * 0.018;
 
       const rotor = s.model.part('rotor');

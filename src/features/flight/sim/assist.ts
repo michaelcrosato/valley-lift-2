@@ -54,6 +54,10 @@ const AFTER = { off: 0.2, swing: 0.3, spot: 0.22 } as const;
  */
 const CLEAR = 2;
 const LOOSE = 2.2;
+/** Too heavy to hover, it still leans forward by this share of what the hand asks for, to get to the speed that carries it. */
+const GIVES = 0.6;
+/** And sinking for want of power, it means to get back no more than so many metres of what it lost. */
+const KEEPS = 1.5;
 const up = vec3();
 const spin = vec3();
 const own = vec3();
@@ -314,8 +318,13 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   // Run out of power on the way forward, and it lifts the nose a little instead of sinking.
   const spare =
     (thrustFor(a.rotor, rotor, air, s.density, a.engine.power * 0.96 - tailCost) - thrust) / weight;
+  // Slow, and with air below, that would keep it slow for ever: the speed it does not get is what would carry it. There it
+  // leans on, and gives away some of its height until it has the speed, but not the last metre.
+  const most = 1 - GIVES * smoothstep(1.2, 3, s.height) * (1 - smoothstep(14, 26, forward));
   if (!full || standing || stick.pitch < 0.05) h.back = approach(h.back, 0, dt);
-  else h.back = clamp(h.back - clamp(spare * (spare < 0 ? 1.7 : 1), -0.35, 0.25) * dt, 0, 1);
+  else h.back = clamp(h.back - clamp(spare * (spare < 0 ? 1.7 : 1), -0.35, 0.25) * dt, 0, most);
+  // The height it cannot hold is gone. Without this it would come to rest over the grass and then climb back up by itself.
+  if (h.height !== null && thrust > best) h.height = Math.min(h.height, b.p.y + KEEPS);
   thrust = clamp(thrust, weight * 0.08, Math.max(best, weight * 0.3));
   // Except where a moment late is too late: its own downwash coming back up at it, and no engine.
   const seconds = dead ? 0.05 : wash > Math.max(1.05, h.wash) ? 0.15 : FEELS;

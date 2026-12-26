@@ -266,8 +266,8 @@ const haul: JobType = {
       return {
         text: by === undefined ? 'haul.goal.land' : 'haul.goal.via',
         params: { place, by: by ?? '' },
-        ...next('fly'),
         target: first ? { x: first.x, z: first.z } : spot(world, job.to),
+        ...next('fly'),
       };
     }
     const own = next(job.stage);

@@ -198,6 +198,7 @@ export default defineSim({
       who: 'dagny',
       when: [working('fly'), near(440), craft((c) => c.read.speed > 24)],
       once: true,
+      topic: 'slow down',
     }),
     remark('dagny.slow.again', {
       on: 'watch',
@@ -205,6 +206,7 @@ export default defineSim({
       ways: 2,
       when: [working('fly'), near(320), craft((c) => c.read.speed > 30), workedBefore],
       once: perJob,
+      topic: 'slow down',
     }),
     remark('dagny.paid', {
       on: 'jobs:paid',

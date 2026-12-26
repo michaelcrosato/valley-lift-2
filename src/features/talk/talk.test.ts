@@ -68,6 +68,19 @@ describe('remarks', () => {
     expect(rain(false, 'Comfrey')).toEqual(['cy: often']);
   });
 
+  it('lets only one of those speak who would say the same in other words, for a minute', async () => {
+    const { rain, sim } = await start(
+      remark('slower', { on, who: 'ada', topic: 'slow down', when: [(_, e) => e.hard] }),
+      remark('slow', { on, who: 'bo', topic: 'slow down', when: [(_, e) => !e.hard] }),
+      remark('nice', { on, who: 'cy' }),
+    );
+    expect(rain(true)).toEqual(['ada: slower', 'cy: nice']);
+    sim.advance(20);
+    expect(rain()).toEqual(['cy: nice']);
+    sim.advance(45);
+    expect(rain()).toEqual(['bo: slow', 'cy: nice']);
+  });
+
   it('waits when told to, and tells an exchange in order', async () => {
     const { rain, sim, heard } = await start(
       remark('long', { on, who: ['ada', 'bo', 'ada'], when: [(_, e) => e.hard], after: 2 }),

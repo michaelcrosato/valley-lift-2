@@ -82,24 +82,26 @@ const BY_NIGHT = ['casper.home'];
 /**
  * Puts a new game where the story has got to after so many jobs, at this hour. After three Sorrel has its radio, its pump
  * and its clock, after four a wire hangs across Six Arch. Each number above that is one more day on which Emil mends the
- * telegraph, and Casper is home. Not in the finished build: that has no files to ask.
+ * telegraph, and Casper is home. `next` is the delivery that comes next, by its name in HAULS. Not in the finished build:
+ * that has no files to ask.
  */
-export const tellStory = (page: Page, hour: number, jobs: number): Promise<void> =>
+export const tellStory = (page: Page, hour: number, jobs: number, next?: string): Promise<void> =>
   page.evaluate(
-    async ({ hour, done, days }) => {
+    async ({ hour, done, days, next }) => {
       const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
-      const { storySoFar, daysLater } = (await load('/src/app/debug/story.ts')) as typeof Story;
+      const { storySoFar, daysLater, nextUp } = (await load('/src/app/debug/story.ts')) as typeof Story;
       const { sim, stage } = (window as unknown as { lift: Game }).lift;
       storySoFar(sim, days > 0 ? 8.8 : hour, done);
       sim.advance(0.1);
       if (days > 0) daysLater(sim, days, hour);
+      if (next !== undefined) nextUp(sim, next);
       const { drawing } = stage;
       stage.drawing = false;
       (window as unknown as { lift: Game }).lift.frame(50);
       stage.drawing = drawing;
     },
     {
-      ...{ hour, days: jobs - TOLD.length },
+      ...{ hour, days: jobs - TOLD.length, next },
       done: [...TOLD.slice(0, jobs), ...(jobs > TOLD.length ? BY_NIGHT : [])],
     },
   );

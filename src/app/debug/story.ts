@@ -1,4 +1,4 @@
-import type { Simulation } from '#kernel/index.ts';
+import type { Simulation, World } from '#kernel/index.ts';
 import { Casper, LIVES } from '#features/casper/api.ts';
 import { rushing } from '#features/clock/api.ts';
 import { HAULS } from '#features/haul/api.ts';
@@ -35,6 +35,16 @@ const HEARD_WIRE = [
   ...['offer', 'take', 'board', 'up', 'rags', 'quick', 'near', 'out', 'tying', 'sings', 'here'],
 ].map((w) => `wire.${w}`);
 
+/** Whatever has been got ready to be offered is taken back. */
+const clearTable = (world: World): void => {
+  const jobs = world.state(Jobs);
+  for (const at of ['coming', 'offer', 'aside'] as const) {
+    const job = jobs[at];
+    if (job) world.define(JOB_TYPES, job.type).end?.(world, job);
+    jobs[at] = null;
+  }
+};
+
 /**
  * Puts a new game where the story has got to when Sorrel has its radio and a few jobs are done, at this hour of the day, so
  * that tests and pictures need not play that far. With `wire-gap` among them the wire hangs over Six Arch too, and Emil is
@@ -50,11 +60,7 @@ export const storySoFar = (
   const { world } = sim;
   const jobs = world.state(Jobs);
   // The first job has been got ready already, and that was long ago.
-  for (const at of ['coming', 'offer', 'aside'] as const) {
-    const job = jobs[at];
-    if (job) world.define(JOB_TYPES, job.type).end?.(world, job);
-    jobs[at] = null;
-  }
+  clearTable(world);
   for (const about of done)
     jobs.done.push({
       id: jobs.next++,
@@ -103,6 +109,17 @@ export const storySoFar = (
     }
   }
   sim.send('clock:pass', { until: hour });
+};
+
+/** Everything else on the list has been done before, so this is what comes next, as soon as anybody would ask for it. */
+export const nextUp = ({ world }: Simulation, about: string): void => {
+  clearTable(world);
+  const jobs = world.state(Jobs);
+  for (const id of world.content(HAULS).keys())
+    if (id !== about && !jobs.done.some((d) => d.about === id))
+      jobs.done.push({
+        ...{ id: jobs.next++, type: 'haul', about: id, client: 'sorrel', to: 'sorrel', total: 400, time: 0 },
+      });
 };
 
 /** So many evenings and nights go by in a moment, with everything that people do in them, and then the day until this hour. */

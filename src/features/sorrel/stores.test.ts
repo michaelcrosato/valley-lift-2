@@ -19,9 +19,13 @@ beforeAll(async () => {
 });
 
 /** At the camp with every story told, on a day on which Emil mends the line and nobody else wants anything. */
+const TOLD = [
+  ...['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats'],
+  ...['wire-gap', 'casper.home', 'heavy.flour'],
+];
 const campAt = async (hour: number): Promise<Simulation> => {
   const sim = await startSim(features);
-  storySoFar(sim, 8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats', 'wire-gap', 'casper.home']);
+  storySoFar(sim, 8, TOLD);
   daysLater(sim, 1, hour);
   sim.advance(18);
   return sim;

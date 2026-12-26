@@ -192,6 +192,64 @@ describe('going somewhere', () => {
   });
 });
 
+describe('with more aboard than it can hold up', () => {
+  /** Four hundred and fifty kilos over what the book allows. */
+  const LOAD = { load: 1760, fuel: 446 };
+
+  it('goes a few metres straight up, on the air it pushes against the ground, and no higher', async () => {
+    const lab = await startLab({ height: 1, ...LOAD });
+    lab.fly(12, { climb: 1 });
+    const { height } = lab.craft.read;
+    expect(height).toBeGreaterThan(4);
+    lab.fly(20, { climb: 1 });
+    expect(lab.craft.read.height).toBeLessThan(Math.max(9, height + 1.5));
+  });
+
+  it.each([
+    ['a third of the stick', 0.35, 0],
+    ['all of the stick', 1, 0],
+    ['half of the stick, while the other hand holds it up', 0.5, 4],
+  ])('gets going over the grass with %s', async (_, pitch, holds) => {
+    const lab = await startLab({ height: 3.5, ...LOAD });
+    let low = Infinity;
+    let seconds = 0;
+    for (; seconds < 30 && lab.craft.read.speed < 17; seconds += 0.1) {
+      const climb = holds ? Math.min(1, Math.max(-0.4, (holds - lab.craft.read.height) * 0.3)) : 0;
+      lab.fly(0.1, { pitch, climb });
+      low = Math.min(low, lab.craft.read.height);
+    }
+    expect(seconds).toBeLessThan(22);
+    expect(low).toBeGreaterThan(1.5);
+    // And with that speed it climbs.
+    lab.fly(8, { pitch: 0.4, climb: 1 });
+    expect(lab.craft.read.height).toBeGreaterThan(18);
+  });
+
+  it('gets going high up with the wind behind it, and gives little height for it', async () => {
+    const lab = await startLab({ height: 45, load: 1600, fuel: 446, wind: 6 });
+    // With its nose to the east.
+    until(lab, { yaw: 1 }, () => lab.craft.read.heading > 1.4);
+    lab.fly(5);
+    const { y } = lab.body.p;
+    let low = y;
+    lab.fly(10, { pitch: 1 }, () => (low = Math.min(low, lab.body.p.y)));
+    expect(lab.craft.read.speed).toBeGreaterThan(18);
+    expect(y - low).toBeLessThan(3);
+  });
+
+  it('comes down by itself where it stops, and stays on the cushion of air it finds there', async () => {
+    const lab = await startLab({ height: 30, load: 1730, fuel: 420 });
+    until(lab, {}, () => lab.craft.read.height < 6);
+    expect(-lab.body.v.y).toBeLessThan(3.2);
+    lab.fly(6);
+    const { height } = lab.craft.read;
+    lab.fly(15);
+    expect(lab.craft.read.height).toBeGreaterThan(1);
+    expect(Math.abs(lab.craft.read.height - height)).toBeLessThan(1.5);
+    expect(lab.craft.condition).toBe(1);
+  });
+});
+
 describe('the ground', () => {
   it('starts in about ten seconds, and lifts only when the rotor is up to speed', async () => {
     const lab = await startLab();

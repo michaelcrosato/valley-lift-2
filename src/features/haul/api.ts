@@ -47,7 +47,10 @@ export interface Haul {
   readonly extras?: readonly SlipLine[] | ((world: World) => readonly SlipLine[]);
   /** What the paper says about the extras before they are earned. */
   readonly terms?: Line;
-  /** Words of its own for what to do next, by the stage it is at. Without them it says what every haul says. */
+  /**
+   * Words of its own for what to do next, by the stage it is at, and where, if that is not the way there. Without them it says
+   * what every haul says.
+   */
   readonly goal?: (world: World, stage: string) => Objective | undefined;
   /** They start loading as soon as you have heard about it, before you have said yes. */
   readonly early?: true;

@@ -11,13 +11,23 @@ const weight = (r: Remark): number => (r.when?.length ?? 0) + (r.once ? 1 : 0);
 const about = (world: World, r: Remark, m: Moment<Occasion>): string | undefined =>
   typeof r.once === 'function' ? String(r.once(world, m)) : undefined;
 
+/** Seconds for which nobody says the same again in other words. */
+const SAME = 60;
+const justSaid = (world: World, id: string, topic: string): boolean => {
+  const { told } = world.state(Talk);
+  for (const [other, r] of world.content(REMARKS))
+    if (r.topic === topic && other !== id && world.time - (told[other]?.at ?? -Infinity) < SAME) return true;
+  return false;
+};
+
 const fits = (world: World, id: string, r: Remark, m: Moment<Occasion>): boolean => {
   const told = world.state(Talk).told[id];
   if (told) {
     if (r.once === true || (r.once && told.about === about(world, r, m))) return false;
     if (r.every !== undefined && world.time - told.at < r.every) return false;
   }
-  return r.when?.every((w) => w(world, m)) ?? true;
+  if (r.when?.every((w) => w(world, m)) === false) return false;
+  return r.topic === undefined || !justSaid(world, id, r.topic);
 };
 
 /** One of the ways to put it, not the same as last time. */
