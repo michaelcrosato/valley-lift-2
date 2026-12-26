@@ -101,6 +101,11 @@ interface Open {
   /** It is not the helicopter that has to come down here, but what hangs under it. */
   readonly load?: true;
   /**
+   * It does not come down here at all, but stays right above, its skids between so many metres and so many over the ground,
+   * because somebody stands there and reaches up to it.
+   */
+  readonly hover?: readonly [low: number, high: number];
+  /**
    * Show how far `radius` reaches: that is how long somebody's arms are, or a rope. Or another circle, so many metres wide
    * from its middle: in there the blades are clear of whatever stands around it.
    */

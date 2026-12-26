@@ -145,6 +145,24 @@
 .pad-aid.quick .down i {
   background: var(--red);
 }
+/* How high to stay above somebody who reaches up. */
+.pad-aid .down b {
+  position: absolute;
+  inset-inline: -0.45rem;
+  display: none;
+  border-block: 0.24rem solid var(--yellow);
+  background: rgb(243 181 48 / 0.24);
+}
+.pad-aid.holds .down b {
+  display: block;
+}
+.pad-aid.fits .down b {
+  border-color: var(--green);
+  background: rgb(156 204 111 / 0.3);
+}
+.pad-aid.fits .down i {
+  background: var(--green);
+}
 [data-device='touch'] .pad-aid svg {
   width: 10.5rem;
   height: 10.5rem;

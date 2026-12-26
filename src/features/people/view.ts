@@ -33,10 +33,12 @@ import {
   indoors,
   litUp,
   Person,
+  POLES,
   rainwear,
   SHOVE,
   shoves,
   throughHatch,
+  TIP,
   upSteps,
   type Handiwork,
   type PersonData,
@@ -61,7 +63,10 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
   sup: ['little-spoon', 'bowl'],
   dip: ['little-spoon'],
   shove: ['peel'],
+  hoist: ['pole'],
 };
+/** Whoever holds a pole up as high as this looks at its tip, and not about. */
+const REACHES = 2.3;
 /** What somebody without a headset speaks into. It comes out of a pocket, and is back there after so many seconds. */
 const HANDSET = 'handset';
 const POCKETS = 0.6;
@@ -173,9 +178,11 @@ export default defineView({
       const { doing, job, tool: right, light: left } = s.figure;
       const use = both ? WITH[both.does] : undefined;
       const busy = hammer !== null || use !== undefined;
-      const kind = use?.[0] ?? (busy ? (tool ?? 'hammer') : HANDSET);
+      const long = tool !== null && POLES[tool] !== undefined;
+      const kind = (long ? tool : use?.[0]) ?? (busy ? (tool ?? 'hammer') : HANDSET);
       const has = busy || s.quiet < POCKETS;
       const other = hammer ? PAIR[kind] : use?.[1];
+      const had = s.tool?.kind === kind && s.tool.model.visible;
       if (has) s.tool = grip(s.tool, kind, right);
       if (s.tool) s.tool.model.visible = has;
       if (other !== undefined) s.pair = grip(s.pair, other, left);
@@ -183,6 +190,11 @@ export default defineView({
       const works = typeof hammer === 'object' ? hammer : null;
       doing.mend = works && other === undefined ? 1 : 0;
       doing.bang = works && other !== undefined ? 1 : 0;
+      doing.bear = hammer === 'carried' && long ? 1 : 0;
+      job.long = POLES[kind] ?? 1;
+      // Out of the ground, where it stood.
+      if (both?.does !== 'hoist') job.stood = false;
+      else if (doing.hoist === 0) job.stood = !had;
       if (!works) return;
       job.high = works.high;
       job.blow = Math.max(damp(job.blow, 0, 9, dt), 1 - smoothstep(0, 0.12, Math.max(0, works.next - time)));
@@ -198,6 +210,7 @@ export default defineView({
       doing.sup = works?.does === 'sup' ? 1 : 0;
       doing.dip = works?.does === 'dip' ? 1 : 0;
       doing.shove = works?.does === 'shove' ? 1 : 0;
+      doing.hoist = works?.does === 'hoist' ? 1 : 0;
       doing.reach = 0;
       if (!works) return;
       job.high = works.high;
@@ -358,10 +371,11 @@ export default defineView({
             };
           else if (
             Math.max(doing.mend, doing.twist, doing.haul, doing.dip, doing.shove) > 0 ||
-            (doing.lift > 0 && figure.job.high < 0.8)
+            (doing.lift > 0 && figure.job.high < 0.8) ||
+            (doing.hoist > 0 && figure.job.high > REACHES)
           ) {
-            // Into the oven, or at what their hands are on.
-            const off = doing.shove ? 1.3 : 0.52;
+            // Into the oven, up along a pole, or at what their hands are on.
+            const off = doing.shove ? 1.3 : doing.hoist ? -TIP.z : 0.52;
             figure.look = {
               x: x + Math.sin(who.heading) * off,
               y: y + figure.job.high,

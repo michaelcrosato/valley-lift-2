@@ -91,6 +91,8 @@ export interface Aim {
   readonly z: number;
   readonly land: boolean;
   readonly set?: boolean;
+  /** Stay above it, the skids between so many metres and so many over the ground. */
+  readonly hover?: readonly [low: number, high: number] | undefined;
   readonly heading?: number | undefined;
   /** How exactly, where there is little room: so many metres off at most. */
   readonly within?: number | undefined;
@@ -135,7 +137,7 @@ export class Autopilot {
       const dz = goal.z - b.p.z;
       const away = Math.hypot(dx, dz);
       // On a pad there is room. Beside a load, or with one, there may be a wall, or an edge.
-      const near = Math.min(sets ? 1.1 : 3.2, goal.within ?? Infinity);
+      const near = Math.min(sets ? 1.1 : goal.hover ? 0.9 : 3.2, goal.within ?? Infinity);
       const turn = wrapAngle(Math.atan2(dx, -dz) - craft.read.heading);
       unrotate3(this.#v, b.q, b.v);
       const ahead = -this.#v.z;
@@ -145,7 +147,7 @@ export class Autopilot {
       else if (goal.heading !== undefined)
         stick.yaw = clamp(wrapAngle(goal.heading - craft.read.heading) * 1.2, -0.7, 0.7);
       // As fast as still lets it stop in time.
-      const landing = (goal.land || sets) && away < 260;
+      const landing = (goal.land || sets || goal.hover !== undefined) && away < 260;
       const full = heavy(world);
       const want =
         Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * 1.35)) *
@@ -207,12 +209,15 @@ export class Autopilot {
         const low = sets ? tows.low : craft.read.height;
         const h = still ? -4 : clamp((away - 10) * 0.16, 5, this.height);
         const calm = !sets || Math.hypot(tows.off.x, tows.off.z) < 1;
+        const holds = goal.hover && (goal.hover[0] + goal.hover[1]) / 2 - craft.read.height;
         stick.climb = still
-          ? calm
-            ? low > 3
-              ? -0.32
-              : -0.13
-            : 0
+          ? holds !== undefined
+            ? clamp(holds * 0.3 - b.v.y * 0.1, -0.3, 0.3)
+            : calm
+              ? low > 3
+                ? -0.32
+                : -0.13
+              : 0
           : clamp((h - Math.min(over, low)) * 0.16, -0.75, 1);
         if (sets && tows.low < 0.05 && still && tows.slack > 0.1) this.#hands.drop();
       } else if (runs && ahead < CARRIED) stick.climb = clamp((SKIMS - craft.read.height) * 0.3, -0.4, 1);
@@ -237,7 +242,8 @@ export class Autopilot {
     if (active)
       this.goal = target && {
         ...{ x: target.x, z: target.z, heading: target.heading },
-        ...{ land: target.land === true, set: target.set === true, within: roomAt(world, target) },
+        ...{ land: target.land === true, set: target.set === true, hover: target.hover },
+        within: roomAt(world, target),
       };
     else if (world.state(Jobs).done.length > 0) {
       const { x, z } = world.define(PLACES, HOME);

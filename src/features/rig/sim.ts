@@ -1,17 +1,8 @@
-import {
-  defineSim,
-  dist3,
-  quatToHeading,
-  vec3,
-  wrapAngle,
-  type Entity,
-  type Vec3,
-  type World,
-} from '#kernel/index.ts';
-import { fromSite } from '#world/site.ts';
-import { SIGHTS } from '#features/camera/api.ts';
+import { defineSim, dist3, quatToHeading, vec3, type Entity, type Vec3, type World } from '#kernel/index.ts';
+import { toSite } from '#world/site.ts';
+import { BENEATH, SIGHTS } from '#features/camera/api.ts';
 import { AIRFRAMES, Craft } from '#features/flight/api.ts';
-import { footing, Ground } from '#features/ground/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import {
   dropRing,
   eyeOf,
@@ -27,25 +18,20 @@ import {
 import {
   engage,
   findPerson,
-  gapTo,
   halt,
   handOf,
   HANGS,
   HURRY,
-  nearSide,
   reachTo,
   ROUND,
-  walkTo,
   type PersonData,
-  type Point,
   type Wall,
 } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
-import { Rig, rigOff, type Does, type Task } from './api.ts';
+import { letPole, poleOf, Rig, rigOff, type Does, type Task } from './api.ts';
+import { arrived, besideHook, besideRing, far, now, send, STOOPS, toward } from './moves.ts';
+import { poleHands, reachUp } from './reach.ts';
 
-/** How far from the middle of a helicopter they kneel to reach under it, and how far from a ring, metres. */
-const KNEELS = 1.5;
-const STOOPS = 0.52;
 /** Seconds to pick a ring up and to hang it in, and after how many of them it is in their hand, or in the hook. */
 const PICKS = { long: 1, at: 0.6 } as const;
 const HOOKS = { long: 1.5, at: 1.05 } as const;
@@ -57,9 +43,10 @@ const SPARE = 0.3;
 const STANDS = 0.8;
 /** Whoever lands within so many metres of a load, but too far off for the line, is told so. */
 const NEAR = 26;
-
-const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
-const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, from.z - to.z);
+/** From a helicopter parked so near one watches somebody get ready with a pole, and so many seconds more once they are. */
+const SHOWS = { near: 40, on: 5 } as const;
+/** And so near somebody who holds one up is right below, for the camera. It sees them get clear for so many seconds. */
+const UNDER_IT = { near: 16, runs: 1.3 } as const;
 
 /** Helicopters with a free hook that stand still beside a load, the nearest first. */
 const standing = (world: World, load: Entity): { craft: Entity; away: number }[] => {
@@ -74,92 +61,17 @@ const standing = (world: World, load: Entity): { craft: Entity; away: number }[]
   return out.sort((a, b) => a.away - b.away);
 };
 
-/** Where they stand to pick the ring up: beside it, on the side they come from, but not between it and the load. */
-const besideRing = (world: World, p: PersonData, load: Entity, { ring }: SlungData): Point => {
-  const wall = footprint(world, load);
-  const ground = world.use(Ground);
-  let best: Point = ring;
-  let least = Infinity;
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * 2 * Math.PI;
-    const at = { x: ring.x + Math.sin(a) * STOOPS, z: ring.z - Math.cos(a) * STOOPS };
-    const y = ground.height(at.x, at.z, ring.y + 1);
-    const stands = Math.abs(y - ring.y) < 0.5 && footing(world, { ...at, y }, 0.3);
-    const cost = far(at, p) + (gapTo(wall, at) < 0.5 ? 20 : 0) + (stands ? 0 : 50);
-    if (cost >= least) continue;
-    least = cost;
-    best = at;
-  }
-  return best;
-};
-/** And where they kneel beside the helicopter. */
-const besideHook = (world: World, p: Point, craft: Entity): Point & { heading: number } => {
-  const body = world.need(craft, Body);
-  const heading = quatToHeading(body.q);
-  const side = nearSide(body, p);
-  const { hook } = world.define(AIRFRAMES, world.need(craft, Craft).airframe);
-  const at = fromSite({ x: body.p.x, z: body.p.z, heading }, side * KNEELS, hook?.z ?? 0);
-  return { ...at, heading: wrapAngle(heading - (side * Math.PI) / 2) };
-};
-
-const now = (world: World, t: Task, does: Does): void => {
-  t.does = does;
-  t.since = world.time;
-};
-const arrived = (p: PersonData, at: Point): boolean => p.way.length === 0 && far(p, at) < 0.12;
-const send = (world: World, p: PersonData, to: Point & { heading?: number }, pace: number): void => {
-  if (far(p.way.at(-1) ?? p, to) > 0.1) walkTo(world, p, to, pace);
-};
 /** They put down what they have in their hand, and get up. */
 const drop = (world: World, t: Task, p: PersonData, slung: SlungData): void => {
   if (slung.held) dropRing(world, t.load, slung.ring);
   p.hand = null;
 };
 
-const work = (world: World, t: Task): void => {
-  const slung = world.get(t.load, Slung);
-  const p = engage(world, t.who, t.by);
-  if (!slung || slung.condition <= 0) {
-    rigOff(world, t.load);
-    return;
-  }
-  if (!p || p.aboard) return;
-  if (t.does === 'up') {
-    if (world.time - t.since < HOOKS.long - HOOKS.at) return;
-    rigOff(world, t.load);
-    if (t.craft !== null) world.emit('rig:on', { who: t.who, load: t.load, craft: t.craft });
-    return;
-  }
-
-  const near = standing(world, t.load);
-  if (near.length === 0) t.short = false;
-  const craft = near.find((c) => reaches(world, t.load, c.craft, SPARE))?.craft ?? null;
-  if (craft === null || (t.craft !== null && t.craft !== craft)) {
-    if (t.does !== 'waits') {
-      drop(world, t, p, slung);
-      halt(p);
-      now(world, t, 'waits');
-    }
-    t.craft = null;
-    const [first] = near;
-    if (first && !t.short) {
-      t.short = true;
-      const load = world.define(LOADS, slung.kind);
-      const gap = dist3(hookOf(vec3(), world, first.craft)!, eyeOf(vec3(), load, world.need(t.load, Body)));
-      const by = Math.max(0, gap - load.line + SPARE);
-      world.emit('rig:short', { who: t.who, load: t.load, craft: first.craft, by });
-    }
-    if (t.stand && !first && far(p, t.stand) > 0.4) send(world, p, t.stand, HURRY * 0.8);
-    else if (p.way.length === 0) p.face = toward(p, first ? world.need(first.craft, Body).p : slung.ring);
-    return;
-  }
-
+/** What they do with a helicopter that stands there and is close enough. */
+const kneel = (world: World, t: Task, p: PersonData, slung: SlungData, craft: Entity): void => {
   const since = world.time - t.since;
+  t.craft = craft;
   switch (t.does) {
-    case 'waits':
-      t.craft = craft;
-      now(world, t, 'goes');
-      break;
     case 'goes': {
       const at = besideRing(world, p, t.load, slung);
       if (!arrived(p, p.way.at(-1) ?? at) || far(p, slung.ring) > STOOPS + 0.15) {
@@ -195,7 +107,61 @@ const work = (world: World, t: Task): void => {
         now(world, t, 'waits');
       }
       break;
+    default: {
+      // Whatever they were about to do with a pole: they need none for this one.
+      const pole = poleOf(world, t.pole);
+      if (pole) letPole(p, pole);
+      halt(p);
+      now(world, t, slung.held ? 'brings' : 'goes');
+    }
   }
+};
+
+const work = (world: World, t: Task): void => {
+  const slung = world.get(t.load, Slung);
+  const p = engage(world, t.who, t.by);
+  if (!slung || slung.condition <= 0) {
+    rigOff(world, t.load);
+    return;
+  }
+  if (!p || p.aboard) return;
+  if (t.does === 'up' && slung.craft !== null) {
+    if (world.time - t.since < HOOKS.long - HOOKS.at) return;
+    const { craft } = t;
+    rigOff(world, t.load);
+    if (craft !== null) world.emit('rig:on', { who: t.who, load: t.load, craft });
+    return;
+  }
+
+  const near = standing(world, t.load);
+  if (near.length === 0) t.short = false;
+  const craft = near.find((c) => reaches(world, t.load, c.craft, SPARE))?.craft ?? null;
+  if (craft !== null && slung.craft === null && (t.craft === null || t.craft === craft)) {
+    kneel(world, t, p, slung, craft);
+    return;
+  }
+
+  const [first] = near;
+  const pole = poleOf(world, t.pole);
+  if (first && craft === null && !pole && !t.short) {
+    t.short = true;
+    const load = world.define(LOADS, slung.kind);
+    const gap = dist3(hookOf(vec3(), world, first.craft)!, eyeOf(vec3(), load, world.need(t.load, Body)));
+    const by = Math.max(0, gap - load.line + SPARE);
+    world.emit('rig:short', { who: t.who, load: t.load, craft: first.craft, by });
+  }
+  if (pole) {
+    reachUp(world, t, p, slung, pole);
+    return;
+  }
+  if (t.does !== 'waits') {
+    drop(world, t, p, slung);
+    halt(p);
+    now(world, t, 'waits');
+  }
+  t.craft = null;
+  if (t.stand && !first && far(p, t.stand) > 0.4) send(world, p, t.stand, HURRY * 0.8);
+  else if (p.way.length === 0) p.face = toward(p, first ? world.need(first.craft, Body).p : slung.ring);
 };
 
 /** Where their hand wants to be for what they are at. */
@@ -209,17 +175,35 @@ const REACHES: Partial<Record<Does, (t: Task, time: number) => Vec3>> = {
 /** A hand does not jump, and what is in it comes along. */
 const hands = (world: World): void => {
   const { tasks } = world.state(Rig);
-  for (const t of tasks) {
+  for (const t of [...tasks]) {
     const want = REACHES[t.does]?.(t, world.time);
     const p = findPerson(world, t.who);
-    if (!p || p.busy !== t.by || !want) continue;
-    reachTo(p, want);
+    if (!p || p.busy !== t.by) continue;
     const slung = world.get(t.load, Slung);
+    if (!want) {
+      if (t.pole !== undefined) poleHands(world, t, p, slung);
+      continue;
+    }
+    reachTo(p, want);
     if (slung?.held) slung.ring = handOf(p, p.y ?? world.use(Ground).height(p.x, p.z));
   }
 };
 
-/** People who walk up to a load, take the ring of its line, and hang it into the hook of a helicopter that stands there. */
+/** A pole is in nobody's hands any more who has been called away from it. */
+const poles = (world: World): void => {
+  const { tasks, poles: all = {} } = world.state(Rig);
+  for (const [name, pole] of Object.entries(all)) {
+    if (pole.has === null || tasks.some((t) => t.pole === name && t.who === pole.has)) continue;
+    const p = findPerson(world, pole.has);
+    if (p) letPole(p, pole);
+    pole.has = null;
+  }
+};
+
+/**
+ * People who walk up to a load, take the ring of its line, and hang it into the hook of a helicopter that stands there, or
+ * hovers right above them.
+ */
 export default defineSim({
   id: 'rig',
   requires: ['hook', 'people', 'flight', 'physics', 'ground'],
@@ -232,9 +216,31 @@ export default defineSim({
       return out;
     }),
     SIGHTS.entry('rig', (world, craft) => {
-      const t = world.state(Rig).tasks.find((q) => q.craft === craft && q.does !== 'waits');
-      const p = t && findPerson(world, t.who);
-      return p && { x: p.x, z: p.z };
+      const { p: here } = world.need(craft, Body);
+      for (const t of world.state(Rig).tasks) {
+        const p = findPerson(world, t.who);
+        if (!p || t.does === 'waits') continue;
+        const ready = t.does !== 'holds' || world.time - t.since < SHOWS.on;
+        if (t.craft === craft || (t.pole !== undefined && ready && far(p, here) < SHOWS.near))
+          return { x: p.x, z: p.z };
+      }
+      return undefined;
+    }),
+    BENEATH.entry('rig', (world, craft) => {
+      const { p: here, q } = world.need(craft, Body);
+      const free = loadOf(world, craft) === undefined;
+      for (const { who, stand, load, does, since } of world.state(Rig).tasks) {
+        const p = findPerson(world, who);
+        const busy = free ? does === 'holds' || does === 'dodges' : does === 'clears';
+        if (!p || !stand || !busy || far(stand, here) > UNDER_IT.near) continue;
+        if (does === 'clears' && world.time - since > UNDER_IT.runs) continue;
+        // What it is about lies on one side of them. They are seen from the other.
+        const { p: lies } = world.need(load, Body);
+        const own = toSite({ x: stand.x, z: stand.z, heading: quatToHeading(q) }, lies.x, lies.z);
+        const y = p.y ?? world.use(Ground).height(p.x, p.z);
+        return { x: p.x, y, z: p.z, side: own.x > 0 ? -1 : 1 };
+      }
+      return undefined;
     }),
   ],
   systems: [
@@ -246,6 +252,7 @@ export default defineSim({
         for (const t of [...world.state(Rig).tasks]) work(world, t);
       },
     },
+    { id: 'rig.poles', phase: 'decide', every: 0.5, run: poles },
     { id: 'rig.hands', phase: 'react', after: ['people.walk'], run: hands },
   ],
 });

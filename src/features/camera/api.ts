@@ -20,6 +20,17 @@ export interface Spot {
  */
 export const SIGHTS = defineRegistry<(world: World, craft: Entity) => Spot | undefined>('camera.sights');
 
+/** Where somebody stands under a helicopter that hovers, and on which side of it one sees them best: −1 left, 1 right. */
+export interface Below extends Readonly<Vec3> {
+  readonly side: -1 | 1;
+}
+
+/**
+ * Somebody right below reaches up to it. From behind and above they are hidden by the machine, so the camera comes down
+ * and round to one side, and looks in under the belly.
+ */
+export const BENEATH = defineRegistry<(world: World, craft: Entity) => Below | undefined>('camera.beneath');
+
 /** A picture somebody has composed: from where, of what, and with how wide a lens, in degrees from top to bottom. */
 export interface Shot {
   readonly at: Readonly<Vec3>;

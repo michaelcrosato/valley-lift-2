@@ -14,8 +14,9 @@ export interface Line {
 /** What to do next, for the screen, and a spot to head for. */
 export interface Objective extends Line {
   /**
-   * With `land` the helicopter is wanted on the ground there, with `set` what hangs under it. `y` is how high that is, and
-   * `heading` which way it has to stand, where there is only one way.
+   * With `land` the helicopter is wanted on the ground there, with `set` what hangs under it, and with `hover` right above
+   * it, the skids between so many metres and so many above the ground. `y` is how high the spot is, and `heading` which way
+   * it has to stand, where there is only one way.
    */
   readonly target?: {
     readonly x: number;
@@ -24,6 +25,7 @@ export interface Objective extends Line {
     readonly heading?: number;
     readonly land?: true;
     readonly set?: true;
+    readonly hover?: readonly [low: number, high: number];
   };
   /** 0 to 1 while something is being done, such as loading. */
   readonly progress?: number;

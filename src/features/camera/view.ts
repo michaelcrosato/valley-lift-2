@@ -9,6 +9,7 @@ import {
   smoothstep,
   vec3,
   wrapAngle,
+  type Entity,
   type World,
 } from '#kernel/index.ts';
 import { Vector4 } from 'three';
@@ -19,7 +20,7 @@ import { aside, closeUp } from '#ui/aside.ts';
 import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
-import { SHOTS, type Shot } from './api.ts';
+import { BENEATH, SHOTS, type Below, type Shot } from './api.ts';
 import { Parked } from './parked.ts';
 import { Round } from './round.ts';
 import { Tow } from './tow.ts';
@@ -42,6 +43,18 @@ const SLUNG = { chase: 2.9, close: 2.2, down: 0.6, aim: 0.2, fast: 0.9 } as cons
 /** Where the third eye goes then, once it is a matter of centimetres: before the hook, looking down along the line. */
 const BELLY = { y: -1.42, z: -0.62 } as const;
 const STRAIGHT = 1.53;
+/** Or down at somebody who reaches up to the hook: they are a little behind the eye. */
+const BACK = 1.8;
+/**
+ * Somebody stands under it and reaches up: how far the eye goes round, how far back it is and how much higher than what it
+ * looks at, which is so far below the middle of the machine, or so high above their feet: that much of the look stays with
+ * them when the machine moves. It begins and is complete at so many metres from them, and at such heights of the skids.
+ */
+const UNDER = {
+  ...{ round: 0.5, back: { chase: 11.4, close: 9 }, up: 1.5, down: 1.75, arms: 2.4, holds: 0.45, fov: 48 },
+  away: [15, 6],
+  high: [13, 6.5],
+} as const;
 /** Metres around the machine that trees keep out of when they stand in front of it. */
 const ROOM = 5.5;
 /** And how far for a person whom the camera has walked up to. */
@@ -81,6 +94,10 @@ export default defineView({
     /** Metres down to what hangs under it, and how much of the look goes there. */
     let deep = 0;
     let belly = 0;
+    /** How much of the look goes in under it, at whom, and from which side. */
+    let under = 0;
+    let flanks = 1;
+    const feet = vec3();
     let orbitX = 0;
     let orbitY = 0;
     let dragX = 0;
@@ -238,7 +255,7 @@ export default defineView({
         const want = rests ?? behind;
         if (fresh) {
           yaw = want;
-          turning = slope = lean = speedy = near = above = lift = deep = belly = 0;
+          turning = slope = lean = speedy = near = above = lift = deep = belly = under = 0;
           parked = read.landed ? 1 : 0;
           tow.reset(p, b.v);
         }
@@ -277,6 +294,19 @@ export default defineView({
           (1 - parked);
         above = damp(above, standing, standing > above ? 0.8 : 2.2, dt);
 
+        const who = beneath(world, craft.entity);
+        if (who) {
+          Object.assign(feet, { x: who.x, y: who.y, z: who.z });
+          if (under < 0.02) flanks = who.side;
+        }
+        const { away: far, high } = UNDER;
+        const looksIn = who
+          ? (1 - smoothstep(far[1], far[0], Math.hypot(p.x - who.x, p.z - who.z))) *
+            (1 - smoothstep(high[1], high[0], read.height)) *
+            (1 - parked)
+          : 0;
+        under = damp(under, looksIn, looksIn > under ? 1.7 : 0.8, dt);
+
         still = damp(still, wrecked ? 0 : settings.shake.value ? read.shake : 0, 7, dt);
         const jx = Math.sin(time * 71.3) * 0.6 + Math.sin(time * 113.7 + 1) * 0.4;
         const jy = Math.sin(time * 83.1 + 2) * 0.6 + Math.sin(time * 127.9 + 4) * 0.4;
@@ -298,14 +328,18 @@ export default defineView({
         stage.subject.set(p.x, p.y - deep * 0.5, p.z, from === 'nose' ? 0 : ROOM + deep * 0.4);
         if (from === 'nose') {
           // Bolted under the nose: nothing between you and the ground.
-          const looks = hangs ? smoothstep(3, 6, down) * Math.max(near, above) : 0;
+          // Whoever looks down already goes on doing so, however short the line is as yet.
+          const below = belly > 0.5 ? 1 : smoothstep(3, 6, down);
+          const looks = hangs ? below * Math.max(near, above) : looksIn;
           belly = fresh ? looks : damp(belly, looks, 2.2, dt);
           const b = smoothstep(0, 1, belly);
           rotate3(v, q, { x: 0, y: lerp(-0.35, BELLY.y, b), z: lerp(-4.35, BELLY.z, b) });
           camera.position.set(p.x + v.x + jx * still * 0.012, p.y + v.y + jy * still * 0.012, p.z + v.z);
           camera.quaternion.set(q.x, q.y, q.z, q.w);
           camera.rotateY(-lookX - kx * 0.05);
-          camera.rotateX(-lookY - lerp(lerp(0.12, 0.42, Math.max(near, above)), STRAIGHT, b) + ky * 0.08);
+          camera.rotateX(
+            -lookY - lerp(lerp(0.12, 0.42, Math.max(near, above)), hangs ? STRAIGHT : BACK, b) + ky * 0.08,
+          );
           camera.rotateX(-nod);
           camera.rotateZ(kx * 0.08 + tilt);
           camera.fov = lerp(62, 70, speedy) * wide(camera.aspect);
@@ -361,6 +395,28 @@ export default defineView({
             z: o.z - Math.cos(yaw) * lead + beside.gaze.z,
           };
           beside.approach(eye, aim, p, (a, b) => ground.top(a, b, p.y));
+          // In under the belly. Some of the look stays with whoever stands there, so one sees the machine drift.
+          const dive = smoothstep(0, 1, under);
+          if (dive > 0) {
+            const r = UNDER.back[from] + Math.max(0, read.height - 3);
+            const round = facing - flanks * UNDER.round;
+            const over = Math.atan2(UNDER.up, r) + lookY;
+            const to = {
+              x: lerp(p.x - lag.x, feet.x, UNDER.holds),
+              y: lerp(p.y - lag.y - UNDER.down, feet.y + UNDER.arms, UNDER.holds),
+              z: lerp(p.z - lag.z, feet.z, UNDER.holds),
+            };
+            const at = {
+              x: to.x - Math.sin(round) * Math.cos(over) * r,
+              y: to.y + Math.sin(over) * r,
+              z: to.z + Math.cos(round) * Math.cos(over) * r,
+            };
+            at.y = Math.max(at.y, ground.top(at.x, at.z, at.y + 3) + 1.3);
+            for (const k of ['x', 'y', 'z'] as const) {
+              eye[k] = lerp(eye[k], at[k], dive);
+              aim[k] = lerp(aim[k], to[k], dive);
+            }
+          }
           // Whoever it has walked up to is what the trees give way to, and has the sharpest shadow.
           watched.set(aim.x, aim.y, aim.z, PERSON);
           stage.sharp.lerp(watched, beside.close);
@@ -371,7 +427,7 @@ export default defineView({
           camera.rotateX(-nod);
           camera.rotateZ(-lean * Math.cos(lookX) + kx * 0.06 + tilt);
           const lens = lerp(lerp(c.fov, c.fov + 9, speedy), PORTRAIT, beside.close);
-          camera.fov = lens * wide(camera.aspect);
+          camera.fov = lerp(lens, UNDER.fov, dive) * wide(camera.aspect);
         }
         camera.updateProjectionMatrix();
         stage.lens.bare = from === 'nose';
@@ -380,6 +436,14 @@ export default defineView({
     };
   },
 });
+
+const beneath = (world: World, craft: Entity): Below | undefined => {
+  for (const find of world.content(BENEATH).values()) {
+    const who = find(world, craft);
+    if (who) return who;
+  }
+  return undefined;
+};
 
 const composed = (world: World): Shot | undefined => {
   for (const shot of world.content(SHOTS).values()) {

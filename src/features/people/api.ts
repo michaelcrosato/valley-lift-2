@@ -108,15 +108,21 @@ export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | 
 /**
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
  * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat with a spoon out of a bowl, or squat
- * down and fish with it in a pot on the ground. Or they shove something into an oven, on a board with a long handle.
+ * down and fish with it in a pot on the ground. Or they shove something into an oven, on a board with a long handle. Or they
+ * hold a pole up before them, whose tip is that `high`: which one is in their `tool`.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove';
+  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove' | 'hoist';
   /** How far above their feet it is, metres. Whoever holds something up may move it. */
   high: number;
   /** When they are done with it. */
   readonly until: number;
 }
+
+/** Long poles among their tools, and how far the tip is from where a fist holds it. On the way they go over a shoulder. */
+export const POLES: Readonly<Record<string, number>> = { pole: 1.35 };
+/** Where the tip of one is that is held up: so far ahead of their feet and to their right, for somebody 1.76 m tall. */
+export const TIP = { x: 0.05, z: -0.42 } as const;
 
 /** Seconds for one loaf into an oven or out of it. Now and then they only look how it is getting on. */
 export const SHOVE = 4.2;

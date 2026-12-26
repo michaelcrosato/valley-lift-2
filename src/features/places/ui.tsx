@@ -31,6 +31,10 @@ const REACH = [46, 15] as const;
 const REACH_WIND = [46, 31] as const;
 /** Somebody waits for you at a landing without a pad, so it goes before a pad that is so many metres closer. */
 const WANTED = 12;
+/** Under a helicopter that is to stay in the air they have their arms up already, whatever pad is right below. */
+const RAISED = 40;
+/** The bar for the height is so many metres long then, and otherwise, and with something on a line. */
+const TALL = { hover: 7, land: 30 } as const;
 /** From the skids up to the middle of the body, metres. */
 const SKIDS = 1.75;
 /**
@@ -59,6 +63,7 @@ export default defineUi({
     const load = createRef<SVGRectElement>();
     const edge = createRef<SVGRectElement>();
     const bar = createRef<HTMLElement>();
+    const band = createRef<HTMLElement>();
     const wires = createRef<SVGGElement>();
     const blades = createRef<SVGCircleElement>();
     const light = createRef<SVGGElement>();
@@ -134,6 +139,7 @@ export default defineUi({
         </svg>
         <div class="down">
           <i ref={bar} />
+          <b ref={band} />
         </div>
       </div>
     );
@@ -154,7 +160,7 @@ export default defineUi({
         const down = { x: b.p.x + (hangs?.off.x ?? 0), z: b.p.z + (hangs?.off.z ?? 0) };
         const nearer = (q: Goal, l?: Landing): void => {
           const d = Math.hypot(q.x - down.x, q.z - down.z);
-          const cost = d - (l ? WANTED : 0);
+          const cost = d - (l?.hover ? RAISED : l ? WANTED : 0);
           if (d < NEAR && cost < least && b.p.y > (q.y ?? -Infinity))
             [best, open, far, least] = [q, l, d, cost];
         };
@@ -256,10 +262,19 @@ export default defineUi({
         // Two seconds of sliding, so the tip is where you will be if you do nothing.
         drift.current?.setAttribute('x2', (vx * 2 * k).toFixed(1));
         drift.current?.setAttribute('y2', (vz * 2 * k).toFixed(1));
+        const holds = open?.hover;
         const quick = height < 12 && (read.climb < (hangs ? -1.6 : -1.9) || Math.hypot(vx, vz) > 2.6);
         box.current.classList.toggle('quick', quick);
-        if (bar.current)
-          bar.current.style.transform = `scaleY(${clamp(height / (hangs ? LOADED : 30), 0, 1)})`;
+        const tall = hangs ? LOADED : holds ? TALL.hover : TALL.land;
+        if (bar.current) bar.current.style.transform = `scaleY(${clamp(height / tall, 0, 1)})`;
+        // Between two marks they can reach the hook.
+        const fits = holds !== undefined && height > holds[0] && height < holds[1];
+        box.current.classList.toggle('holds', holds !== undefined);
+        box.current.classList.toggle('fits', fits);
+        if (band.current && holds) {
+          band.current.style.bottom = `${(100 * holds[0]) / tall}%`;
+          band.current.style.height = `${(100 * (holds[1] - holds[0])) / tall}%`;
+        }
       },
     };
 

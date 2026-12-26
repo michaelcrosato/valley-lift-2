@@ -536,6 +536,35 @@ def peel(m):
     m.tube([(0, 0.004, -0.60), (0.002, 0.003, -0.2), (-0.002, 0.0, 0.4), (0, 0, 1.0)], [0.015, 0.0175, 0.0180, 0.0175], 9, colour=shades(rng, "#b49a6e", 0.04), along=2, tint=burnt, **wood)
 
 
+def pole(m):
+    """Two halves of a tent pole with a fork lashed to the end, to get a ring into a hook one cannot reach. The fist is at 0
+    and its tip points to -z: 1.35 m from there the neck of the ring sits between the prongs. A rag shows where it is."""
+    paint = lambda v: (0.86 + 0.24 * noise3(v * [40, 40, 7], 511))[:, None] * (1 - 0.35 * smooth(0.40, 0.55, v[:, 2]))[:, None]
+    tube = {"surf": WORN, "rough": 0.5, "metal": 0.25, "tint": paint, "along": 2}
+    m.tube([(0, 0, 0.55), (0.002, 0, 0.1), (0, 0, -0.36)], 0.0145, 10, colour="#5f6444", **tube)
+    m.tube([(0, 0, -0.34), (-0.002, 0.001, -0.8), (0, 0, -1.27)], 0.0130, 10, colour="#686b4b", **tube)
+    # Where the halves fit into each other, a point for the ground, and tape where hands go.
+    m.lathe([(0.0146, 0), (0.0170, 0.004), (0.0170, 0.105), (0.0146, 0.110)], (0, 0, -0.30), rot(x=-90), 10, colour="#8d8f88", surf=METAL, metal=0.8, rough=0.4)
+    m.lathe([(0.0145, 0), (0.010, 0.03), (0.0, 0.075)], (0, 0, 0.55), rot(x=90), 8, colour="#6d6f6a", surf=METAL, metal=0.7, rough=0.5)
+    for z in (-0.04, 0.02, 0.09):
+        m.tube([(0, 0, z - 0.034), (0, 0, z + 0.034)], 0.0162, 9, colour="#2a2822", surf=RUBBER, rough=0.85)
+    # The fork was part of a bicycle once.
+    steel = {"colour": "#77756b", "surf": METAL, "metal": 0.8, "rough": 0.42}
+    for s in (-1, 1):
+        m.tube([(s * 0.006, 0, -1.16), (s * 0.012, 0, -1.27), (s * 0.034, 0, -1.315), (s * 0.034, 0, -1.375), (s * 0.041, 0, -1.40)], [0.0065, 0.0065, 0.0070, 0.0065, 0.005], 7, **steel)
+    m.tube([(0, 0, -1.150), (0, 0, -1.265)], 0.0182, 9, colour="#26241f", surf=RUBBER, rough=0.8)
+    # The rag: tied round it by a corner, its other end hangs where the ground is.
+    red = {"colour": "#8e2d23", "surf": CLOTH, "rough": 0.95, "least": 0.7}
+    m.lathe([(0.016, -0.028), (0.022, -0.014), (0.0235, 0.010), (0.016, 0.028)], (0, 0, -1.085), rot(x=-90), 9, **red)
+    m.ball((0.016, 0.014, 0.020), (0.021, 0, -1.085), None, 5, 8, **red)
+    rows = np.linspace(0, 1, 9)
+    sheet = []
+    for t in rows:
+        wide = 0.030 + 0.115 * math.sin(math.pi * min(1.0, t * 0.80 + 0.06)) ** 0.8
+        sheet.append([(0.024 + 0.016 * t + 0.012 * math.sin(3.1 * u + 4.0 * t), wide * u + 0.02 * t * math.sin(5 * t), -1.085 + 0.31 * t) for u in np.linspace(-0.5, 0.5, 7)])
+    m.grid(sheet, both=True, flag="cloth", tint=lambda v: 0.84 + 0.3 * noise3(v * 9, 512), **red)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -604,6 +633,8 @@ def build():
     slices(m)
     m.node("peel")
     peel(m)
+    m.node("pole")
+    pole(m)
     m.node("sheetful")
     sheetful(m)
     m.node("radio")

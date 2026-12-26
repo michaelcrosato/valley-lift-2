@@ -121,6 +121,10 @@ export interface Doing {
   sup: number;
   /** On their heels before a pot on the ground, one hand on its rim, and the other goes in and out with a spoon. */
   dip: number;
+  /** Both hands on a pole that stands upright before them. `job.high` is where its tip is, and `job.long` how far from 0. */
+  hoist: number;
+  /** The same pole over their right shoulder, on the way somewhere. */
+  bear: number;
   /** On a ladder that leans away from them. `job.rung` says how far up. */
   climb: number;
   /** The right hand is at `job.at`, however low that is. */
@@ -155,6 +159,8 @@ const nothing = (): Doing => ({
   shove: 0,
   sup: 0,
   dip: 0,
+  hoist: 0,
+  bear: 0,
   climb: 0,
   reach: 0,
   talk: 0,
@@ -196,6 +202,10 @@ const SPOON = 0.142;
 const LIPS = [0, 0.0765, -0.121] as const;
 const DUNKED = held(new Vector3(-0.28, -0.92, -0.26), new Vector3(0.1, -0.3, -0.9));
 const DRAWN = held(new Vector3(-0.72, -0.1, -0.68), new Vector3(0, -1, 0));
+/** A pole held up leans away from them a little. On the shoulder its tip is behind them. */
+const UPWARDS = new Vector3(0.03, 1, -0.1).normalize();
+const UPRIGHT = held(UPWARDS.clone(), new Vector3(0, 0, -1));
+const BORNE = held(new Vector3(0.03, 0.68, 0.73), new Vector3(0, -1, 0));
 const AHEAD = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
 /** How much of what an arm is turned about its own length is done by the elbow. */
@@ -216,6 +226,11 @@ const SWINGS = 2.6;
  * and how far behind that the other hand holds it.
  */
 const POLE = { x: -0.13, front: -0.4, out: 0.1, in: -0.26, back: 0.22 } as const;
+/**
+ * And a pole that is held up: where its tip is, seen from their feet, how far below that the upper hand holds it, how high
+ * that hand gets, and how far below it the other one is.
+ */
+const STAFF = { x: 0.05, z: -0.42, below: 0.95, most: 1.8, apart: 0.36 } as const;
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
@@ -258,9 +273,13 @@ export class Figure {
   /**
    * For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. For
    * `drape` how high the top of it is, and how far down their hands have come, and for `shove` how far in. For `reach` where the hand is, in their own
-   * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are.
+   * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are. For `hoist` how high the tip of
+   * the pole is, how far that is from the 0 of its model, and whether it stood upright before their hands were on it.
    */
-  readonly job = { high: 1.3, blow: 0, rung: 0, at: { x: 0.26, y: 0.86, z: -0.24 } };
+  readonly job = {
+    ...{ high: 1.3, blow: 0, rung: 0, long: 1, stood: false },
+    at: { x: 0.26, y: 0.86, z: -0.24 },
+  };
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
   /** Without one they need a hand to speak on the radio. */
@@ -626,6 +645,18 @@ export class Figure {
     const pole = lerp(POLE.out, POLE.in, blow);
     this.#hand('l', now.shove, POLE.x - 0.02, high - 0.01, pole + POLE.back, 0.55);
     this.#hand('r', now.shove, POLE.x + 0.02, high - 0.01, POLE.front, 0.5);
+    if (now.hoist > 0.01) {
+      const upper = Math.min(high - STAFF.below, STAFF.most);
+      for (const [side, y] of [
+        ['r', upper],
+        ['l', upper - STAFF.apart],
+      ] as const) {
+        const down = (high - y) / UPWARDS.y;
+        const { x, z } = v2.set(STAFF.x, 0, STAFF.z).addScaledVector(UPWARDS, -down);
+        this.#hand(side, now.hoist, x, y, z, 0.7, y > 1.45);
+      }
+    }
+    this.#hand('r', now.bear, 0.16, 1.19, -0.27, 0.35);
     this.#hand('l', now.twist, -0.11, high - 0.02, -0.4, 0.75, high > 1.45);
     this.#hand('r', now.twist, 0.1 + 0.012 * wrist, high - 0.055, -0.27, 0.75, high > 1.45);
     this.#hand('r', now.reach, reached.x, reached.y, reached.z, 0.4);
@@ -682,14 +713,19 @@ export class Figure {
     const fore = j['fore-r'].matrixWorld;
     this.tool.position.set(0, -LOWER, 0).applyMatrix4(fore);
     this.tool.position.lerp(v1.set(POLE.x, high, pole), smoothstep(0, 1, now.shove));
+    v1.set(STAFF.x, high, STAFF.z).addScaledVector(UPWARDS, -this.job.long);
+    const stands = this.job.stood && this.doing.hoist === 1 ? 1 : now.hoist;
+    this.tool.position.lerp(v1, smoothstep(0, 1, stands));
     if (now.shove > 0.01) q2.identity();
+    else if (stands + now.bear > 0.01) q2.copy(BORNE).slerp(UPRIGHT, stands / (stands + now.bear));
     else if (now.dip > 0.01) q2.copy(DRAWN).slerp(DUNKED, dunk);
     else if (now.sup > 0.01) q2.copy(SCOOPS).slerp(SIPS, mouth);
     else if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
     else if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
     else if (now.mend > 0.01) q2.copy(RAISED).slerp(HITS, blow);
     else q2.setFromRotationMatrix(m1.extractRotation(j.head.matrixWorld)).multiply(SPEAKS);
-    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.shove, now.speak);
+    const long = Math.max(now.shove, stands, now.bear);
+    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.speak, long);
     this.tool.quaternion.setFromRotationMatrix(m1.extractRotation(fore)).slerp(q2, smoothstep(0, 1, turned));
   }
 
