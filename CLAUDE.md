@@ -50,7 +50,8 @@ those seconds. `--clear` leaves out the clouds and is twice as fast, but colder 
 `--hour` too. Look at anything new by day, in low light and at night.
 
 `--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and `--fog 40`
-lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs (4: Emil is mending the line).
+lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs (4: Emil is mending the line,
+5, 6, …: one, two, … days later; `storySoFar` and `daysLater` in `src/app/debug/story.ts` do the same for a test).
 `--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of
 these events, and `--who hedda` counts `--at` from that person. `film` starts at such an event with `--job wire:taken/far`,
 and `sound` with `--from`. The same recording once more with `--without wire` says what a feature adds to it. A tool says at
@@ -98,12 +99,15 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   same id. The remark with the most conditions wins. A question has `ask`. See `src/features/dagny`.
 - **Somebody**: an entry in `PEOPLE` (where they live, how they stand) and, if they speak, in `SPEAKERS`. Their figure is
   one line in `assets/places/people.py`.
-- **A delivery or a passenger**: an entry in `HAULS`. **Another kind of job**: an entry in `JOB_TYPES`. A delivery whose
-  people do something with it, against the clock and in a field: read `src/features/hay`.
+- **A delivery or a passenger**: an entry in `HAULS`, paid by the piece with `pieces`. Something open that slops: an entry
+  in `OPEN` (`cargo/api.ts`); the gauge, the noise and the loss come by themselves. **Another kind of job**: an entry in
+  `JOB_TYPES`. A delivery whose people do something with it, against the clock and in a field: read `src/features/hay`.
 - **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must spare.
-  `load` makes it a place for what hangs on the line, and `ring` shows how far off it may be.
+  `load` makes it a place for what hangs on the line, `ring` shows how far off it may be, and `light` who shows the way.
+  Wires nearby are drawn by themselves (`OVERHEAD`).
 - **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). Both
-  hands at work on what is before them: `works`. Up a ladder: `climbs`. On a stool or in a blanket: `rests`. Hands, feet,
+  hands at work on what is before them, or a spoon: `works`. Up a ladder: `climbs`. On a stool or in a blanket: `rests`.
+  Showing a helicopter the way with a lantern: `beacon`. At the door of one that stands close by: `doorIn`. Hands, feet,
   rungs and wheels sound by themselves (`people/audio.ts`). What they have to walk round goes into `ROUND`, and with `drop`
   it is an edge. Whether there is room to stand somewhere: `footing` (`ground/api.ts`).
 - **Somebody with a working day of their own**: read `src/features/lineside`. `work.ts` finds the next step from what is

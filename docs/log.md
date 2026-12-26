@@ -3,6 +3,28 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 26 December 2026, later: supper for Emil
+
+A job for every evening on which he sleeps where one can land.
+
+- **Soup that slops** (`cargo/slop.ts`). Dagny's pot is open but for a lid that does not fit. A gauge shows how it lies and
+  how many spoons are left. One hears it slosh, the lid hops when it comes close to the rim, and Hedda pays four a spoon.
+  What is flown clean stays in: speeding up and stopping cost next to nothing, a full roll to and fro a third of the pot.
+- **A landing beside wires.** The landing aid draws every wire nearby and the circle of your blades: dashed when you are
+  well above it, red when it is too close. That is so everywhere, not only in this job.
+- **Emil shows the way.** He stands before the wire and a little to one side, swings his lantern over his head until you
+  are close, and then stands still. If all he sees of you is your tail he says so. He puts the lantern down, fetches the
+  box, squats beside it and counts, carries it to his fire and eats, spoon by spoon. The next day he works faster, and the
+  empty box hangs under his cart.
+- `browser:screens` plays this evening as well: the paper, the pot, the landing and the slip in five kinds of window.
+- Checked: tests of the job (paid by the spoon, given up, crashed, nowhere to land, late at night, a game saved at each
+  step) and of the pot; the whole job in the browser at dusk and at night, on a phone both ways, on two different evenings,
+  and the foggy morning after.
+  Recordings: the lid stands 5 to 9 dB above the rotor, the spoon 10 to 16 dB above an idling one. No graphics card, no
+  real controller, and nobody has listened to it.
+- The autopilot has lived in the valley for three days without a break. Nothing got stuck and nothing broke, but it showed
+  what is weak: once the story jobs are done, the same delivery to Sorrel comes round day and night. That is next.
+
 ## 26 December 2026: Emil mends the line
 
 What comes after the wire for Six Arch, and goes on whether you look or not.

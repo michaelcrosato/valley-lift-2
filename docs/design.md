@@ -82,7 +82,10 @@ another way to fly, or for you to be somewhere before it is.
    Dagny gives up her table, which is a drum of wire, and Emil gives up his handkerchiefs. The drum hangs under you to the
    side of the bridge where nobody is, and pays out behind you across the gap. The first load on a line, the first landing
    on a bridge, and the first time that somebody asks who may listen.
-6. **Somebody answers from further away.** The next silent place, seen before it is heard.
+6. **Supper for Emil.** He mends the line on the far bank, pole by pole, and sleeps beside the road with a can of beans and
+   nothing to open it with. Hedda pays by the spoon for what is left in the pot. The first landing at dusk between trees
+   and wires, by the light of one lantern, with something aboard that minds how one flies.
+7. **Somebody answers from further away.** The next silent place, seen before it is heard.
 
 Later, in no fixed order: hire the first crew; a patient who must not be shaken; one skid on a ledge; weather that closes a
 valley; the first time two factions want the same thing from you.

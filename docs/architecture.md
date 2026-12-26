@@ -310,8 +310,9 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   what he is at and since when, `work.ts` finds what comes next from what is still to be done, and `moves.ts` moves him in
   between. So a saved game goes on in the middle of a step, and hours that go by at once (`hours.ts`) are worked off by
   the same list, only without the walking.
-- **Landing without a pad** is an entry in `LANDINGS` (`places/api.ts`): a spot in the axes of a place nearby, when it
-  counts, what marks it, and what the rotor must not blow on. The landing aid shows all of that.
+- **Landing without a pad** is an entry in `LANDINGS` (`places/api.ts`): a spot in the axes of a place nearby, or wherever
+  the entry says it is by now, when it counts, what marks it, who shows the way with a light, and what the rotor must not
+  blow on. The landing aid shows all of that, and every wire nearby that somebody has put into `OVERHEAD`.
 - **When hours go by at once** (`clock:pass`, as when somebody rests), `clock:passed` says how many. Whoever would have done
   something meanwhile does it then: mending is finished and paid for, fuel is pumped, people are where they would be.
 - **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where
@@ -319,6 +320,10 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   `urgent` one comes before whatever is open and puts it aside. `ends` lets a job go on after the unloading, as when
   somebody still has to knock on a door. `goal` says in the job's own words what to do next, and `terms` and `extras` what
   is paid beside the fee.
+- **What is open slops** (`cargo/slop.ts`). An entry in `OPEN` says how wide and deep it is and how much of it there is. It
+  swings like a pendulum as long as it is wide, driven by the pull one would feel in the cabin, and what stands above the
+  rim goes over it. A helicopter leans into its turns, so what is flown clean stays in: quick rolls, sliding and hard
+  landings cost. Paid by the piece (`pieces` in `HAULS`), that is a job.
 - **A job with work of its own** is a feature that adds such an entry and runs its people itself. `src/features/hay` is the
   one to read: a landing in a field, four people who share fifty hats among fifty-one haycocks, and rain that sets out
   when you do.

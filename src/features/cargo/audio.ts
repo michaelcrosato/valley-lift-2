@@ -57,7 +57,7 @@ export default defineAudio({
     const soup = mix.loop(sound('slosh'), pot.in);
     let hop = 0;
     let gush = 0;
-    /** What slops about aboard, one pot at a time. */
+    /** What slops about aboard, one pot at a time. Loud enough to be a warning beside a rotor: nobody looks at a gauge. */
     const swill = (world: World, dt: number): void => {
       const kinds = world.content(OPEN);
       hop -= dt;
@@ -67,15 +67,15 @@ export default defineAudio({
         if (!c?.wave) continue;
         const gap = -above(kinds.get(c.kind)!, c.wave, c.condition);
         pot.place(b.p.x, b.p.y, b.p.z);
-        soup.set(0.75 * smoothstep(0.2, 2.4, Math.hypot(c.wave.vx, c.wave.vz)), 0.94, 0.12);
+        soup.set(1.15 * smoothstep(0.2, 2.4, Math.hypot(c.wave.vx, c.wave.vz)), 0.94, 0.12);
         if (gap < LIFTS && hop <= 0) {
           hop = HOPS;
-          const gain = 0.3 + 0.45 * smoothstep(LIFTS, -0.012, gap);
+          const gain = 0.5 + 0.6 * smoothstep(LIFTS, -0.012, gap);
           mix.shot(sound('lid'), { at: b.p, near: 15, gain, speed: 0.94 + 0.12 * Math.random() });
         }
         if (gap < 0 && gush <= 0) {
           gush = 0.5;
-          const gain = 0.35 + 0.5 * smoothstep(0, -0.02, gap);
+          const gain = 0.7 + 0.5 * smoothstep(0, -0.02, gap);
           mix.shot(sound('splash'), { at: b.p, near: 15, gain, speed: 0.92 + 0.16 * Math.random() });
         }
         return;
