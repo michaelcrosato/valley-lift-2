@@ -1,4 +1,5 @@
 import { defineState, type World } from '#kernel/index.ts';
+import type { Lodging } from '#features/people/api.ts';
 
 /**
  * How far Casper and his mother have come since he got out in Sorrel: they walk up to each other, she says what she thinks
@@ -34,6 +35,9 @@ export const Casper = defineState<CasperData>('casper', () => ({
   blows: 0,
   tried: false,
 }));
+
+/** Where he stands from then on: beside his mother's stall. */
+export const LIVES: Lodging = { place: 'sorrel', home: 'stall-side', meet: 'stall-end' };
 
 /** Condition: he has come this far, or further. */
 export const reached =

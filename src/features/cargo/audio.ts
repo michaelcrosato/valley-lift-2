@@ -1,10 +1,10 @@
 import { smoothstep, type World } from '#kernel/index.ts';
 import { burst, filter, mix as add, peak, RATE, ring, samples, shape, whiteNoise } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { lid, slosh, splash } from '#audio/pot.ts';
 import { Craft, doorOpen } from '#features/flight/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { above, Hold, OPEN } from './api.ts';
-import { lid, slosh, splash } from './audio/pot.ts';
 
 /** Metres below the rim at which it lifts the lid, and seconds before that can hop again. */
 const LIFTS = 0.012;

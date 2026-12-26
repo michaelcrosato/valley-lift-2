@@ -12,17 +12,14 @@ import {
   locals,
   WALK,
   walkTo,
-  type Lodging,
   type PersonData,
 } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { playerAt, PLACES } from '#features/places/api.ts';
-import { Casper, type CasperData, type Meeting, type Stage } from './api.ts';
+import { Casper, LIVES, type CasperData, type Meeting, type Stage } from './api.ts';
 
 const BY = 'casper';
 export const TOWN = 'sorrel';
-/** Where he stands from now on: beside his mother's stall. */
-export const LIVES: Lodging = { place: TOWN, home: 'stall-side', meet: 'stall-end' };
 
 /** Metres from the middle of a helicopter at which nobody has to duck any more, and where one watches from. */
 const OUTSIDE = 10.6;

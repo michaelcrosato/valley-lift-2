@@ -67,12 +67,13 @@ export const passTo = (page: Page, hour: number): Promise<void> =>
     lift.stage.drawing = drawing;
   }, hour);
 
-/** The first jobs, in the order they are done in. */
+/** The first jobs, in the order they are done in, and the one that waits for the first night. */
 const TOLD = ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap'];
+const BY_NIGHT = ['casper.home'];
 /**
  * Puts a new game where the story has got to after so many jobs, at this hour. After three Sorrel has its radio, its pump
  * and its clock, after four a wire hangs across Six Arch. Each number above that is one more day on which Emil mends the
- * telegraph. Not in the finished build: that has no files to ask.
+ * telegraph, and Casper is home. Not in the finished build: that has no files to ask.
  */
 export const tellStory = (page: Page, hour: number, jobs: number): Promise<void> =>
   page.evaluate(
@@ -88,7 +89,10 @@ export const tellStory = (page: Page, hour: number, jobs: number): Promise<void>
       (window as unknown as { lift: Game }).lift.frame(50);
       stage.drawing = drawing;
     },
-    { hour, done: TOLD.slice(0, jobs), days: jobs - TOLD.length },
+    {
+      ...{ hour, days: jobs - TOLD.length },
+      done: [...TOLD.slice(0, jobs), ...(jobs > TOLD.length ? BY_NIGHT : [])],
+    },
   );
 
 /** The weather somebody wants to see, as they typed it. */

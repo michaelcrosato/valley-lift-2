@@ -101,6 +101,8 @@ export interface Doing {
   /** A light in the left hand: carried beside the leg, or held up to see by and be seen. It goes into `light`. */
   lantern: number;
   aloft: number;
+  /** Held up, it swings to and fro, for somebody far away. */
+  signal: number;
   /** An umbrella in the left hand, close to the chest. It goes into `light` too. */
   umbrella: number;
   /** Both arms round somebody close by, who stands with their right side to them. */
@@ -115,6 +117,10 @@ export interface Doing {
   twist: number;
   /** Both hands under something, holding it up before them. */
   lift: number;
+  /** A bowl in the left hand, and what is in it goes into the mouth with a spoon, bite by bite. `job.high` is the mouth. */
+  sup: number;
+  /** On their heels before a pot on the ground, one hand on its rim, and the other goes in and out with a spoon. */
+  dip: number;
   /** On a ladder that leans away from them. `job.rung` says how far up. */
   climb: number;
   /** The right hand is at `job.at`, however low that is. */
@@ -133,6 +139,7 @@ const nothing = (): Doing => ({
   bang: 0,
   lantern: 0,
   aloft: 0,
+  signal: 0,
   umbrella: 0,
   hug: 0,
   steady: 0,
@@ -140,6 +147,8 @@ const nothing = (): Doing => ({
   haul: 0,
   twist: 0,
   lift: 0,
+  sup: 0,
+  dip: 0,
   climb: 0,
   reach: 0,
 });
@@ -171,11 +180,21 @@ const SWUNG = held(new Vector3(0.12, 0.86, -0.42), new Vector3(-0.9, -0.3, 0.1))
 const CLANGS = held(new Vector3(-0.84, 0.44, -0.3), new Vector3(-0.8, -0.2, 0.55));
 /** Pliers at the neck of an insulator. They go round about the way they point. */
 const BITES = held(new Vector3(-0.42, 0.2, -0.88), new Vector3(0, -1, 0));
+/** A spoon: down in the bowl, at the lips, deep in a pot, and out of it again to be looked at. */
+const SCOOPS = held(new Vector3(-0.55, -0.76, -0.3), new Vector3(0.4, -0.5, -0.4));
+const SIPS = held(new Vector3(-0.92, 0.14, 0.32), new Vector3(0, -1, 0));
+const DUNKED = held(new Vector3(-0.28, -0.92, -0.26), new Vector3(0.1, -0.3, -0.9));
+const DRAWN = held(new Vector3(-0.72, -0.1, -0.68), new Vector3(0, -1, 0));
 const AHEAD = new Vector3(0, 0, 1);
 /** Radians they get round with one turn of the wrist, turns in a second, and pulls on a line in a second. */
 const WRIST = 1.15;
 const TWISTS = 1.25;
 const HAULS = 0.85;
+/** Spoonfuls in a second: eaten, and counted. */
+const SUPS = 1 / 3.6;
+const DIPS = 1.7;
+/** How often a light goes to and fro over somebody's head, radians a second. */
+const SWINGS = 2.6;
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
@@ -330,8 +349,15 @@ export class Figure {
     reached.lerp(v1.copy(this.job.at), 1 - Math.exp(-9 * dt));
     const low = now.reach * smoothstep(0.8, 0.35, reached.y);
     const under = now.lift * clamp((1 - high) / 0.8, 0, 1);
-    const stoop = Math.max(now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow), low, under);
-    const bend = Math.max(0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * low);
+    const stoop = Math.max(
+      now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow),
+      ...[low, under, 0.62 * now.dip],
+    );
+    const bend = Math.max(0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * low, 1.22 * now.dip);
+    // A spoonful: into it, out of it, up, and back again. Then they look about for a moment before the next.
+    const bite = (t * SUPS) % 1;
+    const scoops = smoothstep(0, 0.1, bite) * (1 - smoothstep(0.2, 0.3, bite));
+    const mouth = smoothstep(0.24, 0.42, bite) * (1 - smoothstep(0.54, 0.72, bite));
     const phase = this.#step * Math.PI * 2;
     const rung = this.job.rung / RUNG;
     let reach = 0;
@@ -388,12 +414,17 @@ export class Figure {
       0.1 * now.hug +
       0.1 * now.climb +
       0.95 * stoop +
+      // Over the bowl, so that nothing goes on the coat.
+      now.sup * (0.2 + 0.07 * mouth) +
       // Down to something low, and into every blow.
       now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
     this.#aim(dt);
     j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -shift * 0.05);
     j.head.rotation.set(
-      lean * 0.72 + this.#nod - 0.3 * now.brace,
+      lean * 0.72 +
+        this.#nod -
+        0.3 * now.brace -
+        now.sup * (0.4 * smoothstep(0.86, 0.72, bite) - 0.16 * mouth),
       this.#turn * 0.7,
       0.03 * shift - 0.36 * now.hug,
       'YXZ',
@@ -438,12 +469,19 @@ export class Figure {
     this.#hand('l', now.folded, 0.09, 1.2, -0.19, 0.2);
     this.#hand('r', now.folded, -0.09, 1.24, -0.22, 0.2);
     this.#hand('l', now.lantern, -0.34, 0.98, -0.13 + 0.05 * Math.sin(phase) * walk, 0.3);
-    this.#hand('l', now.aloft, -0.36, 1.62, -0.36, 0.7, true);
+    const swings = now.signal * Math.sin(t * SWINGS);
+    this.#hand(
+      'l',
+      now.aloft,
+      lerp(-0.36, -0.2, now.signal) + 0.31 * swings,
+      lerp(1.62, 1.86, now.signal) - 0.1 * swings * swings,
+      ...([-0.36, 0.7, true] as const),
+    );
     this.#hand('l', now.umbrella, -0.13, 1.16, -0.25, 0.25);
     this.#hand('l', now.steady, -0.135, 1.24, -0.235, 0.5);
     this.#hand('l', now.listen, -0.115, 1.625, -0.035, 0.9, true);
     this.#hand('r', now.brace, 0.03, 1.56 - 0.36 * now.brace, -0.52 * now.brace - 0.02, 0.5, true);
-    this.#hand('l', now.brace * 0.8, -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
+    this.#hand('l', now.brace * 0.8 * (1 - now.aloft), -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
     this.#hand('r', now.wave, 0.42 + sway, 1.88, -0.06, 0.7, true);
     this.#hand('l', now.hug, -0.15, 1.24, -0.5, 0.85);
     this.#hand('r', now.hug, 0.13, 1.37, -0.52, 0.95);
@@ -496,6 +534,19 @@ export class Figure {
     this.#hand('r', now.reach, reached.x, reached.y, reached.z, 0.4);
     // Whoever bends that low holds on to their knee.
     this.#hand('l', low, -0.15, 0.56, -0.36, 0.6);
+    this.#hand('l', now.sup, -0.075, high - 0.3, -0.255, 0.4);
+    this.#hand(
+      'r',
+      now.sup,
+      lerp(0.055, 0.12, mouth),
+      high - lerp(0.135 + 0.045 * scoops, 0.02, mouth),
+      lerp(-0.33, -0.225, mouth),
+      0.75,
+    );
+    const dips = (t * DIPS) % 1;
+    const dunk = smoothstep(0, 0.32, dips) * (1 - smoothstep(0.45, 0.78, dips));
+    this.#hand('l', now.dip, -0.15, 0.385, -0.49, 0.7);
+    this.#hand('r', now.dip, lerp(0.13, 0.05, dunk), lerp(0.55, 0.415, dunk), lerp(-0.44, -0.52, dunk), 0.75);
     // The pan gives way a little under every blow.
     this.#hand('l', now.bang, -0.15 - 0.02 * blow, high - 0.27, -0.37, 0.75);
     this.#hand(
@@ -517,17 +568,19 @@ export class Figure {
     this.light.rotation.set(
       0.13 * Math.sin(phase - 0.9) * walk,
       0.5 * now.aloft + PAN * now.bang,
-      lerp(0.03 * Math.sin(t * 1.3), 0.1 + 0.09 * blow, now.bang),
+      lerp(0.03 * Math.sin(t * 1.3) * (1 - now.sup), 0.1 + 0.09 * blow, now.bang) + 0.22 * swings,
     );
     // Carried, a tool points where the fist points. At work the wrist lays it back and brings it down.
     const fore = j['fore-r'].matrixWorld;
     this.tool.position.set(0, -LOWER, 0).applyMatrix4(fore);
-    if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
+    if (now.dip > 0.01) q2.copy(DRAWN).slerp(DUNKED, dunk);
+    else if (now.sup > 0.01) q2.copy(SCOOPS).slerp(SIPS, mouth);
+    else if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
     else if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
     else q2.copy(RAISED).slerp(HITS, blow);
     this.tool.quaternion
       .setFromRotationMatrix(m1.extractRotation(fore))
-      .slerp(q2, smoothstep(0, 1, Math.max(now.mend, now.bang, now.twist)));
+      .slerp(q2, smoothstep(0, 1, Math.max(now.mend, now.bang, now.twist, now.sup, now.dip)));
   }
 
   /**

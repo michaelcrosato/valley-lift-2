@@ -853,6 +853,129 @@ def bundle(m):
         m.box((0.10, 0.030, 2 * w - 0.07), (long / 2 - 0.09, 0.012, 0), None, 0.010, colour="#cbbf9c", surf=CANVAS, rough=0.94)
 
 
+# A pot of soup in a box full of hay: how big that is, how wide the pot, and how high its rim. How deep it is and how far
+# below the rim it is full are in src/features/cargo/sim.ts.
+HAYBOX = {"wide": 0.46, "deep": 0.42, "high": 0.29, "pot": 0.155, "rim": 0.337, "full": 0.307}
+
+
+def _hay(a, t, lift=0.0):
+    """The top of the hay in it, `t` of the way from the pot to the boards."""
+    w, d, r = HAYBOX["wide"] / 2 - 0.016, HAYBOX["deep"] / 2 - 0.016, HAYBOX["pot"] - 0.004
+    c, s = math.cos(a), math.sin(a)
+    far = (abs(c / w) ** 7 + abs(s / d) ** 7) ** (-1 / 7)
+    q = r + (far - r) * t
+    up = 0.024 * math.sin(math.pi * min(1, t * 1.15)) + 0.016 * (noise3(np.array([[c * 5, t * 3, s * 5]]), 257)[0] - 0.5) * min(1, 5 * t, 5 * (1 - t))
+    return vec(q * c, 0.279 + up - 0.022 * t + lift, q * s)
+
+
+def hay_box(m):
+    """What keeps a pot hot for hours without a fire. It stands on 0. The pot is empty and open: see the three below."""
+    w, d, h, r, rim = (HAYBOX[k] for k in ("wide", "deep", "high", "pot", "rim"))
+    rng = np.random.default_rng(254)
+    old = {"surf": PLANKS, "rough": 0.86}
+    worn = lambda k: grime(-0.02, 0.16, 0.35, 0.16, 255 + k)
+    for i in range(2):
+        y = 0.079 + i * 0.141
+        for s in (-1, 1):
+            m.box((w, 0.136, 0.017), (0, y, s * (d / 2 - 0.0085)), None, 0.003, colour=shades(rng, "#a08a63", 0.09), tint=worn(i), along=0, **old)
+            m.box((0.017, 0.136, d - 0.036), (s * (w / 2 - 0.0085), y, 0), None, 0.003, colour=shades(rng, "#a08a63", 0.09), tint=worn(i), along=2, **old)
+    for s in (-1, 1):
+        # Battens at the corners, runners, and a rope to lift it by.
+        for q in (-1, 1):
+            m.box((0.040, h - 0.012, 0.011), (s * (w / 2 - 0.021), h / 2 + 0.003, q * (d / 2 + 0.005)), None, 0.003, colour=shades(rng, "#8b7750", 0.08), along=1, **old)
+        m.box((0.05, 0.012, d - 0.01), (s * 0.16, 0.006, 0), None, 0, colour=OLDWOOD, along=2, **old)
+        x = s * (w / 2)
+        rope = [(x + s * 0.004, 0.226, -0.085), (x + s * 0.016, 0.214, -0.082), (x + s * 0.024, 0.170, -0.052), (x + s * 0.026, 0.156, 0), (x + s * 0.024, 0.170, 0.052), (x + s * 0.016, 0.214, 0.082), (x + s * 0.004, 0.226, 0.085)]
+        m.tube(rope, 0.0095, 6, colour="#b59c68", surf=SACK, rough=0.95)
+        for q in (-1, 1):
+            m.ball((0.012, 0.016, 0.016), (x + s * 0.005, 0.228, q * 0.086), None, 5, 8, colour="#a98f5e", surf=SACK, rough=0.95)
+        # It came with something else in it.
+        hand(m, (0.0, 0.150, s * (d / 2 + 0.0008)), rot(y=0 if s > 0 else 180, z=-4 * s), 0.17, colour="#b9682f", back="#c9bfa4")
+
+    # Hay, pressed in all round and pulled up round the pot.
+    n, rows = 48, 7
+    heap = np.array([[_hay(2 * math.pi * j / n, i / rows) for j in range(n + 1)] for i in range(rows + 1)])
+    for s in (-1, 1):
+        # Nobody looks through between the boards.
+        m.box((w - 0.04, 0.24, 0.004), (0, 0.135, s * (d / 2 - 0.020)), None, 0, colour="#8a7a4e", surf=HAY, rough=1)
+        m.box((0.004, 0.24, d - 0.04), (s * (w / 2 - 0.020), 0.135, 0), None, 0, colour="#8a7a4e", surf=HAY, rough=1)
+    m.grid(heap, colour="#c2b07c", surf=HAY, rough=0.98, smooth=85, uv=np.dstack([heap[..., 0], heap[..., 2]]), tint=lambda q: 0.74 + 0.5 * noise3(q * 26, 258), least=0.3)
+    spots = []
+    for k in range(120):
+        a = rng.uniform(0, 2 * math.pi)
+        c, s = math.cos(a), math.sin(a)
+        i, j = int(rng.integers(1, rows + 1)), int(a / (2 * math.pi) * n)
+        spots.append((heap[i, j] - vec(0, 0.004, 0), (c * 0.9, 0.55 if k % 3 else 0.1, s * 0.9)))
+    wisps(m, spots, rng, "#cdbb85", 0.085, 0.0022, 0.75)
+
+    # Cream enamel with a blue rim, as old as the kitchen it is from, and knocked about.
+    cream = {"colour": "#ddd5bf", "surf": PAINT, "rough": 0.27}
+    blue = {"colour": "#2f4566", "surf": PAINT, "rough": 0.27}
+    m.lathe([(0, 0.052), (r - 0.02, 0.052), (r - 0.004, 0.062), (r, 0.080), (r, rim - 0.004)], (0, 0, 0), None, 36, tint=lambda q: 0.90 + 0.14 * noise3(q * 16, 259), **cream)
+    m.lathe([(r - 0.005, rim - 0.004), (r - 0.005, 0.105), (r - 0.012, 0.098), (0, 0.097)], (0, 0, 0), None, 36, inside=True, colour="#cfc9b8", surf=PAINT, rough=0.3)
+    around = np.linspace(0, 2 * math.pi, 37)
+    m.tube(np.stack([(r - 0.001) * np.cos(around), np.full(37, rim - 0.003), (r - 0.001) * np.sin(around)], 1), 0.0052, 7, caps=False, **blue)
+    for s in (-1, 1):
+        m.tube([(s * (r - 0.003), 0.299, -0.047), (s * (r + 0.026), 0.305, -0.043), (s * (r + 0.040), 0.309, -0.022), (s * (r + 0.043), 0.310, 0), (s * (r + 0.040), 0.309, 0.022), (s * (r + 0.026), 0.305, 0.043), (s * (r - 0.003), 0.299, 0.047)], 0.0072, 7, **blue)
+    for a, y, big in ((0.7, 0.0, 9), (2.5, 0.001, 7), (4.1, -0.012, 10), (4.35, 0.0, 6), (5.6, -0.001, 8), (1.35, -0.02, 6)):
+        m.ball((big / 1000, big * 0.8 / 1000, 0.0022), ((r + 0.002) * math.cos(a), rim - 0.006 + y, (r + 0.002) * math.sin(a)), rot(y=90 - math.degrees(a)), 5, 8, colour="#29251f", surf=PAINT, rough=0.7)
+
+
+def pot_soup(m):
+    """What is in it. Its surface is at 0, so that it can go down."""
+    r = HAYBOX["pot"] - 0.0055
+    rng = np.random.default_rng(260)
+    # It climbs a little at the pot, and is drawn from below, or the lathe takes it for the inside of something.
+    top = [(r, -0.006), (r, 0.0016), (r - 0.006, 0.0002), *((q, 0.0002) for q in (0.128, 0.108, 0.088, 0.066, 0.044, 0.022, 0))]
+    m.lathe(top, (0, 0, 0), None, 40, colour="#b06a30", surf=PAINT, rough=0.2, tint=lambda q: 0.74 + 0.52 * noise3(q * 30, 261), least=0.6)
+    # Barley, carrots and green things, and drops of fat that shine.
+    for k in range(34):
+        q, a = r * 0.93 * math.sqrt(rng.random()), rng.uniform(0, 2 * math.pi)
+        at = (q * math.cos(a), 0.0005, q * math.sin(a))
+        if k < 9:
+            m.lathe([(0.0135, -0.003), (0.0135, 0.0022), (0.011, 0.0034), (0, 0.0034)], at, rot(x=rng.uniform(-14, 14), z=rng.uniform(-14, 14)), 9, colour=shades(rng, "#d9772a", 0.12), surf=PAINT, rough=0.35, least=0.6)
+        elif k < 16:
+            m.box((0.018, 0.003, 0.010), (at[0], 0.001, at[2]), rot(y=rng.uniform(0, 180), x=rng.uniform(-9, 9)), 0.001, colour=shades(rng, "#61743a", 0.15), surf=PAINT, rough=0.4, least=0.6)
+        else:
+            m.ball((0.006, 0.0026, 0.004), at, rot(y=rng.uniform(0, 180)), 4, 7, colour=shades(rng, "#dcc79a", 0.1), surf=PAINT, rough=0.4, least=0.6)
+
+
+def pot_lid(m):
+    """Off a different pot, and too big for this one. It lies on 0."""
+    green = {"colour": "#4b6350", "surf": PAINT, "rough": 0.27}
+    out = [(0.1745, 0.0), (0.1775, 0.003), (0.1745, 0.007), (0.162, 0.011), (0.12, 0.022), (0.06, 0.031), (0, 0.033)]
+    # Rubbed bright where it has been stacked on others, and scorched on one side.
+    use = lambda q: (0.80 + 0.30 * noise3(q * 21, 262)) * (1 - 0.42 * smooth(0.10, 0.02, np.hypot(q[:, 0] - 0.10, q[:, 2] - 0.07) + 0.03 * noise3(q * 40, 268)))
+    rings = [out[0], out[1], out[2], (0.169, 0.0091), out[3], (0.148, 0.0148), (0.134, 0.0186), out[4], (0.10, 0.0255), (0.08, 0.0288), out[5], (0.035, 0.0325), out[6]]
+    m.lathe(rings, (0, 0, 0), None, 40, tint=use, **green)
+    m.lathe([(0.1745, 0.0), (0.160, 0.0065), (0.118, 0.0185), (0.058, 0.0275), (0, 0.0295)], (0, 0, 0), None, 36, inside=True, colour="#b9b7a8", surf=PAINT, rough=0.3, least=0.35)
+    m.lathe([(0.013, 0.030), (0.010, 0.038), (0.012, 0.045), (0.021, 0.050), (0.022, 0.057), (0.015, 0.064), (0, 0.066)], (0, 0, 0), None, 14, colour="#23211e", surf=PAINT, rough=0.4)
+    for a, big in ((0.4, 11), (1.9, 7), (3.3, 9), (5.2, 8)):
+        m.ball((big / 1000, 0.002, big * 0.7 / 1000), (0.172 * math.cos(a), 0.0065, 0.172 * math.sin(a)), rot(y=-math.degrees(a)), 5, 8, colour="#29251f", surf=PAINT, rough=0.7)
+
+
+def pot_spilt(m):
+    """What it looks like when some of it has gone over: down the pot, into the hay and down the box."""
+    w, d, h, r, rim = (HAYBOX[k] for k in ("wide", "deep", "high", "pot", "rim"))
+    rng = np.random.default_rng(263)
+    wet = {"colour": "#8d4c1f", "surf": PAINT, "rough": 0.2, "least": 0.4}
+    for a, wide, long in ((-1.78, 0.017, 1), (-1.60, 0.010, 0.7), (-1.42, 0.022, 1), (-1.13, 0.012, 1), (-0.98, 0.009, 0.5), (1.46, 0.020, 1), (1.62, 0.010, 0.8), (1.90, 0.014, 1), (0.05, 0.013, 1), (0.24, 0.010, 0.6), (2.95, 0.016, 1), (3.2, 0.009, 0.8)):
+        run = []
+        for q in np.linspace(0, 1, 9):
+            # Broad where it comes over the rim, then a thread with a drop at its end.
+            half = wide * (0.42 + 0.9 * (1 - q) ** 5 + 0.34 * math.exp(-(((q - 0.86) / 0.10) ** 2)) + 0.10 * math.sin(q * 17 + a * 9)) * (1 if q < 0.97 else 0.4) / r / 2
+            out = r + 0.0015 + 0.0046 * smooth(0.2, 0.05, q)
+            run.append([(out * math.cos(a + e * half), rim + 0.002 - q * 0.062 * long, out * math.sin(a + e * half)) for e in (-1, 0, 1)])
+        m.grid(run, both=True, **wet)
+    # Wet hay is brown hay.
+    for a, wide, far in ((-1.45, 0.62, 1.0), (-0.98, 0.26, 0.5), (1.65, 0.50, 0.85), (0.12, 0.30, 0.55), (3.05, 0.34, 0.6)):
+        patch = np.array([[_hay(a + e * wide * (1 - 0.45 * t * t), t * far, 0.0035 * (1 - abs(e) ** 4) * (1 - t**4) + 0.0008) for e in np.linspace(-1, 1, 11)] for t in np.linspace(0, 1, 6)])
+        m.grid(patch, both=True, colour="#5a3a1b", surf=HAY, rough=0.5, smooth=85, uv=np.dstack([patch[..., 0], patch[..., 2]]), tint=lambda q: 0.75 + 0.5 * noise3(q * 30, 264), least=0.3)
+    for s, x, long in ((-1, -0.09, 0.15), (-1, 0.055, 0.10), (1, 0.05, 0.17), (1, -0.11, 0.08)):
+        ring = [[(x + e * 0.010 * (1 - 0.6 * q) + 0.004 * math.sin(q * 7 + x * 40), h + 0.001 - q * long, s * (d / 2 + 0.0012)) for e in (-1, 1)] for q in np.linspace(0, 1, 7)]
+        m.grid(ring, both=True, colour="#5b3a1c", surf=PLANKS, rough=0.45)
+
+
 def table_top(m):
     """What makes a table of a drum: three boards on two others, and what is left of a meal. Its middle is at 0."""
     rng = np.random.default_rng(45)

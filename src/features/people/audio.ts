@@ -14,8 +14,9 @@ import {
   type Samples,
 } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { dip } from '#audio/pot.ts';
 import { Ground } from '#features/ground/api.ts';
-import { atHand, indoors, Person, RUNG, type PersonData } from './api.ts';
+import { atHand, indoors, Person, RUNG, type Handiwork, type PersonData } from './api.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
 
@@ -122,15 +123,20 @@ const HANDS = 7;
 const FEET = 3.2;
 /** Beyond that they are not worth the trouble. */
 const HEARD = 70;
-/** Seconds for each go at it, as long as the hands in the picture take. */
-const GOES = { twist: 0.8, haul: 1.18 } as const;
+/** What there is to hear of such work: seconds for each go at it, as long as the hands in the picture take, and how loud. */
+const GOES: Partial<Record<Handiwork['does'], readonly [seconds: number, sound: Work, gain: number]>> = {
+  twist: [0.8, 'twist', 0.65],
+  haul: [1.18, 'haul', 0.7],
+  sup: [3.6, 'dip', 0.3],
+};
+type Work = 'twist' | 'haul' | 'dip';
 /** Kinds of ground that are soft to walk on. */
 const SOFT: readonly string[] = ['grass', 'forest'];
 
 /** What people do with their hands and feet. Beside a running engine nobody hears any of it. */
 export default defineAudio({
   id: 'people',
-  sounds: { gravel, grass, rung, wheels, twist, haul },
+  sounds: { gravel, grass, rung, wheels, twist, haul, dip },
   create(ctx) {
     const { mix, sound, stage } = ctx;
     const cart = mix.spot(5, 90);
@@ -141,20 +147,16 @@ export default defineAudio({
     const spot = vec3();
 
     const hands = (world: World, p: PersonData, dt: number): void => {
-      const does = p.works?.does;
-      if (does !== 'twist' && does !== 'haul') {
+      const goes = p.works && GOES[p.works.does];
+      if (!goes) {
         due.delete(p.who);
         return;
       }
+      const [seconds, name, gain] = goes;
       const left = (due.get(p.who) ?? 0) - dt;
-      due.set(p.who, left > 0 ? left : GOES[does] * (0.92 + 0.16 * Math.random()));
+      due.set(p.who, left > 0 ? left : seconds * (0.92 + 0.16 * Math.random()));
       if (left > 0) return;
-      mix.shot(sound(does), {
-        at: atHand(world, p),
-        near: HANDS,
-        gain: does === 'twist' ? 0.65 : 0.7,
-        speed: 0.9 + 0.22 * Math.random(),
-      });
+      mix.shot(sound(name), { at: atHand(world, p), near: HANDS, gain, speed: 0.9 + 0.22 * Math.random() });
     };
     const ladder = (p: PersonData): void => {
       if (p.climbs === null) {

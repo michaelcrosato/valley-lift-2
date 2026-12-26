@@ -156,7 +156,14 @@ const text = defineText({
     'What to do next. He holds it up to show the place.',
   ],
   'lineside.supper.goal.out': ['Emil is coming for the soup'],
-  'lineside.supper.goal.counts': ['Emil is counting the spoons', 'Spoons of soup.'],
+  'lineside.supper.goal.light': [
+    'Emil is taking it to the light',
+    'He has the soup in his arms and carries it to his lantern, to count the spoons there.',
+  ],
+  'lineside.supper.goal.counts': [
+    'Emil is counting the spoons: {n, number}',
+    'Spoons of soup. The number goes up while he counts.',
+  ],
 
   'lineside.supper.offer.1': [
     'Hedda says nobody puts up poles on cold beans. She’ll pay for every spoon of soup that gets to Emil. Over.',
@@ -237,6 +244,14 @@ const text = defineText({
   'lineside.supper.lantern.again.3': [
     'It is a new meadow and the same wire. It is behind me.',
     'He shows the helicopter where to land.',
+  ],
+  'lineside.supper.tail.1': [
+    'I have a good view of your tail. It would be better if you had one of me. The wire is where I am.',
+    'The helicopter hovers close to him and has its back to him, and so to the telegraph wire behind him.',
+  ],
+  'lineside.supper.tail.2': [
+    'You have your back to me, and I have mine to the wire. One of us ought to turn round.',
+    'The helicopter hovers close to him and has its back to him, and so to the telegraph wire behind him.',
   ],
 
   'lineside.supper.counted.1': [

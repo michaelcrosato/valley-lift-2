@@ -314,9 +314,28 @@ const later = async ({ page, shot, play, until, tap, craft }: Seeing): Promise<v
   await shot('fog');
 };
 
+/** Paid by the piece, for something open that slops, on a spot between wires that somebody shows with a light. */
+const evening = async ({ page, shot, play, until, tap }: Seeing): Promise<void> => {
+  await tellStory(page, 17.3, 5);
+  await until('jobs:offered/lineside.supper', 90);
+  await play(1);
+  await shot('supper');
+  await tap('confirm');
+  await until('.pot', 60, true);
+  await play(4, true);
+  await shot('pot');
+  await until('.pad-aid.on .blades:not([r="0"])', 200, true);
+  await play(5, true);
+  await shot('lantern');
+  await until('jobs:paid', 200, true);
+  await play(1.5);
+  await shot('supper-paid');
+};
+
 const run = async (c: Case): Promise<string[]> => [
   ...(await visit(c, false, first)),
   ...(await visit(c, true, later)),
+  ...(await visit(c, true, evening)),
 ];
 const errors = (await Promise.all(cases.map(run))).flat();
 for (const e of errors.slice(0, 20)) console.log(e);

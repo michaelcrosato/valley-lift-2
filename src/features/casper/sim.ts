@@ -14,8 +14,8 @@ import { beside, findPerson, locals, PEOPLE, rouse } from '#features/people/api.
 import { playerAt, PLACES, WINDOWS } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { answered, remark, said, SILENCES, unsaid } from '#features/talk/api.ts';
-import { Casper, reached } from './api.ts';
-import { LIVES, reunite, TOWN } from './reunion.ts';
+import { Casper, LIVES, reached } from './api.ts';
+import { reunite, TOWN } from './reunion.ts';
 import { beyond } from './way.ts';
 
 const LIFT = 'casper.home';

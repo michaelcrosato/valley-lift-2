@@ -71,6 +71,26 @@ export const lid = (): Samples => {
   return peak(x, 0.7);
 };
 
+/** A spoon goes into it, knocks on the enamel on its way out, and drips. */
+export const dip = (): Samples => {
+  const x = samples(0.55);
+  const next = hiss(1174);
+  add(x, blub(330, 0.022), 0.5, at(0.01));
+  add(x, blub(520, 0.014), 0.35, at(0.05));
+  add(
+    x,
+    ring(0.2, [
+      { hertz: 2870, gain: 0.5, dies: 0.03 },
+      { hertz: 4420, gain: 0.35, dies: 0.02 },
+      { hertz: 1390, gain: 0.3, dies: 0.016 },
+    ]),
+    0.42,
+    at(0.19),
+  );
+  for (const t of [0.27, 0.33, 0.42]) add(x, blub(760 + 380 * Math.abs(next()), 0.009), 0.3, at(t));
+  return peak(x, 0.6);
+};
+
 /** A ladleful of it goes over the rim and lands on a steel floor. */
 export const splash = (): Samples => {
   const seconds = 0.75;

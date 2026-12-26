@@ -1,5 +1,5 @@
-import { wrapAngle, type World } from '#kernel/index.ts';
-import { fromSite } from '#world/site.ts';
+import { clamp01, wrapAngle, type World } from '#kernel/index.ts';
+import { fromSite, toSite } from '#world/site.ts';
 import { Hold, leftIn, takeOut, type Crate } from '#features/cargo/api.ts';
 import { hoursAt } from '#features/clock/api.ts';
 import { Craft, playerCraft } from '#features/flight/api.ts';
@@ -7,11 +7,11 @@ import { workingOn } from '#features/jobs/api.ts';
 import { doorIn, HURRY, WALK, type Door, type PersonData, type Point } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { closest, goalOf, overhead, type Goal } from '#features/places/api.ts';
-import { SOUP, type Camp, type Does, type LinesideData } from './api.ts';
+import { SOUP, type BoxData, type Camp, type Does, type LinesideData } from './api.ts';
 import { inCamp } from './camp.ts';
 import { besideCart } from './cart.ts';
 import { roadAt } from './road.ts';
-import { isDone, shareOf } from './steps.ts';
+import { isDone } from './steps.ts';
 import { faces, far, ready, send, type Spot } from './walks.ts';
 
 /** The job, and where it ends. */
@@ -22,6 +22,8 @@ export const WEIGHS = 22;
 
 /** Between the blades of a helicopter that stands in the middle and the man with the lantern there is so much room, m. */
 const STANDS = 9.8;
+/** So much of that is to one side of the way to the wire, or your own nose would be in front of him. */
+const ASIDE = 4.7;
 /** The wire is at least so far behind him. */
 const BEHIND = 2.2;
 /** He keeps so far from the middle of one that comes down somewhere else, if it is that low already. */
@@ -36,8 +38,18 @@ const SITS = 3.5;
 const GONE = 90;
 
 /** In the axes of the camp: the box beside his stool, and where he kneels before it. */
-export const BOX = { x: 1.6, z: -1.62 } as const;
+const BOX = { x: 1.6, z: -1.62 } as const;
 const KNEELS = { x: 0.98, z: -1.7 } as const;
+/** It stands there as he put it down, with so much in it. */
+export const byTheFire = (camp: Camp, left: number): BoxData => ({
+  ...inCamp(camp, BOX),
+  heading: wrapAngle(camp.heading + Math.PI / 2),
+  left,
+  open: false,
+});
+/** How full the pot is. It goes down while he eats. */
+export const level = (world: World, { box, eats, fed }: LinesideData): number =>
+  box ? box.left * (eats !== null && fed ? clamp01((eats - world.time) / (fed.spoons * SPOON)) : 1) : 0;
 
 /** On which day that evening began. It is not over at midnight. */
 export const evening = (world: World): number => Math.floor((hoursAt(world) - 12) / 24) + 1;
@@ -52,17 +64,20 @@ export const coming = (world: World): boolean =>
 export const landing = (_: World, { camp, cart }: LinesideData): Pick<Goal, 'x' | 'z' | 'heading'> =>
   camp?.land ?? roadAt(cart?.s ?? 0);
 
-/** Where he stands to show the way: straight before the nearest wire, looking at whoever comes. */
-export const marshal = (world: World, land: Point & { readonly heading: number }): Required<Spot> => {
+/**
+ * Where he stands to show the way: before the nearest wire and a little to one side, looking at whoever comes. It is the
+ * side of his camp, so that he does not walk under a tail.
+ */
+export const marshal = (world: World, s: LinesideData): Required<Spot> => {
+  const land = landing(world, s);
   const [wire] = overhead(world, land.x, land.z, 60);
   const at = wire && closest(wire, land.x, land.z);
   const turn = at ? Math.atan2(at.x - land.x, land.z - at.z) : land.heading - Math.PI / 2;
-  const away = at ? Math.min(STANDS, at.away - BEHIND) : STANDS;
-  return {
-    x: land.x + Math.sin(turn) * away,
-    z: land.z - Math.cos(turn) * away,
-    heading: wrapAngle(turn + Math.PI),
-  };
+  const most = Math.sqrt(STANDS ** 2 - ASIDE ** 2);
+  const ahead = at ? Math.min(most, at.away - BEHIND) : most;
+  const side = s.camp ? Math.sign(toSite({ ...land, heading: turn }, s.camp.x, s.camp.z).x) : 1;
+  const spot = fromSite({ ...land, heading: turn }, side * Math.sqrt(STANDS ** 2 - ahead ** 2), -ahead);
+  return { ...spot, heading: Math.atan2(land.x - spot.x, spot.z - land.z) };
 };
 /** The same, but out of the way of one that comes down too close to him. */
 const clearOf = (world: World, p: PersonData, at: Required<Spot>): Required<Spot> => {
@@ -103,6 +118,10 @@ export const beside = (land: Point, lamp: Point): Beside => {
 const lifts = (p: PersonData, high: number): void => {
   p.works ??= { does: 'lift', high, until: Infinity };
 };
+/** On his heels before the pot, with a spoon. */
+const dips = (p: PersonData): void => {
+  p.works ??= { does: 'dip', high: 0.34, until: Infinity };
+};
 
 /** What he does from the moment he hears that there is soup until he sits before his fire again. */
 export const SUPPING: readonly Does[] = [
@@ -135,7 +154,7 @@ export const sup = (world: World, s: LinesideData, p: PersonData, camp: Camp): D
       }
       const craft = playerCraft(world);
       const you = craft && world.need(craft.entity, Body).p;
-      const to = clearOf(world, p, marshal(world, goal));
+      const to = clearOf(world, p, marshal(world, s));
       send(world, p, to, you && far(you, p) < 350 ? HURRY : WALK);
       return undefined;
     }
@@ -170,8 +189,7 @@ export const sup = (world: World, s: LinesideData, p: PersonData, camp: Camp): D
         p.holds = null;
         shut(world);
       }
-      lifts(p, 0.4);
-      if (s.box) s.box.open = shareOf(world, s) > 0.3;
+      dips(p);
       if (!isDone(world, s)) return undefined;
       p.works = null;
       const spoons = leftIn(world, { kind: SOUP, condition: s.box?.left ?? 0 });
@@ -190,16 +208,16 @@ export const sup = (world: World, s: LinesideData, p: PersonData, camp: Camp): D
         return undefined;
       const left = p.holds?.condition ?? 0;
       p.holds = null;
-      s.box = { ...inCamp(camp, BOX), heading: camp.heading, left, open: false };
+      s.box = byTheFire(camp, left);
       return 'serves';
     }
 
     case 'serves': {
-      lifts(p, 0.4);
-      if (s.box) s.box.open = shareOf(world, s) > 0.3;
+      dips(p);
       if (!isDone(world, s)) return undefined;
       p.works = null;
       const spoons = s.fed?.spoons ?? 0;
+      if (s.box) s.box.open = spoons > 0;
       if (spoons > 0) s.eats = world.time + SITS + spoons * SPOON;
       return 'settles';
     }

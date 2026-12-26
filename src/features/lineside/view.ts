@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, type Object3D } from 'three';
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { clamp01, damp, lerp, smoothstep, TAU, vec3, type World } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -6,14 +6,15 @@ import { findPerson, type PersonData } from '#features/people/api.ts';
 import { rainAt } from '#features/showers/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
-import { flame, Plume, puffsFor, smoke } from '#view/puffs.ts';
+import { flame, Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
-import { Lineside, type Camp, type Does, type Hearth, type LinesideData } from './api.ts';
+import { Lineside, type BoxData, type Camp, type Does, type Hearth, type LinesideData } from './api.ts';
 import { inCamp, SEAT, TURNED } from './camp.ts';
 import { besideCart, cartAt } from './cart.ts';
 import { fire } from './fire.ts';
-import { shareOf } from './steps.ts';
+import { lidOff, shareOf } from './steps.ts';
 import { stopAt } from './stops.ts';
+import { level } from './supper.ts';
 import { inArms, ladderAt, unfolds } from './view/ladder.ts';
 import { HE } from './work.ts';
 
@@ -28,6 +29,13 @@ const LEGS = 0.84;
 const LIFTED = 0.045;
 /** The kettle is that high above the ground. */
 const BURIED = 0.34;
+
+/** The pot of soup: metres from its rim down to its bottom, as cargo/sim.ts has it, and its lid beside the box. */
+const DEEP = 0.2;
+const OFF = new Vector3(-0.293, 0.172, 0.03);
+const LEANS = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 1.27);
+/** More than so much is missing: some of it is on the hay. */
+const TIDY = 0.94;
 
 const right = new Vector3();
 const up = new Vector3();
@@ -53,11 +61,18 @@ export default defineView({
     const shelter = solids.build(file, { ...near, only: ['shelter'] });
     const stool = solids.build(file, { ...near, only: ['stool'] }).root;
     const ring = solids.build(file, { ...near, only: ['fire'] });
-    stage.scene.add(cart.root, low, shelter.root, stool, ring.root);
+    const supper = solids.build(file, { ...near, only: ['supper'] });
+    stage.scene.add(cart.root, low, shelter.root, stool, ring.root, supper.root);
 
     const wheels = cart.part('cart-wheels');
     const roll = cart.part('cart-roll');
     const lantern = cart.part('cart-lantern');
+    const pots = [cart.part('cart-pot'), cart.part('cart-pots')];
+    const soup = supper.part('supper-soup');
+    const full = soup.position.y;
+    const lid = supper.part('supper-lid');
+    const on = lid.position.clone();
+    const shut = lid.quaternion.clone();
     const embers = ring.part('fire-embers');
     const glow = ring.lamps.get('lamp-fire')!;
     const flick = glow.level;
@@ -124,6 +139,26 @@ export default defineView({
       ring.root.updateMatrixWorld();
     };
 
+    /** The box of hay with his supper in it. */
+    let box: BoxData | null = null;
+    const dish = (s: LinesideData, world: World): void => {
+      if (box !== s.box) {
+        box = s.box;
+        if (box) lay(supper.root, box.x, box.z, box.heading, 0.2, 0.2);
+        stage.land.press('lineside.box', box ? { ...box, wide: 0.5, long: 0.46 } : undefined);
+      }
+      supper.root.visible = box !== null && seen(box, SEEN);
+      if (!box) return;
+      const left = level(world, s);
+      soup.visible = left > 0.01;
+      soup.position.y = full - DEEP * (1 - left);
+      supper.part('supper-spilt').visible = box.left < TIDY;
+      const off = lidOff(world, s);
+      lid.position.lerpVectors(on, OFF, off);
+      lid.position.y += 0.13 * Math.sin(Math.PI * off);
+      lid.quaternion.slerpQuaternions(shut, LEANS, off);
+    };
+
     const puffs = puffsFor(stage);
     const wind = vec3();
     const from = vec3();
@@ -147,6 +182,24 @@ export default defineView({
           windAt(wind, ctx.sim.world, from),
           (0.13 + 0.16 * chance()) * (0.4 + 0.6 * burns),
         );
+      },
+    });
+
+    /** What rises from it while the lid is off. */
+    const steam = new Plume(puffs, {
+      ...{ rate: 9, life: 1.9, reach: 70 },
+      make(chance): Puff {
+        const at = supper.root.position;
+        const a = chance() * TAU;
+        const r = 0.11 * Math.sqrt(chance());
+        const air = windAt(wind, ctx.sim.world, at);
+        return {
+          ...{ x: at.x + Math.cos(a) * r, y: at.y + soup.position.y + 0.03, z: at.z + Math.sin(a) * r },
+          ...{ vx: 0, vy: 0.22 + 0.16 * chance(), vz: 0 },
+          ...{ wx: 0.35 * air.x, wy: 0.1, wz: 0.35 * air.z, drag: 1.6 },
+          ...{ size: 0.035, grow: 0.11 + 0.09 * chance(), life: 1.1 + 0.8 * chance() },
+          ...{ r: 0.92, g: 0.93, b: 0.95, thick: 0.05 + 0.05 * chance(), rise: 0.08, even: 0.8 },
+        };
       },
     });
 
@@ -188,7 +241,9 @@ export default defineView({
               const to = inArms(at, p);
               roll.position.set(to.x, to.y, to.z).multiplyScalar(smoothstep(0.35, 1, shareOf(world, s)));
             }
-            lantern.visible = isDark(world) && s.does !== 'sleeps';
+            // When he shows somebody the way with it, it is not here.
+            lantern.visible = isDark(world) && s.does !== 'sleeps' && p?.beacon !== true;
+            pots.forEach((pot, i) => (pot.visible = s.pots > i));
 
             low.visible = p?.holds?.kind !== 'ladder';
             const here = p ?? { ...at, heading: 0 };
@@ -208,6 +263,10 @@ export default defineView({
         }
         pitch(s, world);
         build(s, world);
+        dish(s, world);
+        const { position: pot } = supper.root;
+        const steams = supper.root.visible && soup.visible && lidOff(world, s) > 0.6;
+        steam.frame(dt, Math.hypot(pot.x - eye.x, pot.y - eye.y, pot.z - eye.z), steams);
         if ((look -= dt) < 0 || s.does === 'lights') {
           look = 0.5;
           burns = fire(world, s);
@@ -222,7 +281,8 @@ export default defineView({
         flames.frame(dt, away, burns > 0.1);
       },
       reset() {
-        camp = hearth = null;
+        camp = hearth = box = null;
+        stage.land.press('lineside.box', undefined);
         stage.land.press('lineside.camp', undefined);
         stage.land.press('lineside.fire', undefined);
         look = 0;

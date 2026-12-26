@@ -1,4 +1,4 @@
-import type { Group, Object3D } from 'three';
+import { Box3, type Group, type Object3D } from 'three';
 import {
   clamp,
   clamp01,
@@ -24,23 +24,41 @@ import { underRoof } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { defineView } from '#view/feature.ts';
 import { peopleFor, type Figure } from '#view/figure.ts';
-import { solidsFor } from '#view/solid.ts';
-import { findPerson, indoors, litUp, Person, rainwear, upSteps, type PersonData } from './api.ts';
+import { solidsFor, type Built } from '#view/solid.ts';
+import {
+  findPerson,
+  indoors,
+  litUp,
+  Person,
+  rainwear,
+  upSteps,
+  type Handiwork,
+  type PersonData,
+} from './api.ts';
 
-/** Beyond this nobody can tell a person from a post. */
+/** Beyond this nobody can tell a person from a post, and beyond that nobody finds the light they hold up. */
 const SEEN = 420;
-/** Half the depth of something that can be held in the arms, metres. */
-const HALF = 0.125;
+const SHINES = 1400;
+/** The light of one that stands on the ground comes from so much higher up. It is there to see something by. */
+const RAISED = 0.36;
 /** Where a lantern stands while they need both hands: beside them, and its handle this far up. */
 const BESIDE = [-0.62, 0.36, -0.2] as const;
 /** Where nobody would stumble over it. */
 type Down = readonly [x: number, y: number, z: number];
 /** What is in their left hand while they are at work with something in their right. Such a pair is there to make a noise. */
 const PAIR: Readonly<Record<string, string>> = { ladle: 'pan' };
+/** What they need for such work: in the right hand, and in the left. */
+const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, left?: string]>>> = {
+  twist: ['pliers'],
+  sup: ['little-spoon', 'bowl'],
+  dip: ['little-spoon'],
+};
 /** Seconds in which somebody pulls a cloth down over something. */
 const PULLS = 0.65;
-/** So close, they hold it up for whoever comes. */
+/** So close, they hold it up for whoever comes. Whoever shows the way does so much sooner, and swings it until then. */
 const ALOFT = 110;
+const CALLS = 900;
+const STILL = [45, 80] as const;
 /** Seconds a hand stays at the headset for one line on the radio. */
 const TALK = 5;
 
@@ -54,7 +72,7 @@ interface Shown {
   tool: { readonly kind: string; readonly model: Group } | undefined;
   /** What goes with it in the left. */
   pair: { readonly kind: string; readonly model: Group } | undefined;
-  lantern: Group | undefined;
+  lantern: Built | undefined;
   umbrella: Group | undefined;
   /** How often they had put a foot down by the last picture. */
   footfalls: number;
@@ -68,6 +86,7 @@ const p = vec3();
 const q = quat();
 const at = vec3();
 const gaze = vec3();
+const box = new Box3();
 
 export default defineView({
   id: 'people',
@@ -118,7 +137,8 @@ export default defineView({
       s.load = undefined;
       if (!held) return;
       s.load = solids.build(freight, { reach: { near: true, mid: true }, only: [held.kind] }).root;
-      if (!held.shouldered) s.load.position.z = -HALF;
+      // Its back is against them, however deep it is.
+      if (!held.shouldered) s.load.position.z = -box.setFromObject(s.load).max.z;
       (held.shouldered ? s.figure.shoulder : s.figure.arms).add(s.load);
     };
 
@@ -134,9 +154,10 @@ export default defineView({
     /** A hammer comes down in the last moment before the blow, and goes up again slower. */
     const work = (s: Shown, { hammer, tool, works: both }: PersonData, time: number, dt: number): void => {
       const { doing, job, tool: right, light: left } = s.figure;
-      const kind = both?.does === 'twist' ? 'pliers' : (tool ?? 'hammer');
-      const has = hammer !== null || kind === 'pliers';
-      const other = hammer ? PAIR[kind] : undefined;
+      const use = both ? WITH[both.does] : undefined;
+      const kind = use?.[0] ?? tool ?? 'hammer';
+      const has = hammer !== null || use !== undefined;
+      const other = hammer ? PAIR[kind] : use?.[1];
       if (has) s.tool = grip(s.tool, kind, right);
       if (s.tool) s.tool.model.visible = has;
       if (other !== undefined) s.pair = grip(s.pair, other, left);
@@ -156,6 +177,8 @@ export default defineView({
       doing.haul = works?.does === 'haul' ? 1 : 0;
       doing.twist = works?.does === 'twist' ? 1 : 0;
       doing.lift = works?.does === 'lift' ? 1 : 0;
+      doing.sup = works?.does === 'sup' ? 1 : 0;
+      doing.dip = works?.does === 'dip' ? 1 : 0;
       doing.reach = 0;
       if (!works) return;
       job.high = works.high;
@@ -165,16 +188,19 @@ export default defineView({
     /** Gives them a lantern, puts it down beside them, or takes it away. */
     const carry = (s: Shown, where: 'hand' | Down | undefined): void => {
       if (where && !s.lantern)
-        s.lantern = solids.build(freight, { reach: { near: true }, only: ['lantern'] }).root;
+        s.lantern = solids.build(freight, { reach: { near: true }, only: ['lantern'] });
       if (!s.lantern) return;
-      s.lantern.visible = where !== undefined;
+      const { root: model, lamps } = s.lantern;
+      model.visible = where !== undefined;
       const { root, light } = s.figure;
-      if (where === 'hand' && s.lantern.parent !== light) {
-        light.add(s.lantern);
-        s.lantern.position.set(0, 0, 0);
+      if (where === 'hand' && model.parent !== light) {
+        light.add(model);
+        model.position.set(0, 0, 0);
+        for (const lamp of lamps.values()) lamp.lift = 0;
       } else if (where && where !== 'hand') {
-        if (s.lantern.parent !== root) root.add(s.lantern);
-        s.lantern.position.set(...where);
+        if (model.parent !== root) root.add(model);
+        model.position.set(...where);
+        for (const lamp of lamps.values()) lamp.lift = RAISED;
       }
     };
 
@@ -215,7 +241,9 @@ export default defineView({
           s.talking = Math.max(0, s.talking - dt);
           s.waving = Math.max(0, s.waving - dt);
           const seen =
-            Math.hypot(eye.x - who.x, eye.z - who.z) < SEEN && who.rests !== 'lies' && !indoors(world, who);
+            Math.hypot(eye.x - who.x, eye.z - who.z) < (who.beacon ? SHINES : SEEN) &&
+            who.rests !== 'lies' &&
+            !indoors(world, who);
           if (figure.root.visible !== seen) figure.root.visible = seen;
           if (!seen) continue;
           hand(s, who.holds);
@@ -261,11 +289,16 @@ export default defineView({
           const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
           doing.sit = who.rests === 'sits' ? 1 : 0;
           doing.push = who.push ? 1 : 0;
-          doing.brace = blown * (who.push || full ? 0.4 : 0.7) * (who.works || climbs ? 0 : 1);
+          // Whoever shows a helicopter where to land does not let go of the light when it blows on them.
+          const calls = who.beacon && idle && away < CALLS && near?.craft.read.landed === false;
+          doing.brace = blown * (who.push || full || calls ? 0.4 : 0.7) * (who.works || climbs ? 0 : 1);
           doing.wave = waves ? 1 : 0;
           doing.steady = who.holds?.shouldered && !waves && !who.works ? 1 : 0;
-          // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart.
-          const lit = dark && !who.push && !full && !climbs && !litUp(world, who);
+          // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart. One that shows the way
+          // burns at any hour, also where they have put it down.
+          const lit = who.beacon
+            ? !full || who.lamp !== null
+            : dark && !who.push && !full && !climbs && !litUp(world, who);
           const taken =
             doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || who.works !== null || who.lamp !== null;
           carry(s, !lit ? undefined : taken ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
@@ -286,7 +319,8 @@ export default defineView({
           cover(s, under);
           doing.umbrella = under ? 1 : 0;
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;
-          doing.aloft = doing.lantern * (comes ? 1 : 0) * (1 - blown);
+          doing.aloft = doing.lantern * (calls ? 1 : comes ? 1 - blown : 0);
+          doing.signal = calls ? smoothstep(...STILL, away) : 0;
           doing.listen =
             talking && !who.push && !full && !climbs && !lit && !taken && !waves && !under ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
@@ -300,13 +334,16 @@ export default defineView({
               y: (other.y ?? ground.height(other.x, other.z)) + 1.62 * (other.size ?? 1),
               z: other.z,
             };
-          else if (doing.mend > 0 || doing.twist > 0 || doing.haul > 0)
+          else if (
+            Math.max(doing.mend, doing.twist, doing.haul, doing.dip) > 0 ||
+            (doing.lift > 0 && figure.job.high < 0.8)
+          )
             figure.look = {
               x: x + Math.sin(who.heading) * 0.52,
               y: y + figure.job.high,
               z: z - Math.cos(who.heading) * 0.52,
             };
-          else if (near && away < 400 && !who.push && !walks && !climbs)
+          else if (near && away < 400 && !who.push && !walks && !climbs && !doing.sup)
             figure.look = { x: p.x, y: p.y + 0.6, z: p.z };
           figure.frame(dt, time);
         }

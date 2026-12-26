@@ -1,4 +1,4 @@
-import type { ContentEntry, GameEvents, World } from '#kernel/index.ts';
+import { wrapAngle, type ContentEntry, type GameEvents, type World } from '#kernel/index.ts';
 import { mine } from '#features/flight/api.ts';
 import { Jobs, perJob, workingOn, type Job } from '#features/jobs/api.ts';
 import { findPerson } from '#features/people/api.ts';
@@ -6,7 +6,7 @@ import { playerAt } from '#features/places/api.ts';
 import { remark, said } from '#features/talk/api.ts';
 import { Lineside, type Does } from './api.ts';
 import { vigour } from './steps.ts';
-import { landing, marshal, SUPPER } from './supper.ts';
+import { marshal, SUPPER } from './supper.ts';
 import { HE } from './work.ts';
 
 const about = (_: World, e: { readonly job: Job }): boolean => e.job.about === SUPPER;
@@ -48,8 +48,17 @@ const near =
 /** He stands before the wire and holds the light up. */
 const shows = (world: World): boolean => {
   const p = findPerson(world, HE);
-  const at = marshal(world, landing(world, world.state(Lineside)));
+  const at = marshal(world, world.state(Lineside));
   return p !== undefined && Math.hypot(p.x - at.x, p.z - at.z) < 1.5;
+};
+/** You hover beside him and look the other way, and so you see neither him nor the wire. */
+const turned = (world: World): boolean => {
+  const p = findPerson(world, HE);
+  const you = playerAt(world);
+  if (!p || !you) return false;
+  const { heading, height, speed } = you.craft.read;
+  const away = Math.abs(wrapAngle(Math.atan2(p.x - you.x, you.z - p.z) - heading));
+  return away > 2 && height < 25 && speed < 7;
 };
 /** He has been brought something the evening before. */
 const wasFed = (world: World): boolean => vigour(world, world.state(Lineside)) > 1.08;
@@ -147,6 +156,15 @@ export const tabletalk: readonly ContentEntry[] = [
     ways: 3,
     when: [flying, he('signals'), near(330), said('lineside.supper.lantern', 400)],
     once: perJob,
+  }),
+  // Small talk, because it is not worth hearing any more once you have landed.
+  remark('lineside.supper.tail', {
+    on: 'watch',
+    who: HE,
+    ways: 2,
+    when: [flying, he('signals'), shows, near(45), turned, said('lineside.supper.stands', 6)],
+    once: perJob,
+    urgency: 'chat',
   }),
 
   remark('lineside.supper.counted', {

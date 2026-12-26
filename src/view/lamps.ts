@@ -38,7 +38,7 @@ export interface Lamp {
    */
   readonly beam?: { readonly aim: Vector3; readonly full: number; readonly gone: number };
   /** Its light comes from this many metres above it, so that a lamp on the ground lights more than its own foot. */
-  readonly lift?: number;
+  lift?: number;
   /** Metres across of the glow you see around it, also from far away. 0 for a lamp that shows only by what it lights. */
   readonly glow: number;
   /** How much of that glow is left in full sun. Next to nothing, unless it is meant to be seen by day. */

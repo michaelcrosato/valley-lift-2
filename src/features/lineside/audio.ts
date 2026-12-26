@@ -15,6 +15,7 @@ import {
 } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { crackle } from '#audio/fire.ts';
+import { dip, lid } from '#audio/pot.ts';
 import { answers } from '#audio/wire.ts';
 import { Ground } from '#features/ground/api.ts';
 import { atHand, findPerson } from '#features/people/api.ts';
@@ -22,7 +23,7 @@ import { Telegraph } from '#features/telegraph/api.ts';
 import { Lineside, type Does, type LinesideData } from './api.ts';
 import { cartAt } from './cart.ts';
 import { fire } from './fire.ts';
-import { shareOf, SLIDES } from './steps.ts';
+import { COUNTS, shareOf, SLIDES } from './steps.ts';
 import { HE } from './work.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
@@ -193,8 +194,24 @@ const match = (): Samples => {
   return peak(x, 0.6);
 };
 
+/** The handle of a lantern, on a hook or off it. */
+const clink = (): Samples => {
+  const x = samples(0.5);
+  const tap = ring(0.34, [
+    { hertz: 2640, gain: 0.7, dies: 0.05 },
+    { hertz: 4150, gain: 0.5, dies: 0.032 },
+    { hertz: 6310, gain: 0.25, dies: 0.016 },
+    { hertz: 910, gain: 0.3, dies: 0.02 },
+  ]);
+  add(x, tap, 1);
+  add(x, tap, 0.45, at(0.085));
+  add(x, tap, 0.2, at(0.14));
+  return peak(x, 0.6);
+};
+
 type Name =
-  'rattle' | 'wood' | 'slide' | 'groan' | 'thump' | 'canvas' | 'stone' | 'match' | 'tap' | 'crackles';
+  | ('rattle' | 'wood' | 'slide' | 'groan' | 'thump' | 'canvas' | 'stone' | 'match' | 'tap')
+  | ('crackles' | 'clink' | 'lid' | 'dip');
 /** Where a sound comes from: his hands, the top of the pole he is busy with, or its foot. */
 type From = 'hands' | 'top' | 'foot';
 /** What there is to hear while he is at something: after which share of it, how loud, and how high. */
@@ -250,6 +267,26 @@ const HEARD: Partial<Record<Does, readonly Heard[]>> = {
     [0.5, 'canvas', 0.35, 1.12],
   ],
   loads: [[0.6, 'wood', 0.35, 0.9]],
+  // His lantern comes off the cart, or goes back.
+  rises: [[0.55, 'clink', 0.4, 1]],
+  clears: [[0.55, 'clink', 0.4, 0.93]],
+  collects: [[0.5, 'wood', 0.35, 0.78]],
+  counts: [
+    [0.004, 'wood', 0.3, 0.7],
+    [0.1, 'lid', 0.42, 0.95],
+    ...[0, 1, 2, 3, 4, 5, 6].map((k): Heard => [
+      COUNTS[0] + ((k + 0.4) / 7) * (COUNTS[1] - COUNTS[0]),
+      'dip',
+      0.5,
+      0.93 + 0.04 * ((k * 3) % 5),
+    ]),
+    [0.95, 'lid', 0.5, 1.04],
+  ],
+  serves: [
+    [0.004, 'wood', 0.3, 0.72],
+    [0.14, 'lid', 0.4, 0.98],
+    ...[0.42, 0.6, 0.78].map((share, k): Heard => [share, 'dip', 0.5, 0.86 + 0.05 * k]),
+  ],
 };
 
 /** Metres within which it is as loud as it gets. */
@@ -261,7 +298,7 @@ const HIGH = 6.6;
 export default defineAudio<Name>({
   id: 'lineside',
   sounds: {
-    ...{ rattle, wood, slide, groan, thump, canvas, stone, match },
+    ...{ rattle, wood, slide, groan, thump, canvas, stone, match, clink, lid, dip },
     tap: () => answers(46, 1.9, 1147),
     crackles: () => crackle(5, 1150),
   },

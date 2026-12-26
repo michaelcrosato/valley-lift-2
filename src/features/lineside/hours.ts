@@ -11,7 +11,7 @@ import { pushing } from './cart.ts';
 import { roadAt } from './road.ts';
 import { AT_ARM, AT_POLE, FROM_GROUND, NEW_POLE, vigour } from './steps.ts';
 import { FIRST, stopAt } from './stops.ts';
-import { BOX, fedToday, SUPPER } from './supper.ts';
+import { byTheFire, fedToday, SUPPER } from './supper.ts';
 import { barOf, going, HE, inBed, inHours, left, todo, WORKS, type Task } from './work.ts';
 
 /** Seconds he needs for something, with the way to it. */
@@ -76,7 +76,7 @@ const settle = (world: World, s: LinesideData, p: PersonData): void => {
   Object.assign(cart, camp.cart);
   // Nothing is left of his supper but the pot.
   const ate = fedToday(world, s) && s.fed!.spoons > 0;
-  s.box = ate ? { ...inCamp(camp, BOX), heading: camp.heading, left: 0, open: false } : null;
+  s.box = ate ? byTheFire(camp, 0) : null;
   const late = inBed(hour);
   s.does = late ? 'sleeps' : 'rests';
   p.rests = late ? 'lies' : 'sits';

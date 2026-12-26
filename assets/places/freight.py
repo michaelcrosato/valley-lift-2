@@ -366,6 +366,28 @@ def pliers(m):
     m.lathe([(0.017, -0.008), (0.017, 0.008), (0.007, 0.009), (0.007, 0.011), (0, 0.011)], (0, 0, -0.092), None, 12, **steel)
 
 
+def bowl(m):
+    """Emil's, held from below in the left hand: turned out of birch, and full."""
+    wood = {"colour": "#a98455", "surf": PLANKS, "rough": 0.6}
+    with m.put(0.012, 0.014, -0.045):
+        m.lathe([(0, 0), (0.030, 0), (0.033, 0.006), (0.052, 0.016), (0.069, 0.036), (0.073, 0.056), (0.0705, 0.058)], (0, 0, 0), None, 24, tint=grime(-0.01, 0.05, 0.2, 0.2, 265), **wood)
+        m.lathe([(0.0705, 0.058), (0.066, 0.040), (0.05, 0.022), (0, 0.016)], (0, 0, 0), None, 24, inside=True, **{**wood, "colour": "#8f6b41"})
+        m.lathe([(0.0665, 0.0445), (0.05, 0.0438), (0, 0.0438)], (0, 0, 0), None, 24, colour="#a8602a", surf=PAINT, rough=0.13, least=0.55, tint=lambda q: 0.82 + 0.4 * noise3(q * 60, 266))
+        rng = np.random.default_rng(267)
+        for k in range(8):
+            q, a = 0.055 * math.sqrt(rng.random()), rng.uniform(0, 2 * math.pi)
+            c = "#d9772a" if k < 3 else "#61743a" if k < 5 else "#dcc79a"
+            m.ball((0.0075, 0.0028, 0.006), (q * math.cos(a), 0.0445, q * math.sin(a)), rot(y=k * 50), 4, 8, colour=c, surf=PAINT, rough=0.35, least=0.6)
+
+
+def little_spoon(m):
+    """One to eat with, held like the hammer: the handle along -z, the round of it towards -y."""
+    tin = {"colour": "#a9aca8", "surf": METAL, "metal": 0.85, "rough": 0.3}
+    m.tube([(0, 0.004, 0.030), (0, 0.003, 0.0), (0, 0, -0.060), (0, 0.002, -0.105)], [0.0052, 0.0050, 0.0032, 0.0034], 7, squash=0.5, **tin)
+    m.ball((0.0195, 0.0070, 0.0280), (0, 0.0005, -0.130), None, 6, 14, **tin)
+    m.ball((0.0160, 0.0030, 0.0235), (0, 0.0060, -0.130), None, 5, 12, colour="#a8602a", surf=PAINT, rough=0.15, least=0.5)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -411,6 +433,15 @@ def build():
     lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)
     m.node("hammer")
     hammer(m)
+    m.node("bowl")
+    bowl(m)
+    m.node("little-spoon")
+    little_spoon(m)
+    # With the lid that is off a different pot. It lies on it a little askew.
+    m.node("soup")
+    hay_box(m)
+    with m.put(0.006, HAYBOX["rim"] + 0.006, 0.004, r=rot(z=2.6, x=-2, y=20)):
+        pot_lid(m)
     m.node("hats")
     hats(m)
     m.node("armful")

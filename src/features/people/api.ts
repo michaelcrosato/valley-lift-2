@@ -90,10 +90,11 @@ export const ROUND =
 
 /**
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
- * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat, with a spoon out of a bowl.
+ * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat with a spoon out of a bowl, or squat
+ * down and fish with it in a pot on the ground.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup';
+  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip';
   /** How far above their feet it is, metres. Whoever holds something up may move it. */
   high: number;
   /** When they are done with it. */

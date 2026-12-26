@@ -105,6 +105,16 @@ def cart(m):
     with m.put(0.235, BED, -0.25, r=rot(y=-90)):
         bundle(m)
 
+    # Slung under it, in front of the axle and behind it: what his suppers came in.
+    for name, z in (("cart-pot", -0.70), ("cart-pots", 0.36)):
+        m.node(name, (0, 0, 0), "cart")
+        with m.put(0, 0.215, z, 180 if z > 0 else 0):
+            hay_box(m)
+            with m.put(-0.004, HAYBOX["rim"] + 0.003, 0.005, r=rot(z=-1.6, y=70)):
+                pot_lid(m)
+        for x in (-0.15, 0.15):
+            m.tube([(x * 1.9, 0.585, z - 0.05), (x * 1.72, 0.40, z - 0.1), (x * 1.5, 0.213, z - 0.13), (0, 0.205, z - 0.13), (-x * 1.5, 0.213, z - 0.13)][:3] + [(x * 1.5, 0.211, z + 0.13), (x * 1.72, 0.40, z + 0.1), (x * 1.9, 0.585, z + 0.05)], 0.0075, 5, caps=False, colour="#cfc6a6", surf=SACK, rough=0.95)
+
     # On the front trestle.
     m.node("cart-lantern", (0, 0, 0), "cart")
     m.tube([(-0.28, 1.0, -0.93), (-0.36, 1.03, -0.95), (-0.40, 1.005, -0.95)], 0.006, 5, **IRON)
@@ -247,4 +257,15 @@ def build():
     m.node("stool")
     stool(m)
     fire(m)
+    # His supper, where he has put it down: a pot in a box of hay, what is in it, its lid, and what has gone over.
+    m.node("supper")
+    hay_box(m)
+    m.node("supper-soup", (0, HAYBOX["full"], 0), "supper")
+    with m.put(0, HAYBOX["full"], 0):
+        pot_soup(m)
+    m.node("supper-lid", (0, HAYBOX["rim"] + 0.003, 0), "supper")
+    with m.put(0, HAYBOX["rim"] + 0.003, 0):
+        pot_lid(m)
+    m.node("supper-spilt", (0, 0, 0), "supper")
+    pot_spilt(m)
     return m

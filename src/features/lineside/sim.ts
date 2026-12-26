@@ -17,6 +17,7 @@ import { cartAt, cartSolid, cartWall } from './cart.ts';
 import { catchUp, findCart } from './hours.ts';
 import { move } from './moves.ts';
 import { says } from './says.ts';
+import { counted } from './steps.ts';
 import { trunks } from './stops.ts';
 import { CAMP, evening, fedToday, landing, SUPPER, WEIGHS } from './supper.ts';
 import { tabletalk } from './tabletalk.ts';
@@ -27,8 +28,9 @@ import { going, HE, layPoles, work } from './work.ts';
 const NEAR = 60;
 const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 const RESTS: readonly Does[] = ['rests', 'sleeps'];
-/** Between him on his stool and his fire, and how much lower than his chest. */
+/** Between him on his stool and his fire, and how much lower than his chest. And so low is the pot when he counts. */
 const HEARTH = { x: 0.35, z: -1.5, up: -0.4 } as const;
+const POT = -0.52;
 
 /** Between these hours somebody may think of his supper, and what they pay for a spoon of it. */
 const EVENING = [17, 20.4] as const;
@@ -96,6 +98,7 @@ export default defineSim({
       if (p?.busy !== 'lineside') return undefined;
       const from = watchFrom(world, s, world.need(craft, Body).p);
       if (s.camp && RESTS.includes(s.does)) return from && { ...inCamp(s.camp, HEARTH), up: HEARTH.up, from };
+      if (s.does === 'counts' && s.box) return { x: s.box.x, z: s.box.z, up: POT, ...(from && { from }) };
       const up = p.y === null ? 0 : p.y - world.use(Ground).top(p.x, p.z, p.y);
       return { x: p.x, z: p.z, up, ...(from && { from }) };
     }),
@@ -123,10 +126,13 @@ export default defineSim({
       risk: 'lineside.supper.risk',
       early: true,
       urgent: true,
-      goal(_, stage) {
+      goal(world, stage) {
         if (stage === 'fly') return { text: 'lineside.supper.goal.land' };
         if (stage === 'unload') return { text: 'lineside.supper.goal.out' };
-        return stage === GIVEN ? { text: 'lineside.supper.goal.counts' } : undefined;
+        const s = world.state(Lineside);
+        if (stage !== GIVEN) return undefined;
+        if (s.does === 'counts' && !s.box) return { text: 'lineside.supper.goal.light' };
+        return { text: 'lineside.supper.goal.counts', params: { n: counted(world, s) } };
       },
       when(world) {
         const s = world.state(Lineside);

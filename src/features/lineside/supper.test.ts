@@ -1,7 +1,13 @@
 /** Supper for Emil: a pot with a lid that does not fit, a wire, a lantern before it, and a man who counts spoons. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { GameEvents, SaveData, SimFeature, Simulation } from '#kernel/index.ts';
-import { parkAt } from '#app/debug/hover.ts';
+import {
+  wrapAngle,
+  type GameEvents,
+  type SaveData,
+  type SimFeature,
+  type Simulation,
+} from '#kernel/index.ts';
+import { hoverAt, parkAt } from '#app/debug/hover.ts';
 import { daysLater, storySoFar } from '#app/debug/story.ts';
 import { Hold } from '#features/cargo/api.ts';
 import { hourOf } from '#features/clock/api.ts';
@@ -82,9 +88,10 @@ describe('Supper for Emil', () => {
     const g = await after(1, 17.3);
     const { s, he, jobs, sim } = g;
     const { world } = sim;
-    play(sim, () => s.does === 'signals' && far(he, marshal(world, landing(g))) < 0.2);
+    play(sim, () => s.does === 'signals' && far(he, marshal(world, s)) < 0.2);
     expect(jobs.active).toMatchObject({ about: SUPPER, stage: 'fly' });
-    // There is room for the blades. He stands between them and the wire, with his lantern, and looks at whoever comes.
+    // There is room for the blades. He stands before the wire with his lantern and looks at whoever comes. Somebody who
+    // looks at the wire as well sees him past their own nose.
     const at = landing(g);
     until(g, () => he.way.length === 0 && Math.cos(he.heading - he.face!) > 0.99, 5);
     const [wire] = overhead(world, at.x, at.z, 60).map((w) => closest(w, at.x, at.z));
@@ -92,9 +99,14 @@ describe('Supper for Emil', () => {
     expect(world.use(Ground).trees(at.x, at.z, 14)).toHaveLength(0);
     expect(at.light).toBe(he);
     expect(far(he, at)).toBeGreaterThan(8);
-    expect(far(he, at) + far(he, wire!)).toBeLessThan(wire!.away + 0.1);
+    const [behind] = overhead(world, he.x, he.z, 60).map((w) => closest(w, he.x, he.z));
+    expect(behind!.away).toBeGreaterThan(2);
+    expect(behind!.away).toBeLessThan(wire!.away - 7);
+    const way = (p: { x: number; z: number }): number => Math.atan2(p.x - at.x, at.z - p.z);
+    const aside = Math.abs(wrapAngle(way(he) - way(wire!)));
+    expect(aside).toBeGreaterThan(0.35);
+    expect(aside).toBeLessThan(0.7);
     expect(Math.cos(he.heading - Math.atan2(at.x - he.x, he.z - at.z))).toBeGreaterThan(0.98);
-
     play(sim, () => jobs.slip !== null);
     const [{ spoons }] = g.suppers as [GameEvents['lineside:supper']];
     expect(spoons).toBeGreaterThan(30);
@@ -174,11 +186,21 @@ describe('Supper for Emil', () => {
     expect(hourOf(g.sim.world)).toBeGreaterThan(20.3);
   });
 
-  it('can be given up, and then he hangs his lantern back on the cart and has biscuits', async () => {
+  it('minds a tail, and when you give up he hangs his lantern back on the cart and has biscuits', async () => {
     const g = await after(1, 17.6);
     const { s, he, jobs, sim } = g;
-    play(sim, () => jobs.active?.stage === 'fly' && s.does === 'signals');
-    sim.advance(12);
+    play(sim, () => s.does === 'signals' && far(he, marshal(sim.world, s)) < 0.2);
+    // He would like to be seen, and says so when he only sees your tail.
+    const at = landing(g);
+    const toHim = Math.atan2(he.x - at.x, at.z - he.z);
+    const minds = (): boolean => g.said.some((l) => l.startsWith('lineside.supper.tail.'));
+    hoverAt(sim, at.x, at.z, 14, toHim, 0);
+    sim.advance(8);
+    expect(minds()).toBe(false);
+    hoverAt(sim, at.x, at.z, 14, toHim + Math.PI, 0);
+    sim.advance(1);
+    expect(minds()).toBe(true);
+
     sim.send('jobs:drop', {});
     sim.advance(0.1);
     home(g);

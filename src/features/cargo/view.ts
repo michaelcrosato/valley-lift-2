@@ -23,6 +23,8 @@ const TOOLS: readonly string[] = [
   'board',
   'table-top',
   'table',
+  'bowl',
+  'little-spoon',
 ];
 /** Where the lantern hangs on the cart after dark: at its front, out of the way of what is on it. */
 const HOOK = [0.34, 0.75, -0.72] as const;
