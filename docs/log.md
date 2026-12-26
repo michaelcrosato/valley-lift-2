@@ -30,6 +30,8 @@ A job for every evening on which he sleeps where one can land.
   20.8 on a UHD 620 at high quality, the camp 5.8 and 22.8. Estimates, as always.
 - The whole first job in the finished build with a pad at 1280×720, with keys at 960×540 and by touch at 844×390, and three
   games saved in the middle of the new things (`tests/saves/2026-12-26-*`), loaded into the finished build and played on.
+- The owner's page has all of this since 26 December, 9:00 UTC (`e40a66e`). From now on the saved shapes of the hook, the
+  wire job and Emil's days are fixed as well.
 
 ## 26 December 2026: Emil mends the line
 
