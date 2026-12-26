@@ -156,7 +156,7 @@ def raincoat(b, cut, colour, clasps="#55585a", seed=11, tris=1900):
     out = [D.hemmed(p, on, 0.012, 0.0030, 0.55, dark)]
     out.append(D.trim(p, HEM, colour, D.lower(p), on, 2, mid=0.0, far=0.0, name="hem"))
     out.append(D.trim(p, BAND, colour, D.cuffs(p), on, 3, mid=0.0, far=0.0, name="cuffs"))
-    out.append(closed(on, (0.80, 1.462), colour, 0.066, 0.012, lift=0.0045, name="front", **how))
+    out.append(closed(on, (0.80, 1.490), colour, 0.066, 0.012, lift=0.0045, name="front", **how))
     out.append(D.collar_on(b, p, on, colour, stand=0.042, gap=0.10, thick=0.0044, lean=0.22, seed=seed, **how))
     metal = []
     for y in (0.92, 1.07, 1.22, 1.37):

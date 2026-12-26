@@ -312,22 +312,39 @@ def rope(c, r, colour, sides=8, dark=0.55, side=None, b=None):
     return v, f, np.clip(col, 0, 1), ring.reshape(-1, 3), uv
 
 
-def brows(head, f, colour, thick=1.0, seed=0, high=0.0, arch=0.0022, tilt=0.0, long=0.0315):
+def brow_line(f, k, high=0.0, arch=0.0, tilt=0.0):
+    """How far above the eyes a brow is, `k` of the way along it. Highest is two thirds of the way out."""
+    rise = (0.0014 + arch) * smooth(0.0, 0.64, k) - 0.0032 * smooth(0.64, 1.05, k)
+    return 0.0182 + f.brow_up * 0.001 + high + rise + tilt * (0.5 - k)
+
+
+BROW = (0.0118, 0.0315)
+
+
+def under_brows(p, c, f, colour, thick=1.0, **how):
+    """The same brows on the skin: between the hairs, and all there is of them from further away."""
+    k = (np.abs(p[:, 0]) - BROW[0]) / BROW[1]
+    off = (p[:, 1] - brow_line(f, np.clip(k, 0, 1), **how)) / (0.0034 * thick * (1 - 0.55 * np.clip(k, 0, 1)))
+    a = 0.80 * np.exp(-(off**2)) * smooth(-0.06, 0.10, k) * smooth(1.05, 0.85, k) * smooth(-0.045, -0.060, p[:, 2])
+    return c * (1 - a[:, None]) + np.asarray(colour) * a[:, None]
+
+
+def brows(head, f, colour, thick=1.0, seed=0, **how):
     """Two brows out of short hairs that lie along them."""
     rng = np.random.default_rng(seed)
-    rows, many = 3, 12
-    row = np.repeat(np.arange(rows), many)
-    k = (np.tile(np.arange(many), rows) + rng.uniform(-0.3, 0.3, rows * many)) / (many - 1)
-    x = 0.0118 + long * k
-    y = 0.0190 + f.brow_up * 0.001 + high + arch * np.sin(math.pi * np.minimum(1, k * 1.10)) - 0.0034 * np.maximum(0, k - 0.62) / 0.38 + tilt * (0.5 - k)
-    y = y + (row - 1) * 0.0021 * thick * (1 - 0.65 * k)
+    rows, many = 4, 15
+    row = np.repeat(np.arange(rows), many) / (rows - 1) * 2 - 1
+    k = (np.tile(np.arange(many), rows) + rng.uniform(-0.35, 0.35, rows * many)) / (many - 1)
+    x = BROW[0] + BROW[1] * 0.92 * k
+    y = brow_line(f, k, **how) + row * 0.0026 * thick * (1 - 0.65 * np.clip(k, 0, 1))
+    # Up at the nose, along the brow in the middle, and down at its end. Those above and below lean towards each other.
+    a = np.radians(np.interp(k, (0, 0.16, 0.5, 0.75, 1), (66, 26, 9, -5, -17)) - 9 * row + rng.uniform(-5, 5, len(k)))
     out = []
     for s in (-1, 1):
         p = F.settle(head, np.stack([s * x, y, np.full(len(x), -0.093)], 1), 6, 0.001)
-        # Up at the nose, along the brow in the middle, and down at its end.
-        w = np.stack([np.full(len(x), s * 1.0), 0.42 - 0.92 * np.maximum(k, 0) ** 0.6 - 0.25 * (row - 1) + rng.uniform(-0.12, 0.12, len(x)), np.zeros(len(x))], 1)
-        path, outs = grown(head, p, w, 0.0085 * (1 - 0.15 * k), 0.0002, 3)
-        out.append(ribbons(path, outs, 0.0028 * thick * (1 - 0.3 * k), tones(colour, len(x), rng, 0.14), 0.20, 0.75, 0.25))
+        w = np.stack([s * np.cos(a), np.sin(a), np.zeros(len(x))], 1)
+        path, outs = grown(head, p, w, 0.0080 * (1 - 0.15 * k), 0.0002, 3)
+        out.append(ribbons(path, outs, 0.0021 * thick * (1 - 0.25 * k), tones(colour, len(x), rng, 0.12), 0.20, 0.80, 0.25))
     return joined(out)
 
 

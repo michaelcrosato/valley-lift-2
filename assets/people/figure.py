@@ -22,7 +22,7 @@ def model(name):
     import dress as D
     import heads as H
     import outfit
-    from body import BONES
+    from body import BONE, BONES
     from solid import Model
 
     figures, who = outfit.build(name)
@@ -38,8 +38,12 @@ def model(name):
             for p in pieces:
                 q = D.simpler(p, {"": 1.0, "-mid": p.mid, "-far": p.far}[level])
                 if q is not None:
-                    m.add(q.v, q.f, q.c, q.surf, q.rough, q.metal, q.flag, uv=q.uv, n=q.n, scale=q.fine, least=q.least, bones=q.w)
-        m.nodes[figure]["extras"] = {"joints": [[round(float(x), 5) for x in places[b]] for b in BONES]}
+                    least = q.least(q.v) if callable(q.least) else q.least
+                    left, right = (q.w[:, [BONE[f"arm-{s}"], BONE[f"fore-{s}"]]].sum(1) for s in "lr")
+                    m.add(q.v, q.f, q.c, q.surf, q.rough, q.metal, q.flag, uv=q.uv, n=q.n, scale=q.fine, least=least, bones=q.w, apart=right - left)
+        # Whoever has no headset needs a hand to speak on the radio.
+        headset = any(p.name == "headset" for p in pieces)
+        m.nodes[figure]["extras"] = {"joints": [[round(float(x), 5) for x in places[b]] for b in BONES], "headset": headset}
     return m
 
 

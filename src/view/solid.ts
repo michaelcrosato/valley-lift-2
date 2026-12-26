@@ -302,14 +302,15 @@ void main() {
 
   bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9, flesh = abs(vSurf.w - 0.498) < 0.02;
   // Light gets into skin and comes out again, redder than it went in: creases glow instead of turning grey.
-  if (flesh) albedo *= mix(vec3(1.0, 0.84, 0.77), vec3(1.0), tint.a);
+  if (flesh) albedo *= mix(vec3(1.0, 0.90, 0.85), vec3(1.0), tint.a);
   float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
   vec3 c = lit(Surface(albedo, rough, metal, n, tint.a, cloth ? 0.22 : 0.0, flesh ? 0.7 : 1.0), vP, v, sun);
   if (flesh) {
     // And the edge of the shade on it is soft and warm.
-    const vec3 wraps = vec3(0.085, 0.036, 0.022);
+    const vec3 wraps = vec3(0.36, 0.17, 0.11);
     float nl = dot(n, uSun);
-    c += albedo * uSunLight * sun * max((nl + wraps) / (1.0 + wraps) - sat(nl), 0.0);
+    vec3 eased = clamp((nl + wraps) / (2.0 * wraps), 0.0, 1.0);
+    c += albedo * uSunLight * sun * max(wraps * eased * eased - sat(nl), 0.0) * step(nl, wraps);
   }
   if (burst_ > 0.0) c = mix(c, vec3(0.75) * (ambientAt(vec3(0.0, 1.0, 0.0)) + uSunLight * sun * 0.5 + lampsOn(vP, n, 0.5)), 0.6 * burst_);
   if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + tint.rgb * uGlow * 5.0;

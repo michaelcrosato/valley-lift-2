@@ -388,6 +388,23 @@ def little_spoon(m):
     m.ball((0.0160, 0.0030, 0.0235), (0, 0.0060, -0.130), None, 5, 12, colour="#a8602a", surf=PAINT, rough=0.15, least=0.5)
 
 
+def handset(m):
+    """A small radio for one hand. It stands upright in it, and one speaks into it from +z."""
+    dark = {"colour": "#211f1b", "surf": RUBBER, "rough": 0.6}
+    m.box((0.056, 0.148, 0.034), (-0.012, 0.022, 0), None, 0.007, colour="#4b4c3a", surf=WORN, rough=0.55, tint=grime(-0.05, 0.02, 0.2, 0.3, 269))
+    # What one speaks into and hears it from, a strip of tape for its number, and where one presses to talk.
+    m.box((0.045, 0.054, 0.003), (-0.012, 0.060, 0.0172), None, 0.001, **dark)
+    for i in range(6):
+        m.box((0.036, 0.0024, 0.002), (-0.012, 0.0395 + i * 0.0082, 0.0190), None, 0, colour="#8f8b7a", surf=METAL, metal=0.5, rough=0.5)
+    m.box((0.034, 0.014, 0.002), (-0.011, 0.014, 0.0172), rot(z=2), 0, colour="#d8cda9", surf=PAINT, rough=0.85)
+    m.box((0.004, 0.036, 0.015), (-0.0412, 0.044, 0), None, 0.0015, colour="#a8512b", surf=PAINT, rough=0.5)
+    m.lathe([(0.0092, 0), (0.0086, 0.011), (0.0062, 0.0125), (0, 0.0125)], (-0.027, 0.0955, 0), None, 12, **dark)
+    # Its aerial is rubber too, and has been bent before.
+    m.tube([(0.005, 0.094, -0.003), (0.005, 0.126, -0.003), (0.0062, 0.185, -0.004), (0.0092, 0.255, -0.006)], [0.0068, 0.0050, 0.0042, 0.0038], 8, **dark)
+    m.ball(0.0046, (0.0093, 0.257, -0.006), None, 5, 8, **dark)
+    m.tube([(0.015, 0.084, -0.018), (0.031, 0.060, -0.030), (0.040, 0.004, -0.032), (0.031, -0.062, -0.028), (0.015, -0.046, -0.018)], 0.0042, 6, squash=0.35, colour="#5a4a33", surf=CLOTH, rough=0.9)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -437,6 +454,8 @@ def build():
     bowl(m)
     m.node("little-spoon")
     little_spoon(m)
+    m.node("handset")
+    handset(m)
     # With the lid that is off a different pot. It lies on it a little askew.
     m.node("soup")
     hay_box(m)

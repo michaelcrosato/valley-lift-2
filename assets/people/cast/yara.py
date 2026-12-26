@@ -33,7 +33,7 @@ def wears(c):
     worn = [D.hemmed(jacket, on, 0.010, 0.0030, 0.55)]
     worn.append(D.trim(jacket, HEM, GREEN, D.lower(jacket), on, 3, mid=0.0, far=0.0, name="hem"))
     worn.append(D.trim(jacket, BAND, GREEN, D.cuffs(jacket), on, 4, mid=0.0, far=0.0, name="cuffs"))
-    worn.append(closed(on, (0.850, 1.455), GREEN, 0.052, 0.008, lift=0.0042))
+    worn.append(closed(on, (0.850, 1.474), GREEN, 0.052, 0.008, lift=0.0042))
     for s in (-1, 1):
         for y, wide, high in ((0.950, 0.125, 0.140), (1.255, 0.092, 0.100)):
             x = s * (0.108 if y < 1.1 else 0.084)
@@ -42,8 +42,8 @@ def wears(c):
     worn.append(D.buttons(on, [(s * x, y) for s in (-1, 1) for x, y in ((0.108, 0.998), (0.084, 1.286))], 0.0070, "#34382a", high=0.0150, name="buttons"))
     neck = D.neckline(b)
     wool = dict(surf=KNIT, rough=0.92)
-    worn.append(D.sculpted(D.wound(((0.090, 1.490, 0.020, 0.026), (0.076, 1.524, 0.012, 0.022)), seed=4), (-0.16, 1.40, -0.15), (0.16, 1.59, 0.18), 0.0028, 1100, TEAL, neck, shade=lambda v, n: 0.72 + 0.28 * D.smooth(-0.4, 0.5, n[:, 1]), mid=0.2, far=0.06, name="muffler", **wool))
-    worn += G.tail(on, [(0.046 - 0.022 * k, 1.478 - 0.250 * k, -0.6) for k in np.linspace(0, 1, 14)], TEAL, seed=12)
+    worn.append(D.sculpted(D.wound(((0.090, 1.490, 0.020, 0.026), (0.076, 1.524, 0.012, 0.022)), seed=4), (-0.16, 1.40, -0.15), (0.16, 1.59, 0.18), 0.0026, 1700, TEAL, neck, shade=lambda v, n: 0.72 + 0.28 * D.smooth(-0.4, 0.5, n[:, 1]), mid=0.2, far=0.06, name="muffler", **wool))
+    worn += G.tail(on, [(0.030 - 0.034 * k, 1.478 - 0.262 * k, -0.6) for k in np.linspace(0, 1, 14)], TEAL, seed=12)
     hands = skin_of(b, f, 0.93, -0.430, glove=HIDE)
     coat, on_coat = raincoat(b, c["raincoat"], SLATE)
     low, _ = legs(b, c["trousers"], LEGS, boots, on_coat, seed=3)

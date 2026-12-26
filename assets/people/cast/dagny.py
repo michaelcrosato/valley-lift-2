@@ -35,8 +35,8 @@ def wears(c):
     out[0] = D.hidden(out[0], on_shirt, edge=0.035)
     out += skin_of(b, H.WHO["dagny"], 0.92, -0.225)
     out += [D.tucked(p, on_legs, 0.004) for p in boots_of(b)]
-    slit = lambda v: (np.abs(v[:, 0]) < 0.034) & (v[:, 2] < 0) & (v[:, 1] < 1.438) & (v[:, 1] > 1.30)
-    out.append(D.trim(shirt, SLIT, LINEN, slit, on_shirt, 4, mid=0.0, far=0.0, fine=1.8, name="slit"))
+    slit = lambda v: (np.abs(v[:, 0]) < 0.060) & (v[:, 2] < 0) & (v[:, 1] < 1.474) & (v[:, 1] > 1.30)
+    out.append(D.trim(shirt, SLIT, LINEN, slit, on_shirt, 10, mid=0.0, far=0.0, fine=1.8, name="slit"))
     out.append(D.trim(shirt, ROLLED, LINEN, lambda v: (np.abs(v[:, 0]) > 0.17) & (v[:, 1] < 1.25), on_shirt, 6, mid=0.0, far=0.0, fine=1.8, name="cuffs"))
     out.append(D.hidden(D.tucked(D.hemmed(trousers, on_legs), on_vest), on_vest, edge=0.06))
     belt = D.belt(on_legs, 1.026, "#4a3322", surf=LEATHER, rough=0.5, mid=0.0, far=0.0, name="belt")
@@ -55,5 +55,5 @@ def wears(c):
     out.append(D.sculpted(D.collar(b, R=0.070, base=1.472, stand=0.028, fall=0.040, points=0.066, seed=4), (-0.14, 1.36, -0.14), (0.14, 1.54, 0.16), 0.0020, 900, LINEN, neck, CLOTH, 0.88, mid=0.2, far=0.0, fine=1.8, name="collar"))
     out.append(D.sculpted(D.collar(b, R=0.090, base=1.478, stand=0.034, fall=0.072, points=0.118, out=0.62, thick=0.017, gap=0.62, spread=0.22, rough_=0.0040, wob=0.004, seed=5), (-0.20, 1.32, -0.18), (0.20, 1.58, 0.20), 0.0024, 1700, WOOL, neck, vary=0.16, mid=0.2, far=0.05, **fur))
     out.append(D.buttons(on_shirt, [(0.004, a) for a in np.linspace(1.09, 1.355, 4)], 0.0052, "#6e6654", name="buttons"))
-    out.append(D.strap(on_shirt, [(0.004, a, -0.6) for a in np.linspace(1.050, 1.374, 18)], (0, 0, 1), 0.030, LINEN, 0.0016, 3, seed=8, mid=0.0, far=0.0, fine=1.8, name="strip"))
+    out.append(D.strap(on_shirt, [(0.004, a, -0.6) for a in np.linspace(1.050, 1.390, 18)], (0, 0, 1), 0.030, LINEN, 0.0016, 3, seed=8, mid=0.0, far=0.0, fine=1.8, name="strip"))
     return {"dagny": out}

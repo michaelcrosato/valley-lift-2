@@ -120,7 +120,7 @@ def sculpt(f, ears=True):
         q = F.mirrored(p)
         d = bones(p)
         # Hollows for the eyes, deeper towards the nose.
-        d = F.smax(d, -F.egg(q, (0.0315, -0.0015, -0.1010), (0.0205, 0.0145 - 0.0015 * m, 0.0170), turn("z", 0.08)), 0.016)
+        d = F.smax(d, -F.egg(q, (0.0315, 0.0010, -0.1010), (0.0205, 0.0128 - 0.0010 * m, 0.0165), turn("z", 0.08)), 0.016)
         d = F.smax(d, -F.ball(q, (0.0165, 0.0010, -0.0985), 0.0085), 0.010)
         # Nose.
         long, bridge, wide, hook = f.nose_long * mm - 0.006 * child, f.nose_bridge * mm - 0.003 * child, f.nose_wide * mm, f.nose_hook * mm
@@ -155,7 +155,8 @@ def sculpt(f, ears=True):
         # Lids lie on the ball of the eye.
         e = q - np.array(EYE, np.float32)
         r = np.linalg.norm(e, axis=1)
-        d = F.smin(d, r - 0.0142, 0.0050)
+        # Below, they go over into the cheek without a step.
+        d = F.smin(d, r - 0.0142, 0.0050 + 0.0060 * smooth(-0.002, -0.009, e[:, 1]))
         # The fold above the upper lid.
         crease = 9.0 + f.eye_open - 2.2 * old
         d = F.smax(d, -F.chain(q, [(EYE[0] + x * mm, (crease - 0.028 * (x - 1) ** 2 + x / 14 * f.eye_tilt) * mm, EYE[2] - math.sqrt(max(0.0148**2 - ((crease - 0.028 * (x - 1) ** 2) * mm) ** 2 - (x * mm * 0.8) ** 2, 0)) - 0.0004) for x in (-10, -5, 0, 5, 10, 13)], [0.0004, 0.0008, 0.0010, 0.0010, 0.0008, 0.0004]), 0.0022)
@@ -231,11 +232,11 @@ def colours(f, p, n):
 
     dark = float(np.mean(hexc(f.skin))) < 0.5
     red = np.array((1.05, 0.80, 0.76)) if not dark else np.array((1.08, 0.88, 0.82))
-    spot((0.040, -0.032), (0.022, 0.017), 0.30, red)
-    spot((0.0, -0.040), (0.014, 0.011), 0.32, red)
+    spot((0.040, -0.032), (0.022, 0.017), 0.44, red)
+    spot((0.0, -0.040), (0.014, 0.011), 0.42, red)
     spot((0.0, -0.100), (0.016, 0.010), 0.25, red)
     # Thin and shaded round the eyes.
-    spot((0.030, -0.001), (0.018, 0.011), 0.30 + 0.20 * f.years, (0.88, 0.80, 0.80))
+    spot((0.030, -0.001), (0.018, 0.011), 0.10 + 0.22 * f.years, (0.88, 0.80, 0.80))
     # Ears are redder.
     e = smooth(0.070, 0.077, q) * smooth(0.03, 0.0, np.abs(z - 0.012))
     base = base * (1 - 0.45 * e[:, None]) + base * red * 0.45 * e[:, None]
@@ -263,7 +264,7 @@ def colours(f, p, n):
     up, lo = lid_lines(f, e[:, 0] * 1000)
     r = np.linalg.norm(e, axis=1)
     inside = smooth(0.0142, 0.0134, r) * smooth(-0.070, -0.078, z)
-    base = base * (1 - 0.35 * inside[:, None] * np.array((0.4, 1.0, 1.0)))
+    base = base * (1 - 0.20 * inside[:, None] * np.array((0.4, 1.0, 1.0)))
     return np.clip(base, 0, 1)
 
 

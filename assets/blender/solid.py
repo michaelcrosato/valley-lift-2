@@ -113,11 +113,13 @@ class Model:
         yield self
         self.frame = was
 
-    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, least=0.0, tint=None, along=None, bones=None):
+    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, least=0.0, tint=None, along=None, bones=None, apart=None):
         """Adds faces (triangles, quads or longer). uv is per vertex in metres; without it, faces are laid flat, with
         boards and ribs running `along` 0, 1 or 2 for x, y or z. `tint` is a function from places to a factor on the
         colour, for dirt and fading. `least` keeps the baked shade from getting darker than this: for what comes out into
-        the open when a joint bends. `bones` says for each corner how much each bone moves it, one column per bone."""
+        the open when a joint bends. It may differ from corner to corner. `bones` says for each corner how much each bone moves it, one column per bone.
+        `apart` is a number for each corner, too: where it differs by one, parts do not stay beside each other, like an arm
+        and a coat, and so hardly shade each other."""
         if self.at not in self.nodes:
             self.node(self.at)
         c = np.asarray(colour if not isinstance(colour, str) else hexc(colour), dtype=np.float64)
@@ -149,6 +151,7 @@ class Model:
                 "local": flat,
                 "along": along,
                 "bones": None if bones is None else np.asarray(bones, dtype=np.float64),
+                "apart": np.broadcast_to(0.0 if apart is None else np.asarray(apart, dtype=np.float64), (len(v),)),
             }
         )
         return self
@@ -365,7 +368,7 @@ class Model:
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
 
-        vs, fs, base = [], [], 0
+        vs, fs, away, base = [], [], [], 0
         for nodes in (family, *(m.nodes.values() for m in extra)):
             for node in nodes:
                 for ch in node["chunks"]:
@@ -373,8 +376,10 @@ class Model:
                         continue
                     vs.append(ch["v"])
                     fs += [tuple(i + base for i in q) for q in ch["f"]]
+                    away += [float(ch["apart"][q[0]]) for q in ch["f"]]
                     base += len(ch["v"])
         if ground is not None:
+            away.append(0.0)
             vs.append(np.array([[-60, ground, -60], [60, ground, -60], [60, ground, 60], [-60, ground, 60]], dtype=float))
             fs.append((base, base + 3, base + 2, base + 1))
         tree = BVHTree.FromPolygons([tuple(p) for p in np.concatenate(vs)], fs, epsilon=0.0)
@@ -403,7 +408,7 @@ class Model:
                         if hit[0] is None:
                             total += 1
                         else:
-                            total += 0.75 * min(1.0, hit[3] / reach) ** 1.4
+                            total += max(0.75 * min(1.0, hit[3] / reach) ** 1.4, 0.7 * min(1.0, abs(away[hit[2]] - ch["apart"][k])))
                     # Light bounces, so no corner is ever quite black.
                     open_[k] = seen[key] = 0.07 + 0.93 * total / rays
                 ch["ao"] = np.maximum(open_, ch["least"]) * ch["shade"]
@@ -535,10 +540,11 @@ class Model:
             "metal": ch["metal"],
             "flag": ch["flag"],
             "shade": ch["shade"],
-            "least": ch["least"],
+            "least": np.broadcast_to(np.asarray(ch["least"], dtype=np.float64), (len(ch["v"]),))[src],
             "ao": np.full(len(v), ch["shade"]),
             "index": index,
             "bones": None if ch["bones"] is None else ch["bones"][src],
+            "apart": ch["apart"][src],
         }
 
     def write(self, path):

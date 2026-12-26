@@ -26,12 +26,14 @@ def cuts():
     }
 
 
-def armed(b, on, seed):
-    """The band that says whose side she is on, and the rifle."""
+def armed(b, on, seed, thick=0.0):
+    """The band that says whose side she is on, and the rifle. Over something `thick` they lie further out."""
     trunk, sleeves = D.split(on)
-    out = [D.round_arm(b, sleeves, "l", 0.135, RED, 0.074, 0.0035, seed=seed, mid=0.3, far=0.1, name="band")]
+    out = [D.round_arm(b, sleeves, "l", 0.135, RED, 0.074, 0.0052 + thick, seed=seed, mid=0.3, far=0.1, name="band")]
     out += G.rifle(trunk)
-    out.append(D.sling(trunk, (-0.112, 1.440, 0.020), (0.150, 1.000, 0.020), SLING, 0.030, 0.0060, surf=CANVAS, rough=0.85, seed=seed + 1, mid=0.25, far=0.0, name="strap"))
+    # Over the shoulder it lies on what already goes with the arm.
+    shoulders = D.split(on, 0.9)[0]
+    out.append(D.sling(shoulders, (-0.112, 1.440, 0.020), (0.150, 1.000, 0.020), SLING, 0.030, 0.0060 + thick, surf=CANVAS, rough=0.85, seed=seed + 1, mid=0.25, far=0.0, name="strap"))
     return out
 
 
@@ -46,7 +48,7 @@ def wears(c):
     worn = [D.hemmed(jacket, on)]
     worn.append(D.trim(jacket, BAND, D.hexc(OLIVE) * 0.92, D.lower(jacket), on, 5, mid=0.0, far=0.0, name="hem"))
     worn.append(D.trim(jacket, BAND, D.hexc(OLIVE) * 0.92, D.cuffs(jacket), on, 4, mid=0.0, far=0.0, name="cuffs"))
-    worn.append(closed(on, (0.965, 1.462), OLIVE, 0.050, 0.008, lift=0.0040))
+    worn.append(closed(on, (0.965, 1.488), OLIVE, 0.050, 0.008, lift=0.0040))
     for s in (-1, 1):
         worn.append(D.patch(on, (s * 0.083, 1.265), (0.095, 0.108), OLIVE, lift=0.0042, bulge=0.005, seed=9 + s, mid=0.2, far=0.0, name="pocket"))
         worn.append(D.patch(on, (s * 0.083, 1.318), (0.102, 0.040), D.hexc(OLIVE) * 0.95, lift=0.0085, down=3, round_=0.24, seed=12 + s, mid=0.0, far=0.0, name="pocket"))
@@ -63,5 +65,5 @@ def wears(c):
     return {
         "ylva": H.head("ylva", b, headset=True) + hands + below + worn,
         "ylva-hat": H.head("ylva", b, hat="bobble", colour="#7f3b2e", headset=True) + hands + below + worn,
-        "ylva-coat": H.head("ylva", b, hat="hood", colour=RAIN) + hands + low + coat + armed(b, on_coat, 30),
+        "ylva-coat": H.head("ylva", b, hat="hood", colour=RAIN) + hands + low + coat + armed(b, on_coat, 30, 0.004),
     }

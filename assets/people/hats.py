@@ -75,7 +75,7 @@ def scarf(skull):
     def f(p):
         u, v, _ = comb.frame(p)
         near = smooth(0.13, -0.10, v)
-        fold = 0.0032 * R.ripple(u * 60, 41) + 0.0020 * R.ripple(u * 130, 42)
+        fold = 0.0042 * R.ripple(u * 60, 41) + 0.0026 * R.ripple(u * 130, 42)
         q = np.abs(p[:, 0])
         # Over the ears too.
         d = F.smin(skull(p), F.egg(F.mirrored(p), (0.0740, -0.014, 0.010), (0.0130, 0.0350, 0.0270)), 0.030)
@@ -84,6 +84,8 @@ def scarf(skull):
         # Down to under the chin in front and to the neck behind.
         end = -0.1220 + 0.16 * (p[:, 2] + 0.060)
         d = F.smax(d, (end - p[:, 1]) * 0.95, 0.008)
+        # Its third corner hangs down over the neck.
+        d = F.smin(d, F.limb(p, (0, -0.070, 0.092), (0, -0.172, 0.078), 0.058, 0.010, 0.14, (0, 0.12, 1)), 0.016)
         # The two halves come together in the knot.
         g = F.mirrored(p)
         d = F.smin(d, F.limb(g, (0.050, -0.092, -0.030), (0.008, -0.1290, -0.0660), 0.0125, 0.0085), 0.014)
@@ -101,7 +103,7 @@ def scarf(skull):
 
 def scarf_edge(p):
     """How far from the opening for the face a place of that scarf is."""
-    hole = (np.sqrt((p[:, 0] / 0.0665) ** 2 + ((p[:, 1] + 0.0180) / 0.0940) ** 2) - 1) * 0.066
+    hole = (np.sqrt((p[:, 0] / 0.0700) ** 2 + ((p[:, 1] + 0.0130) / 0.0985) ** 2) - 1) * 0.070
     return np.maximum(hole, p[:, 2] + 0.004 + 0.25 * p[:, 1])
 
 

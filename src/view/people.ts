@@ -1,6 +1,6 @@
 import { Mesh, Sphere, Vector3, type BufferGeometry } from 'three';
 import type { Assets } from './assets.ts';
-import { BONES, Figure } from './figure.ts';
+import { BONES, Figure, type Physique } from './figure.ts';
 import { solidsFor } from './solid.ts';
 import type { Stage } from './stage.ts';
 
@@ -23,7 +23,7 @@ export interface People {
 interface Shape {
   /** In the order of LEVELS. */
   readonly levels: readonly BufferGeometry[];
-  readonly joints: readonly (readonly [number, number, number])[];
+  readonly body: Physique;
 }
 
 const made = new WeakMap<Stage, Promise<People>>();
@@ -44,8 +44,8 @@ const load = async (stage: Stage, assets: Assets): Promise<People> => {
   const shapes = new Map<string, Shape>();
   for (const { scene } of files)
     for (const o of scene.children) {
-      const { joints } = o.userData as Partial<Shape>;
-      if (!joints) continue;
+      const body = o.userData as Partial<Physique>;
+      if (!body.joints) continue;
       const levels = LEVELS.map(([level]) => {
         const from = scene.getObjectByName(o.name + level);
         if (!(from instanceof Mesh)) throw new Error(`There is no "${o.name}${level}" among the people.`);
@@ -54,7 +54,7 @@ const load = async (stage: Stage, assets: Assets): Promise<People> => {
         shape.boundingSphere = new Sphere(new Vector3(0, 0.95, 0), 1.35);
         return shape;
       });
-      shapes.set(o.name, { levels, joints });
+      shapes.set(o.name, { levels, body: body as Physique });
     }
 
   const all = new Map<Figure, readonly Mesh[]>();
@@ -80,8 +80,8 @@ const load = async (stage: Stage, assets: Assets): Promise<People> => {
       const shape = shapes.get(name);
       if (!shape)
         throw new Error(`There is nobody called "${name}". There is: ${[...shapes.keys()].join(', ')}`);
-      const { levels, joints } = shape;
-      const figure = new Figure(name, size, joints);
+      const { levels, body } = shape;
+      const figure = new Figure(name, size, body);
       const o = { bones: BONES, uniforms: { uBones: { value: figure.bones } } };
       const solid = solids.material(o);
       const shadow = solids.shadow(o);

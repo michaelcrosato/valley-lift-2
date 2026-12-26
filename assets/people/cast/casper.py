@@ -37,13 +37,13 @@ def wears(c):
     issue = [D.hemmed(coat, on, 0.012, 0.0032, 0.55)]
     issue.append(D.trim(coat, HEM, ISSUE, D.lower(coat), on, 3, mid=0.0, far=0.0, name="hem"))
     issue.append(D.trim(coat, BAND, ISSUE, D.cuffs(coat), on, 4, mid=0.0, far=0.0, name="cuffs"))
-    issue.append(closed(on, (0.88, 1.455), ISSUE, 0.058, 0.030, lift=0.0040))
+    issue.append(closed(on, (0.88, 1.490), ISSUE, 0.058, 0.030, lift=0.0040))
     trunk, _ = D.split(on)
     issue.append(D.belt(trunk, 1.030, "#3a2f26", 0.044, lift=0.0055, surf=LEATHER, rough=0.6, mid=0.25, far=0.05, name="belt"))
     issue.append(D.buckle(trunk, 1.030, "#6f7170", 0.050, 0.052, lift=0.0115))
     issue.append(G.threads(on, [(s * 0.056, y) for s in (-1, 1) for y in (1.115, 1.190, 1.265, 1.340)]))
     # One shoulder strap is left, and where the badge was the cloth has not faded.
-    issue.append(D.strap(on, [(x, 1.90, 0.012) for x in np.linspace(0.168, 0.080, 8)], (0, -1, 0), 0.044, D.hexc(ISSUE) * 0.86, 0.0055, 2, seed=14, mid=0.2, far=0.0, name="strap"))
+    issue.append(D.strap(on, [(x, 1.90, 0.012) for x in np.linspace(0.166, 0.100, 7)], (0, -1, 0), 0.044, D.hexc(ISSUE) * 0.86, 0.0055, 2, seed=14, mid=0.2, far=0.0, name="strap"))
     issue.append(D.patch(on, (0.010, 1.275), (0.060, 0.074), D.hexc(ISSUE) * 0.66, "left", 0.0004, round_=0.5, seed=15, mid=0.0, far=0.0, name="badge"))
     for s in (-1, 1):
         issue.append(D.patch(on, (s * 0.118, 0.915), (0.135, 0.056), ISSUE, lift=0.0050, down=3, round_=0.10, seed=16 + s, mid=0.0, far=0.0, name="pocket"))
@@ -54,11 +54,11 @@ def wears(c):
     his = [D.hemmed(jacket, on_jacket, 0.010, 0.0032, 0.55)]
     his.append(D.trim(jacket, HEM, HIS, D.lower(jacket), on_jacket, 3, mid=0.0, far=0.0, name="hem"))
     his.append(D.trim(jacket, BAND, HIS, D.cuffs(jacket), on_jacket, 4, mid=0.0, far=0.0, name="cuffs"))
-    his.append(closed(on_jacket, (0.905, 1.455), HIS, 0.050, 0.008, lift=0.0040))
+    his.append(closed(on_jacket, (0.905, 1.488), HIS, 0.050, 0.008, lift=0.0040))
     his.append(D.buttons(on_jacket, [(0.008, y) for y in np.linspace(0.97, 1.40, 5)], 0.0092, "#2f2620", high=0.0100, name="buttons"))
     for s in (-1, 1):
-        his.append(D.patch(on_jacket, (s * 0.110, 1.020), (0.120, 0.125), HIS, lift=0.0045, bulge=0.004, seed=16 + s, mid=0.2, far=0.0, name="pocket"))
-        his.append(D.patch(on_jacket, (s * 0.110, 1.085), (0.126, 0.040), D.hexc(HIS) * 0.95, lift=0.0085, down=3, seed=18 + s, mid=0.0, far=0.0, name="pocket"))
+        his.append(D.patch(on_jacket, (s * 0.096, 1.020), (0.108, 0.125), HIS, lift=0.0045, bulge=0.004, seed=16 + s, mid=0.2, far=0.0, name="pocket"))
+        his.append(D.patch(on_jacket, (s * 0.096, 1.085), (0.114, 0.040), D.hexc(HIS) * 0.95, lift=0.0085, down=3, seed=18 + s, mid=0.0, far=0.0, name="pocket"))
     his.append(D.collar_on(b, jacket, on_jacket, D.hexc(HIS) * 0.82, stand=0.030, fall=0.058, points=0.082, gap=0.05, spread=0.46, thick=0.0052, seed=8))
     his.append(D.sculpted(D.collar(b, R=0.066, base=1.476, stand=0.028, fall=0.036, points=0.056, gap=0.20, spread=0.55, seed=9), lo, hi, 0.0020, 420, "#8f8a78", neck, CLOTH, 0.88, mid=0.0, far=0.0, fine=1.8, name="collar"))
     hands = skin_of(b, f, 0.98, -0.440)

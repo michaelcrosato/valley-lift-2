@@ -54,6 +54,9 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
   sup: ['little-spoon', 'bowl'],
   dip: ['little-spoon'],
 };
+/** What somebody without a headset speaks into. It comes out of a pocket, and is back there after so many seconds. */
+const HANDSET = 'handset';
+const POCKETS = 0.6;
 /** Seconds in which somebody pulls a cloth down over something. */
 const PULLS = 0.65;
 /** So close, they hold it up for whoever comes. Whoever shows the way does so much sooner, and swings it until then. */
@@ -78,6 +81,8 @@ interface Shown {
   /** Seconds left of waving, which starts a moment late. */
   waving: number;
   readonly late: number;
+  /** Seconds since they last had something to say. */
+  quiet: number;
 }
 
 const p = vec3();
@@ -115,6 +120,7 @@ export default defineView({
         footfalls: 0,
         waving: 0,
         late: (hashString(who.who) % 100) / 60,
+        quiet: Infinity,
       };
       shown.set(e, s);
       return s;
@@ -152,8 +158,9 @@ export default defineView({
     const work = (s: Shown, { hammer, tool, works: both }: PersonData, time: number, dt: number): void => {
       const { doing, job, tool: right, light: left } = s.figure;
       const use = both ? WITH[both.does] : undefined;
-      const kind = use?.[0] ?? tool ?? 'hammer';
-      const has = hammer !== null || use !== undefined;
+      const busy = hammer !== null || use !== undefined;
+      const kind = use?.[0] ?? (busy ? (tool ?? 'hammer') : HANDSET);
+      const has = busy || s.quiet < POCKETS;
       const other = hammer ? PAIR[kind] : use?.[1];
       if (has) s.tool = grip(s.tool, kind, right);
       if (s.tool) s.tool.model.visible = has;
@@ -241,6 +248,7 @@ export default defineView({
           hand(s, who.holds);
           const full = who.holds !== null && !who.holds.shouldered;
           doing.hold = full ? 1 : 0;
+          s.quiet = doing.speak > 0 ? 0 : s.quiet + dt;
           work(s, who, world.time, dt);
           both(s, who, world.time);
           if (who.hand) {
@@ -314,8 +322,10 @@ export default defineView({
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;
           doing.aloft = doing.lantern * (calls ? 1 : comes ? 1 - blown : 0);
           doing.signal = calls ? smoothstep(...STILL, away) : 0;
-          doing.listen =
-            talking && !who.push && !full && !climbs && !lit && !taken && !waves && !under ? 1 : 0;
+          // With a light or an umbrella in one hand there is still another for the radio.
+          const free = talking > 0 && !who.push && !full && !climbs && !taken && !waves;
+          doing.listen = free && figure.headset && !lit && !under ? 1 : 0;
+          doing.speak = free && !figure.headset && !who.hammer && !who.hand ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
@@ -377,7 +387,7 @@ const sit = (
   const chair = cabin.seats[seat]!;
   const { doing } = figure;
   const heading = quatToHeading(q);
-  Object.assign(doing, { push: 0, wave: 0, hips: 0, folded: 0, listen: 0 });
+  Object.assign(doing, { push: 0, wave: 0, hips: 0, folded: 0, listen: 0, speak: 0 });
   if (inside < 1) {
     // Up onto the floor by the door, bent low across it, and down into the seat.
     const up = smoothstep(0, 0.36, inside);

@@ -92,16 +92,16 @@ def rifle(on, at=(0.015, 1.235), turned=30.0, wood="#5b412b", iron="#34373a"):
     return [D.placed(p, r, np.array((*at, z))) for p in out]
 
 
-def threads(on, places, colour="#cfc6ae", seed=0):
+def threads(on, places, colour="#8f8978", seed=0):
     """What is left of buttons that have been cut off: a few ends of thread."""
     rng = np.random.default_rng(seed)
     o = np.array([[(x, y, -0.6) for x, y in places]])
     q, n, w = D.onto(on, o, np.array((0, 0, 1.0)))
     out = []
     for i in range(len(places)):
-        for _ in range(4):
-            a, long = rng.uniform(0, 2 * math.pi), rng.uniform(0.006, 0.012)
-            way = np.array((math.cos(a), math.sin(a) - 0.4, 0)) * long
+        for _ in range(rng.integers(1, 4)):
+            a, long = rng.uniform(-2.5, -0.6), rng.uniform(0.004, 0.011)
+            way = np.array((math.cos(a), math.sin(a), 0)) * long
             p = np.stack([q[0, i] + n[0, i] * 0.001, q[0, i] + way * 0.5 + n[0, i] * 0.004, q[0, i] + way + n[0, i] * 0.002])
             v, f, c, nn, uv = R.rope(p, 0.0010, hexc(colour) * rng.uniform(0.85, 1.05), 3, 1.0)
             out.append(D.Piece(v, f, c, nn, np.tile(w[0, i], (len(v), 1)), CLOTH, 0.9, uv=uv, mid=0.0, far=0.0, name="threads"))
@@ -109,13 +109,13 @@ def threads(on, places, colour="#cfc6ae", seed=0):
 
 
 # Folds of something soft that is hung over: how far across, and how thick there.
-SOFT = ((-0.5, 0.10), (-0.44, 0.80), (-0.27, 0.62), (-0.10, 1.0), (0.12, 0.66), (0.30, 0.95), (0.45, 0.75), (0.5, 0.10))
+SOFT = ((-0.5, 0.10), (-0.46, 0.85), (-0.27, 0.72), (-0.10, 1.05), (0.12, 0.74), (0.30, 1.0), (0.46, 0.82), (0.5, 0.10))
 
 
 def tail(on, way, colour, wide=0.074, seed=0):
     """The end of a muffler that hangs down in front, with its fringe."""
     k = dict(surf=KNIT, rough=0.92, name="muffler")
-    p = D.strap(on, way, (0, 0, 1), wide, colour, 0.0120, 3, profile=SOFT, seed=seed, mid=0.3, far=0.06, **k)
+    p = D.strap(on, way, (0, 0, 1), wide, colour, 0.0135, 3, profile=SOFT, seed=seed, mid=0.3, far=0.06, **k)
     m = len(way)
     last = p.v.reshape(len(SOFT), m, 3)[:, -1]
     rng, out = np.random.default_rng(seed), []

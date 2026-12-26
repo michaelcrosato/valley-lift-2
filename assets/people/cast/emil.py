@@ -35,7 +35,7 @@ def wears(c):
     out.append(D.hemmed(coat, on, 0.010, 0.0032, 0.55))
     out.append(D.trim(coat, HEM, COAT, D.lower(coat), on, 3, mid=0.0, far=0.0, name="hem"))
     out.append(D.trim(coat, BAND, COAT, D.cuffs(coat), on, 4, mid=0.0, far=0.0, name="cuffs"))
-    out.append(closed(on, (0.86, 1.452), COAT, 0.052, 0.010, lift=0.0042))
+    out.append(closed(on, (0.86, 1.486), COAT, 0.052, 0.010, lift=0.0042))
     out.append(D.buttons(on, [(0.010, y) for y in np.linspace(0.93, 1.40, 5)], 0.0095, "#3b2f25", high=0.0105, name="buttons"))
     for s in (-1, 1):
         out.append(D.patch(on, (s * 0.115, 0.955), (0.130, 0.050), COAT, lift=0.0045, slant=0.0, round_=0.10, down=3, seed=9, mid=0.0, far=0.0, name="pocket"))

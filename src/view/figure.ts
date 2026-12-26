@@ -1,4 +1,4 @@
-import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import {
   clamp,
   damp,
@@ -61,6 +61,11 @@ export const BONES = JOINTS.length + SKIRT.length + FACE.length;
 
 /** How people stand, and so are stored: how far their arms are away from them, and how much their elbows are bent. */
 const STANDS = { out: 0.13, elbow: 0.22 } as const;
+/**
+ * Nobody stands evenly on both feet for long. Their hips go over one of them by so many metres and drop on the other side,
+ * where the knee gives way. Feet are a little apart and point outwards. All angles in radians.
+ */
+const RESTS = { over: 0.036, drops: 0.085, thigh: 0.17, knee: 0.33, apart: 0.034, toes: 0.13 } as const;
 
 /** Lengths of a leg and an arm, metres. */
 const THIGH = 0.415;
@@ -77,8 +82,9 @@ export interface Doing {
   brace: number;
   /** An arm up, waving. */
   wave: number;
-  /** A hand on the headset. */
+  /** The left hand on the headset, or a small radio before the mouth in the right one. */
   listen: number;
+  speak: number;
   /** Hands on hips, and arms folded. */
   hips: number;
   folded: number;
@@ -125,6 +131,7 @@ const nothing = (): Doing => ({
   brace: 0,
   wave: 0,
   listen: 0,
+  speak: 0,
   hips: 0,
   folded: 0,
   sit: 0,
@@ -179,6 +186,11 @@ const SIPS = held(new Vector3(-0.92, 0.14, 0.32), new Vector3(0, -1, 0));
 const DUNKED = held(new Vector3(-0.28, -0.92, -0.26), new Vector3(0.1, -0.3, -0.9));
 const DRAWN = held(new Vector3(-0.72, -0.1, -0.68), new Vector3(0, -1, 0));
 const AHEAD = new Vector3(0, 0, 1);
+const UP = new Vector3(0, 1, 0);
+/** How much of what an arm is turned about its own length is done by the elbow. */
+const WRINGS = 0.5;
+/** A radio before the mouth, seen from the head: its top leans away from it, and it is turned to the lips. */
+const SPEAKS = new Quaternion().setFromEuler(new Euler(-0.3, -0.16, -0.2));
 /** Radians they get round with one turn of the wrist, turns in a second, and pulls on a line in a second. */
 const WRIST = 1.15;
 const TWISTS = 1.25;
@@ -208,6 +220,13 @@ const hold = (at: number): number => {
 /** How far on in its half of a stride a foot comes down. */
 const FALLS = 0.6;
 
+/** What a figure has to know about its model. */
+export interface Physique {
+  /** Where each of the bones turns in somebody whose arms hang straight down. */
+  readonly joints: readonly (readonly [number, number, number])[];
+  readonly headset?: boolean;
+}
+
 /** One person. Tell them where to be and what to do; they work out their own steps. */
 export class Figure {
   readonly root = new Object3D();
@@ -228,6 +247,8 @@ export class Figure {
   readonly job = { high: 1.3, blow: 0, rung: 0, at: { x: 0.26, y: 0.86, z: -0.24 } };
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
+  /** Without one they need a hand to speak on the radio. */
+  readonly headset: boolean;
   readonly #size: number;
   readonly #seed: number;
   readonly #now: Doing = nothing();
@@ -252,8 +273,8 @@ export class Figure {
   readonly #at = new Vector3();
   #heading = 0;
 
-  /** `at` is where each of the bones turns in somebody whose arms hang straight down. */
-  constructor(name: string, size: number, at: readonly (readonly [number, number, number])[]) {
+  constructor(name: string, size: number, { joints: at, headset = false }: Physique) {
+    this.headset = headset;
     this.#size = size;
     this.#seed = (hashString(name) % 1000) / 7;
     this.root.scale.setScalar(size);
@@ -365,10 +386,13 @@ export class Figure {
     const mouth = smoothstep(0.24, 0.42, bite) * (1 - smoothstep(0.54, 0.72, bite));
     const phase = this.#step * Math.PI * 2;
     const rung = this.job.rung / RUNG;
+    // They change from one foot to the other now and then, and stay there in between.
+    const rests = still * (1 - now.brace) * (1 - now.sit) * (1 - now.climb) * (1 - stoop);
+    const shift = rests * (2 * smoothstep(-0.3, 0.3, noise1(t * 0.13, 3)) - 1);
     let reach = 0;
-    for (const [side, a, odd] of [
-      ['l', phase, 0],
-      ['r', phase + Math.PI, 1],
+    for (const [side, a, odd, free] of [
+      ['l', phase, 0, smoothstep(0.1, 1, shift)],
+      ['r', phase + Math.PI, 1, smoothstep(0.1, 1, -shift)],
     ] as const) {
       const lifted = Math.max(0, Math.cos(a - 0.4)) ** 1.4;
       // On a ladder the foot is where its rung is.
@@ -376,13 +400,17 @@ export class Figure {
       const far = Math.min(Math.hypot(down, RUNGS.ahead), LEG - 0.005);
       const up = Math.acos((THIGH ** 2 + far ** 2 - SHIN ** 2) / (2 * THIGH * far));
       const thigh = lerp(
-        lerp(Math.sin(a) * swing + 0.04 * walk + bend * 0.9 + lifted * 0.16 * walk, 1.46, now.sit),
+        lerp(
+          Math.sin(a) * swing + 0.04 * walk + bend * 0.9 + lifted * 0.16 * walk + RESTS.thigh * free,
+          1.46,
+          now.sit,
+        ),
         Math.atan2(RUNGS.ahead, down) + up,
         now.climb,
       );
       const knee = lerp(
         lerp(
-          -(lifted * (0.85 + 0.75 * run) * walk + 0.1 * walk + 0.02 + bend * 1.65),
+          -(lifted * (0.85 + 0.75 * run) * walk + 0.1 * walk + 0.02 + bend * 1.65 + RESTS.knee * free),
           side === 'l' ? -1.3 : -1.42,
           now.sit,
         ),
@@ -395,15 +423,22 @@ export class Figure {
     }
 
     // Standing people are never quite still: they breathe and move their weight from foot to foot.
-    const shift = noise1(t * 0.21, 3) * still * (1 - now.brace) * (1 - now.sit) * (1 - now.climb);
     const breath = Math.sin(t * 1.7) * 0.5;
     const twist = Math.sin(phase) * 0.1 * walk;
-    const stand = 0.95 - (LEG - lerp(reach, RUNGS.below, now.climb)) - 0.006 * Math.abs(shift);
-    j.hips.position.set(shift * 0.035, lerp(stand, SEAT / this.#size, now.sit), 0);
+    const stand = 0.95 - (LEG - lerp(reach, RUNGS.below, now.climb)) - 0.004 * Math.abs(shift);
+    j.hips.position.set(shift * RESTS.over, lerp(stand, SEAT / this.#size, now.sit), 0);
     // Whoever holds somebody rocks them a little.
-    j.hips.rotation.set(0, twist * 0.5, shift * 0.035 + 0.03 * now.hug * Math.sin(t * 1.6));
-    j['leg-l'].rotation.z = -shift * 0.07 - 0.1 * now.sit;
-    j['leg-r'].rotation.z = -shift * 0.07 + 0.1 * now.sit;
+    const tilt = shift * RESTS.drops;
+    j.hips.rotation.set(0, twist * 0.5, tilt + 0.03 * now.hug * Math.sin(t * 1.6));
+    for (const [side, s] of [
+      ['l', -1],
+      ['r', 1],
+    ] as const) {
+      const leg = j[`leg-${side}`].rotation;
+      // The feet stay where they are.
+      leg.z = -tilt - (shift * RESTS.over) / LEG + s * (RESTS.apart * rests + 0.1 * now.sit);
+      leg.y = -s * RESTS.toes * rests;
+    }
     for (const [i, { leg, front }] of SKIRT.entries()) {
       const { x, z } = j[leg].rotation;
       this.#skirt[i]!.rotation.set(x > 0 === front ? x : x * FOLLOWS, 0, z);
@@ -424,14 +459,15 @@ export class Figure {
       // Down to something low, and into every blow.
       now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
     const to = this.#aim(dt, t, walk);
-    j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -shift * 0.05);
+    // Over a hip that drops, the shoulder goes up.
+    j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -1.5 * tilt);
     j.head.rotation.set(
       lean * 0.72 +
         this.#nod -
         0.3 * now.brace -
         now.sup * (0.4 * smoothstep(0.86, 0.72, bite) - 0.16 * mouth),
       this.#turn * 0.7,
-      0.03 * shift - 0.36 * now.hug,
+      0.4 * tilt - 0.36 * now.hug,
       'YXZ',
     );
 
@@ -448,7 +484,8 @@ export class Figure {
       arm.rotation.set(
         -Math.sin(a) * (0.28 + 0.42 * run) * walk + lean * 0.8 + 0.02 * breath,
         0,
-        s * (STANDS.out + 0.02 * breath),
+        // They hang straight down, however the chest is.
+        s * (STANDS.out + 0.02 * breath) + 0.5 * tilt,
       );
       fore.rotation.set(
         STANDS.elbow + 0.14 * walk + 1.05 * run + Math.max(0, -Math.sin(a)) * 0.25 * walk,
@@ -475,8 +512,8 @@ export class Figure {
     }
     this.#hand('l', now.hips, -0.17, 1.0, -0.03, 1);
     this.#hand('r', now.hips, 0.17, 1.0, -0.03, 1);
-    this.#hand('l', now.folded, 0.09, 1.2, -0.19, 0.2);
-    this.#hand('r', now.folded, -0.09, 1.24, -0.22, 0.2);
+    this.#hand('l', now.folded, 0.085, 1.165, -0.2, 0.32, false, -0.3);
+    this.#hand('r', now.folded, -0.085, 1.21, -0.235, 0.32, false, -0.3);
     this.#hand('l', now.lantern, -0.34, 0.98, -0.13 + 0.05 * Math.sin(phase) * walk, 0.3);
     const swings = now.signal * Math.sin(t * SWINGS);
     this.#hand(
@@ -488,9 +525,16 @@ export class Figure {
     );
     this.#hand('l', now.umbrella, -0.13, 1.16, -0.25, 0.25);
     this.#hand('l', now.steady, -0.135, 1.24, -0.235, 0.5);
-    this.#hand('l', now.listen, -0.115, 1.625, -0.035, 0.9, true);
+    if (now.listen > 0.01) {
+      const { x, y, z } = this.#beside(-0.115, 0.125, -0.047);
+      this.#hand('l', now.listen, x, y, z, 0.9, true);
+    }
     this.#hand('r', now.brace, 0.03, 1.56 - 0.36 * now.brace, -0.52 * now.brace - 0.02, 0.5, true);
     this.#hand('l', now.brace * 0.8 * (1 - now.aloft), -0.16, 0.86 - 0.18 * now.brace, -0.4, 0.3);
+    if (now.speak > 0.01) {
+      const { x, y, z } = this.#beside(0.026, 0.02, -0.176);
+      this.#hand('r', now.speak, x, y, z, 0.5, true);
+    }
     this.#hand('r', now.wave, 0.42 + sway, 1.88, -0.06, 0.7, true);
     this.#hand('l', now.hug, -0.15, 1.24, -0.5, 0.85);
     this.#hand('r', now.hug, 0.13, 1.37, -0.52, 0.95);
@@ -567,6 +611,9 @@ export class Figure {
       0.8,
     );
 
+    this.#unwind('l');
+    this.#unwind('r');
+
     // A mouth opens for a spoon, and chews for a while.
     const chews = now.sup * smoothstep(0.62, 0.72, bite) * 0.3 * Math.max(0, Math.sin(t * 8.5));
     const opens = Math.max(now.sup * smoothstep(0.32, 0.4, bite) * (1 - smoothstep(0.46, 0.54, bite)), chews);
@@ -590,10 +637,10 @@ export class Figure {
     else if (now.sup > 0.01) q2.copy(SCOOPS).slerp(SIPS, mouth);
     else if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
     else if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
-    else q2.copy(RAISED).slerp(HITS, blow);
-    this.tool.quaternion
-      .setFromRotationMatrix(m1.extractRotation(fore))
-      .slerp(q2, smoothstep(0, 1, Math.max(now.mend, now.bang, now.twist, now.sup, now.dip)));
+    else if (now.mend > 0.01) q2.copy(RAISED).slerp(HITS, blow);
+    else q2.setFromRotationMatrix(m1.extractRotation(j.head.matrixWorld)).multiply(SPEAKS);
+    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.speak);
+    this.tool.quaternion.setFromRotationMatrix(m1.extractRotation(fore)).slerp(q2, smoothstep(0, 1, turned));
   }
 
   /**
@@ -623,6 +670,24 @@ export class Figure {
       );
   }
 
+  /** The shoulder and the elbow share the turn of an arm, or a sleeve is wrung like a cloth. The hand does not move. */
+  #unwind(side: 'l' | 'r'): void {
+    const arm = this.#joints[`arm-${side}`].quaternion;
+    // Straight up it could be any turn.
+    const sure = smoothstep(0.1, 0.4, Math.hypot(arm.y, arm.w));
+    q1.setFromAxisAngle(UP, 2 * WRINGS * sure * Math.atan2(arm.y * Math.sign(arm.w), Math.abs(arm.w)));
+    this.#joints[`fore-${side}`].quaternion.premultiply(q1);
+    arm.multiply(q1.invert());
+  }
+
+  /** Where in the person's own axes something is that stays beside their head, seen from the joint of their neck. */
+  #beside(x: number, y: number, z: number): Vector3 {
+    const { hips, chest, head } = this.#joints;
+    for (const o of [hips, chest, head]) o.updateMatrix();
+    m1.multiplyMatrices(hips.matrix, chest.matrix).multiply(head.matrix);
+    return v1.set(x, y, z).applyMatrix4(m1);
+  }
+
   /** Turns the head, and a little of the back, towards what they look at. The eyes are there first. */
   #aim(dt: number, t: number, walk: number): Gaze {
     let { turn, nod } = this.#face.idle(t);
@@ -644,9 +709,18 @@ export class Figure {
 
   /**
    * Reaches a hand to a place in the person's own axes. `out` says how far the elbow sticks out sideways rather than
-   * back, `up` that the hand is above the shoulder.
+   * back, `up` that the hand is above the shoulder, and `back` how far back the elbow goes if it is not as usual.
    */
-  #hand(side: 'l' | 'r', much: number, x: number, y: number, z: number, out: number, up = false): void {
+  #hand(
+    side: 'l' | 'r',
+    much: number,
+    x: number,
+    y: number,
+    z: number,
+    out: number,
+    up = false,
+    back = up ? 0.1 : 0.8 * (1 - Math.abs(out) * 0.6),
+  ): void {
     if (much < 0.01) return;
     const s = side === 'l' ? -1 : 1;
     const j = this.#joints;
@@ -658,7 +732,7 @@ export class Figure {
     const along = v2.copy(to).normalize();
     const cos = clamp((UPPER * UPPER + far * far - LOWER * LOWER) / (2 * UPPER * far), -1, 1);
     // Which way the elbow points.
-    const elbow = v3.set(s * out, up ? -0.5 : -0.55, up ? 0.1 : 0.8 * (1 - Math.abs(out) * 0.6));
+    const elbow = v3.set(s * out, up ? -0.5 : -0.55, back);
     elbow.addScaledVector(along, -elbow.dot(along)).normalize();
     const first = v4
       .copy(along)

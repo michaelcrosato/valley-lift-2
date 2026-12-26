@@ -39,6 +39,7 @@ class Piece:
     # How many of its triangles are left at middle distance, and from afar.
     mid: float = 0.25
     far: float = 0.05
+    # A number, or a function of places.
     least: float = 0.0
     name: str = ""
     # How much finer its weave is than the surface has it.
@@ -88,12 +89,23 @@ def neighbours(f, n):
     return mean
 
 
-def rim_of(f, n):
-    """The open edges of a mesh of triangles, each with the cloth on its left: (from, to)."""
+def rim_of(f, n, whose=False):
+    """The open edges of a mesh of triangles, each with the cloth on its left: (from, to). And the triangles they are of,
+    if one wants to know."""
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
     key = np.sort(e, 1)
     _, first, many = np.unique(key[:, 0] * n + key[:, 1], return_index=True, return_counts=True)
-    return e[first[many == 1]]
+    first = first[many == 1]
+    return (e[first], first % len(f)) if whose else e[first]
+
+
+def sleeve_ends(v, w, at):
+    """Those of the corners `at` on a rim that are the end of the left sleeve, and those of the right one."""
+    arm = w[at][:, [BONE[j] for j in ("arm-l", "arm-r", "fore-l", "fore-r")]].sum(1) > 0.5
+    for s in (-1, 1):
+        k = at[arm & (v[at, 0] * s > 0)]
+        if len(k) > 5:
+            yield k
 
 
 def evened(v, e, rounds):
@@ -210,9 +222,18 @@ def sewn(cut, tris, colour, surf=CLOTH, rough=0.88, fade=0.10, dirt=0.0, folds=1
     # The solver leaves a little unrest from corner to corner.
     v = np.where(rims[:, None], v, v + (mean(v) - v) * 0.35)
     # And an edge with a hem or a band on it does not follow every wrinkle.
-    v = evened(v, rim_of(f, len(v)), 8)
-    n = normals(v, f)
+    e = rim_of(f, len(v))
+    v = evened(v, e, 8)
     w = strongest(cut.w)
+    # A cuff is stiffer than what is above it: it is a ring round the arm, and looks away from it.
+    cuffs = list(sleeve_ends(v, w, np.unique(e)))
+    for at in cuffs:
+        v = evened(v, e[np.isin(e, at).all(1)], 40)
+    n = normals(v, f)
+    for at in cuffs:
+        off = v[at] - v[at].mean(0)
+        across = np.linalg.svd(off, full_matrices=False)[2][2]
+        n[at] = unit(unit(off - np.outer(off @ across, across)) + n[at] * 0.4)
     if swings:
         w = swinging(v, w)
     deep = ((mean(v) - v) * n).sum(1) / 0.0022
@@ -237,18 +258,24 @@ def sewn(cut, tris, colour, surf=CLOTH, rough=0.88, fade=0.10, dirt=0.0, folds=1
 
 def edges(p):
     """For every corner on the rim of a piece: which one it is, the next one, and which way the cloth is from there."""
-    e = rim_of(p.f, len(p.v))
+    e, whose = rim_of(p.f, len(p.v), True)
     at = np.unique(e)
-    into, along = np.zeros_like(p.v), np.zeros_like(p.v)
-    mid = p.v[p.f].mean(1)
-    for i in range(3):
-        np.add.at(into, p.f[:, i], mid - p.v[p.f[:, i]])
-    way = p.v[e[:, 1]] - p.v[e[:, 0]]
-    np.add.at(along, e[:, 0], way)
-    np.add.at(along, e[:, 1], way)
-    n, a = p.n, unit(along)
-    into = np.cross(n, a) * np.sign((np.cross(n, a) * into).sum(1, keepdims=True) + 1e-12)
-    return e, at, unit(into)
+    x, y, z = (p.v[p.f[whose, i]] for i in range(3))
+    left = np.cross(unit(np.cross(y - x, z - x)), p.v[e[:, 1]] - p.v[e[:, 0]])
+    into = np.zeros_like(p.v)
+    for i in range(2):
+        np.add.at(into, e[:, i], left)
+    # Triangles at an edge are long and thin and look anywhere. The ones beside them know better.
+    for _ in range(3):
+        mean = np.zeros_like(p.v)
+        np.add.at(mean, e[:, 0], into[e[:, 1]])
+        np.add.at(mean, e[:, 1], into[e[:, 0]])
+        into = into * 0.5 + mean * 0.25
+    into = unit(into)
+    # A sleeve ends straight across the arm.
+    for k in sleeve_ends(p.v, p.w, at):
+        into[k] = unit(unit(into[k].mean(0)) + into[k] * 0.2)
+    return e, at, into
 
 
 def trim(p, profile, colour, which=None, on=None, even=0, shape=None, **k):
@@ -440,6 +467,13 @@ def strap(surface, way, aim, wide, colour, lift=0.0035, stiff=2, ring=False, pro
     for _ in range(stiff):
         a = np.pad(mid, 1, mode="wrap" if ring else "edge")
         mid = np.minimum(mid, (a[:-2] + a[2:]) / 2)
+    if not ring:
+        # Where there is nothing under it any more, as above a neckline, it goes on the way it went.
+        step = 0.7 * np.linalg.norm(np.diff(way, axis=0), axis=1)
+        for i in range(1, m):
+            mid[i] = min(mid[i], mid[i - 1] + step[i - 1])
+        for i in range(m - 2, -1, -1):
+            mid[i] = min(mid[i], mid[i + 1] + step[i])
     deep = np.minimum(deep, mid[None] + 0.004)
     q = rows + aim[None] * deep[..., None]
     up = np.array([b for _, b in profile])[:, None, None] * lift
@@ -482,14 +516,14 @@ def round_arm(b, sleeves, side, down, colour, wide, lift=0.003, **k):
     return strap(sleeves, mid + out * 0.25, -out, wide, colour, lift, stiff=2, ring=True, **k)
 
 
-def on_arms(p):
-    """Which corners are on a sleeve."""
-    return p.w[:, [BONE[j] for j in ("arm-l", "arm-r", "fore-l", "fore-r")]].sum(1) > 0.5
+def on_arms(p, share=0.5):
+    """Which corners are on a sleeve: those that follow the arm by more than such a share."""
+    return p.w[:, [BONE[j] for j in ("arm-l", "arm-r", "fore-l", "fore-r")]].sum(1) > share
 
 
-def split(s):
+def split(s, share=0.5):
     """A surface without its sleeves, for straps that run under the arms, and the sleeves alone."""
-    a = on_arms(s)
+    a = on_arms(s, share)
     return tuple(Surface(s.v, s.f[good[s.f].all(1)], s.n, s.w, s.rest) for good in (~a, a))
 
 
@@ -768,7 +802,7 @@ def wound(turns, r=0.030, seed=0, flat=0.75):
             q = np.hypot((rr - R) / flat, s)
             b = np.arctan2(s, rr - R)
             # Folds run round it.
-            fold = 0.0035 * np.sin(b * 5 + a * 1.3 + i) + 0.002 * np.sin(b * 11 - a * 2)
+            fold = 0.0034 * np.sin(b * 4 + a * 1.3 + i) + 0.0008 * np.sin(b * 9 - a * 2)
             e = (q - thick - fold) * flat
             d = e if d is None else F.smin(d, e, 0.004)
         return d.astype(np.float32)
