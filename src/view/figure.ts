@@ -21,6 +21,7 @@ import {
   type Quat,
   type Vec3,
 } from '#kernel/index.ts';
+import { RUNG } from '#world/ladder.ts';
 import type { Assets } from './assets.ts';
 import { solidsFor } from './solid.ts';
 import type { Stage } from './stage.ts';
@@ -112,6 +113,10 @@ export interface Doing {
   haul: number;
   /** The left hand holds something against what is before them, and the right one turns it round that with pliers. */
   twist: number;
+  /** Both hands under something, holding it up before them. */
+  lift: number;
+  /** On a ladder that leans away from them. `job.rung` says how far up. */
+  climb: number;
   /** The right hand is at `job.at`, however low that is. */
   reach: number;
 }
@@ -134,6 +139,8 @@ const nothing = (): Doing => ({
   drape: 0,
   haul: 0,
   twist: 0,
+  lift: 0,
+  climb: 0,
   reach: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
@@ -173,7 +180,21 @@ const HAULS = 0.85;
 const PAN = 0.62;
 
 /** Where something lies that hangs over the left shoulder. */
-const SHOULDER = [-0.132, 1.462, 0.012] as const;
+export const SHOULDER = [-0.132, 1.462, 0.012] as const;
+
+/** On a ladder: how far below the hip joint the lower foot stands, how far ahead, and how much the ladder leans. */
+const RUNGS = { below: 0.86, ahead: 0.16, leans: 0.23 } as const;
+/**
+ * How far something that climbs hand over hand is above its lowest point. It keeps hold for half of the way, while they
+ * move up past it, and then goes up two rungs at once. `at` counts in rungs.
+ */
+const hold = (at: number): number => {
+  const c = ((((at / 2) % 1) + 1) % 1) * 2;
+  return RUNG * (c < 1 ? 1 - c : smoothstep(0, 1, c - 1));
+};
+
+/** How far on in its half of a stride a foot comes down. */
+const FALLS = 0.6;
 
 /** One person. Tell them where to be and what to do; they work out their own steps. */
 export class Figure {
@@ -190,9 +211,9 @@ export class Figure {
   /**
    * For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. For
    * `drape` how high the top of it is, and how far down their hands have come. For `reach` where the hand is, in their own
-   * axes, as if they were 1.76 m tall.
+   * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are.
    */
-  readonly job = { high: 1.3, blow: 0, at: { x: 0.26, y: 0.86, z: -0.24 } };
+  readonly job = { high: 1.3, blow: 0, rung: 0, at: { x: 0.26, y: 0.86, z: -0.24 } };
   /** What they look at, in the world. */
   look: { readonly x: number; readonly y: number; readonly z: number } | null = null;
   readonly #size: number;
@@ -247,6 +268,10 @@ export class Figure {
 
   get heading(): number {
     return this.#heading;
+  }
+  /** Goes up by one whenever a foot comes down, or down by one if they walk backwards. */
+  get footfalls(): number {
+    return Math.floor(2 * this.#step - FALLS);
   }
 
   /** Puts them somewhere. How far that is from the last place decides how they walk. */
@@ -304,24 +329,34 @@ export class Figure {
     const reached = this.#reach;
     reached.lerp(v1.copy(this.job.at), 1 - Math.exp(-9 * dt));
     const low = now.reach * smoothstep(0.8, 0.35, reached.y);
-    const stoop = Math.max(now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow), low);
+    const under = now.lift * clamp((1 - high) / 0.8, 0, 1);
+    const stoop = Math.max(now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow), low, under);
     const bend = Math.max(0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * low);
     const phase = this.#step * Math.PI * 2;
+    const rung = this.job.rung / RUNG;
     let reach = 0;
-    for (const [side, a] of [
-      ['l', phase],
-      ['r', phase + Math.PI],
+    for (const [side, a, odd] of [
+      ['l', phase, 0],
+      ['r', phase + Math.PI, 1],
     ] as const) {
       const lifted = Math.max(0, Math.cos(a - 0.4)) ** 1.4;
+      // On a ladder the foot is where its rung is.
+      const down = RUNGS.below - hold(rung + odd) / this.#size;
+      const far = Math.min(Math.hypot(down, RUNGS.ahead), LEG - 0.005);
+      const up = Math.acos((THIGH ** 2 + far ** 2 - SHIN ** 2) / (2 * THIGH * far));
       const thigh = lerp(
-        Math.sin(a) * swing + 0.04 * walk + bend * 0.9 + lifted * 0.16 * walk,
-        1.46,
-        now.sit,
+        lerp(Math.sin(a) * swing + 0.04 * walk + bend * 0.9 + lifted * 0.16 * walk, 1.46, now.sit),
+        Math.atan2(RUNGS.ahead, down) + up,
+        now.climb,
       );
       const knee = lerp(
-        -(lifted * (0.85 + 0.75 * run) * walk + 0.1 * walk + 0.02 + bend * 1.65),
-        side === 'l' ? -1.3 : -1.42,
-        now.sit,
+        lerp(
+          -(lifted * (0.85 + 0.75 * run) * walk + 0.1 * walk + 0.02 + bend * 1.65),
+          side === 'l' ? -1.3 : -1.42,
+          now.sit,
+        ),
+        Math.acos((THIGH ** 2 + SHIN ** 2 - far ** 2) / (2 * THIGH * SHIN)) - Math.PI,
+        now.climb,
       );
       j[`leg-${side}`].rotation.set(thigh, 0, 0);
       j[`shin-${side}`].rotation.set(knee, 0, 0);
@@ -329,10 +364,10 @@ export class Figure {
     }
 
     // Standing people are never quite still: they breathe and move their weight from foot to foot.
-    const shift = noise1(t * 0.21, 3) * still * (1 - now.brace) * (1 - now.sit);
+    const shift = noise1(t * 0.21, 3) * still * (1 - now.brace) * (1 - now.sit) * (1 - now.climb);
     const breath = Math.sin(t * 1.7) * 0.5;
     const twist = Math.sin(phase) * 0.1 * walk;
-    const stand = 0.95 - (LEG - reach) - 0.006 * Math.abs(shift);
+    const stand = 0.95 - (LEG - lerp(reach, RUNGS.below, now.climb)) - 0.006 * Math.abs(shift);
     j.hips.position.set(shift * 0.035, lerp(stand, SEAT / this.#size, now.sit), 0);
     // Whoever holds somebody rocks them a little.
     j.hips.rotation.set(0, twist * 0.5, shift * 0.035 + 0.03 * now.hug * Math.sin(t * 1.6));
@@ -351,6 +386,7 @@ export class Figure {
       0.012 * breath * still -
       0.13 * now.sit +
       0.1 * now.hug +
+      0.1 * now.climb +
       0.95 * stoop +
       // Down to something low, and into every blow.
       now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
@@ -389,6 +425,14 @@ export class Figure {
     this.#hold(now.hold, now.sit, lean, now.drape, down - 0.05);
     this.#hand('l', now.push, -0.14, bar, -0.4, 0.35);
     this.#hand('r', now.push, 0.14, bar, -0.4, 0.35);
+    for (const [side, s, odd] of [
+      ['l', -1, 1],
+      ['r', 1, 0],
+    ] as const) {
+      const y = (1.36 + hold(rung + odd)) / this.#size;
+      this.#hand(side, now.climb, (s * 0.2) / this.#size, y, -0.14 - RUNGS.leans * y, 0.6, y > 1.5);
+      this.#hand(side, now.lift, (s * 0.1) / this.#size, high, -0.34, 0.85, high > 1.45);
+    }
     this.#hand('l', now.hips, -0.17, 1.0, -0.03, 1);
     this.#hand('r', now.hips, 0.17, 1.0, -0.03, 1);
     this.#hand('l', now.folded, 0.09, 1.2, -0.19, 0.2);

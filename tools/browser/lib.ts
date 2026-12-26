@@ -68,12 +68,12 @@ export const passTo = (page: Page, hour: number): Promise<void> =>
   }, hour);
 
 /** The first jobs, in the order they are done in. */
-const TOLD = ['emil.radio', 'sorrel.flour', 'sorrel.pump'];
+const TOLD = ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap'];
 /**
  * Puts a new game where the story has got to after so many jobs, at this hour. After three Sorrel has its radio, its pump
- * and its clock. Not in the finished build: that has no files to ask.
+ * and its clock, after four a wire hangs across Six Arch. Not in the finished build: that has no files to ask.
  */
-export const tellStory = (page: Page, hour: number, jobs = TOLD.length): Promise<void> =>
+export const tellStory = (page: Page, hour: number, jobs: number): Promise<void> =>
   page.evaluate(
     async ({ hour, done }) => {
       const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);

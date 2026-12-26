@@ -4,6 +4,7 @@ import { defineSim, defineState, type SimFeature } from '#kernel/index.ts';
 import { storySoFar } from '#app/debug/story.ts';
 import { Craft, playerCraft } from '#features/flight/api.ts';
 import { Jobs, working, workingOn } from '#features/jobs/api.ts';
+import { Lineside } from '#features/lineside/api.ts';
 import { Talk } from '#features/talk/api.ts';
 import { allFeatures, startSim } from './support/headless.ts';
 import { play } from './support/journey.ts';
@@ -57,8 +58,8 @@ describe('the features', () => {
   });
 
   it('can each go out of a game that is under way, and come back into it', async () => {
-    const [one, two] = [await startSim(features), await startSim(features)];
-    for (const sim of [one, two]) sim.advance(1);
+    const [one, two, three] = [await startSim(features), await startSim(features), await startSim(features)];
+    for (const sim of [one, two, three]) sim.advance(1);
     const saves = [one.save()];
     // In the middle of two jobs, with a load on a line, crates in the cabin, people at work, and everybody on the radio.
     storySoFar(one, 8.6, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats']);
@@ -66,7 +67,11 @@ describe('the features', () => {
     storySoFar(two, 12.7, ['emil.radio', 'sorrel.flour']);
     play(two, () => working('fly')(two.world));
     expect([one, two].map((sim) => sim.world.state(Jobs).active?.type)).toEqual(['wire', 'haul']);
-    saves.push(one.save(), two.save());
+    // And with somebody on a ladder against a pole, a wire in his hands.
+    storySoFar(three, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap']);
+    for (let i = 0; i < 200 && three.world.state(Lineside).does !== 'hauls'; i++) three.advance(1);
+    expect(three.world.state(Lineside).does).toBe('hauls');
+    saves.push(one.save(), two.save(), three.save());
     for (const save of saves)
       for (const { id } of features) {
         const gone = leaning(id);

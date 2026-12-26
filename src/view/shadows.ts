@@ -103,8 +103,8 @@ export class Shadows {
     renderer.clear();
   }
 
-  /** Points the maps at `focus`, a little ahead of the camera for the wide ones. */
-  draw(renderer: WebGLRenderer, focus: Vector3, eye: Vector3, forward: Vector3, sun: Vector3): void {
+  /** Points the first map at `sharp`, and the wide ones a little ahead of the camera. */
+  draw(renderer: WebGLRenderer, sharp: Vector3, eye: Vector3, forward: Vector3, sun: Vector3): void {
     this.#blank = false;
     const s = this.#size;
     const matrices = this.#uniforms.uShadowMatrix!.value as Matrix4[];
@@ -118,7 +118,7 @@ export class Shadows {
     REACH.forEach((reach, k) => {
       const cam = this.#cameras[k]!;
       const c = this.#center;
-      if (k === 0) c.copy(focus);
+      if (k === 0) c.copy(sharp);
       else c.copy(eye).addScaledVector(forward, reach * 0.72);
       const drawn = this.#drawn[k]!;
       const due = this.#turn % EVERY[k]! === TURN[k]! % EVERY[k]!;

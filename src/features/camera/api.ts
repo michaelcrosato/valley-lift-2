@@ -3,6 +3,8 @@ import { defineRegistry, type Entity, type Vec3, type World } from '#kernel/inde
 export interface Spot {
   readonly x: number;
   readonly z: number;
+  /** How much higher it is than the ground there: somebody has climbed on something. */
+  readonly up?: number;
   /** Small, and worth walking up to: the camera goes and stands here, and looks at it from close by. */
   readonly from?: Readonly<{ x: number; z: number }>;
 }

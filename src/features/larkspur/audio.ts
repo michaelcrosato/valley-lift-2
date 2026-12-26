@@ -1,6 +1,7 @@
 import { siteSpot } from '#world/site.ts';
 import { burst, filter, hiss, level, mix as add, RATE, ring, samples, whiteNoise } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { crackle } from '#audio/fire.ts';
 import type { Loop, Spot } from '#audio/mixer.ts';
 import { rainOnCanvas, rainOnFire } from '#audio/rain.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -39,23 +40,7 @@ export default defineAudio({
       add(x, level(filter(whiteNoise(beats / 12.5, 9), 'band', 1800, 0.6), 0.012));
       return level(x, 0.12);
     },
-    fire: () => {
-      const seconds = 6;
-      const x = level(filter(filter(whiteNoise(seconds, 5), 'low', 420, 0.5), 'high', 90), 0.02);
-      const next = hiss(12);
-      const snaps = [0, 1, 2].map((k) =>
-        burst(0.03, 20 + k, { from: 900 + 700 * k, to: 7000, dies: 0.0016 + 0.001 * k, rise: 0.0003 }),
-      );
-      for (let k = 0; k < seconds * 13; k++)
-        add(
-          x,
-          snaps[k % 3]!,
-          0.06 + 0.5 * Math.abs(next()) ** 4,
-          Math.floor((0.5 + 0.5 * next()) * (x.length - 1)),
-          true,
-        );
-      return level(x, 0.05);
-    },
+    fire: () => crackle(6, 5),
     canvas: () => rainOnCanvas(961),
     hiss: () => rainOnFire(975),
   },

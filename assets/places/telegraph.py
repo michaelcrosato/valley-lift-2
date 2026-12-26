@@ -2,8 +2,9 @@
 that with an axe, a rope and a young spruce.
 
 Each comes three times: close up, further off, and as a shape you can only just make out. The arm lies along x and the
-wires leave along z. Where they are tied, PINS and PIN_HEIGHT, is also written in src/world/line.ts. A mended pole is two
-parts, the stump and the spruce, because one can watch the spruce go up. The strip of cloth is tied on when a pole is done.
+wires leave along z. Where they are tied, PINS and PIN_HEIGHT, is also written in src/world/line.ts. A mended pole is three
+parts, the stump, the spruce and the ropes, because one can watch the spruce go up. The strip of cloth is tied on when a pole
+is done.
 """
 
 import math
@@ -138,14 +139,25 @@ def stump_(m, level):
     m.lathe([(radius(top), top - 0.005), (radius(top) * 0.93, top + 0.008), (0, top + 0.012)], (0.02, 0, 0.01), rot(z=4), sides, **PALE)
 
 
+# Where the middle of the spruce is at its foot and at its top.
+FOOT, TOP = (-0.015, -0.12, -0.262), (0.012, TALL - 0.08, 0.0)
+ROPE = {"colour": "#b9a271", "surf": SACK, "rough": 0.95}
+
+
+def beside(y):
+    """The middle of the spruce at a height, and how thick it is there."""
+    foot, top = vec(*FOOT), vec(*TOP)
+    t = (y - foot[1]) / (top[1] - foot[1])
+    return foot + (top - foot) * t, 0.118 + (0.062 - 0.118) * t
+
+
 def spruce_(m, level):
     """A young spruce with its bark off, tied to the stump behind it. Its arm is a fence rail, with the two insulators from
     the middle of the old one."""
     rng = np.random.default_rng(29)
     sides = (11, 6, 4)[level]
     fat = (1.0, 1.0, 1.3)[level]
-    foot = vec(-0.015, -0.12, -0.262)
-    top = vec(0.012, TALL - 0.08, 0.0)
+    foot, top = vec(*FOOT), vec(*TOP)
 
     def bare(p):
         """Pale where the bark came off, brown where it stuck, and wet at the foot."""
@@ -166,25 +178,36 @@ def spruce_(m, level):
             insulator(m, (x, PIN_HEIGHT, FRONT), (12, 6)[level], True, few=level == 1)
     if level == 2:
         return
-    way = (top - foot) / np.linalg.norm(top - foot)
-
-    def beside(y):
-        """The middle of the spruce at a height."""
-        return foot + way * (y - foot[1]) / way[1]
-
     # Where the branches were.
     if level == 0:
         for i in range(22):
             y = 1.0 + 6.0 * (i + rng.uniform(0, 0.6)) / 22
             a = i * 2.4
-            r = 0.118 + (0.062 - 0.118) * (y - foot[1]) / (top[1] - foot[1])
-            at = beside(y) + vec((r - 0.012) * math.cos(a), 0, (r - 0.012) * math.sin(a))
+            c, r = beside(y)
+            at = c + vec((r - 0.012) * math.cos(a), 0, (r - 0.012) * math.sin(a))
             m.lathe([(0.017, 0), (0.014, 0.022), (0, 0.028)], at, rot(y=-math.degrees(a)) @ rot(z=-78), 5, colour="#7d5f3e", surf=TIMBER, rough=0.95)
-    # Rope round both, twice, pulled tight between them with a stick.
-    rope = {"colour": "#b9a271", "surf": SACK, "rough": 0.95}
+    if level:
+        return
+    # Rope round the arm, crosswise.
+    for s in (-1, 1):
+        ring = []
+        for t in np.linspace(0, 2 * math.pi, 15):
+            u, v = math.cos(t), math.sin(t)
+            ring.append((s * 0.074 * u, 6.80 + 0.066 * u, 0.045 + 0.125 * v))
+        m.tube(ring, 0.012, 5, caps=False, **ROPE, least=0.6)
+        m.tube([(x, y + 0.02, z) for x, y, z in ring], 0.012, 5, caps=False, **ROPE, least=0.6)
+    iron = {"colour": RUSTY, "surf": WORN, "rough": 0.75, "metal": 0.6}
+    # A stay of old wire from the top to a peg, on the side where nothing pulls.
+    for x in PINS[1:3]:
+        a = np.linspace(0, 2 * math.pi, 9)
+        m.tube([(x + 0.034 * math.cos(t), PIN_HEIGHT + 0.004 * math.sin(2 * t), FRONT + 0.034 * math.sin(t)) for t in a], 0.0032, 4, caps=False, colour="#b4683a", surf=PAINT, rough=0.35, metal=0.6)
+    m.box((0.05, 0.05, 0.004), (0.0, 1.62, 0.151), rot(z=8), 0, **iron)
+
+
+def ropes_(m, level):
+    """Rope round the spruce and the stump, twice, pulled tight between them with a stick."""
     for y, turns in ((0.42, 5), (1.22, 6)):
-        c = beside(y)
-        r = 0.118 + (0.062 - 0.118) * (y - foot[1]) / (top[1] - foot[1])
+        c, r = beside(y)
         front, back = 0.01 + radius(y) + 0.011, c[2] - r - 0.011
         wide = max(radius(y), r) + 0.012
         for i in range(turns if level == 0 else 1):
@@ -196,25 +219,9 @@ def spruce_(m, level):
                 # In between it runs straight from one to the other.
                 x = math.copysign(min(1.0, abs(math.cos(t)) * 1.45), math.cos(t)) * wide
                 ring.append((x + 0.008, h + 0.008 * math.sin(t * 2 + i), z))
-            m.tube(ring, 0.0125 if level == 0 else 0.062, 5 if level == 0 else 4, caps=False, squash=1.0, **rope, least=0.6)
+            m.tube(ring, 0.0125 if level == 0 else 0.062, 5 if level == 0 else 4, caps=False, squash=1.0, **ROPE, least=0.6)
         if level == 0:
             m.tube([(wide + 0.03, y - 0.16, -0.12), (wide + 0.042, y + 0.02, -0.125), (wide + 0.03, y + 0.19, -0.118)], [0.013, 0.014, 0.012], 6, colour="#8a7350", surf=TIMBER, rough=0.95)
-    if level:
-        return
-    # And round the arm, crosswise.
-    for s in (-1, 1):
-        ring = []
-        for t in np.linspace(0, 2 * math.pi, 15):
-            u, v = math.cos(t), math.sin(t)
-            ring.append((s * 0.074 * u, 6.80 + 0.066 * u, 0.045 + 0.125 * v))
-        m.tube(ring, 0.012, 5, caps=False, **rope, least=0.6)
-        m.tube([(x, y + 0.02, z) for x, y, z in ring], 0.012, 5, caps=False, **rope, least=0.6)
-    iron = {"colour": RUSTY, "surf": WORN, "rough": 0.75, "metal": 0.6}
-    # A stay of old wire from the top to a peg, on the side where nothing pulls.
-    for x in PINS[1:3]:
-        a = np.linspace(0, 2 * math.pi, 9)
-        m.tube([(x + 0.034 * math.cos(t), PIN_HEIGHT + 0.004 * math.sin(2 * t), FRONT + 0.034 * math.sin(t)) for t in a], 0.0032, 4, caps=False, colour="#b4683a", surf=PAINT, rough=0.35, metal=0.6)
-    m.box((0.05, 0.05, 0.004), (0.0, 1.62, 0.151), rot(z=8), 0, **iron)
 
 
 def strip(m):
@@ -241,6 +248,9 @@ def build():
         for n, level in enumerate(LEVELS):
             m.node(f"{name}-{level}")
             make(m, n)
+    for n in (0, 1):
+        m.node(f"ropes-{LEVELS[n]}")
+        ropes_(m, n)
     m.node("strip-near")
     strip(m)
     m.node("strip-far")

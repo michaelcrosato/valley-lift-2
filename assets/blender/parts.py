@@ -735,6 +735,124 @@ def chip(m, size, at, r=None, seed=0, colour="#a49c8c", surf=ROCK, cut=0.22, **k
     m.nodes[m.at]["chunks"][-1]["local"] = v + rng.uniform(0, 4, 3)
 
 
+def lump(m, at, size, sides, rows, colour, seed, surf=HAY, square=0.8, sunk=0.0, **k):
+    """A soft heap standing on the ground: half a ball, uneven."""
+    v, uv = [], []
+    for i in range(rows + 1):
+        t = i / rows
+        a = t * math.pi / 2
+        for j in range(sides + 1):
+            b = 2 * math.pi * j / sides
+            q = vec(math.cos(a) ** square * math.cos(b), math.sin(a), math.cos(a) ** square * math.sin(b))
+            v.append(q)
+            uv.append((b * (size[0] + size[2]) / 2, t * (size[1] + max(size[0], size[2]) * 0.5)))
+    v = np.array(v)
+    p = v * np.array(size)
+    around = np.column_stack([v[:, 0] * 1.9 + seed, v[:, 1] * 1.7, v[:, 2] * 1.9])
+    p *= (1 + 0.32 * (noise3(around, seed) - 0.5))[:, None]
+    p[:, 1] = np.where(v[:, 1] < 1e-6, -0.12, p[:, 1])
+    c = sides + 1
+    f = []
+    for i in range(rows):
+        for j in range(sides):
+            q = (i * c + j, (i + 1) * c + j, (i + 1) * c + j + 1, i * c + j + 1)
+            f.append(q if i < rows - 1 else (q[0], q[1], q[3]))
+    m.add(p + vec(*at), f, uv=np.array(uv), colour=colour, surf=surf, rough=0.98, smooth=85, tint=lambda w: 0.84 + 0.32 * noise3(w * 2.3, seed + 5), **k)
+
+
+def wisps(m, spots, rng, colour, long=0.3, wide=0.010, drop=0.55):
+    """Stalks that stick out, so the edge of a heap is not a line. `spots` are places and which way is out."""
+    v, f, n, c = [], [], [], []
+    for p, out in spots:
+        out = unit(vec(*out) + rng.normal(0, 0.45, 3))
+        across = unit(np.cross(out, rng.normal(0, 1, 3)))
+        q = long * rng.uniform(0.5, 1.2)
+        tip = vec(*p) + out * q + vec(0, -drop * q, 0)
+        i = len(v)
+        v += [vec(*p) - across * wide, vec(*p) + across * wide, tip]
+        f += [(i, i + 1, i + 2), (i + 2, i + 1, i)]
+        up = unit(out + vec(0, 0.7, 0))
+        n += [up] * 3
+        c += [shades(rng, colour, 0.22)] * 3
+    m.add(v, f, uv=[(a % 3 * 0.01, a * 0.013) for a in range(len(v))], n=n, colour=np.array(c), surf=HAY, rough=0.98)
+
+
+def ladder(m, foot=0.40, top=0.36, z=0.0, seed=0, upper=False):
+    """Half of a ladder, standing on 0: 3.6 m of ash, with a rung every 0.3 m. See src/world/ladder.ts. One climbs it on its
+    +z side. The upper half slides behind the lower one."""
+    rng = np.random.default_rng(seed)
+    long = 3.6
+    ash = {"surf": PLANKS, "rough": 0.78, "tint": grime(0, 1.2, 0.3, 0.16, seed)}
+    wide = lambda y: (foot + (top - foot) * y / long) / 2
+    for s in (-1, 1):
+        a, b = vec(s * wide(0), 0.03, z), vec(s * wide(long), long, z)
+        lean = rot(z=math.degrees(math.atan2(a[0] - b[0], long)))
+        m.box((0.027, long - 0.03, 0.062), (a + b) / 2, lean, 0.006, colour=shades(rng, "#b89c6e", 0.06), along=1, **ash)
+        # Both ends painted, as everything was that belonged to the telegraph.
+        for y in (0.16, long - 0.14):
+            m.box((0.0285, 0.26, 0.0635), (s * wide(y), y, z), lean, 0.006, colour="#c9a23a", surf=WORN, rough=0.6)
+    for k in range(1, 12):
+        m.tube([(-wide(0.3 * k), 0.3 * k, z), (wide(0.3 * k), 0.3 * k, z)], 0.0155, 8, caps=False, colour=shades(rng, "#a98d61", 0.1), **ash)
+    iron = {"colour": IRONGREY, "surf": METAL, "metal": 0.7, "rough": 0.5}
+    for y in (0.24, 1.74, 3.24):
+        m.tube([(-wide(y), y, z), (wide(y), y, z)], 0.005, 5, caps=False, **iron)
+    for s in (-1, 1):
+        if upper:
+            # Hooks that go round the other half and drop onto its rungs.
+            m.box((0.006, 0.05, 0.14), (s * (wide(0.3) + 0.030), 0.31, z + 0.055), None, 0.001, **iron)
+            m.box((0.05, 0.014, 0.05), (s * (wide(0.3) - 0.03), 0.325, z + 0.055), None, 0.003, **iron)
+        else:
+            m.box((0.036, 0.09, 0.070), (s * wide(0.03), 0.045, z), None, 0.004, **iron)
+            m.box((0.006, 0.07, 0.15), (s * (wide(long) + 0.018), long - 0.32, z - 0.045), None, 0.001, **iron)
+
+
+STOOL = {"wide": 0.40, "deep": 0.34, "high": 0.44}
+
+
+def stool(m, at=(0, 0, 0)):
+    """A stool with crossed legs and a piece of canvas, open. One sits on it looking to -z."""
+    w, d, h = STOOL["wide"] / 2, STOOL["deep"] / 2, STOOL["high"]
+    rng = np.random.default_rng(251)
+    ash = {"surf": PLANKS, "rough": 0.72}
+    with m.put(*at):
+        for k, s in ((0, 1), (1, -1)):
+            x = w - 0.024 * k
+            tone = shades(rng, "#a5834f", 0.06)
+            for e in (-1, 1):
+                m.tube([(e * x, 0.0, -s * d), (e * x, h, s * d)], 0.0125, 7, colour=tone, tint=grime(0, 0.3, 0.4, 0.2, 252), **ash)
+            m.tube([(-x, h, s * d), (x, h, s * d)], 0.0125, 7, colour=tone, **ash)
+            m.tube([(-x, 0.10, -s * d * 0.55), (x, 0.10, -s * d * 0.55)], 0.010, 7, colour=tone, **ash)
+        for e in (-1, 1):
+            m.tube([(e * (w - 0.030), h / 2, 0), (e * (w + 0.016), h / 2, 0)], 0.006, 6, colour=STEEL, surf=METAL, metal=0.7, rough=0.4)
+        x, t = np.linspace(-w + 0.034, w - 0.034, 7), np.linspace(-1, 1, 11)
+        sag = np.array([[(xx, h + 0.013 - 0.055 * (1 - tt * tt) ** 0.8, tt * (d + 0.004)) for xx in x] for tt in t])
+        stripes = lambda q: 1 - np.outer(np.abs(((q[:, 0] + 0.5) % 0.12) - 0.06) < 0.018, [0.40, 0.24, 0.05])
+        m.grid(sag[::-1], both=True, colour="#cbbf9c", surf=CANVAS, rough=0.94, smooth=80, tint=stripes, uv=np.dstack([sag[::-1][..., 0], sag[::-1][..., 2]]))
+
+
+def bundle(m):
+    """What somebody sleeps under and sits on, in one armful: a tarpaulin rolled round itself, two sticks to put it up with
+    and the stool, folded. It lies along x, on 0."""
+    a = np.linspace(-0.61, 0.61, 13)
+    fat = 0.093 + 0.012 * noise3(np.stack([a * 9, a * 0, a * 0], 1), 212)
+    fat[[0, -1]] *= 0.82
+    m.tube(np.stack([a, np.full(13, 0.095), a * 0], 1), fat, 12, colour="#6b6a4c", surf=CANVAS, rough=0.93, tint=lambda p: 0.75 + 0.5 * noise3(p * np.array([5, 22, 22]), 213))
+    for k, (z, long) in enumerate(((-0.035, 0.78), (0.030, 0.75))):
+        m.tube([(-long, 0.196, z), (long, 0.202, z)], [0.017, 0.013], 6, colour="#8d7a58", surf=TIMBER, rough=0.95)
+    for x in (-0.42, 0.0, 0.42):
+        b = np.linspace(0, 2 * math.pi, 13)
+        m.tube(np.stack([np.full(13, x), 0.108 + 0.118 * np.sin(b), 0.108 * np.cos(b)], 1), 0.007, 4, caps=False, colour="#cfc6a6", surf=SACK)
+    w, long = STOOL["wide"] / 2, math.hypot(STOOL["deep"], STOOL["high"])
+    rng = np.random.default_rng(253)
+    with m.put(0.03, 0.232, 0.055, r=rot(x=12, y=3)):
+        for k, e in ((0, -1), (0, 1), (1, -1), (1, 1)):
+            z = e * (w - 0.024 * k)
+            m.tube([(-long / 2, 0.012 * k, z), (long / 2, 0.012 * k, z)], 0.0125, 7, colour=shades(rng, "#a5834f", 0.06), surf=PLANKS, rough=0.72)
+        for x in (-long / 2, long / 2 - 0.03):
+            m.tube([(x, 0.006, -w), (x, 0.006, w)], 0.0125, 7, colour="#a5834f", surf=PLANKS, rough=0.72)
+        m.box((0.10, 0.030, 2 * w - 0.07), (long / 2 - 0.09, 0.012, 0), None, 0.010, colour="#cbbf9c", surf=CANVAS, rough=0.94)
+
+
 def table_top(m):
     """What makes a table of a drum: three boards on two others, and what is left of a meal. Its middle is at 0."""
     rng = np.random.default_rng(45)

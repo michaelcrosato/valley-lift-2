@@ -1,5 +1,5 @@
 {
-  "about": "Six Arch, less the two that were blown. Its axes: z runs along the road, x across it, the middle of the gap is 0, y is height above the sea. The post is where Ylva keeps watch; turn is degrees clockwise from above. Floors is what is left of the road, from where to where along z, parapets the same for the walls beside it, on its right (1) or its left (-1). At bends the road turns off the bridge, round x and z with that radius: to is how many degrees the wall on the inside follows it, land where the land takes over from the deck. Things is what stands on it: size is width, height, length. Brackets are iron arms on top of a parapet that carried the telegraph across, so many metres above it, on the far side of the gap and on Ylva's, the one at the gap first. Read by bridge.ts for collisions and by assets/places/bridge.py for the model.",
+  "about": "Six Arch, less the two that were blown. Its axes: z runs along the road, x across it, the middle of the gap is 0, y is height above the sea. The post is where Ylva keeps watch; turn is degrees clockwise from above. Floors is what is left of the road, from where to where along z, parapets the same for the walls beside it, on its right (1) or its left (-1). At bends the road turns off the bridge, round x and z with that radius: to is how many degrees the wall on the inside follows it, land where the land takes over from the deck. The ends are what the bridge rests on, on either bank, and rock is from where on one can walk beside it, on the outside of the bend. Things is what stands on it: size is width, height, length. Brackets are iron arms on top of a parapet that carried the telegraph across, so many metres above it, on the far side of the gap and on Ylva's, the one at the gap first. Read by bridge.ts for collisions and by assets/places/bridge.py for the model.",
   "deck": 101,
   "width": 7.4,
   "pitch": 28,
@@ -54,8 +54,8 @@
     { "what": "barrier", "x": -0.3, "z": 49.6, "turn": 4, "size": [4.2, 1.1, 0.2] }
   ],
   "ends": [
-    { "from": -97, "to": -81.8, "base": 82 },
-    { "from": 76, "to": 88.5, "base": 84 }
+    { "from": -97, "to": -81.8, "base": 82, "rock": -97 },
+    { "from": 76, "to": 88.5, "base": 84, "rock": 86.9 }
   ],
   "brackets": {
     "side": -1,

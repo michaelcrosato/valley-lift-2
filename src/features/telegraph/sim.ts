@@ -15,7 +15,18 @@ import { AIRFRAMES, Craft, hurt, type Airframe, type CraftData } from '#features
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import { Body, push, speedAt, type BodyData } from '#features/physics/api.ts';
 import { PLACES } from '#features/places/api.ts';
-import { isSeen, look, nameOf, STRANDS, Telegraph, Wires, wiresOf, type Strand, type Wired } from './api.ts';
+import {
+  isSeen,
+  look,
+  nameOf,
+  raisedOf,
+  STRANDS,
+  Telegraph,
+  Wires,
+  wiresOf,
+  type Strand,
+  type Wired,
+} from './api.ts';
 
 /**
  * How hard one wire pulls before it breaks, N, how quickly it gets there, N/m, and how far it can be pulled, m. Together
@@ -318,24 +329,28 @@ export default defineSim({
       line,
       up: Uint8Array.from(line.spans, (s) => s.up),
       live: none(line.spans),
+      raised: new Float32Array(line.poles.length),
       seen: none(line.poles),
       changes: 0,
     });
   },
   resume(world) {
-    const { line, seen } = world.use(Telegraph);
+    const { line, raised, seen } = world.use(Telegraph);
     const s = world.state(Wires);
     for (const i of line.spans.keys()) look(world, i);
-    for (const [i, p] of line.poles.entries()) seen[i] = isSeen(s, p) ? 1 : 0;
+    for (const [i, p] of line.poles.entries()) {
+      raised[i] = raisedOf(s, p);
+      seen[i] = isSeen(s, p) ? 1 : 0;
+    }
   },
   systems: [{ id: 'telegraph.strain', phase: 'push', run: strain }],
   content: [
     STANDING.entry('telegraph', (world, x, z) => {
       const near: Standing[] = [];
-      const { line, seen } = world.use(Telegraph);
+      const { line, raised } = world.use(Telegraph);
       for (const [i, p] of line.poles.entries()) {
         if ((p.x - x) ** 2 + (p.z - z) ** 2 >= REACH * REACH) continue;
-        const broken = p.broken && !seen[i];
+        const broken = p.broken && raised[i]! < 1;
         near.push({
           key: `pole ${i}${broken ? ' broken' : ''}`,
           kind: 'building',

@@ -7,7 +7,7 @@ import { Body, type BodyData } from '#features/physics/api.ts';
 import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
 import { endsOf, sagOf, WIRES } from '#world/line.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
-import { fallen, join, legs, seeTo, Telegraph, Wires, wiresNear, wiresOf } from './api.ts';
+import { fallen, join, legs, raise, seeTo, Telegraph, tiltOf, Wires, wiresNear, wiresOf } from './api.ts';
 
 let features: SimFeature[];
 beforeAll(async () => {
@@ -199,11 +199,36 @@ describe('a line that somebody mends', () => {
     expect(world.use(Telegraph).live[f.at.span]).toBe(1 << w!.wire);
   });
 
-  it('stays mended in a saved game', async () => {
+  it('stays mended in a saved game, and a pole that is halfway up stays there', async () => {
     const sim = await mended();
+    const half = sim.world.use(Telegraph).line.poles.findIndex((p, i) => p.broken && i < TO);
+    raise(sim.world, half, 0.4);
     const save = JSON.parse(JSON.stringify(sim.save())) as SaveData;
     const [a, b] = [sim, await startSim(features, { save })].map((s) => s.world.use(Telegraph));
-    for (const of of ['up', 'live', 'seen'] as const) expect(b![of]).toEqual(a![of]);
+    for (const of of ['up', 'live', 'seen', 'raised'] as const) expect(b![of]).toEqual(a![of]);
+    expect(b!.raised[half]).toBeCloseTo(0.4, 5);
+    expect(b!.raised[FROM]).toBe(1);
+  });
+
+  it('gets new poles that come up out of the grass, and nothing else can be raised', async () => {
+    const sim = await startSim(features);
+    const { world } = sim;
+    const { line, raised } = world.use(Telegraph);
+    const ground = world.use(Ground);
+    const height = (x: number, z: number): number => ground.height(x, z);
+    const broken = line.poles.flatMap((p, i) => (p.broken ? [i] : []));
+    expect(broken.length).toBeGreaterThan(8);
+    for (const i of broken) {
+      const p = line.poles[i]!;
+      // It lies along the ground, also where that falls away, and then stands up straight.
+      const tilts = [0, 0.25, 0.5, 0.75, 1].map((share) => tiltOf(p, share, height));
+      expect(tilts[0]).toBeGreaterThan(1);
+      expect(tilts[4]).toBe(0);
+      expect(tilts).toEqual([...tilts].sort((a, b) => b - a));
+    }
+    const sound = line.poles.findIndex((p) => !p.broken);
+    raise(world, sound, 0.5);
+    expect(raised[sound]).toBe(0);
   });
 });
 

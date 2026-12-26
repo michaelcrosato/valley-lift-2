@@ -14,14 +14,12 @@ import {
   type Samples,
 } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
-import { chirp, comes, Hum, hum } from '#audio/wire.ts';
-import { Ground } from '#features/ground/api.ts';
+import { answers, chirp, Hum, hum } from '#audio/wire.ts';
 import { BRACKETS } from '#features/narrows/api.ts';
-import { findPerson, type PersonData } from '#features/people/api.ts';
+import { atHand, findPerson } from '#features/people/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { Wire, WOUND, type Top } from './api.ts';
 import { drumOf } from './drum.ts';
-import { HE, SHE } from './people.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
 
@@ -134,59 +132,6 @@ const ping = (): Samples => {
   return peak(x, 0.6);
 };
 
-/** Pliers, half a turn: copper gives, in many small steps. */
-const twist = (): Samples => {
-  const x = samples(0.36);
-  const next = hiss(1097);
-  for (let t = 0.02; t < 0.28; t += 0.007 + 0.006 * Math.abs(next()))
-    add(
-      x,
-      ring(0.04, [
-        { hertz: 820 + 1500 * t, gain: 0.5, dies: 0.008 },
-        { hertz: 2140 + 2600 * t, gain: 0.4, dies: 0.005 },
-      ]),
-      Math.sin((Math.PI * t) / 0.3) * (0.5 + 0.5 * Math.abs(next())),
-      at(t),
-    );
-  return peak(x, 0.6);
-};
-
-/** An arm's length of it, over the edge of the stone. */
-const haul = (): Samples => {
-  const seconds = 0.6;
-  const swell = (t: number): number => Math.sin((Math.PI * t) / seconds) ** 1.6;
-  const x = shape(filter(whiteNoise(seconds, 1098), 'band', 3300, 1.1, false), swell);
-  peak(x, 0.4);
-  const next = hiss(1099);
-  for (let t = 0.05; t < 0.5; t += 0.012 + 0.014 * Math.abs(next()))
-    add(x, ring(0.05, [{ hertz: 2300 + 2100 * Math.abs(next()), gain: 0.5, dies: 0.01 }]), swell(t), at(t));
-  return peak(x, 0.55);
-};
-
-/** Pliers against the iron of the arm. */
-const tap = (): Samples =>
-  add(
-    ring(0.4, [
-      { hertz: 1130, gain: 0.5, dies: 0.05 },
-      { hertz: 2710, gain: 0.4, dies: 0.035 },
-      { hertz: 4890, gain: 0.2, dies: 0.02 },
-    ]),
-    burst(0.03, 1100, { from: 1500, to: 9000, dies: 0.003 }),
-    0.5,
-  );
-
-/** It is made fast, and somebody knocks on it to hear whether it holds. So many metres away it is made fast as well. */
-const answers = (metres: number, seconds: number, seed: number): Samples => {
-  const x = samples(seconds);
-  add(x, tap(), 0.45);
-  for (const [k, gain] of [1, 0.55, 0.3].entries()) {
-    const way = 2 * metres * (k + 1);
-    add(x, chirp(1.5, way, seed + k), gain, at(comes(way)));
-  }
-  for (let i = 0; i < 4800; i++) x[x.length - 1 - i]! *= i / 4800;
-  return peak(x, 0.7);
-};
-
 /** Sixty metres of it, off all at once. */
 const whip = (): Samples => {
   const x = samples(1.8);
@@ -239,11 +184,6 @@ const boards = (): Samples =>
 
 /** Metres. The one who listens is behind the machine and above the drum, with a rotor in between. */
 const NEAR = 26;
-/** Metres from which one hears what somebody's hands are doing. */
-const CLOSE = 7;
-/** Seconds for each go at it, as long as the hands in the picture take. */
-const GOES = { twist: 0.8, haul: 1.18 } as const;
-
 const spot = vec3();
 const air = vec3();
 const way = vec3();
@@ -265,13 +205,8 @@ const blows = (world: World, where: Vec3): number => {
   const flat = Math.max(0.01, Math.hypot(way.x, way.z));
   return Math.abs((air.x * way.z - air.z * way.x) / flat);
 };
-const handsOf = (world: World, p: PersonData): Vec3 => ({
-  x: p.x,
-  y: (p.y ?? world.use(Ground).height(p.x, p.z)) + 1.4,
-  z: p.z,
-});
 
-/** The drum as the wire runs off it, the wire in the wind, and the hands at both ends. */
+/** The drum as the wire runs off it, and the wire in the wind. */
 export default defineAudio({
   id: 'wire',
   sounds: {
@@ -281,8 +216,6 @@ export default defineAudio({
     sings,
     hum: () => hum(1111),
     ping,
-    twist,
-    haul,
     near: () => answers(8, 1.2, 1101),
     over: () => answers(66, 2.4, 1103),
     whip,
@@ -298,8 +231,6 @@ export default defineAudio({
     const wind = new Hum(mix, sound('hum'), { near: 6, reach: 180, gain: 0.4 });
     let turned: number | undefined;
     let top: Top | undefined;
-    /** Seconds until they are at it again. */
-    const due = { [HE]: 0, [SHE]: 0 };
 
     const table = (world: World): void => {
       const { on } = world.state(Wire).top;
@@ -309,7 +240,7 @@ export default defineAudio({
         was !== undefined && was !== on && (was === 'arms' || on === 'arms') && findPerson(world, 'dagny');
       if (!p) return;
       const here = {
-        at: { ...handsOf(world, p), y: handsOf(world, p).y - (on === 'awning' ? 1.2 : 0.2) },
+        at: { ...atHand(world, p), y: atHand(world, p).y - (on === 'awning' ? 1.2 : 0.2) },
         near: 9,
       };
       mix.shot(sound('dishes'), {
@@ -318,26 +249,6 @@ export default defineAudio({
         speed: on === 'arms' ? 1.05 : 0.97,
       });
       if (on !== 'arms') mix.shot(sound('boards'), { ...here, gain: 0.5 });
-    };
-    const hands = (world: World, dt: number): void => {
-      for (const who of [HE, SHE] as const) {
-        const p = findPerson(world, who);
-        const does = p?.works?.does;
-        if (!p || (does !== 'twist' && does !== 'haul')) {
-          due[who] = 0;
-          continue;
-        }
-        due[who] -= dt;
-        if (due[who] > 0) continue;
-        due[who] = GOES[does] * (0.92 + 0.16 * Math.random());
-        const speed = 0.9 + 0.22 * Math.random();
-        mix.shot(sound(does), {
-          at: handsOf(world, p),
-          near: CLOSE,
-          gain: does === 'twist' ? 0.65 : 0.7,
-          speed,
-        });
-      }
     };
     const still = (): void => {
       for (const l of [wood, copper, strap]) l.set(0);
@@ -349,7 +260,6 @@ export default defineAudio({
         const s = world.state(Wire);
         const { strung } = s;
         table(world);
-        hands(world, dt);
         const went = s.turned - (turned ?? s.turned);
         turned = s.turned;
         const d = strung && !strung.last ? drumOf(world) : undefined;
@@ -386,7 +296,7 @@ export default defineAudio({
         const { world } = ctx.sim;
         if (e.type === 'wire:taken') {
           const p = findPerson(world, e.data.who);
-          if (p) mix.shot(sound('ping'), { at: handsOf(world, p), near: 12, gain: 0.5 });
+          if (p) mix.shot(sound('ping'), { at: atHand(world, p), near: 12, gain: 0.5 });
         } else if (e.type === 'wire:tied')
           mix.shot(sound(e.data.bank === 'hers' ? 'over' : 'near'), {
             at: BRACKETS[e.data.bank].at,

@@ -210,7 +210,7 @@ export default defineSim({
           finished(PUMP)(world) && lives !== undefined && !('place' in lives && lives.place === 'sorrel')
         );
       },
-      but: 'wire.',
+      but: ['wire.', 'lineside.'],
     }),
     // She has a wire to tie, and no time to be pleased to see you.
     SILENCES.entry('wire-ylva', { who: SHE, when: on, but: 'wire.' }),

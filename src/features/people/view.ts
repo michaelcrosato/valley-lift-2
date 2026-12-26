@@ -10,6 +10,7 @@ import {
   quatToHeading,
   rotate3,
   smoothstep,
+  TICK,
   vec3,
   type Entity,
   type Vec3,
@@ -55,6 +56,8 @@ interface Shown {
   pair: { readonly kind: string; readonly model: Group } | undefined;
   lantern: Group | undefined;
   umbrella: Group | undefined;
+  /** How often they had put a foot down by the last picture. */
+  footfalls: number;
   /** Seconds left of talking, and of waving, which starts a moment late. */
   talking: number;
   waving: number;
@@ -92,6 +95,7 @@ export default defineView({
         pair: undefined,
         lantern: undefined,
         umbrella: undefined,
+        footfalls: 0,
         talking: 0,
         waving: 0,
         late: (hashString(who.who) % 100) / 60,
@@ -151,6 +155,7 @@ export default defineView({
       doing.drape = works?.does === 'drape' ? 1 : 0;
       doing.haul = works?.does === 'haul' ? 1 : 0;
       doing.twist = works?.does === 'twist' ? 1 : 0;
+      doing.lift = works?.does === 'lift' ? 1 : 0;
       doing.reach = 0;
       if (!works) return;
       job.high = works.high;
@@ -202,13 +207,15 @@ export default defineView({
         const eye = stage.camera.position;
         const ground = world.use(Ground);
         const dark = isDark(world);
+        stage.footfalls.length = 0;
         for (const [e, who] of world.query(Person)) {
           const s = show(e, who);
           const { figure } = s;
           const { doing } = figure;
           s.talking = Math.max(0, s.talking - dt);
           s.waving = Math.max(0, s.waving - dt);
-          const seen = Math.hypot(eye.x - who.x, eye.z - who.z) < SEEN && !indoors(world, who);
+          const seen =
+            Math.hypot(eye.x - who.x, eye.z - who.z) < SEEN && who.rests !== 'lies' && !indoors(world, who);
           if (figure.root.visible !== seen) figure.root.visible = seen;
           if (!seen) continue;
           hand(s, who.holds);
@@ -237,19 +244,28 @@ export default defineView({
           const z = lerp(who.z0, who.z, alpha);
           const y = who.y ?? ground.height(x, z) + upSteps(world, who, { x, z });
           figure.to(x, y, z, who.heading, dt);
+          if (figure.footfalls !== s.footfalls) {
+            s.footfalls = figure.footfalls;
+            const pace = Math.hypot(who.x - who.x0, who.z - who.z0) / TICK;
+            if (who.climbs === null && pace > 0.2) stage.footfalls.push({ x, y, z, pace });
+          }
           const away = near ? Math.hypot(p.x - x, p.z - z) : Infinity;
           const blown = near ? clamp01(near.craft.read.blow * 1.1) * (1 - smoothstep(8, 19, away)) : 0;
           const walks = who.way.length > 0;
-          const idle = !who.push && !walks && !full && !who.hammer && !who.works && !who.hand;
+          const climbs = who.climbs !== null;
+          const idle =
+            !who.push && !walks && !full && !who.hammer && !who.works && !who.hand && !climbs && !who.rests;
+          doing.climb = climbs ? 1 : 0;
+          if (who.climbs !== null) figure.job.rung = who.climbs;
           doing.hug = who.hugs > world.time ? 1 : 0;
           const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
-          doing.sit = 0;
+          doing.sit = who.rests === 'sits' ? 1 : 0;
           doing.push = who.push ? 1 : 0;
-          doing.brace = blown * (who.push || full ? 0.4 : 0.7) * (who.works ? 0 : 1);
+          doing.brace = blown * (who.push || full ? 0.4 : 0.7) * (who.works || climbs ? 0 : 1);
           doing.wave = waves ? 1 : 0;
           doing.steady = who.holds?.shouldered && !waves && !who.works ? 1 : 0;
           // Nobody needs one where a lamp burns, and nobody has a hand free for it behind the cart.
-          const lit = dark && !who.push && !full && !litUp(world, who);
+          const lit = dark && !who.push && !full && !climbs && !litUp(world, who);
           const taken =
             doing.mend > 0 || doing.bang > 0 || doing.hug > 0 || who.works !== null || who.lamp !== null;
           carry(s, !lit ? undefined : taken ? (who.lamp ? down(who, { x, y, z }, ground) : BESIDE) : 'hand');
@@ -262,6 +278,7 @@ export default defineView({
             (who.busy === null || (who.way.length === 0 && who.holds === null)) &&
             !who.push &&
             !full &&
+            !climbs &&
             !lit &&
             !taken &&
             blown < 0.2 &&
@@ -270,7 +287,8 @@ export default defineView({
           doing.umbrella = under ? 1 : 0;
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;
           doing.aloft = doing.lantern * (comes ? 1 : 0) * (1 - blown);
-          doing.listen = talking && !who.push && !full && !lit && !taken && !waves && !under ? 1 : 0;
+          doing.listen =
+            talking && !who.push && !full && !climbs && !lit && !taken && !waves && !under ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
@@ -288,7 +306,8 @@ export default defineView({
               y: y + figure.job.high,
               z: z - Math.cos(who.heading) * 0.52,
             };
-          else if (near && away < 400 && !who.push && !walks) figure.look = { x: p.x, y: p.y + 0.6, z: p.z };
+          else if (near && away < 400 && !who.push && !walks && !climbs)
+            figure.look = { x: p.x, y: p.y + 0.6, z: p.z };
           figure.frame(dt, time);
         }
         for (const [e, s] of shown) if (!world.has(e, Person)) drop(e, s);

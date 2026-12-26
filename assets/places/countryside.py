@@ -365,48 +365,6 @@ def ruin_(m, level):
 # ---- what grows on the fields and what is made of it
 
 
-def lump(m, at, size, sides, rows, colour, seed, surf=HAY, square=0.8, sunk=0.0, **k):
-    """A soft heap standing on the ground: half a ball, uneven."""
-    v, uv = [], []
-    for i in range(rows + 1):
-        t = i / rows
-        a = t * math.pi / 2
-        for j in range(sides + 1):
-            b = 2 * math.pi * j / sides
-            q = vec(math.cos(a) ** square * math.cos(b), math.sin(a), math.cos(a) ** square * math.sin(b))
-            v.append(q)
-            uv.append((b * (size[0] + size[2]) / 2, t * (size[1] + max(size[0], size[2]) * 0.5)))
-    v = np.array(v)
-    p = v * np.array(size)
-    around = np.column_stack([v[:, 0] * 1.9 + seed, v[:, 1] * 1.7, v[:, 2] * 1.9])
-    p *= (1 + 0.32 * (noise3(around, seed) - 0.5))[:, None]
-    p[:, 1] = np.where(v[:, 1] < 1e-6, -0.12, p[:, 1])
-    c = sides + 1
-    f = []
-    for i in range(rows):
-        for j in range(sides):
-            q = (i * c + j, (i + 1) * c + j, (i + 1) * c + j + 1, i * c + j + 1)
-            f.append(q if i < rows - 1 else (q[0], q[1], q[3]))
-    m.add(p + vec(*at), f, uv=np.array(uv), colour=colour, surf=surf, rough=0.98, smooth=85, tint=lambda w: 0.84 + 0.32 * noise3(w * 2.3, seed + 5), **k)
-
-
-def wisps(m, spots, rng, colour, long=0.3, wide=0.010, drop=0.55):
-    """Stalks that stick out, so the edge of a heap is not a line. `spots` are places and which way is out."""
-    v, f, n, c = [], [], [], []
-    for p, out in spots:
-        out = unit(vec(*out) + rng.normal(0, 0.45, 3))
-        across = unit(np.cross(out, rng.normal(0, 1, 3)))
-        q = long * rng.uniform(0.5, 1.2)
-        tip = vec(*p) + out * q + vec(0, -drop * q, 0)
-        i = len(v)
-        v += [vec(*p) - across * wide, vec(*p) + across * wide, tip]
-        f += [(i, i + 1, i + 2), (i + 2, i + 1, i)]
-        up = unit(out + vec(0, 0.7, 0))
-        n += [up] * 3
-        c += [shades(rng, colour, 0.22)] * 3
-    m.add(v, f, uv=[(a % 3 * 0.01, a * 0.013) for a in range(len(v))], n=n, colour=np.array(c), surf=HAY, rough=0.98)
-
-
 def haycock_(m, level):
     """Hay hung on a pole to dry, clear of the ground, as tall as a man with his arm up."""
     rng = np.random.default_rng(61)

@@ -81,8 +81,10 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
 
     b = build
     at("hips")
-    loft(m, [(0, 0.80, 0.005, 0.10, 0.085), (0, 0.84, 0.005, 0.155 * b, 0.115 * b), (0, 0.92, 0.008, 0.170 * b, 0.128 * b), (0, 1.00, 0.004, 0.158 * b, 0.115 * b), (0, 1.05, 0, 0.150 * b, 0.108 * b)], colour=legs, folds=0.02, seed=seed, **canvas)
-    loft(m, [(0, 1.005, 0, 0.162 * b, 0.119 * b), (0, 1.045, 0, 0.160 * b, 0.117 * b)], colour="#2f2720", surf=PAINT, rough=0.5)
+    loft(m, [(0, 0.80, 0.005, 0.10, 0.085), (0, 0.84, 0.005, 0.155 * b, 0.115 * b), (0, 0.92, 0.008, 0.170 * b, 0.128 * b), (0, 1.00, 0.004, 0.158 * b, 0.115 * b), (0, 1.05, 0, 0.150 * b, 0.108 * b)], colour=legs, folds=0.02, seed=seed, least=0.6, **canvas)
+    loft(m, [(0, 1.005, 0, 0.162 * b, 0.119 * b), (0, 1.045, 0, 0.160 * b, 0.117 * b)], colour="#2f2720", surf=PAINT, rough=0.5, least=0.6)
+    # Whoever bends down opens a gap at the waist. There is more of the jacket in there.
+    m.ball((0.159 * b, 0.105, 0.116 * b), (0, 1.075, 0.003), None, 8, 18, colour=np.asarray(hexc(top)) * 0.92, least=0.7, **worn)
     m.box((0.05, 0.035, 0.012), (0, 1.025, -0.121 * b), None, 0.003, colour=STEEL, surf=METAL, metal=0.7, rough=0.4)
 
     at("chest")
@@ -97,7 +99,8 @@ def person(m, name, skin, hair, top, legs, boots="#3a3029", style="short", sleev
         m.box((0.09, 0.03, 0.02), (s * 0.088, 1.345, -0.122 * b), rot(x=4, y=-s * 14), 0.004, colour=np.asarray(hexc(top)) * 0.8, least=0.7, **worn)
 
     at("head")
-    loft(m, [(0, 1.44, 0.012, 0.058, 0.060), (0, 1.52, 0.006, 0.053, 0.056), (0, 1.58, 0.004, 0.055, 0.060)], 12, caps=False, **flesh)
+    # Short, or it comes out of the collar when they bend down and look up.
+    loft(m, [(0, 1.476, 0.010, 0.049, 0.051), (0, 1.52, 0.006, 0.053, 0.056), (0, 1.58, 0.004, 0.055, 0.060)], 12, caps=False, **flesh)
     # Skull and face from rings, narrower at the chin.
     loft(m, [(0, 1.535, -0.052, 0.020, 0.016), (0, 1.548, -0.046, 0.040, 0.036), (0, 1.570, -0.032, 0.056, 0.058), (0, 1.605, -0.014, 0.067, 0.082), (0, 1.645, -0.004, 0.073, 0.094), (0, 1.690, 0.000, 0.075, 0.097), (0, 1.725, 0.004, 0.068, 0.088), (0, 1.752, 0.006, 0.046, 0.060), (0, 1.763, 0.006, 0.014, 0.018)], 16, **flesh)
     m.slab([(0, 0.0), (0.017, 0.0), (0.006, 0.052), (-0.004, 0.056)], 0.024, (0, 1.612, -0.094), rot(y=90), 0.006, **flesh)

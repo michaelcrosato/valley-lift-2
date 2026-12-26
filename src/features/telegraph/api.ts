@@ -1,4 +1,5 @@
 import {
+  clamp01,
   defineRegistry,
   defineService,
   defineState,
@@ -14,9 +15,14 @@ export interface TelegraphService {
   readonly up: Uint8Array;
   /** Which of them somebody has joined up again. Words go through those. */
   readonly live: Uint8Array;
-  /** Poles that somebody has seen to. One that was broken stands again. */
+  /**
+   * What stands in for each broken pole, and how far it has got: 0 is nothing, just over that it lies ready in the grass
+   * with its foot against the stump, and at 1 it stands.
+   */
+  readonly raised: Float32Array;
+  /** Poles that somebody has seen to, and marked with a strip of cloth. */
   readonly seen: Uint8Array;
-  /** Goes up whenever a wire comes down or goes up, or somebody has seen to a pole. */
+  /** Goes up whenever a wire comes down or goes up, or something is done to a pole. */
   changes: number;
 }
 export const Telegraph = defineService<TelegraphService>('telegraph');
@@ -62,6 +68,8 @@ export interface WiresData {
   readonly cut: Record<string, number>;
   /** And those that somebody has joined up, whether they are up at the moment or not. */
   readonly live: Record<string, number>;
+  /** Where new poles lie ready, or stand, or are on their way up. */
+  readonly raised: Record<string, number>;
   /** Where the poles stand that somebody has seen to. */
   readonly seen: Record<string, 1>;
   /** How many wires you have cut. */
@@ -70,8 +78,8 @@ export interface WiresData {
 }
 export const Wires = defineState<WiresData>(
   'telegraph.wires',
-  () => ({ cut: {}, live: {}, seen: {}, count: 0, caught: [] }),
-  { version: 2, migrate: (old) => ({ ...(old as WiresData), live: {}, seen: {}, caught: [] }) },
+  () => ({ cut: {}, live: {}, raised: {}, seen: {}, count: 0, caught: [] }),
+  { version: 2, migrate: (old) => ({ ...(old as WiresData), live: {}, raised: {}, seen: {}, caught: [] }) },
 );
 
 /** The name a span is saved under: where it is, so that a saved game survives changes to the line elsewhere. */
@@ -127,16 +135,38 @@ export const join = (world: World, span: number, wire: number, at: number): void
   look(world, span);
   world.emit('telegraph:joined', { span, wire, at, down });
 };
-/** Somebody has seen to a pole. */
+/** Somebody has laid a new pole beside a broken one, or has got it up so far: 1 is all the way. */
+export const raise = (world: World, pole: number, share: number): void => {
+  const t = world.use(Telegraph);
+  const p = t.line.poles[pole]!;
+  if (!p.broken || t.raised[pole] === share) return;
+  world.state(Wires).raised[poleName(p)] = share;
+  t.raised[pole] = share;
+  t.changes++;
+};
+/** Metres along it from the foot of a pole to its top. */
+const TALL = 7.3;
+/**
+ * How far it leans from upright then, radians. It goes up along the line, towards the pole after it, and lies as the
+ * ground there does. `height` is that of the ground.
+ */
+export const tiltOf = (p: Pole, share: number, height: (x: number, z: number) => number): number => {
+  const tip = height(p.x + Math.sin(p.turn) * TALL, p.z + Math.cos(p.turn) * TALL);
+  const rest = Math.PI / 2 - Math.atan2(tip - p.y + 0.1, TALL);
+  return rest * (1 - clamp01(share));
+};
+/** Somebody has seen to a pole, and ties a strip of cloth to it. */
 export const seeTo = (world: World, pole: number): void => {
   const t = world.use(Telegraph);
   if (t.seen[pole]) return;
+  raise(world, pole, 1);
   world.state(Wires).seen[poleName(t.line.poles[pole]!)] = 1;
   t.seen[pole] = 1;
   t.changes++;
   world.emit('telegraph:seen', { pole });
 };
 export const isSeen = ({ seen }: WiresData, p: Pole): boolean => poleName(p) in seen;
+export const raisedOf = ({ raised }: WiresData, p: Pole): number => raised[poleName(p)] ?? 0;
 
 /** A wire that words went through, and that has come down since. */
 export const fallen = (world: World): Wired[] => {
@@ -212,7 +242,7 @@ declare module '#kernel/events.ts' {
   interface GameEvents {
     /** Somebody on top of the pole `at` has joined up a wire. It was `down` before, and has come up from the ground. */
     'telegraph:joined': { span: number; wire: number; at: number; down: boolean };
-    /** Somebody has seen to a pole. If it was broken, it goes up again. */
+    /** Somebody has seen to a pole. */
     'telegraph:seen': { pole: number };
     /** A wire has got hold of a helicopter, or slipped off it again. */
     'telegraph:caught': { craft: Entity; id: string; x: number; y: number; z: number };

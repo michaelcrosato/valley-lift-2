@@ -33,8 +33,8 @@ const heard = (r: Remark, m: Moment<Occasion>): string | undefined =>
 
 const quiet = (world: World, who: string, id: string, r: Remark): boolean => {
   if (r.urgency === 'now') return false;
-  for (const s of world.content(SILENCES).values())
-    if ((s.who ?? who) === who && !id.startsWith(s.but) && s.when(world)) return true;
+  for (const { who: whose, but, when } of world.content(SILENCES).values())
+    if ((whose ?? who) === who && ![but].flat().some((b) => id.startsWith(b)) && when(world)) return true;
   return false;
 };
 

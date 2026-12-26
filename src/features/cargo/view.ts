@@ -13,7 +13,17 @@ import { along, type Stop } from './cart.ts';
 /** What is in the freight model and is not freight. */
 const CART = 'cart';
 const LANTERN = 'lantern';
-const TOOLS: readonly string[] = [CART, LANTERN, 'hammer', 'pliers', 'board', 'table-top', 'table'];
+const TOOLS: readonly string[] = [
+  CART,
+  LANTERN,
+  'hammer',
+  'pliers',
+  'ladder',
+  'bundle',
+  'board',
+  'table-top',
+  'table',
+];
 /** Where the lantern hangs on the cart after dark: at its front, out of the way of what is on it. */
 const HOOK = [0.34, 0.75, -0.72] as const;
 /** Most of one kind drawn at once. */

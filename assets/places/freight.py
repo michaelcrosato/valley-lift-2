@@ -386,6 +386,15 @@ def build():
             crate(m, (0.62, 0.70, 0.40), "#8a7f5e", 48 + s, rope=False)
     with m.put(0, 0.699, 0):
         table_top(m)
+    # Both halves of a ladder, over the left shoulder: one side lies on it, and the other hangs down outside. Its foot is
+    # ahead. The same numbers are in src/features/lineside/view/ladder.ts.
+    m.node("bundle")
+    bundle(m)
+    m.node("ladder")
+    with m.put(r=rot(z=-38)):
+        with m.put(0, -0.176, -1.85, r=np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]], dtype=np.float64)):
+            ladder(m, seed=203)
+            ladder(m, 0.33, 0.30, -0.066, 204, upper=True)
     # For the arms and the hands of people in a story of their own.
     m.node("basket")
     basket(m)

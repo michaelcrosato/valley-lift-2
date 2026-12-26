@@ -46,7 +46,7 @@ export class Parked {
   #walking = 0;
   /** Which way round the machine it goes there: 1 is clockwise, seen from above. */
   #way = 0;
-  #there: { readonly spot: { x: number; z: number }; readonly from: Spot } | undefined;
+  #there: { readonly spot: { x: number; z: number; up: number }; readonly from: Spot } | undefined;
   #turning = 0;
   #side = 0;
   #want = 0;
@@ -102,16 +102,23 @@ export class Parked {
     this.gaze.x = damp(this.gaze.x, spot ? (spot.x - body.p.x) * reach : 0, 1.6, dt);
     this.gaze.z = damp(this.gaze.z, spot ? (spot.z - body.p.z) * reach : 0, 1.6, dt);
 
-    const from = own ? undefined : spot?.from;
+    // From one place to stand to another it goes by way of the machine, or it would jump.
+    const there = this.close > 0.002 ? this.#there : undefined;
+    const wants = own ? undefined : spot?.from;
+    const other = wants && there && Math.hypot(wants.x - there.from.x, wants.z - there.from.z) > 0.5;
+    const from = other ? undefined : wants;
     if (spot && from) {
-      // Whatever is there may walk off, and then one looks after it.
-      const at = this.close > 0.002 && this.#there ? this.#there.spot : { ...spot };
-      at.x = damp(at.x, spot.x, 3, dt);
-      at.z = damp(at.z, spot.z, 3, dt);
+      // Whatever is there may walk off or climb up something, and then one looks after it.
+      const { x, z, up = 0 } = spot;
+      const at = there?.spot ?? { x, z, up };
+      at.x = damp(at.x, x, 3, dt);
+      at.z = damp(at.z, z, 3, dt);
+      at.up = damp(at.up, up, 3, dt);
       this.#there = { spot: at, from };
     }
-    // Slowly there. Whoever wants to fly has it behind the tail again at once.
-    const pace = from ? 1.5 : stands ? 1.8 : 4.4;
+    // Slowly there, and further takes longer. Whoever wants to fly has it behind the tail again at once.
+    const long = from ? Math.hypot(from.x - body.p.x, from.z - body.p.z) : 0;
+    const pace = from ? lerp(1.5, 0.95, smoothstep(14, 45, long)) : stands ? 1.8 : 4.4;
     this.#walking += (((from ? 1 : 0) - this.close) * pace * pace - this.#walking * 2 * pace) * most;
     this.close = clamp(this.close + this.#walking * most, 0, 1);
     if (this.close < 0.002) this.#way = 0;
@@ -140,7 +147,7 @@ export class Parked {
     eye.z = middle.z - Math.cos(a) * far;
     eye.y = Math.max(lerp(eye.y, top(from.x, from.z) + EYES, w), top(eye.x, eye.z) + 1.2);
     at.x = lerp(at.x, spot.x, w);
-    at.y = lerp(at.y, top(spot.x, spot.z) + CHEST, w);
+    at.y = lerp(at.y, top(spot.x, spot.z) + spot.up + CHEST, w);
     at.z = lerp(at.z, spot.z, w);
   }
 }

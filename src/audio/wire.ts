@@ -1,5 +1,17 @@
 import { clamp, clamp01, type Vec3 } from '#kernel/index.ts';
-import { filter, hiss, level, mix as add, peak, RATE, samples, whiteNoise, type Samples } from './dsp.ts';
+import {
+  burst,
+  filter,
+  hiss,
+  level,
+  mix as add,
+  peak,
+  RATE,
+  ring,
+  samples,
+  whiteNoise,
+  type Samples,
+} from './dsp.ts';
 import type { Loop, Mixer, Spot } from './mixer.ts';
 
 /** Bending waves in 4 mm of copper: metres a second for each square root of a hertz. */
@@ -29,6 +41,30 @@ export const chirp = (seconds: number, metres: number, seed: number): Samples =>
     x[i] = Math.sin(phase) * loud * Math.min(1, (x.length - i) / 960);
   }
   return x;
+};
+
+/** Pliers against the iron of the arm. */
+const tap = (): Samples =>
+  add(
+    ring(0.4, [
+      { hertz: 1130, gain: 0.5, dies: 0.05 },
+      { hertz: 2710, gain: 0.4, dies: 0.035 },
+      { hertz: 4890, gain: 0.2, dies: 0.02 },
+    ]),
+    burst(0.03, 1100, { from: 1500, to: 9000, dies: 0.003 }),
+    0.5,
+  );
+
+/** It is made fast, and somebody knocks on it to hear whether it holds. So many metres away it is made fast as well. */
+export const answers = (metres: number, seconds: number, seed: number): Samples => {
+  const x = samples(seconds);
+  add(x, tap(), 0.45);
+  for (const [k, gain] of [1, 0.55, 0.3].entries()) {
+    const way = 2 * metres * (k + 1);
+    add(x, chirp(1.5, way, seed + k), gain, Math.round(comes(way) * RATE));
+  }
+  for (let i = 0; i < 4800; i++) x[x.length - 1 - i]! *= i / 4800;
+  return peak(x, 0.7);
 };
 
 /** The wind in which `hum` was made, m/s. */

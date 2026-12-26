@@ -11,6 +11,7 @@ import {
   wrapAngle,
   type World,
 } from '#kernel/index.ts';
+import { Vector4 } from 'three';
 import { Hanging, mine, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body } from '#features/physics/api.ts';
@@ -43,6 +44,8 @@ const BELLY = { y: -1.42, z: -0.62 } as const;
 const STRAIGHT = 1.53;
 /** Metres around the machine that trees keep out of when they stand in front of it. */
 const ROOM = 5.5;
+/** And how far for a person whom the camera has walked up to. */
+const PERSON = 2.4;
 /** So many times as high, to look over the machine at something further away. */
 const HIGHER = 1.25;
 /** The lens when it has walked up to somebody. */
@@ -88,6 +91,7 @@ export default defineView({
     /** The last knock: metres sideways and up, and how long ago. */
     const knock = { x: 0, y: 0, ago: 9 };
     const beside = new Parked();
+    const watched = new Vector4();
     const round = new Round();
     const tow = new Tow();
     const hit = (x: number, y: number): void => {
@@ -171,6 +175,7 @@ export default defineView({
           camera.up.set(0, 1, 0);
           camera.lookAt(p.x + Math.cos(a) * 2.6, p.y + 0.9, p.z + Math.sin(a) * 2.6);
           stage.focus.set(p.x, p.y, p.z);
+          stage.sharp.copy(stage.focus);
           camera.updateProjectionMatrix();
           away();
           return;
@@ -184,6 +189,7 @@ export default defineView({
           camera.up.set(0, 1, 0);
           camera.lookAt(to.x, to.y, to.z);
           stage.focus.set(p.x, p.y, p.z);
+          stage.sharp.set(to.x, to.y, to.z);
           stage.aside = 0;
           camera.updateProjectionMatrix();
           away();
@@ -287,6 +293,9 @@ export default defineView({
 
         // From inside a tumbling wreck there would be nothing to see but tumbling.
         const from = view === 'nose' && wrecked ? 'chase' : view;
+        stage.focus.set(p.x, p.y, p.z);
+        stage.sharp.copy(stage.focus);
+        stage.subject.set(p.x, p.y - deep * 0.5, p.z, from === 'nose' ? 0 : ROOM + deep * 0.4);
         if (from === 'nose') {
           // Bolted under the nose: nothing between you and the ground.
           const looks = hangs ? smoothstep(3, 6, down) * Math.max(near, above) : 0;
@@ -352,6 +361,10 @@ export default defineView({
             z: o.z - Math.cos(yaw) * lead + beside.gaze.z,
           };
           beside.approach(eye, aim, p, (a, b) => ground.top(a, b, p.y));
+          // Whoever it has walked up to is what the trees give way to, and has the sharpest shadow.
+          watched.set(aim.x, aim.y, aim.z, PERSON);
+          stage.sharp.lerp(watched, beside.close);
+          stage.subject.lerp(watched, beside.close);
           camera.position.set(eye.x, eye.y, eye.z);
           camera.up.set(0, 1, 0);
           camera.lookAt(aim.x, aim.y, aim.z);
@@ -361,8 +374,6 @@ export default defineView({
           camera.fov = lens * wide(camera.aspect);
         }
         camera.updateProjectionMatrix();
-        stage.focus.set(p.x, p.y, p.z);
-        stage.subject.set(p.x, p.y - deep * 0.5, p.z, from === 'nose' ? 0 : ROOM + deep * 0.4);
         stage.lens.bare = from === 'nose';
         fresh = false;
       },

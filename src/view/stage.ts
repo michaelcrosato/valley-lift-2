@@ -61,8 +61,17 @@ export class Stage {
   readonly post: Post;
   readonly #motion: Motion | undefined;
   readonly lens = new Lens();
-  /** What the player looks at. Shadows are sharpest here. */
+  /** Where somebody put a foot down in this picture, and how fast they go, m/s. Whoever listens is close by. */
+  readonly footfalls: {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly pace: number;
+  }[] = [];
+  /** Where the player's helicopter is in this picture. */
   readonly focus = new Vector3();
+  /** What the player looks at, most of the time the helicopter. Shadows are sharpest here. */
+  readonly sharp = new Vector3();
   /** Name of the graphics driver, for bug reports and frame times. */
   readonly driver: string;
   /** Set to draw fewer pixels than the screen has. The frame-time governor moves it. */
@@ -333,7 +342,7 @@ export class Stage {
     this.sky.work(renderer, dt, this.hurry, this.veil, elsewhere);
     this.land.work(renderer, light.caster, dt, this.hurry);
     // By twilight nothing throws a shadow, and nobody misses the maps.
-    if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.focus, eye, this.#forward, light.caster);
+    if (light.arrives.x > 1e-3) this.shadows.draw(renderer, this.sharp, eye, this.#forward, light.caster);
     else this.shadows.empty(renderer);
     this.sky.haze(renderer);
     this.veil.draw(renderer, this.#target!.width, this.#target!.height);

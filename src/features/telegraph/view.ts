@@ -23,25 +23,27 @@ import { defineView } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { shapeRange, solidsFor } from '#view/solid.ts';
 import { WireMesh } from '#view/wires.ts';
-import { nameOf, STRANDS, Telegraph, Wires, wiresOf, type Strand } from './api.ts';
+import { nameOf, STRANDS, Telegraph, tiltOf, Wires, wiresOf, type Strand } from './api.ts';
 
 /** Metres at which a pole turns into its simpler shapes, and where it is too thin to draw. For high quality. */
 const EDGES = [0, 48, 170, 1500] as const;
 const LEVELS = ['near', 'mid', 'far'] as const;
-/** What a pole is drawn with. One that has been mended is two things. */
-const KINDS = ['pole', 'pole-broken', 'stump', 'spruce'] as const;
+/** What a pole is drawn with. One that has been mended is what is left of it, a young spruce, and what ties them together. */
+const KINDS = ['pole', 'pole-broken', 'stump', 'spruce', 'ropes'] as const;
 type Kind = (typeof KINDS)[number];
-const kindsOf = (p: Pole, seen: number | undefined): readonly Kind[] =>
-  !p.broken ? ['pole'] : seen ? ['stump', 'spruce'] : ['pole-broken'];
+const kindsOf = (p: Pole, raised: number): readonly Kind[] => {
+  if (!p.broken) return ['pole'];
+  if (raised === 0) return ['pole-broken'];
+  return raised < 1 ? ['stump', 'spruce'] : ['stump', 'spruce', 'ropes'];
+};
 /** Wires are drawn this far off. */
 const WIRE_REACH = 850;
 /** Metres the eye can go before the lists are made again. */
 const SLACK = 5;
 /** Seconds a cut wire takes to come to rest. */
 const FALL = 1.7;
-/** Seconds in which somebody pulls a wire up from the ground, and a pole. */
+/** Seconds in which somebody pulls a wire up from the ground. */
 const RISES = 4.5;
-const STANDS = 7;
 /** How bright new copper is. Less than nothing says that it is new. */
 const NEW = -0.9;
 /** The strip of cloth on a pole that somebody has seen to: how high up, and from where to where it is drawn. */
@@ -66,6 +68,7 @@ export default defineView({
       assets.model('places/telegraph.glb'),
     ]);
     const { line } = ctx.sim.world.use(Telegraph);
+    const land = (x: number, z: number): number => stage.land.terrain.height(x, z);
     const strung = wiresOf(line);
     const { treeNear, treeMid } = stage.quality;
     const closer = [0, treeNear / 80, treeMid / 260, Math.min(1.3, 0.5 + (0.5 * treeMid) / 260)];
@@ -77,7 +80,9 @@ export default defineView({
       const to = edges[i + 1]!;
       if (to <= from) return [];
       const range = shapeRange(from, to, i === 2 ? 0.75 : 0.93);
-      return KINDS.map((kind) => {
+      return KINDS.flatMap((kind) => {
+        // From afar nobody can see how it is tied.
+        if (kind === 'ropes' && l === 'far') return [];
         const most = kind === 'pole' ? line.poles.length - broken : broken;
         const mesh = solids.many(file, `${kind}-${l}`, Math.max(1, most), { range });
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -88,22 +93,28 @@ export default defineView({
       });
     });
 
-    /** `lies` is how much of a pole is still on the ground, from 1 to 0. It goes up along the line. */
-    const place = (m: Float32Array, i: number, p: Pole, lies: number): void => {
+    /** `share` is how far a pole is up, from 0 to 1. It goes up along the line. */
+    const place = (m: Float32Array, i: number, p: Pole, share: number): void => {
       const c = Math.cos(p.turn);
       const s = Math.sin(p.turn);
-      const over = Math.sin(lies * 1.5);
-      const leanX = p.leanX * (1 - lies) + s * over;
-      const leanZ = p.leanZ * (1 - lies) + c * over;
-      const up = Math.sqrt(1 - leanX ** 2 - leanZ ** 2);
-      const ahead = (s * leanX + c * leanZ) / up;
-      const long = Math.hypot(1, ahead);
+      const over = share < 1 ? tiltOf(p, share, land) : 0;
+      const [x, y, z] = [
+        p.leanX * share + s * Math.sin(over),
+        (1 - p.leanX ** 2 - p.leanZ ** 2) ** (share / 2) * Math.cos(over),
+        p.leanZ * share + c * Math.sin(over),
+      ];
+      const long = Math.hypot(x, y, z);
+      // Its arm stays level, whichever way it leans.
+      const level = (c * x - s * z) / long;
+      const wide = Math.sqrt(1 - level * level);
+      const [ux, uy, uz] = [x / long, y / long, z / long];
+      const [ax, ay, az] = [(c - level * ux) / wide, (-level * uy) / wide, (-s - level * uz) / wide];
       const light = 0.22 * (p.luck - 0.5);
       m.set(
         [
-          ...[c, -(c * leanX - s * leanZ) / up, -s, light],
-          ...[leanX, up, leanZ, light],
-          ...[s / long, -ahead / long, c / long, light * 0.8],
+          ...[ax, ay, az, light],
+          ...[ux, uy, uz, light],
+          ...[ay * uz - az * uy, az * ux - ax * uz, ax * uy - ay * ux, light * 0.8],
           ...[p.x, p.y - 0.02, p.z, 1],
         ],
         i,
@@ -136,7 +147,7 @@ export default defineView({
       let blows = 0;
       let least = Infinity;
       for (const [i, p] of line.poles.entries()) {
-        if (!seen[i] || rising.has(i)) continue;
+        if (!seen[i]) continue;
         const up = Math.sqrt(1 - p.leanX ** 2 - p.leanZ ** 2);
         at.set(p.x + p.leanX * STRIP.high, p.y + up * STRIP.high, p.z + p.leanZ * STRIP.high);
         const far = at.distanceTo(eye);
@@ -167,8 +178,6 @@ export default defineView({
     const falling = new Map<string, { readonly at: Vec3; age: number }>();
     /** Those that are just going up, and from which of their two poles somebody pulls. */
     const pulled = new Map<string, { readonly second: boolean; age: number }>();
-    /** Poles that are just going up, and for how long. */
-    const rising = new Map<number, number>();
     /** Wires of somebody else's, those that are up, and those that have come down since the game was loaded. */
     let others = new Map<string, Strand>();
     const loose = new Map<string, Strand>();
@@ -309,26 +318,22 @@ export default defineView({
       frame({ dt, alpha, world }) {
         slept = false;
         const eye = stage.camera.position;
-        const { up, live, seen, changes } = world.use(Telegraph);
+        const { up, live, raised, seen, changes } = world.use(Telegraph);
         const state = world.state(Wires);
-        for (const [i, age] of rising)
-          if (age + dt > STANDS) rising.delete(i);
-          else rising.set(i, age + dt);
         const far = drawnFrom.distanceToSquared(eye) > SLACK * SLACK;
-        if (far || rising.size > 0 || changes !== seenAt) {
+        if (far || changes !== seenAt) {
           for (const s of shelves) s.mesh.count = 0;
           for (const [i, pole] of line.poles.entries()) {
             const away = Math.hypot(pole.x - eye.x, pole.y - eye.y, pole.z - eye.z);
-            const age = rising.get(i);
-            const lies = age === undefined ? 0 : 1 - smoothstep(0.05, 1, age / STANDS);
-            for (const kind of kindsOf(pole, seen[i]))
+            const share = raised[i]!;
+            for (const kind of kindsOf(pole, share))
               for (const s of shelves)
                 if (s.kind === kind && away >= s.from && away <= s.to)
                   place(
                     s.mesh.instanceMatrix.array as Float32Array,
                     s.mesh.count++ * 16,
                     pole,
-                    kind === 'spruce' ? lies : 0,
+                    kind === 'spruce' ? share : 1,
                   );
           }
           for (const { mesh } of shelves) {
@@ -377,11 +382,7 @@ export default defineView({
         const { world } = ctx.sim;
         if (e.type === 'clock:passed') {
           slept = true;
-          for (const list of [falling, pulled, rising]) list.clear();
-          return;
-        }
-        if (e.type === 'telegraph:seen') {
-          if (line.poles[e.data.pole]!.broken && !slept) rising.set(e.data.pole, 0);
+          for (const list of [falling, pulled]) list.clear();
           return;
         }
         if (e.type === 'telegraph:joined') {
@@ -423,7 +424,6 @@ export default defineView({
       reset() {
         falling.clear();
         pulled.clear();
-        rising.clear();
         loose.clear();
         others = new Map();
         seenAt = -1;

@@ -130,9 +130,38 @@ describe('the camera at a parked helicopter', () => {
     expect(Math.hypot(to.x - x, to.z - z)).toBeLessThan(0.4);
     watch(3, false, look);
     expect(Math.hypot(to.x - small.x, to.z - small.z)).toBeLessThan(0.1);
+    // One of them climbs up something, and it looks up at them.
+    const { y } = to;
+    small = { ...small, up: 4 };
+    watch(4, false, look);
+    expect(to.y - y).toBeCloseTo(4, 1);
     you.craft.stick.climb = 0.6;
     for (let t = 0; t < 1; t += FRAME) view.step(world, you, FRAME, false);
     expect(view.close).toBeLessThan(0.1);
+  });
+
+  it('goes to another place by way of the machine, and never jumps there', () => {
+    const { world } = sim;
+    const { p, q } = world.need(playerCraft(world)!.entity, Body);
+    const at = { x: p.x, z: p.z, heading: quatToHeading(q) };
+    const top = (x: number, z: number): number => world.use(Ground).top(x, z);
+    const behind = fromSite(at, 0, 14);
+    const was = { x: NaN, z: NaN };
+    let jump = 0;
+    const look = (): void => {
+      const eye = { x: behind.x, y: p.y + 3, z: behind.z };
+      view.approach(eye, { x: p.x, y: p.y, z: p.z }, p, top);
+      if (!Number.isNaN(was.x)) jump = Math.max(jump, Math.hypot(eye.x - was.x, eye.z - was.z));
+      Object.assign(was, { x: eye.x, z: eye.z });
+    };
+    small = { ...fromSite(at, -20, -26), from: fromSite(at, -14, -20) };
+    watch(9, false, look);
+    expect(Math.hypot(was.x - small.from!.x, was.z - small.from!.z)).toBeLessThan(0.6);
+    small = { ...fromSite(at, 30, -20), from: fromSite(at, 22, -14) };
+    watch(16, false, look);
+    expect(Math.hypot(was.x - small.from!.x, was.z - small.from!.z)).toBeLessThan(0.6);
+    // At most 45 m/s, in the middle of the way.
+    expect(jump).toBeLessThan(1.5);
   });
 
   it('leaves the view where the player has turned it', () => {

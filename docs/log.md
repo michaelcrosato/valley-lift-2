@@ -3,6 +3,29 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 26 December 2026: Emil mends the line
+
+What comes after the wire for Six Arch, and goes on whether you look or not.
+
+- **The telegraph can be mended** (`telegraph/api.ts`): a wire joined up again, a pole seen to, a new pole that goes up bit
+  by bit where only a stump was. The wire across the gap can be flown into like any other. Then Ylva says so, and by the
+  next morning it hangs there again, with two knots.
+- **Emil has a working day** (`src/features/lineside`). He ties the wire on along what is left of the bridge and walks down
+  the far bank with a hand cart, a ladder in two halves and a roll of wire. Pole by pole: he raises a peeled spruce beside
+  the stump and lashes it on, carries the ladder over, pushes it up, climbs, hauls the wire in, twists it round the china,
+  ties a strip of red cloth to the pole and goes on. 68 poles. He does nine on the first day.
+- He waits for heavy rain to be over, holds on tight when a rotor blows on him, asks for the road when you are parked on
+  it, and turns back to a wire that you have flown through. In the evening he looks for a good spot beside the road, puts
+  up a lean-to, lays a ring of stones and sits by his fire until nine. Hours that go by while you rest are worked too.
+- **The parked camera walks over to him** as it does to people beside the machine, picks the side from which nothing hides
+  him, and looks up when he is on the ladder. From the road he had been twenty pixels tall.
+- **Hands and feet are heard** (`people/audio.ts`): steps on gravel and grass, rungs, pliers, a wire that is hauled in, the
+  wheels of a cart. A tap on the far end of a mended wire comes back. A small fire crackles.
+- People no longer show a gap at the waist when they bend down, nor their necks through their collars.
+- Checked: eleven tests of his days, among them a saved game loaded at each of twenty steps, hours that go by in lumps, and
+  a spot to watch from beside every pole. Pictures of each step by day, at dusk and at night. No graphics card, no real
+  controller, and nobody has listened to it.
+
 ## 25 December 2026, night: a wire for Six Arch
 
 - **The job** (`src/features/wire`), after Sorrel's pump and its hay. Dagny's table is a drum of telegraph wire. She clears

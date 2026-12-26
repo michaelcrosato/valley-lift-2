@@ -109,6 +109,14 @@ export const nlerpQ = (o: Quat, a: Readonly<Quat>, b: Readonly<Quat>, t: number)
 };
 
 /** Compass heading in radians, clockwise from north, to a rotation about the up axis. */
+/** First turned by b, then by a. */
+export const mulQ = (a: Readonly<Quat>, b: Readonly<Quat>): Quat => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+});
+
 export const headingToQuat = (heading: number): Quat =>
   quat(0, Math.sin(-heading / 2), 0, Math.cos(-heading / 2));
 

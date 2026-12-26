@@ -265,7 +265,8 @@ right light and the right distance without knowing how.
   adds its own under `farm` and `line` in its `site.json`. About 15,000 things, worked out in a fifth of a second.
 - **Only what is near is solid.** Walls and barns become bodies in the physics when a helicopter comes close and go again
   when it leaves (`STANDING` in `ground/api.ts`). Hay is not a body: it slows you and is gone, and that is remembered.
-  Wires are lines that a helicopter's parts are tested against, and broken ones are remembered too.
+  Wires are lines that a helicopter's parts are tested against, and broken ones are remembered too. So is what somebody has
+  mended. A feature can hang up a wire of its own that is flown into like the rest (`STRANDS` in `telegraph/api.ts`).
 
 ### The weather
 
@@ -297,11 +298,18 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   off, and an airframe says where its panels are and where to stand to reach them.
 - **What there is to see** at a parked helicopter is a registry too (`SIGHTS` in `camera/api.ts`): loading, mending and
   climbing in each say where they happen, and the camera goes round to that side. If the entry says from where to look, it
-  walks up. Something more than 14 m off is watched over the machine from its other side. A picture composed for a moment
+  walks up, and looks up if that somebody is on a ladder (`up`). Trees give way around whatever it looks at, and the
+  sharpest shadows go there (`stage.sharp`). Something more than 14 m off that does not say so is watched over the machine
+  from its other side. A picture composed for a moment
   when nobody flies is an entry in `SHOTS`.
 - **People work.** Whoever a feature has engaged (`engage`) goes where it sends them (`walkTo`), round walls, hay and the
   helicopter (`ROUND`, `hullOf`), with something in their arms or over a shoulder (`holds`), and does things there
-  (`push`, `hammer`, `drapes`). The rest live on by themselves: to bed, out of the rain, out to look at you.
+  (`push`, `hammer`, `works`, `climbs`, `rests`). What their hands and feet do is drawn and heard without that feature
+  doing anything for it. The rest live on by themselves: to bed, out of the rain, out to look at you.
+- **Somebody with a working day of their own** is a feature too. `src/features/lineside` is the one to read. The state says
+  what he is at and since when, `work.ts` finds what comes next from what is still to be done, and `moves.ts` moves him in
+  between. So a saved game goes on in the middle of a step, and hours that go by at once (`hours.ts`) are worked off by
+  the same list, only without the walking.
 - **Landing without a pad** is an entry in `LANDINGS` (`places/api.ts`): a spot in the axes of a place nearby, when it
   counts, what marks it, and what the rotor must not blow on. The landing aid shows all of that.
 - **When hours go by at once** (`clock:pass`, as when somebody rests), `clock:passed` says how many. Whoever would have done

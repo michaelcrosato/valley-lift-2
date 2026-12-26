@@ -1,9 +1,10 @@
 import type { Simulation } from '#kernel/index.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
+import { onRoad } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { findPerson, sendHome } from '#features/people/api.ts';
 import { Talk } from '#features/talk/api.ts';
-import { Wire } from '#features/wire/api.ts';
+import { Wire, WIRE } from '#features/wire/api.ts';
 
 /** What has been said by then, as far as it is only said once. */
 const HEARD = [
@@ -25,10 +26,15 @@ const HEARD = [
   ...['sign', 'hello', 'mother', 'hat', 'goodnight'].map((w) => `narrows.${w}`),
   ...['dagny.slow', 'sorrel.near', 'sorrel.flour.thanks', 'sorrel.pump.thanks'],
 ];
+/** And about the wire. */
+const HEARD_WIRE = [
+  ...['offer', 'take', 'board', 'up', 'rags', 'quick', 'near', 'out', 'tying', 'sings', 'here'],
+].map((w) => `wire.${w}`);
 
 /**
  * Puts a new game where the story has got to when Sorrel has its radio and a few jobs are done, at this hour of the day, so
- * that tests and pictures need not play that far. `said` are remarks that have been heard by then.
+ * that tests and pictures need not play that far. With `wire-gap` among them the wire hangs over Six Arch too, and Emil is
+ * at work on the far bank. `said` are remarks that have been heard by then.
  */
 export const storySoFar = (
   sim: Simulation,
@@ -47,7 +53,7 @@ export const storySoFar = (
   for (const about of done)
     jobs.done.push({
       id: jobs.next++,
-      type: 'haul',
+      type: about === WIRE ? 'wire' : 'haul',
       about,
       client: 'sorrel',
       to: 'sorrel',
@@ -61,9 +67,25 @@ export const storySoFar = (
     sendHome(world, emil);
     joinNet(world, 'sorrel');
   }
-  if (world.hasState(Wire) && done.includes('sorrel.pump')) world.state(Wire).pumped = 0;
   const talk = world.state(Talk);
   talk.later = [];
   for (const id of said) talk.told[id] = { at: world.time };
+  if (world.hasState(Wire) && done.includes('sorrel.pump')) {
+    const wire = world.state(Wire);
+    wire.pumped = 0;
+    if (done.includes(WIRE)) {
+      if (wire.drum !== null) world.despawn(wire.drum);
+      Object.assign(wire, { drum: null, top: { on: 'crates', bends: null } });
+      wire.hers = { does: 'done', since: 0 };
+      wire.his = { does: 'stays', since: 0 };
+      // They have mended it since.
+      wire.torn = -48;
+      if (emil) {
+        emil.lives = onRoad(-2.1, 35.4, -14);
+        sendHome(world, emil);
+      }
+      for (const id of HEARD_WIRE) talk.told[id] = { at: world.time };
+    }
+  }
   sim.send('clock:pass', { until: hour });
 };

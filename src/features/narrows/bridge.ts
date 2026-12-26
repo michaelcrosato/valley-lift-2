@@ -50,17 +50,24 @@ export const BREAKS: Readonly<Record<Bank, number>> = {
   hers: Math.max(...layout.floors.filter((f) => f.to < 0).map((f) => f.to)),
   far: Math.min(...layout.floors.filter((f) => f.from > 0).map((f) => f.from)),
 };
-/** The iron arm nearest to the gap on each side: where a wire is made fast, and where one stands to do it. */
-export const BRACKETS: Readonly<Record<Bank, { readonly at: Vec3; readonly stand: Post }>> = (() => {
+/** An iron arm on top of a parapet: where a wire is made fast on it, and where one stands to do that. */
+export interface Arm {
+  readonly at: Vec3;
+  readonly stand: Post;
+}
+/** All of them on each side of the gap, the one at the gap first. */
+export const ARMS: Readonly<Record<Bank, readonly Arm[]>> = (() => {
   const { side, up, pins, far, hers } = layout.brackets;
   // The wire goes to the bell nearest to the road.
   const pin = PARAPET.off - Math.max(...pins);
-  const arm = (z: number) => ({
+  const arm = (z: number): Arm => ({
     at: { ...inBridge(side * pin, z), y: layout.deck + PARAPET.tall + up },
     stand: onRoad(side * (PARAPET.off - 0.78), z, side * 90),
   });
-  return { far: arm(far[0]!), hers: arm(hers[0]!) };
+  return { far: far.map(arm), hers: hers.map(arm) };
 })();
+/** Those at the gap. */
+export const BRACKETS: Readonly<Record<Bank, Arm>> = { far: ARMS.far[0]!, hers: ARMS.hers[0]! };
 
 const block = (from: number, to: number, base: number, top: number, wide: number = BRIDGE.width): Piece => ({
   y: (base + top) / 2,
@@ -160,8 +167,7 @@ const BESIDE = PARAPET.off - PARAPET.thick / 2 + NOTHING / 2;
 export const EDGES: readonly Wall[] = [
   ...layout.bends.flatMap((b, i) => {
     const side = Math.sign(b.x);
-    const { from, to } = layout.ends[i]!;
-    return [[side, b.z] as const, [-side, side < 0 ? from : to] as const].map(([x, end]) =>
+    return [[side, b.z] as const, [-side, layout.ends[i]!.rock] as const].map(([x, end]) =>
       drop(x * BESIDE, end / 2, NOTHING, Math.abs(end)),
     );
   }),

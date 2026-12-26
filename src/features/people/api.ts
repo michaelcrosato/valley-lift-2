@@ -14,6 +14,7 @@ import {
 import { fromSite } from '#world/site.ts';
 import { hourOf } from '#features/clock/api.ts';
 import { AIRFRAMES, carry, Craft, Pilot, type Cabin, type CraftData } from '#features/flight/api.ts';
+import { Ground } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place, type Spot } from '#features/places/api.ts';
 import { climbed, doorways, goesThrough, hides, type Doorway } from './doors.ts';
@@ -81,12 +82,12 @@ export const ROUND =
 
 /**
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
- * their left, or twist the end of a wire round it with pliers.
+ * their left, twist the end of a wire round it with pliers, or hold it up.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist';
-  /** How far above their feet it is, metres. */
-  readonly high: number;
+  readonly does: 'drape' | 'haul' | 'twist' | 'lift';
+  /** How far above their feet it is, metres. Whoever holds something up may move it. */
+  high: number;
   /** When they are done with it. */
   readonly until: number;
 }
@@ -123,6 +124,10 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   works: Handiwork | null;
   /** Where their right hand is, while it holds the end of something: in their own axes, for somebody 1.76 m tall. */
   hand: Vec3 | null;
+  /** They are on a ladder, this many metres up along it. Its rungs are `RUNG` apart. */
+  climbs: number | null;
+  /** They sit on something as high as a chair, or lie under a blanket, and that is all one sees of them. */
+  rests: 'sits' | 'lies' | null;
   /** They wave until then. */
   waves: number;
   /** They have both arms round whoever stands before them until then. */
@@ -159,10 +164,15 @@ export const Person = defineComponent<PersonData>('people.person', {
       wet: 0,
       coated: false,
       hand: null,
+      climbs: null,
+      rests: null,
     };
     return { ...since, ...(old as object) } as PersonData;
   },
 });
+
+/** From one rung of a ladder to the next. Whoever stands still on one does so at a whole number of them. */
+export { RUNG } from '#world/ladder.ts';
 
 /** A stroll, and somebody who wants to get there. */
 export const WALK = 1.4;
@@ -195,12 +205,14 @@ export const letGo = (world: World, who: string, by: string): void => {
 };
 const nothingInHand = (): Pick<
   PersonData,
-  'hammer' | 'tool' | 'works' | 'hand' | 'hugs' | 'lamp' | 'looks'
+  'hammer' | 'tool' | 'works' | 'hand' | 'climbs' | 'rests' | 'hugs' | 'lamp' | 'looks'
 > => ({
   hammer: null,
   tool: null,
   works: null,
   hand: null,
+  climbs: null,
+  rests: null,
   hugs: 0,
   lamp: null,
   looks: null,
@@ -212,6 +224,11 @@ export const handOf = (p: PersonData, y: number, hand: Vec3 = p.hand ?? HANGS): 
   const at = fromSite({ x: p.x, z: p.z, heading: p.heading }, hand.x * size, hand.z * size);
   return { x: at.x, y: y + hand.y * size, z: at.z };
 };
+/** Where somebody's hands are, more or less, for whoever listens. */
+export const atHand = (world: World, { x, y, z }: PersonData): Vec3 => ({
+  ...{ x, z },
+  y: (y ?? world.use(Ground).height(x, z)) + 1.4,
+});
 /** A hand beside the hip. */
 export const HANGS: Vec3 = { x: 0.26, y: 0.86, z: -0.24 };
 /** Brings their right hand closer to a spot in their own axes. It does not jump: call it every tick. m/s. */

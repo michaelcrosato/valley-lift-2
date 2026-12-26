@@ -2,7 +2,7 @@ import { defineState, type Entity, type Vec3 } from '#kernel/index.ts';
 import { toSite } from '#world/site.ts';
 import { BRIDGE, ROAD, type Bank } from './bridge.ts';
 
-export { BRACKETS, BREAKS, inBridge, onRoad, ROAD, type Bank } from './bridge.ts';
+export { ARMS, BRACKETS, BREAKS, inBridge, onRoad, ROAD, type Arm, type Bank } from './bridge.ts';
 
 /** Where something in the world is in the bridge's own axes: z runs along the road, and 0 is the middle of the gap. */
 export const toBridge = (x: number, z: number): { x: number; z: number } => toSite(BRIDGE, x, z);

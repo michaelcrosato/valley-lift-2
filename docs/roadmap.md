@@ -16,9 +16,10 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
 ## Next: make it good before making it big
 
 1. **More kinds of flying in the same small area**, one after the other:
-   - _A wire for Six Arch_ is there (see the log). Still to come is what happens before and after: Emil walks to the camp
-     the day before, the wire across the gap can be flown into, and he mends the line on the far side in the days after,
-     further from home each day, with a lantern beside the road at night.
+   - _A wire for Six Arch_ is there (see the log), and Emil mends the line on the far side in the days after. Still to come:
+     supper for him, a landing beside wires by the light of one lantern. Then what the wire is for: Sorrel's half gets
+     mended too, the bell at the bridge rings, and a mother can talk to her daughter. And before the job, his walk to the
+     camp.
    - A patient who must not be shaken.
    - One skid on the bridge: Casper sends his sister a bicycle.
 2. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.
@@ -26,15 +27,14 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
 
 Whenever somebody can: measure on a real graphics chip. By estimate the picture now fits (`frame-time.md`).
 
-Small and still open: it is very dark inside dense woods · mist over the camp a little thick · wheels of the cart and
-footsteps make no sound · nobody shoves the crates, they glide off the cart · sheets on the pad should tear loose if you
+Small and still open: it is very dark inside dense woods · mist over the camp a little thick · nobody shoves the crates, they glide off the cart · sheets on the pad should tear loose if you
 land too hard · sheep that run from the noise · wheel ruts that begin
 abruptly beside the road near (−1560, 600) · the beacon is a flat blob up close · barns and walls can still stand between
 the eye and the helicopter, only trees give way · skids sound the same on gravel, steel matting and grass · canvas makes no
-sound under the rotor · broadleaved trees look like stacks of plates from close by · the camp fire does not crackle · the
+sound under the rotor · broadleaved trees look like stacks of plates from close by · the
 town clock could have lit faces once it is mended · doors make no sound · no water runs off the roofs of Sorrel, only off
 awnings · the river is a little too coloured in rain · no mist rises from wet ground after a shower · fences and walls far
-away sparkle a little when the picture moves slowly · people look like dolls from close by · puddles far away have
+away sparkle a little when the picture moves slowly · people look like dolls from close by, with long necks · black slits at the corners of crates and bags from close by · puddles far away have
 steps for edges.
 
 ## Later, one line each

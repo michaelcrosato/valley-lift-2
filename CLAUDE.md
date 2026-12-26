@@ -50,11 +50,11 @@ those seconds. `--clear` leaves out the clouds and is twice as fast, but colder 
 `--hour` too. Look at anything new by day, in low light and at night.
 
 `--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and `--fog 40`
-lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs. `--until
-"jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of these
-events, and `--who hedda` counts `--at` from that person. `film` starts at such an event with `--job wire:taken/far`, and
-`sound` with `--from`. The same recording once more with `--without wire` says what a feature adds to it. A tool says at once
-why if the game does not start.
+lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs (4: Emil is mending the line).
+`--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of
+these events, and `--who hedda` counts `--at` from that person. `film` starts at such an event with `--job wire:taken/far`,
+and `sound` with `--from`. The same recording once more with `--without wire` says what a feature adds to it. A tool says at
+once why if the game does not start.
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
 quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was found so
@@ -103,15 +103,18 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must spare.
   `load` makes it a place for what hangs on the line, and `ring` shows how far off it may be.
 - **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). Both
-  hands at work on what stands before them: `works`. What they have to walk round goes into `ROUND`, and with `drop` it is an
-  edge. Whether there is room to stand somewhere: `footing` (`ground/api.ts`).
+  hands at work on what is before them: `works`. Up a ladder: `climbs`. On a stool or in a blanket: `rests`. Hands, feet,
+  rungs and wheels sound by themselves (`people/audio.ts`). What they have to walk round goes into `ROUND`, and with `drop`
+  it is an edge. Whether there is room to stand somewhere: `footing` (`ground/api.ts`).
+- **Somebody with a working day of their own**: read `src/features/lineside`. `work.ts` finds the next step from what is
+  still to be done, `steps.ts` says how long each takes, `hours.ts` catches up when hours go by at once.
 - **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`.
 - **A place**: a folder with `site.json`, `layout.json`, `sim.ts` (an entry in `PLACES`), `view.ts`, and a script in
   `assets/places`. See `src/features/larkspur`.
 - **A spot worth a remark on the way**: an entry in `LANDMARKS`.
 - **Something solid that is not part of a place**: an entry in `STANDING`. It exists only while a helicopter is near.
-- **Something to look at beside a parked helicopter**: an entry in `SIGHTS`. With `from`, the camera walks up to it. For a
-  composed picture while nobody flies: `SHOTS`.
+- **Something to look at beside a parked helicopter**: an entry in `SIGHTS`. With `from`, the camera walks up to it, and `up`
+  is how high above the ground it is. For a composed picture while nobody flies: `SHOTS`.
 - **Something that depends on the hour**: `between(from, to)`, `isDark` and `strikes(hour)` from `clock/api.ts`. Whatever goes
   on by itself must also listen to `clock:passed`, which says that hours went by at once because somebody rested.
 - **Something that depends on the weather**: `rainAt`, `rainy(place, least)`, `staysDry(places, hours)` from
@@ -128,7 +131,9 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   (`rig/api.ts`), once they are engaged.
 - **A job with steps of its own**: read `src/features/wire`. `job.ts` says what comes next, `work.ts` is what each person is
   at, `sim.ts` what they say about it.
-- **A wire**: `WireMesh` (`src/view/wires.ts`), and what the wind does to it `Hum` (`src/audio/wire.ts`).
+- **A wire**: `WireMesh` (`src/view/wires.ts`), and what the wind does to it `Hum` (`src/audio/wire.ts`). One that can be
+  flown into: an entry in `STRANDS` (`telegraph/api.ts`). The telegraph itself: `join` a wire, `raise` a pole, `seeTo` it,
+  and `legs` for the way from pole to pole.
 - **Somewhere in the air to land and stand on**: entries in `FLOORS` (`ground/api.ts`), something solid under them, and
   its edges in `ROUND`. Whoever asks the ground for a height near one says from how high: `top(x, z, from)`. See
   `src/features/narrows/bridge.ts`. A road over a bridge has the height of the deck as a third number on its points.
@@ -136,6 +141,7 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   there, the constants in `assets/blender/solid.py`, `SURFACES` in `src/view/solid.ts`.
 - **A lamp**: `m.lamp(…)` in the script of a place, or `stage.lamps.hang(part, …)` in a view. A window that lights up:
   `WINDOWS` in `places/api.ts`. Somebody's bed and front door: `beds` and `door` in `layout.json`.
+- **A fire**: `Plume` with `flame` and `smoke` (`src/view/puffs.ts`), and `crackle` (`src/audio/fire.ts`).
 - **Silence on the radio** while something else matters: an entry in `SILENCES`. To hear what is really said, in which order
   and what is cut off, use `Ear` in `tests/support/heard.ts`.
 - **Harm to a helicopter**: `hurt(world, craft, amount, cause)`. Never set its condition yourself.
