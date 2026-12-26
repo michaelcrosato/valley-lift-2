@@ -98,7 +98,8 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **Something somebody says**: `remark(id, { on, who, when, … })` from `talk/api.ts`, and the line in `text.ts` under the
   same id. The remark with the most conditions wins. A question has `ask`. See `src/features/dagny`.
 - **Somebody**: an entry in `PEOPLE` (where they live, how they stand) and, if they speak, in `SPEAKERS`. Their figure is
-  one line in `assets/places/people.py`.
+  a file in `assets/people/cast`: a face, a build, and what they wear. Clothes are cut there and draped by Blender's cloth
+  solver, so change the cut, not the folds. Judge people only in the game's own light.
 - **A delivery or a passenger**: an entry in `HAULS`, paid by the piece with `pieces`. Something open that slops: an entry
   in `OPEN` (`cargo/api.ts`); the gauge, the noise and the loss come by themselves. **Another kind of job**: an entry in
   `JOB_TYPES`. A delivery whose people do something with it, against the clock and in a field: read `src/features/hay`.

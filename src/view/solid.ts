@@ -45,6 +45,12 @@ const SURFACES = [
   ['boulder', 2.2],
   ['hay', 0.8],
   ['squared', 2.4],
+  ['hair', 0.12],
+  ['knit', 0.12],
+  ['flesh', 0.12],
+  ['leather', 0.3],
+  ['oilskin', 0.4],
+  ['fleece', 0.12],
 ] as const;
 
 const PLACE = /* glsl */ `
@@ -56,7 +62,8 @@ uniform vec2 uFlag; // where the waves in it are, and how lively it is, 0 to 1
 in mat4 instanceMatrix;
 #endif
 #ifdef BONES
-in float aBone;
+in vec4 _bone; // up to four bones that move this corner, and how much each of them does
+in vec4 _part;
 uniform mat4 uBones[BONES];
 #endif
 // Every copy can be a little lighter, darker or warmer. That sits in the corner of its matrix, which is empty otherwise.
@@ -70,7 +77,8 @@ mat4 place() {
   m = m * own;
   #endif
   #ifdef BONES
-  m = m * uBones[int(aBone + 0.5)];
+  ivec4 b = ivec4(_bone + 0.5);
+  m = m * (uBones[b.x] * _part.x + uBones[b.y] * _part.y + uBones[b.z] * _part.z + uBones[b.w] * _part.w);
   #endif
   return m;
 }
@@ -292,9 +300,17 @@ void main() {
   vec3 dn = fwidth(n);
   rough = sqrt(sqrt(clamp(pow(clamp(rough, 0.05, 1.0), 4.0) + min(dot(dn, dn) * 0.25, 0.18), 0.0, 1.0)));
 
-  bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9;
+  bool cloth = vSurf.w > 0.6 && vSurf.w < 0.9, flesh = abs(vSurf.w - 0.498) < 0.02;
+  // Light gets into skin and comes out again, redder than it went in: creases glow instead of turning grey.
+  if (flesh) albedo *= mix(vec3(1.0, 0.84, 0.77), vec3(1.0), tint.a);
   float sun = farLight(vP) * nearShadow(vP, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0));
-  vec3 c = lit(Surface(albedo, rough, metal, n, tint.a, cloth ? 0.22 : 0.0, 1.0), vP, v, sun);
+  vec3 c = lit(Surface(albedo, rough, metal, n, tint.a, cloth ? 0.22 : 0.0, flesh ? 0.7 : 1.0), vP, v, sun);
+  if (flesh) {
+    // And the edge of the shade on it is soft and warm.
+    const vec3 wraps = vec3(0.085, 0.036, 0.022);
+    float nl = dot(n, uSun);
+    c += albedo * uSunLight * sun * max((nl + wraps) / (1.0 + wraps) - sat(nl), 0.0);
+  }
   if (burst_ > 0.0) c = mix(c, vec3(0.75) * (ambientAt(vec3(0.0, 1.0, 0.0)) + uSunLight * sun * 0.5 + lampsOn(vP, n, 0.5)), 0.6 * burst_);
   if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + tint.rgb * uGlow * 5.0;
   if (pane && uAwake > vSurf.z) {
@@ -342,7 +358,7 @@ export interface Skin {
 export interface SolidOptions {
   readonly skin?: Skin;
   readonly instanced?: boolean;
-  /** Number of bones. The geometry needs an `aBone` attribute, and the uniforms a `uBones` array. */
+  /** Number of bones. The geometry needs the attributes `_bone` and `_part`, and the uniforms a `uBones` array. */
   readonly bones?: number;
   readonly uniforms?: Uniforms;
   readonly side?: Side;

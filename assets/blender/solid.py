@@ -16,7 +16,7 @@ import struct
 import numpy as np
 
 # Surfaces, in the order assets/surfaces/surfaces.py makes them.
-PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SACK, RUBBER, CLOTH, WORN, TIMBER, SHINGLE, DRYSTONE, ROCK, HAY, SQUARED = range(20)
+PAINT, METAL, CANVAS, PLANKS, IRON, PLASTER, SLATE, STONE, CONCRETE, MATTING, SACK, RUBBER, CLOTH, WORN, TIMBER, SHINGLE, DRYSTONE, ROCK, HAY, SQUARED, HAIR, KNIT, FLESH, LEATHER, OILSKIN, FLEECE = range(26)
 # The model brings its own picture instead of a repeating one.
 SKIN = 255
 
@@ -24,7 +24,8 @@ SKIN = 255
 # "wave" is a flag: its node's x and y are the pole's, it flies towards -z, and the shader makes the waves.
 # "pane" is a window with a room behind it. Its `metal` is a number of its own, 0 to 1: the lower, the later somebody is
 # still up in there.
-FLAG = {"none": 0, "pane": 42, "glow": 85, "cloth": 170, "wave": 212, "glass": 255}
+# "flesh" is somebody's skin: light gets into it and comes out red a little further on.
+FLAG = {"none": 0, "pane": 42, "glow": 85, "flesh": 127, "cloth": 170, "wave": 212, "glass": 255}
 
 
 def vec(*a):
@@ -112,11 +113,11 @@ class Model:
         yield self
         self.frame = was
 
-    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, least=0.0, tint=None, along=None):
+    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, least=0.0, tint=None, along=None, bones=None):
         """Adds faces (triangles, quads or longer). uv is per vertex in metres; without it, faces are laid flat, with
         boards and ribs running `along` 0, 1 or 2 for x, y or z. `tint` is a function from places to a factor on the
         colour, for dirt and fading. `least` keeps the baked shade from getting darker than this: for what comes out into
-        the open when a joint bends."""
+        the open when a joint bends. `bones` says for each corner how much each bone moves it, one column per bone."""
         if self.at not in self.nodes:
             self.node(self.at)
         c = np.asarray(colour if not isinstance(colour, str) else hexc(colour), dtype=np.float64)
@@ -133,7 +134,7 @@ class Model:
         self.nodes[self.at]["chunks"].append(
             {
                 "v": v,
-                "f": [tuple(int(i) for i in q) for q in f],
+                "f": f if n is not None and isinstance(f, np.ndarray) and f.shape[1] == 3 else [tuple(int(i) for i in q) for q in f],
                 "c": c,
                 "surf": surf,
                 "rough": np.broadcast_to(np.asarray(rough, dtype=np.float64), (len(v),)),
@@ -147,6 +148,7 @@ class Model:
                 "least": least,
                 "local": flat,
                 "along": along,
+                "bones": None if bones is None else np.asarray(bones, dtype=np.float64),
             }
         )
         return self
@@ -456,6 +458,12 @@ class Model:
 
     def _smooth(self, ch):
         v, faces = ch["v"], ch["f"]
+        if isinstance(faces, np.ndarray):
+            # Many triangles that come with their normals: only see to it that they look the same way.
+            a, b, c = (v[faces[:, i]] for i in range(3))
+            wrong = (np.cross(b - a, c - a) * ch["n"][faces].sum(1)).sum(1) < 0
+            faces = np.where(wrong[:, None], faces[:, ::-1], faces)
+            return self._finish(ch, v, ch["n"], np.arange(len(v)), faces.reshape(-1), ch["uv"])
         fn = []
         for k, q in enumerate(faces):
             p = v[list(q)]
@@ -530,6 +538,7 @@ class Model:
             "least": ch["least"],
             "ao": np.full(len(v), ch["shade"]),
             "index": index,
+            "bones": None if ch["bones"] is None else ch["bones"][src],
         }
 
     def write(self, path):
@@ -584,6 +593,10 @@ class Model:
                     "COLOR_0": accessor(byte(colour), 5121, "VEC4", norm=True),
                     "_SURF": accessor(byte(surf), 5121, "VEC4", norm=True),
                 }
+                if chunks[0]["bones"] is not None:
+                    which, much = four(np.concatenate([c["bones"] for c in chunks]))
+                    attrs["_BONE"] = accessor(which, 5121, "VEC4")
+                    attrs["_PART"] = accessor(much, 5121, "VEC4", norm=True)
                 nv = view(n8.tobytes(), 34962)
                 views[nv]["byteStride"] = 4
                 accessors.append({"bufferView": nv, "componentType": 5120, "count": len(n8), "type": "VEC3", "normalized": True})
@@ -630,8 +643,20 @@ class Model:
         p = node["pivot"]
         if node["parent"]:
             p = p - self.nodes[node["parent"]]["pivot"]
-        lamp = {"extras": {"lamp": node["lamp"]}} if "lamp" in node else {}
-        return {"name": name, "translation": [round(float(x), 5) for x in p], **lamp}
+        extras = {**node.get("extras", {}), **({"lamp": node["lamp"]} if "lamp" in node else {})}
+        return {"name": name, "translation": [round(float(x), 5) for x in p], **({"extras": extras} if extras else {})}
+
+
+def four(bones):
+    """The four bones that move each corner most, and their shares, which add up to 255."""
+    which = np.argsort(-bones, 1, kind="stable")[:, :4]
+    much = np.take_along_axis(bones, which, 1)
+    much = much / np.maximum(much.sum(1, keepdims=True), 1e-9)
+    n = np.floor(much * 255).astype(int)
+    # What was lost by rounding goes to the strongest.
+    n[:, 0] += 255 - n.sum(1)
+    which[n == 0] = 0
+    return which.astype(np.uint8), n.astype(np.uint8)
 
 
 def pchip(x, y, q):

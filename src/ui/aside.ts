@@ -12,6 +12,9 @@ export const closeUp = signal(false);
 /** Somebody is talking on the radio, or about to. Whatever can wait for a quiet moment does. */
 export const talking = signal(false);
 
+/** Who it is, for as long as their line is up. Whoever can see them sees their mouth move. */
+export const speaker = signal<string | undefined>(undefined);
+
 /** Where the middle of the free part is when `el` covers one side. */
 export const besides = (el: HTMLElement): number => {
   const { left, right } = el.getBoundingClientRect();

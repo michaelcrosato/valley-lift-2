@@ -207,11 +207,11 @@ def rubber(u, v):
 
 
 def cloth(u, v):
-    k = 70
+    k = 104
     twill = np.sin((u + v) * k * 2 * np.pi)
     fold = fbm(u, v, 3, 3, 111)
     n = fbm(u, v, 8, 4, 112)
-    return grey(0.88 + 0.05 * twill + 0.07 * n + 0.05 * fold), twill * 0.00012 + fold * 0.0045, 0.5 + 0.05 * n, 0.3
+    return grey(0.88 + 0.03 * twill + 0.07 * n + 0.05 * fold), twill * 0.00005 + fold * 0.0045, 0.5 + 0.05 * n, 0.3
 
 
 def worn(u, v):
@@ -478,7 +478,70 @@ def hay(u, v):
     return c * r.shade(5, 0.018)[..., None] * (0.98 + 0.12 * lump)[..., None], r.h + lump * 0.006, 0.5 + 0.0 * u, 0.8
 
 
-ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn, timber, shingle, drystone, boulder, hay, squared]
+def hair(u, v):
+    """Strands along v, a few of them together."""
+    x = u + 0.006 * fbm(u, v, 3, 3, 201)
+    lock = noise(x * 22, v * 2, 22, 202)
+    fine = noise(x * 90, v * 3, 90, 203) * 0.6 + noise(x * 170, v * 4, 170, 204) * 0.5
+    return grey(0.86 + 0.13 * lock + 0.16 * fine), lock * 0.00050 + fine * 0.00028, 0.5 - 0.08 * lock + 0.10 * fine, 0.12
+
+
+def knit(u, v):
+    """Plain stitches: rows of small V, one over the other."""
+    n, m = 20, 28
+    a, b = (u * n) % 1, v * m
+    arm = np.abs(a - 0.5) * 2
+    # Each stitch is two arms that lean together at the bottom.
+    row = (b - 0.75 * arm) % 1
+    across = np.sin(np.pi * np.clip((arm - 0.06) / 0.92, 0, 1))
+    along = np.sin(np.pi * row)
+    h = np.clip(across, 0, 1) ** 0.7 * np.clip(along, 0, 1) ** 0.55
+    fuzz = fbm(u, v, 60, 3, 211)
+    return grey(0.56 + 0.48 * h + 0.07 * fuzz + 0.05 * fbm(u, v, 4, 3, 212)), h * 0.0013 + fuzz * 0.00012, 0.5 + 0.08 * fuzz, 0.12
+
+
+def flesh(u, v):
+    """Skin: pores, the fine net of creases between them, and a blush that is never even."""
+    f, f2, *_ = cells(u, v, 88, 88, 221)
+    net = smooth(0.16, 0.0, f2 - f)
+    pore = smooth(0.30, 0.05, f)
+    n = fbm(u, v, 5, 4, 222)
+    c = grey(0.955 - 0.05 * net - 0.05 * pore) * (1 + np.array([0.015, -0.035, -0.045]) * n[..., None])
+    return c, -net * 0.00006 - pore * 0.00005 + fbm(u, v, 14, 3, 223) * 0.00016, 0.5 + 0.06 * n + 0.05 * net, 0.12
+
+
+def leather(u, v):
+    """Grain, and creases where it has been bent for years."""
+    f, f2, *_ = cells(u, v, 100, 100, 231)
+    grain = smooth(0.0, 0.30, f2 - f)
+    # Creases run across each other in many short pieces.
+    lie = lambda s, k: smooth(0.16, 0.0, np.abs(noise(u * 9 + v * 5 * k, v * 9 - u * 5 * k, 9, s))) * smooth(-0.1, 0.5, noise(u * 6, v * 6, 6, s + 1))
+    crease = np.maximum(lie(232, 0), lie(236, 0) * 0.8)
+    n = fbm(u, v, 3, 5, 234)
+    return grey(0.86 + 0.07 * grain - 0.09 * crease + 0.10 * n), grain * 0.00016 - crease * 0.00035 + n * 0.0010, 0.5 + 0.10 * n - 0.05 * grain, 0.3
+
+
+def oilskin(u, v):
+    """Cloth soaked with oil: smooth, with sharp crumples that stay in it."""
+    a, b = noise(u * 4, v * 4, 4, 241), noise(u * 7, v * 7, 7, 242)
+    soft = noise(u * 11, v * 11, 11, 243)
+    crumple = smooth(0.34, 0.0, np.abs(a + 0.25 * soft)) * 0.8 + smooth(0.30, 0.0, np.abs(b + 0.2 * soft)) * 0.5
+    weave = np.sin(u * 150 * 2 * np.pi) * np.sin(v * 150 * 2 * np.pi)
+    return grey(0.93 + 0.045 * crumple + 0.03 * a + 0.015 * weave), crumple * 0.0013 + a * 0.0011 + weave * 0.00004, 0.5 + 0.12 * crumple + 0.08 * b, 0.4
+
+
+def fleece(u, v):
+    """The inside of a sheepskin: wool in tufts, each curled up in itself."""
+    u2, v2 = u + 0.012 * fbm(u, v, 9, 3, 251), v + 0.012 * fbm(u, v, 9, 3, 252)
+    f, f2, cell, du, dv = cells(u2, v2, 22, 22, 253)
+    far, way = np.hypot(du, dv), np.arctan2(dv, du)
+    curl = 0.5 + 0.5 * np.sin(way + far * 13 + cell * 40)
+    tuft = smooth(-0.05, 0.75, f2 - f)
+    n, fuzz = fbm(u, v, 6, 3, 254), fbm(u, v, 48, 3, 255)
+    return grey(0.72 + 0.17 * tuft + 0.10 * curl * tuft + 0.08 * n + 0.08 * fuzz), tuft * 0.0011 + curl * tuft * 0.0005 + fuzz * 0.00045, 0.5 + 0.08 * fuzz, 0.12
+
+
+ALL = [paint, metal, canvas, planks, iron, plaster, slate, stone, concrete, matting, sack, rubber, cloth, worn, timber, shingle, drystone, boulder, hay, squared, hair, knit, flesh, leather, oilskin, fleece]
 
 
 def main():

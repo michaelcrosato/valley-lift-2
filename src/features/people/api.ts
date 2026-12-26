@@ -63,7 +63,7 @@ export interface Held {
 export interface Someone {
   /** Message id. */
   readonly name: string;
-  /** Which model of assets/places/people.py, and how tall. 1 is 1.76 m. */
+  /** What they are seen in, by its name in assets/people/cast, and how tall they are. 1 is 1.76 m. */
   readonly figure: string;
   readonly size?: number;
   readonly mass: number;

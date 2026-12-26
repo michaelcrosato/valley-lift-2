@@ -3,6 +3,9 @@ import { globSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import sharp from 'sharp';
 import { expect, it } from 'vitest';
+import { PEOPLE, rainwear } from '#features/people/api.ts';
+import { BONES } from '#view/figure.ts';
+import { allFeatures, startSim } from './support/headless.ts';
 
 const root = join(import.meta.dirname, '..');
 
@@ -49,5 +52,32 @@ it('draws every distant tree whole, although it leaves out the empty part of its
       }
     expect(all, kind).toBeGreaterThan(10_000);
     expect(lost, `points of a ${kind} outside its outline`).toBe(0);
+  }
+});
+
+/** The part of a model that says what is in it. */
+const contents = (file: string): { nodes: { name: string; extras?: { joints?: number[][] } }[] } => {
+  const all = readFileSync(join(root, file));
+  return JSON.parse(all.subarray(20, 20 + all.readUInt32LE(12)).toString()) as ReturnType<typeof contents>;
+};
+
+it('has a figure for everybody, in whatever they are seen in', async () => {
+  const there = new Map(
+    globSync('assets/built/people/*.glb', { cwd: root })
+      .flatMap((file) => contents(file).nodes)
+      .map((n) => [n.name, n.extras?.joints]),
+  );
+  const { world } = await startSim(await allFeatures());
+  // What they come in, their raincoats, and what they change into in the course of the story.
+  const worn = [...world.content(PEOPLE)].flatMap(([who, p]) => [p.figure, rainwear(world, who).coat]);
+  for (const file of globSync('src/features/**/*.ts', { cwd: root }))
+    for (const [, name] of readFileSync(join(root, file), 'utf8').matchAll(/\.figure = '([a-z-]+)'/g))
+      worn.push(name);
+  const names = new Set(worn.filter((n) => n !== undefined));
+  expect(names.size).toBeGreaterThan(11);
+  for (const name of names) {
+    expect(there.get(name), `${name} has a place for every bone`).toHaveLength(BONES);
+    // Somebody far away is drawn with fewer corners.
+    for (const from of ['-mid', '-far']) expect(there.has(name + from), name + from).toBe(true);
   }
 });

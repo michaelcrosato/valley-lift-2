@@ -21,9 +21,10 @@ import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/a
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { underRoof } from '#features/places/api.ts';
-import { SPEAKERS } from '#features/radio/api.ts';
+import { speaker } from '#ui/aside.ts';
 import { defineView } from '#view/feature.ts';
-import { peopleFor, type Figure } from '#view/figure.ts';
+import type { Figure } from '#view/figure.ts';
+import { peopleFor } from '#view/people.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import {
   findPerson,
@@ -59,8 +60,6 @@ const PULLS = 0.65;
 const ALOFT = 110;
 const CALLS = 900;
 const STILL = [45, 80] as const;
-/** Seconds a hand stays at the headset for one line on the radio. */
-const TALK = 5;
 
 interface Shown {
   readonly name: string;
@@ -76,8 +75,7 @@ interface Shown {
   umbrella: Group | undefined;
   /** How often they had put a foot down by the last picture. */
   footfalls: number;
-  /** Seconds left of talking, and of waving, which starts a moment late. */
-  talking: number;
+  /** Seconds left of waving, which starts a moment late. */
   waving: number;
   readonly late: number;
 }
@@ -115,7 +113,6 @@ export default defineView({
         lantern: undefined,
         umbrella: undefined,
         footfalls: 0,
-        talking: 0,
         waving: 0,
         late: (hashString(who.who) % 100) / 60,
       };
@@ -216,10 +213,6 @@ export default defineView({
     return {
       event(e) {
         const { world } = ctx.sim;
-        if (e.type === 'radio:say') {
-          for (const [id, who] of world.query(Person))
-            if (who.who === e.data.who && world.content(SPEAKERS).has(who.who)) show(id, who).talking = TALK;
-        }
         if (e.type === 'flight:liftoff' || e.type === 'flight:touchdown') {
           const craft = world.get(e.data.craft, Body)?.p;
           if (craft)
@@ -238,7 +231,6 @@ export default defineView({
           const s = show(e, who);
           const { figure } = s;
           const { doing } = figure;
-          s.talking = Math.max(0, s.talking - dt);
           s.waving = Math.max(0, s.waving - dt);
           const seen =
             Math.hypot(eye.x - who.x, eye.z - who.z) < (who.beacon ? SHINES : SEEN) &&
@@ -258,7 +250,8 @@ export default defineView({
 
           const near = nearest(world, who);
           if (near) between(near.body, alpha, p, q);
-          const talking = s.talking > 0 ? 1 : 0;
+          const talking = speaker.value === who.who ? 1 : 0;
+          doing.talk = talking;
           if (who.aboard && near?.e === who.aboard.craft && near.cabin) {
             carry(s, undefined);
             cover(s, false);

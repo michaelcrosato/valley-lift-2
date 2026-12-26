@@ -1,14 +1,4 @@
-import {
-  BufferAttribute,
-  Matrix4,
-  Mesh,
-  Object3D,
-  Quaternion,
-  Sphere,
-  Vector3,
-  type BufferGeometry,
-} from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import {
   clamp,
   damp,
@@ -22,11 +12,9 @@ import {
   type Vec3,
 } from '#kernel/index.ts';
 import { RUNG } from '#world/ladder.ts';
-import type { Assets } from './assets.ts';
-import { solidsFor } from './solid.ts';
-import type { Stage } from './stage.ts';
+import { Face, FACE, type Gaze } from './face.ts';
 
-/** The pieces a person is made of, as assets/places/people.py names them. */
+/** The joints of a person, as assets/people/body.py numbers them. After them come the parts of SKIRT, and FACE. */
 const JOINTS = [
   'hips',
   'chest',
@@ -67,14 +55,18 @@ const SKIRT = [
   { leg: 'leg-r', front: false },
 ] as const;
 const FOLLOWS = 0.3;
-/** It is free to move from this far above the hips, metres. */
-const HANGS = -0.05;
+
+/** How many bones move the corners of a person. Up to four move each. */
+export const BONES = JOINTS.length + SKIRT.length + FACE.length;
+
+/** How people stand, and so are stored: how far their arms are away from them, and how much their elbows are bent. */
+const STANDS = { out: 0.13, elbow: 0.22 } as const;
 
 /** Lengths of a leg and an arm, metres. */
 const THIGH = 0.415;
 const SHIN = 0.5;
 const LEG = THIGH + SHIN;
-const UPPER = 0.272;
+const UPPER = 0.27;
 const LOWER = 0.3;
 
 /** What somebody is doing. Each is how much of it, 0 to 1, and is eased into. */
@@ -125,6 +117,8 @@ export interface Doing {
   climb: number;
   /** The right hand is at `job.at`, however low that is. */
   reach: number;
+  /** Something to say: their jaw moves. */
+  talk: number;
 }
 const nothing = (): Doing => ({
   push: 0,
@@ -151,11 +145,11 @@ const nothing = (): Doing => ({
   dip: 0,
   climb: 0,
   reach: 0,
+  talk: 0,
 });
 /** Height of a sitting person's hip joints above the floor their feet are on. */
 const SEAT = 0.54;
 
-const DOWN = new Vector3(0, -1, 0);
 const v1 = new Vector3();
 const v2 = new Vector3();
 const v3 = new Vector3();
@@ -163,7 +157,6 @@ const v4 = new Vector3();
 const q1 = new Quaternion();
 const q2 = new Quaternion();
 const m1 = new Matrix4();
-const ONE = new Vector3(1, 1, 1);
 /** How a hammer is held, from where its handle points and where it would strike. */
 const held = (handle: Vector3, strikes: Vector3): Quaternion => {
   const z = handle.normalize().negate();
@@ -199,7 +192,7 @@ const SWINGS = 2.6;
 const PAN = 0.62;
 
 /** Where something lies that hangs over the left shoulder. */
-export const SHOULDER = [-0.132, 1.462, 0.012] as const;
+export const SHOULDER = [-0.132, 1.51, 0.012] as const;
 
 /** On a ladder: how far below the hip joint the lower foot stands, how far ahead, and how much the ladder leans. */
 const RUNGS = { below: 0.86, ahead: 0.16, leans: 0.23 } as const;
@@ -239,13 +232,17 @@ export class Figure {
   readonly #seed: number;
   readonly #now: Doing = nothing();
   readonly #reach = new Vector3(0.26, 0.86, -0.24);
+  /** What to do to a corner that hangs on each of the bones, from where the model has it. */
+  readonly bones: readonly Matrix4[];
   readonly #joints: Record<Joint, Object3D>;
-  readonly #body: Object3D;
   /** In the order of SKIRT. */
   readonly #skirt: readonly Object3D[];
+  readonly #face: Face;
+  /** All that moves, in the order of the bones, and the way back from where each of them is in the model. */
+  readonly #parts: readonly Object3D[];
+  readonly #back: readonly Matrix4[];
   /** The shoulder, from the middle of the chest. */
   readonly #over: Vector3;
-  readonly #bones: Matrix4[];
   #step = 0;
   #speed = 0;
   #forward = 1;
@@ -255,34 +252,42 @@ export class Figure {
   readonly #at = new Vector3();
   #heading = 0;
 
-  constructor(name: string, size: number, bones: Matrix4[], pivots: Record<Joint, Vector3>) {
+  /** `at` is where each of the bones turns in somebody whose arms hang straight down. */
+  constructor(name: string, size: number, at: readonly (readonly [number, number, number])[]) {
     this.#size = size;
     this.#seed = (hashString(name) % 1000) / 7;
-    this.#bones = bones;
     this.root.scale.setScalar(size);
     // A child does not carry a smaller radio.
     this.arms.scale.setScalar(1 / size);
     this.light.scale.setScalar(1 / size);
     this.root.add(this.arms, this.tool, this.light, this.shoulder);
-    this.#joints = Object.fromEntries(
-      JOINTS.map((j) => {
-        const o = new Object3D();
-        o.position.copy(pivots[j]);
-        return [j, o];
-      }),
-    ) as Record<Joint, Object3D>;
-    this.#body = this.#joints.hips;
-    this.#skirt = SKIRT.map(({ leg }) => {
-      const o = new Object3D();
-      o.position.copy(pivots[leg]);
-      this.#body.add(o);
-      return o;
-    });
-    this.#over = new Vector3(...SHOULDER).sub(pivots.hips).sub(pivots.chest);
-    for (const j of JOINTS) {
-      const p = PARENT[j];
-      if (p) this.#joints[p].add(this.#joints[j]);
+    this.#joints = Object.fromEntries(JOINTS.map((j) => [j, new Object3D()])) as Record<Joint, Object3D>;
+    this.#skirt = SKIRT.map(() => new Object3D());
+    this.#face = new Face(hashString(name) % 1000);
+    const { hips, chest, head } = this.#joints;
+    this.#parts = [...JOINTS.map((j) => this.#joints[j]), ...this.#skirt, ...this.#face.parts];
+    const spot = (o: Object3D | undefined): Vector3 => {
+      const [x, y, z] = o ? at[this.#parts.indexOf(o)]! : [0, 0, 0];
+      return new Vector3(x, y, z);
+    };
+    const hang = (o: Object3D, on: Object3D | undefined): void => {
+      o.position.copy(spot(o)).sub(spot(on));
+      on?.add(o);
+    };
+    for (const j of JOINTS) hang(this.#joints[j], PARENT[j] && this.#joints[PARENT[j]]);
+    for (const o of this.#skirt) hang(o, hips);
+    for (const o of this.#face.parts) hang(o, head);
+    this.#over = new Vector3(...SHOULDER).sub(spot(chest));
+    for (const [side, s] of [
+      ['l', -1],
+      ['r', 1],
+    ] as const) {
+      this.#joints[`arm-${side}`].rotation.z = s * STANDS.out;
+      this.#joints[`fore-${side}`].rotation.x = STANDS.elbow;
     }
+    hips.updateMatrixWorld(true);
+    this.#back = this.#parts.map((o) => o.matrixWorld.clone().invert());
+    this.bones = this.#parts.map(() => new Matrix4());
   }
 
   get heading(): number {
@@ -418,7 +423,7 @@ export class Figure {
       now.sup * (0.2 + 0.07 * mouth) +
       // Down to something low, and into every blow.
       now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
-    this.#aim(dt);
+    const to = this.#aim(dt, t, walk);
     j.chest.rotation.set(-lean, -twist + this.#turn * 0.3, -shift * 0.05);
     j.head.rotation.set(
       lean * 0.72 +
@@ -443,9 +448,13 @@ export class Figure {
       arm.rotation.set(
         -Math.sin(a) * (0.28 + 0.42 * run) * walk + lean * 0.8 + 0.02 * breath,
         0,
-        s * (0.075 + 0.02 * breath),
+        s * (STANDS.out + 0.02 * breath),
       );
-      fore.rotation.set(0.16 + 0.2 * walk + 1.05 * run + Math.max(0, -Math.sin(a)) * 0.25 * walk, 0, 0);
+      fore.rotation.set(
+        STANDS.elbow + 0.14 * walk + 1.05 * run + Math.max(0, -Math.sin(a)) * 0.25 * walk,
+        0,
+        0,
+      );
     }
     const sway = Math.sin(t * 6.3) * 0.15;
     const bar = 1.05 / this.#size;
@@ -558,9 +567,13 @@ export class Figure {
       0.8,
     );
 
-    this.#body.updateMatrixWorld(true);
-    JOINTS.forEach((k, i) => this.#bones[i]!.copy(j[k].matrixWorld));
-    this.#skirt.forEach((o, i) => this.#bones[JOINTS.length + i]!.copy(o.matrixWorld));
+    // A mouth opens for a spoon, and chews for a while.
+    const chews = now.sup * smoothstep(0.62, 0.72, bite) * 0.3 * Math.max(0, Math.sin(t * 8.5));
+    const opens = Math.max(now.sup * smoothstep(0.32, 0.4, bite) * (1 - smoothstep(0.46, 0.54, bite)), chews);
+    this.#face.frame(dt, t, to, { turn: this.#turn, nod: this.#nod }, now.talk, now.brace, opens);
+
+    j.hips.updateMatrixWorld(true);
+    this.#parts.forEach((o, i) => this.bones[i]!.multiplyMatrices(o.matrixWorld, this.#back[i]!));
     this.shoulder.position.copy(this.#over).applyMatrix4(j.chest.matrixWorld);
     this.shoulder.quaternion.setFromRotationMatrix(m1.extractRotation(j.chest.matrixWorld));
     // It swings a little with every step, and turns round when somebody lifts it.
@@ -610,19 +623,23 @@ export class Figure {
       );
   }
 
-  /** Turns the head, and a little of the back, towards what they look at. */
-  #aim(dt: number): void {
-    let turn = 0;
-    let nod = 0;
+  /** Turns the head, and a little of the back, towards what they look at. The eyes are there first. */
+  #aim(dt: number, t: number, walk: number): Gaze {
+    let { turn, nod } = this.#face.idle(t);
+    // Whoever walks looks where they go, and whoever glances at something hardly moves their head.
+    turn *= 1 - 0.8 * walk;
+    let much = 0.45;
     if (this.look) {
+      much = 1;
       const dx = this.look.x - this.#at.x;
       const dz = this.look.z - this.#at.z;
       const dy = this.look.y - this.#at.y - 1.62 * this.#size;
-      turn = clamp(-wrapAngle(Math.atan2(dx, -dz) - this.#heading), -1.25, 1.25);
-      nod = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.8);
+      turn = -wrapAngle(Math.atan2(dx, -dz) - this.#heading);
+      nod = Math.atan2(dy, Math.hypot(dx, dz));
     }
-    this.#turn = dampAngle(this.#turn, turn, 3.5, dt);
-    this.#nod = damp(this.#nod, nod, 3.5, dt);
+    this.#turn = dampAngle(this.#turn, clamp(much * turn, -1.25, 1.25), 3.5, dt);
+    this.#nod = damp(this.#nod, clamp(much * nod, -0.5, 0.8), 3.5, dt);
+    return { turn, nod };
   }
 
   /**
@@ -662,84 +679,3 @@ export class Figure {
     j[`fore-${side}`].quaternion.slerp(q2, w);
   }
 }
-
-/** Puts the corners of a skirt on the hips, or below them on the part of it that the leg there moves. */
-const worn = (from: BufferGeometry, pivots: Record<Joint, Vector3>): BufferGeometry => {
-  const g = from.clone();
-  const at = g.getAttribute('position');
-  const bone = new Float32Array(at.count);
-  for (let i = 0; i < at.count; i++) {
-    v1.fromBufferAttribute(at, i).sub(pivots.hips);
-    if (v1.y < HANGS) {
-      const k = SKIRT.findIndex((c) => v1.x < 0 === (c.leg === 'leg-l') && v1.z < 0 === c.front);
-      bone[i] = JOINTS.length + k;
-      // The file counts from the joint before.
-      v1.sub(pivots[SKIRT[k]!.leg]);
-    }
-    at.setXYZ(i, v1.x, v1.y, v1.z);
-  }
-  g.setAttribute('aBone', new BufferAttribute(bone, 1));
-  return g;
-};
-
-/** Everybody there is a model of. */
-export interface People {
-  /** Makes somebody and puts them in the picture. `size` 1 is 1.76 m tall. */
-  person(name: string, size?: number): Figure;
-}
-
-const made = new WeakMap<Stage, Promise<People>>();
-
-export const peopleFor = (stage: Stage, assets: Assets): Promise<People> => {
-  let p = made.get(stage);
-  if (!p) {
-    p = Promise.all([solidsFor(stage, assets), assets.model('places/people.glb')]).then(([solids, file]) => {
-      const shapes = new Map<string, { shape: BufferGeometry; pivots: Record<Joint, Vector3> }>();
-      const find = (name: string): { shape: BufferGeometry; pivots: Record<Joint, Vector3> } => {
-        let s = shapes.get(name);
-        if (!s) {
-          const pivots = {} as Record<Joint, Vector3>;
-          const parts = JOINTS.map((joint, i) => {
-            // The loader drops dots from names.
-            const o =
-              file.scene.getObjectByName(`${name}${joint}`) ?? file.scene.getObjectByName(`${name}.${joint}`);
-            if (!(o instanceof Mesh))
-              throw new Error(`There is no "${name}" with a "${joint}" in people.glb.`);
-            pivots[joint] = o.position.clone();
-            const g = (o.geometry as BufferGeometry).clone();
-            g.setAttribute(
-              'aBone',
-              new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1),
-            );
-            return g;
-          });
-          const skirt =
-            file.scene.getObjectByName(`${name}skirt`) ?? file.scene.getObjectByName(`${name}.skirt`);
-          if (skirt instanceof Mesh) parts.push(worn(skirt.geometry as BufferGeometry, pivots));
-          const shape = mergeGeometries(parts);
-          for (const g of parts) g.dispose();
-          shape.boundingSphere = new Sphere(new Vector3(0, 0.95, 0), 1.35);
-          shapes.set(name, (s = { shape, pivots }));
-        }
-        return s;
-      };
-      return {
-        person(name, size = 1) {
-          const { shape, pivots } = find(name);
-          const bones = [...JOINTS, ...SKIRT].map(() =>
-            new Matrix4().compose(v1.set(0, 0, 0), q1.setFromUnitVectors(DOWN, DOWN), ONE),
-          );
-          const o = { bones: bones.length, uniforms: { uBones: { value: bones } } };
-          const f = new Figure(name, size, bones, pivots);
-          const mesh = new Mesh(shape, solids.material(o));
-          f.root.add(mesh);
-          stage.cast(new Mesh(shape, solids.shadow(o)), mesh, { near: true, mid: true });
-          stage.scene.add(f.root);
-          return f;
-        },
-      };
-    });
-    made.set(stage, p);
-  }
-  return p;
-};

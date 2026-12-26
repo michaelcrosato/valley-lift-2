@@ -31,19 +31,31 @@ interface Step {
   /** Keeps every core busy by itself. */
   readonly heavy?: boolean;
 }
+const scripts = (folder: string): string[] =>
+  readdirSync(join(root, 'assets', folder))
+    .filter((f) => f.endsWith('.py'))
+    .map((f) => f.slice(0, -3));
 /** Every script in assets/places is one model. See assets/blender/model.py. */
-const places = readdirSync(join(root, 'assets/places'))
-  .filter((f) => f.endsWith('.py'))
-  .map((f): Step => {
-    const name = f.slice(0, -3);
-    return { name, script: 'blender/model.py', args: [name], into: 'places' };
-  });
+const places = scripts('places').map((name): Step => ({
+  name,
+  script: 'blender/model.py',
+  args: [name],
+  into: 'places',
+}));
+/** And every one in assets/people/cast is somebody, in all their clothes. See assets/people/figure.py. */
+const people = scripts('people/cast').map((name): Step => ({
+  name,
+  script: 'people/figure.py',
+  args: [name],
+  into: 'people',
+}));
 const STEPS: readonly Step[] = [
   { name: 'terrain', node: 'assets/terrain/build.ts' },
   { name: 'surfaces', script: 'surfaces/surfaces.py', args: ['512'], into: 'surfaces' },
   { name: 'heron-shape', script: 'heron/heron.py', args: ['2048', 'shape'], into: 'heron' },
   { name: 'heron-paint', script: 'heron/heron.py', args: ['2048', 'paint'], into: 'heron' },
   ...places,
+  ...people,
   { name: 'ground', script: 'ground/ground.py', args: ['1024'], into: 'ground', heavy: true },
   { name: 'trees', script: 'trees/trees.py', into: 'trees', heavy: true, after: 'assets/trees/outline.ts' },
 ];

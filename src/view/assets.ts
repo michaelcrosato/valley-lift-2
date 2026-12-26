@@ -33,6 +33,14 @@ export class Assets {
     return `/assets/built/${name}` in urls;
   }
 
+  /** The names of all files that begin like this. */
+  names(start: string): string[] {
+    const from = '/assets/built/'.length;
+    return Object.keys(urls)
+      .map((u) => u.slice(from))
+      .filter((n) => n.startsWith(start));
+  }
+
   async bytes(name: string): Promise<ArrayBuffer> {
     const url = urls[`/assets/built/${name}`];
     if (url === undefined) throw new Error(`No built asset called "${name}". Run "npm run assets".`);
