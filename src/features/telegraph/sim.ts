@@ -10,12 +10,12 @@ import {
   type Vec3,
   type World,
 } from '#kernel/index.ts';
-import { endsOf, lineOf, PIN_HEIGHT, sagOf, WIRES, type Line, type Pole } from '#world/line.ts';
-import { AIRFRAMES, Craft, hurt, type Airframe } from '#features/flight/api.ts';
+import { lineOf, PIN_HEIGHT, WIRES, type Line, type Pole } from '#world/line.ts';
+import { AIRFRAMES, Craft, hurt, type Airframe, type CraftData } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
-import { Body, push, speedAt } from '#features/physics/api.ts';
+import { Body, push, speedAt, type BodyData } from '#features/physics/api.ts';
 import { PLACES } from '#features/places/api.ts';
-import { nameOf, Telegraph, Wires } from './api.ts';
+import { isSeen, look, nameOf, STRANDS, Telegraph, Wires, wiresOf, type Strand, type Wired } from './api.ts';
 
 /**
  * How hard one wire pulls before it breaks, N, how quickly it gets there, N/m, and how far it can be pulled, m. Together
@@ -125,36 +125,93 @@ const spot = vec3();
 const speed = vec3();
 const force = vec3();
 
+/** Every wire that is up, near a spot or not. */
+const find = (world: World, id: string): Strand | undefined => {
+  const { line, up } = world.use(Telegraph);
+  for (const [i, wires] of wiresOf(line).entries())
+    for (const w of wires) if (w.id === id) return up[i]! & (1 << w.wire) ? w : undefined;
+  for (const strands of world.content(STRANDS).values())
+    for (const s of strands(world)) if (s.id === id) return s;
+  return undefined;
+};
+
 const cut = (
   world: World,
   e: Entity,
-  span: number,
-  wire: number,
+  w: Strand | Wired,
   at: Vec3,
   by: 'body' | 'rotor',
   fast: number,
 ): void => {
   const t = world.use(Telegraph);
   const s = world.state(Wires);
-  const bit = 1 << wire;
-  if (!(t.up[span]! & bit)) return;
-  t.up[span]! &= ~bit;
-  t.changes++;
-  const name = nameOf(t.line, span);
-  s.cut[name] = (s.cut[name] ?? 0) | bit;
+  // All the others are up because somebody wants to talk.
+  let live = true;
+  if ('span' in w) {
+    const bit = 1 << w.wire;
+    live = (t.live[w.span]! & bit) !== 0;
+    const name = nameOf(t.line, w.span);
+    s.cut[name] = (s.cut[name] ?? 0) | bit;
+    look(world, w.span);
+  }
   s.count++;
   world.emit('telegraph:cut', {
-    ...{ craft: e, span, wire, x: at.x, y: at.y, z: at.z },
+    ...{ craft: e, id: w.id, live, x: at.x, y: at.y, z: at.z },
     ...{ by, speed: fast, count: s.count },
   });
   // Blades cut a wire like that and are hardly ever the same again. On the nose or the skids it depends on the speed.
   hurt(world, e, by === 'rotor' ? 0.2 : 0.035 + 0.0042 * fast, 'wire');
 };
 
+/** What happens where a wire and a helicopter meet, if they do. */
+const touch = (world: World, e: Entity, c: CraftData, b: BodyData, w: Strand | Wired): void => {
+  const a = world.define(AIRFRAMES, c.airframe);
+  const { from: p, to: q, sag } = w;
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const dz = q.z - p.z;
+  const flat = dx * dx + dz * dz;
+  const f = Math.min(1, Math.max(0, ((b.p.x - p.x) * dx + (b.p.z - p.z) * dz) / flat));
+  // This close to it, a wire is as good as straight.
+  set3(rel, p.x + dx * f, p.y + dy * f - 4 * sag * f * (1 - f), p.z + dz * f);
+  set3(dir, dx, dy - 4 * sag * (1 - 2 * f), dz);
+  const long = len3(dir);
+  set3(dir, dir.x / long, dir.y / long, dir.z / long);
+  set3(rel, rel.x - b.p.x, rel.y - b.p.y, rel.z - b.p.z);
+  unrotate3(rel, b.q, rel);
+  unrotate3(dir, b.q, dir);
+  const from = -f * long;
+  const to = (1 - f) * long;
+  const spins = c.rotor.speed > a.rotor.speed * 0.25;
+  const blade = spins ? throughDisc(rel, dir, a.rotor.hub, a.rotor.radius, from, to) : undefined;
+  let hit = blade;
+  if (hit === undefined) for (const h of hullOf(a)) hit ??= inside(rel, dir, h, from, to);
+  if (hit === undefined) return;
+  const on = vec3(rel.x + dir.x * hit, rel.y + dir.y * hit, rel.z + dir.z * hit);
+  add3(spot, rotate3(spot, b.q, on), b.p);
+  speedAt(speed, b, spot);
+  if (blade !== undefined) {
+    c.rotor.speed *= 1 - BITE;
+    cut(world, e, w, spot, 'rotor', len3(speed));
+    return;
+  }
+  // Only what goes across the wire pulls at it.
+  rotate3(dir, b.q, dir);
+  const along = speed.x * dir.x + speed.y * dir.y + speed.z * dir.z;
+  set3(speed, speed.x - along * dir.x, speed.y - along * dir.y, speed.z - along * dir.z);
+  const fast = len3(speed);
+  if (fast < 0.05) return;
+  const at = { ...spot };
+  const way = vec3(speed.x / fast, speed.y / fast, speed.z / fast);
+  world.state(Wires).caught.push({ craft: e, id: w.id, at, way, on, speed: fast });
+  world.emit('telegraph:caught', { craft: e, id: w.id, x: at.x, y: at.y, z: at.z });
+};
+
 /** Wires pull, and then they break. */
 const strain = (world: World): void => {
   const t = world.use(Telegraph);
   const { line, up } = t;
+  const wires = wiresOf(line);
   const state = world.state(Wires);
   const m = midsOf(line);
   for (const [e, c, b] of world.query(Craft, Body)) {
@@ -170,7 +227,7 @@ const strain = (world: World): void => {
         add3(spot, rotate3(spot, b.q, w.on), b.p);
         const far = (spot.x - w.at.x) * w.way.x + (spot.y - w.at.y) * w.way.y + (spot.z - w.at.z) * w.way.z;
         if (far < -0.04) {
-          world.emit('telegraph:slipped', { craft: e, span: w.span, wire: w.wire });
+          world.emit('telegraph:slipped', { craft: e, id: w.id });
           return false;
         }
         if (far > SNAPS) {
@@ -183,14 +240,13 @@ const strain = (world: World): void => {
       });
       for (const w of broken) {
         add3(spot, rotate3(spot, b.q, w.on), b.p);
-        cut(world, e, w.span, w.wire, spot, 'body', w.speed);
+        const wire = find(world, w.id);
+        if (wire) cut(world, e, wire, spot, 'body', w.speed);
       }
     }
 
     // ---- those it is just running into
-    const a = world.define(AIRFRAMES, c.airframe);
-    const r = a.rotor.radius;
-    const spins = c.rotor.speed > a.rotor.speed * 0.25;
+    const has = (id: string): boolean => state.caught.some((w) => w.id === id);
     for (let i = 0; i < up.length; i++) {
       if (!up[i]) continue;
       const o = i * 4;
@@ -201,59 +257,32 @@ const strain = (world: World): void => {
         Math.abs(m[o + 1]! - b.p.y) > reach * 0.6 + 6
       )
         continue;
-      const s = line.spans[i]!;
       for (let k = 0; k < WIRES; k++) {
-        if (!(up[i]! & (1 << k)) || state.caught.some((w) => w.span === i && w.wire === k)) continue;
-        const [p, q] = endsOf(line, s, k);
-        const dx = q.x - p.x;
-        const dy = q.y - p.y;
-        const dz = q.z - p.z;
-        const flat = dx * dx + dz * dz;
-        const f = Math.min(1, Math.max(0, ((b.p.x - p.x) * dx + (b.p.z - p.z) * dz) / flat));
-        const sag = sagOf(s, k);
-        // This close to it, a wire is as good as straight.
-        set3(rel, p.x + dx * f, p.y + dy * f - 4 * sag * f * (1 - f), p.z + dz * f);
-        set3(dir, dx, dy - 4 * sag * (1 - 2 * f), dz);
-        const long = len3(dir);
-        set3(dir, dir.x / long, dir.y / long, dir.z / long);
-        set3(rel, rel.x - b.p.x, rel.y - b.p.y, rel.z - b.p.z);
-        unrotate3(rel, b.q, rel);
-        unrotate3(dir, b.q, dir);
-        const from = -f * long;
-        const to = (1 - f) * long;
-        const blade = spins ? throughDisc(rel, dir, a.rotor.hub, r, from, to) : undefined;
-        let hit = blade;
-        if (hit === undefined) for (const h of hullOf(a)) hit ??= inside(rel, dir, h, from, to);
-        if (hit === undefined) continue;
-        const on = vec3(rel.x + dir.x * hit, rel.y + dir.y * hit, rel.z + dir.z * hit);
-        add3(spot, rotate3(spot, b.q, on), b.p);
-        speedAt(speed, b, spot);
-        if (blade !== undefined) {
-          c.rotor.speed *= 1 - BITE;
-          cut(world, e, i, k, spot, 'rotor', len3(speed));
-          continue;
-        }
-        // Only what goes across the wire pulls at it.
-        rotate3(dir, b.q, dir);
-        const along = speed.x * dir.x + speed.y * dir.y + speed.z * dir.z;
-        set3(speed, speed.x - along * dir.x, speed.y - along * dir.y, speed.z - along * dir.z);
-        const fast = len3(speed);
-        if (fast < 0.05) continue;
-        const at = { ...spot };
-        const way = vec3(speed.x / fast, speed.y / fast, speed.z / fast);
-        state.caught.push({ craft: e, span: i, wire: k, at, way, on, speed: fast });
-        world.emit('telegraph:caught', { craft: e, span: i, wire: k, x: at.x, y: at.y, z: at.z });
+        const w = wires[i]![k]!;
+        if (up[i]! & (1 << k) && !has(w.id)) touch(world, e, c, b, w);
       }
     }
+    for (const strands of world.content(STRANDS).values())
+      for (const w of strands(world)) if (close(w, b.p) && !has(w.id)) touch(world, e, c, b, w);
   }
+};
+
+/** Whether a wire could be within reach of a helicopter there. */
+const close = ({ from, to }: Strand, p: Vec3): boolean => {
+  const reach = Math.hypot(to.x - from.x, to.z - from.z) / 2 + 11;
+  return (
+    Math.abs((from.x + to.x) / 2 - p.x) < reach &&
+    Math.abs((from.z + to.z) / 2 - p.z) < reach &&
+    Math.abs((from.y + to.y) / 2 - p.y) < reach * 0.6 + 6
+  );
 };
 
 /** Things are solid this close to whatever moves. */
 const REACH = 24;
 const poleShape =
-  (p: Pole): Standing['shapes'] =>
+  (p: Pole, broken: boolean): Standing['shapes'] =>
   (r) => {
-    const tall = p.broken ? 1.8 : 7.4;
+    const tall = broken ? 1.8 : 7.4;
     // Leaning a little: turned about the axis across the way it leans.
     const lean = Math.hypot(p.leanX, p.leanZ);
     const half = Math.atan(lean) / 2;
@@ -263,7 +292,7 @@ const poleShape =
         .setTranslation(p.x + (p.leanX * tall) / 2, p.y + tall / 2, p.z + (p.leanZ * tall) / 2)
         .setRotation({ x: p.leanZ * s, y: 0, z: -p.leanX * s, w: Math.cos(half) })
         .setFriction(0.6),
-      ...(p.broken
+      ...(broken
         ? []
         : [
             r.ColliderDesc.cuboid(0.96, 0.06, 0.05)
@@ -273,7 +302,7 @@ const poleShape =
     ];
   };
 
-/** The dead telegraph beside the road. Its wires are hard to see and do a helicopter no good. */
+/** The telegraph beside the road. It is dead, but its wires are hard to see and do a helicopter no good. */
 export default defineSim({
   id: 'telegraph',
   requires: ['ground', 'places', 'flight'],
@@ -284,20 +313,35 @@ export default defineSim({
       terrain,
       [...world.content(PLACES).values()].map((p) => p.site),
     );
-    world.provide(Telegraph, { line, up: Uint8Array.from(line.spans, (s) => s.up), changes: 0 });
+    const none = (all: { readonly length: number }): Uint8Array => new Uint8Array(all.length);
+    world.provide(Telegraph, {
+      line,
+      up: Uint8Array.from(line.spans, (s) => s.up),
+      live: none(line.spans),
+      seen: none(line.poles),
+      changes: 0,
+    });
   },
   resume(world) {
-    const { line, up } = world.use(Telegraph);
-    const { cut: gone } = world.state(Wires);
-    for (const [i, s] of line.spans.entries()) up[i] = s.up & ~(gone[nameOf(line, i)] ?? 0);
+    const { line, seen } = world.use(Telegraph);
+    const s = world.state(Wires);
+    for (const i of line.spans.keys()) look(world, i);
+    for (const [i, p] of line.poles.entries()) seen[i] = isSeen(s, p) ? 1 : 0;
   },
   systems: [{ id: 'telegraph.strain', phase: 'push', run: strain }],
   content: [
     STANDING.entry('telegraph', (world, x, z) => {
       const near: Standing[] = [];
-      for (const [i, p] of world.use(Telegraph).line.poles.entries())
-        if ((p.x - x) ** 2 + (p.z - z) ** 2 < REACH * REACH)
-          near.push({ key: `pole ${i}`, kind: 'building', shapes: poleShape(p) });
+      const { line, seen } = world.use(Telegraph);
+      for (const [i, p] of line.poles.entries()) {
+        if ((p.x - x) ** 2 + (p.z - z) ** 2 >= REACH * REACH) continue;
+        const broken = p.broken && !seen[i];
+        near.push({
+          key: `pole ${i}${broken ? ' broken' : ''}`,
+          kind: 'building',
+          shapes: poleShape(p, broken),
+        });
+      }
       return near;
     }),
   ],

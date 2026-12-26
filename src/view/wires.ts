@@ -64,7 +64,7 @@ void main() {
   if (alpha < 0.004) discard;
   // Fresh off the drum it is still the colour of a new coin.
   vec3 colour = vBright < 0.0
-    ? vec3(0.34, 0.115, 0.04) * -vBright
+    ? vec3(0.31, 0.132, 0.068) * -vBright
     : mix(vec3(0.03, 0.024, 0.018), vec3(0.022, 0.036, 0.03), fract(vSunny.y * 7.3)) * vBright;
   float side = sqrt(max(1.0 - pow(dot(t, uSun), 2.0), 0.0));
   float shine = sqrt(max(1.0 - pow(dot(t, normalize(uSun + v)), 2.0), 0.0));

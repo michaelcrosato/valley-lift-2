@@ -7,7 +7,7 @@ import { Body, type BodyData } from '#features/physics/api.ts';
 import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
 import { endsOf, sagOf, WIRES } from '#world/line.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
-import { Telegraph, Wires, wiresNear } from './api.ts';
+import { fallen, join, legs, seeTo, Telegraph, Wires, wiresNear, wiresOf } from './api.ts';
 
 let features: SimFeature[];
 beforeAll(async () => {
@@ -24,12 +24,12 @@ interface Spot {
   readonly dz: number;
 }
 /** The stretch with all its wires that has the fewest trees and the most level ground on the way across. */
-const pick = (sim: Simulation): Spot => {
+const pick = (sim: Simulation, among?: readonly number[]): Spot => {
   const { line, up } = sim.world.use(Telegraph);
   const ground = sim.world.use(Ground);
   let best: (Spot & { bad: number }) | undefined;
   for (const [span, s] of line.spans.entries()) {
-    if (up[span] !== (1 << WIRES) - 1) continue;
+    if (among ? !among.includes(span) : up[span] !== (1 << WIRES) - 1) continue;
     const [a, b] = endsOf(line, s, 1);
     const x = (a.x + b.x) / 2;
     const z = (a.z + b.z) / 2;
@@ -43,10 +43,10 @@ const pick = (sim: Simulation): Spot => {
     }
     // Near the edge of the map a gale turns everybody back.
     if (Math.max(Math.abs(x), Math.abs(z)) > 3000) continue;
-    if (long > 38 && bad < (best?.bad ?? Infinity))
+    if ((among ?? long > 38) && bad < (best?.bad ?? Infinity))
       best = { span, x, y: (a.y + b.y) / 2 - sagOf(s, 1), z, dx, dz, bad };
   }
-  if (!best || best.bad > 8) throw new Error(`No open stretch: ${best?.bad}`);
+  if (!best || (!among && best.bad > 8)) throw new Error(`No open stretch: ${best?.bad}`);
   return best;
 };
 
@@ -58,9 +58,15 @@ interface Flight {
   readonly events: { type: string; data: Record<string, unknown> }[];
 }
 /** Puts the helicopter this far in front of the wires, with this part of it level with them. */
-const approach = async (away: number, level: number, speed: number): Promise<Flight> => {
-  const sim = await startSim(features);
-  const at = pick(sim);
+const approach = async (
+  away: number,
+  level: number,
+  speed: number,
+  sim?: Simulation,
+  among?: readonly number[],
+): Promise<Flight> => {
+  sim ??= await startSim(features);
+  const at = pick(sim, among);
   hoverAt(sim, at.x - at.dx * away, at.z - at.dz * away, 5, Math.atan2(at.dx, -at.dz), speed);
   const p = playerCraft(sim.world)!;
   const body = sim.world.need(p.entity, Body);
@@ -127,6 +133,77 @@ describe('flying into the wires', () => {
     const again = await startSim(features, { save });
     expect(again.world.use(Telegraph).up[f.at.span]).toBe(0);
     expect(again.world.state(Wires).count).toBe(WIRES);
+  });
+});
+
+describe('a line that somebody mends', () => {
+  /** From the bridge on, where most of it is down. */
+  const [FROM, TO] = [112, 98];
+  const mended = async (): Promise<Simulation> => {
+    const sim = await startSim(features);
+    const { world } = sim;
+    seeTo(world, FROM);
+    for (const { span, wire, pole } of legs(world.use(Telegraph).line, FROM, TO, 1)) {
+      seeTo(world, pole);
+      join(world, span, wire, pole);
+    }
+    return sim;
+  };
+
+  it('is one long wire, from insulator to insulator', async () => {
+    const sim = await mended();
+    const { line, up, live, seen } = sim.world.use(Telegraph);
+    const way = legs(line, FROM, TO, 1);
+    expect(way.length).toBe(FROM - TO);
+    let at: { x: number; y: number; z: number } | undefined;
+    let pole = FROM;
+    let went = 0;
+    for (const leg of way) {
+      const s = line.spans[leg.span]!;
+      const { from, to } = wiresOf(line)[leg.span]![leg.wire]!;
+      const [here, there] = s.from === pole ? [from, to] : [to, from];
+      if (at) expect(here).toEqual(at);
+      went += Math.hypot(there.x - here.x, there.z - here.z);
+      at = there;
+      pole = leg.pole;
+      // The two in the middle of an arm, and never one further out: a mended pole has no others.
+      expect([1, 2]).toContain(leg.pin);
+      expect(up[leg.span]! & (1 << leg.wire)).not.toBe(0);
+      expect(live[leg.span]).toBe(1 << leg.wire);
+      expect(seen[leg.pole]).toBe(1);
+    }
+    expect(pole).toBe(TO);
+    expect(went).toBeGreaterThan(400);
+    // There was hardly anything left to see to the way back either.
+    const back = legs(line, TO, FROM, way.at(-1)!.pin);
+    expect(back.map((l) => [l.span, l.wire]).reverse()).toEqual(way.map((l) => [l.span, l.wire]));
+  });
+
+  it('can be flown into where nothing hung before, and that is worse than an old one', async () => {
+    const before = await startSim(features);
+    const way = legs(before.world.use(Telegraph).line, FROM, TO, 1).map((l) => l.span);
+    const bare = way.filter((s) => before.world.use(Telegraph).up[s] === 0);
+    expect(bare.length).toBeGreaterThan(5);
+
+    const f = await approach(14, -0.3, 18, await mended(), bare);
+    pitch(f, 0.5, 2);
+    expect(cuts(f).length).toBe(1);
+    expect(cuts(f)[0]).toMatchObject({ live: true, by: 'body' });
+    const { world } = f.sim;
+    expect(world.use(Telegraph).up[f.at.span]).toBe(0);
+    expect(fallen(world).map((w) => w.span)).toEqual([f.at.span]);
+    // Until somebody has climbed up there once more. Then it is as if nothing had happened.
+    const [w] = fallen(world);
+    join(world, w!.span, w!.wire, FROM);
+    expect(fallen(world)).toEqual([]);
+    expect(world.use(Telegraph).live[f.at.span]).toBe(1 << w!.wire);
+  });
+
+  it('stays mended in a saved game', async () => {
+    const sim = await mended();
+    const save = JSON.parse(JSON.stringify(sim.save())) as SaveData;
+    const [a, b] = [sim, await startSim(features, { save })].map((s) => s.world.use(Telegraph));
+    for (const of of ['up', 'live', 'seen'] as const) expect(b![of]).toEqual(a![of]);
   });
 });
 

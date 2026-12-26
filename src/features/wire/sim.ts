@@ -14,6 +14,7 @@ import { LANDINGS, playerAt, PLACES } from '#features/places/api.ts';
 import '#features/player/api.ts';
 import { rigging } from '#features/rig/api.ts';
 import { answered, remark, said, SILENCES, unsaid } from '#features/talk/api.ts';
+import { STRANDS } from '#features/telegraph/api.ts';
 import { Wire, WIRE } from './api.ts';
 import {
   bankOf,
@@ -28,6 +29,7 @@ import {
   tidy,
   UNSEEN,
 } from './drum.ts';
+import { GAP, mend, overGap, tear } from './gap.ts';
 import { DOWN, PUMP, wireJob } from './job.ts';
 import { payOut } from './paying.ts';
 import { reel } from './reel.ts';
@@ -56,6 +58,9 @@ const over =
     const you = playerAt(world);
     return you !== undefined && far(you, at) < away && you.y - ROAD < high;
   };
+const gap = (_: World, e: { readonly id: string }): boolean => e.id === GAP;
+/** After somebody has flown into it. */
+const mended = (world: World): boolean => world.state(Wire).strung?.fast === true;
 const metres = (_: World, e: { readonly by: number }): { m: number } => ({
   m: Math.max(1, Math.round(e.by)),
 });
@@ -72,6 +77,7 @@ export default defineSim({
   requires: [
     ...['hook', 'physics', 'rig', 'jobs', 'haul', 'people', 'narrows', 'net', 'talk', 'clock', 'hay'],
     ...['larkspur', 'sorrel', 'emil', 'dagny', 'landmarks', 'flight', 'ground', 'places', 'factions'],
+    'telegraph',
   ],
   states: [Wire],
   systems: [
@@ -94,6 +100,7 @@ export default defineSim({
         if (across(world)) {
           // By the time you are home, two crates are a table too.
           if (seenFrom(world, world.define(PLACES, HOME)) > UNSEEN) world.state(Wire).top.on = 'crates';
+          mend(world);
         } else if (!on(world) && inStock(world))
           // And if it was lost, Dagny has rolled the next one there.
           restock(world);
@@ -116,6 +123,11 @@ export default defineSim({
     },
     'jobs:failed'({ job, why }, world) {
       if (job.about === WIRE && why !== 'dropped') world.state(Wire).lost++;
+    },
+    'telegraph:cut'({ id }, world) {
+      if (id !== GAP) return;
+      tear(world);
+      remember(world, 'sorrel', 'wire.deed.cut', -0.05);
     },
     // Whatever was broken there has been cleared away by the time you open your eyes.
     'player:ready'({ again }, world) {
@@ -141,6 +153,7 @@ export default defineSim({
   content: [
     ...reel,
     JOB_TYPES.entry('wire', wireJob),
+    STRANDS.entry('gap', overGap),
     ROUND.entry('table', (world) => {
       const at = topAt(world);
       return at ? [{ ...at, wide: 0.8, long: 1 }] : [];
@@ -391,6 +404,27 @@ export default defineSim({
           return d !== undefined && d.slung.condition > 0 && bankOf(d) === 'hers';
         },
       ],
+    }),
+    remark('wire.cut', {
+      on: 'telegraph:cut',
+      who: ['ylva', HE],
+      when: [mine, gap],
+      once: true,
+      after: 0.7,
+      urgency: 'now',
+    }),
+    remark('wire.cut.again', {
+      on: 'telegraph:cut',
+      who: 'ylva',
+      when: [mine, gap],
+      after: 0.7,
+      urgency: 'now',
+    }),
+    remark('wire.mended', {
+      on: 'landmark:in',
+      who: 'ylva',
+      when: [(_, e) => e.id === 'six-arch', said('wire.cut', 60), mended],
+      once: true,
     }),
     ...([1, 2, 3] as const).map((n) =>
       remark(`wire.lost.${n}`, {

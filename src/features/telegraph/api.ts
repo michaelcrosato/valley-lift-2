@@ -1,20 +1,52 @@
-import { defineService, defineState, type Entity, type Vec3, type World } from '#kernel/index.ts';
-import { PIN_HEIGHT, type Line } from '#world/line.ts';
+import {
+  defineRegistry,
+  defineService,
+  defineState,
+  type Entity,
+  type Vec3,
+  type World,
+} from '#kernel/index.ts';
+import { endsOf, PIN_HEIGHT, sagOf, WIRES, type Line, type Pole } from '#world/line.ts';
 
 export interface TelegraphService {
   readonly line: Line;
   /** The wires that are up now, one bit for each, span by span. */
   readonly up: Uint8Array;
-  /** Goes up whenever a wire comes down. */
+  /** Which of them somebody has joined up again. Words go through those. */
+  readonly live: Uint8Array;
+  /** Poles that somebody has seen to. One that was broken stands again. */
+  readonly seen: Uint8Array;
+  /** Goes up whenever a wire comes down or goes up, or somebody has seen to a pole. */
   changes: number;
 }
 export const Telegraph = defineService<TelegraphService>('telegraph');
 
+/** A wire from here to there, and how far it hangs through in the middle, metres. */
+export interface Strand {
+  /** What a `telegraph:cut` calls it. */
+  readonly id: string;
+  readonly from: Vec3;
+  readonly to: Vec3;
+  readonly sag: number;
+  /** Whoever has put it up draws it too. */
+  readonly drawn?: true;
+}
+/**
+ * Wires that are no part of the row along the road. A helicopter can run into them like into the others. Who has put one
+ * up listens to `telegraph:cut` and takes it down.
+ */
+export const STRANDS = defineRegistry<(world: World) => readonly Strand[]>('telegraph.strands');
+
+/** One of the wires along the road. */
+export interface Wired extends Strand {
+  readonly span: number;
+  readonly wire: number;
+}
+
 /** A wire a helicopter has run into, and not broken yet. */
 export interface Caught {
   readonly craft: Entity;
-  readonly span: number;
-  readonly wire: number;
+  readonly id: string;
   /** Where the wire was touched, in the world, and which way it is being pushed. */
   readonly at: Vec3;
   readonly way: Vec3;
@@ -24,10 +56,22 @@ export interface Caught {
   readonly speed: number;
 }
 
-/** What has become of the wires: the bits that were cut, by where the span stands, and those that are caught now. */
-export const Wires = defineState<{ readonly cut: Record<string, number>; count: number; caught: Caught[] }>(
+/** What has become of the wires. */
+export interface WiresData {
+  /** The bits that were cut, by where the span stands. */
+  readonly cut: Record<string, number>;
+  /** And those that somebody has joined up, whether they are up at the moment or not. */
+  readonly live: Record<string, number>;
+  /** Where the poles stand that somebody has seen to. */
+  readonly seen: Record<string, 1>;
+  /** How many wires you have cut. */
+  count: number;
+  caught: Caught[];
+}
+export const Wires = defineState<WiresData>(
   'telegraph.wires',
-  () => ({ cut: {}, count: 0, caught: [] }),
+  () => ({ cut: {}, live: {}, seen: {}, count: 0, caught: [] }),
+  { version: 2, migrate: (old) => ({ ...(old as WiresData), live: {}, seen: {}, caught: [] }) },
 );
 
 /** The name a span is saved under: where it is, so that a saved game survives changes to the line elsewhere. */
@@ -36,6 +80,112 @@ export const nameOf = (line: Line, i: number): string => {
   const a = line.poles[from]!;
   const b = line.poles[to]!;
   return `${Math.round((a.x + b.x) / 2)},${Math.round((a.z + b.z) / 2)}`;
+};
+const poleName = ({ x, z }: Pole): string => `${Math.round(x)},${Math.round(z)}`;
+
+const strung = new WeakMap<Line, readonly (readonly Wired[])[]>();
+/** Every wire along the road, up or not, span by span. */
+export const wiresOf = (line: Line): readonly (readonly Wired[])[] => {
+  let all = strung.get(line);
+  if (!all) {
+    all = line.spans.map((s, span) =>
+      Array.from({ length: WIRES }, (_, wire) => {
+        const [from, to] = endsOf(line, s, wire);
+        return { id: `${nameOf(line, span)} ${wire}`, from, to, sag: sagOf(s, wire), span, wire };
+      }),
+    );
+    strung.set(line, all);
+  }
+  return all;
+};
+
+/** Works out anew what is up of a span, and what of it carries words. */
+export const look = (world: World, span: number): void => {
+  const t = world.use(Telegraph);
+  const s = world.state(Wires);
+  const name = nameOf(t.line, span);
+  const live = s.live[name] ?? 0;
+  t.up[span] = (t.line.spans[span]!.up | live) & ~(s.cut[name] ?? 0);
+  t.live[span] = live & t.up[span];
+  t.changes++;
+};
+
+/**
+ * Somebody on top of a pole, `at`, puts a wire of a span up, or joins one that is up already to the last. From now on words
+ * go through it.
+ */
+export const join = (world: World, span: number, wire: number, at: number): void => {
+  const s = world.state(Wires);
+  const { line, up } = world.use(Telegraph);
+  const name = nameOf(line, span);
+  const bit = 1 << wire;
+  const down = (up[span]! & bit) === 0;
+  s.live[name] = (s.live[name] ?? 0) | bit;
+  const cut = (s.cut[name] ?? 0) & ~bit;
+  if (cut) s.cut[name] = cut;
+  else Reflect.deleteProperty(s.cut, name);
+  look(world, span);
+  world.emit('telegraph:joined', { span, wire, at, down });
+};
+/** Somebody has seen to a pole. */
+export const seeTo = (world: World, pole: number): void => {
+  const t = world.use(Telegraph);
+  if (t.seen[pole]) return;
+  world.state(Wires).seen[poleName(t.line.poles[pole]!)] = 1;
+  t.seen[pole] = 1;
+  t.changes++;
+  world.emit('telegraph:seen', { pole });
+};
+export const isSeen = ({ seen }: WiresData, p: Pole): boolean => poleName(p) in seen;
+
+/** A wire that words went through, and that has come down since. */
+export const fallen = (world: World): Wired[] => {
+  const { line, up } = world.use(Telegraph);
+  const { live } = world.state(Wires);
+  return wiresOf(line).flatMap((of, span) => {
+    const down = (live[nameOf(line, span)] ?? 0) & ~up[span]!;
+    return down ? of.filter((w) => down & (1 << w.wire)) : [];
+  });
+};
+
+/** From one pole to another, and by which wire. */
+export interface Leg {
+  readonly span: number;
+  readonly wire: number;
+  /** The pole it leads to, and the insulator there. */
+  readonly pole: number;
+  readonly pin: number;
+}
+/** The way along the line from one pole to another, always from an insulator to the next, beginning at this one. */
+export const legs = (line: Line, from: number, to: number, pin: number): Leg[] => {
+  // Which span leads to each pole, on the shortest way there.
+  const by = new Map<number, number>([[from, -1]]);
+  for (const at of by.keys()) {
+    if (at === to) break;
+    for (const [i, s] of line.spans.entries()) {
+      const next = s.from === at ? s.to : s.to === at ? s.from : undefined;
+      if (next !== undefined && !by.has(next)) by.set(next, i);
+    }
+  }
+  const way: number[] = [];
+  for (let at = to; at !== from;) {
+    const span = by.get(at);
+    if (span === undefined) return [];
+    way.unshift(span);
+    const s = line.spans[span]!;
+    at = s.from === at ? s.to : s.from;
+  }
+  let pole = from;
+  return way.map((span) => {
+    const s = line.spans[span]!;
+    // Where two poles are turned against each other, the insulators are counted from the other side.
+    const same = Math.cos(line.poles[s.from]!.turn - line.poles[s.to]!.turn) >= 0;
+    const other = same ? pin : WIRES - 1 - pin;
+    const wire = s.from === pole ? pin : other;
+    pole = s.from === pole ? s.to : s.from;
+    pin = other;
+    return { span, wire, pole, pin };
+  });
 };
 
 /** Metres from a spot to the nearest stretch that still has wires, seen from above, and how high they hang. */
@@ -60,14 +210,18 @@ export const wiresNear = (world: World, x: number, z: number): { away: number; t
 
 declare module '#kernel/events.ts' {
   interface GameEvents {
+    /** Somebody on top of the pole `at` has joined up a wire. It was `down` before, and has come up from the ground. */
+    'telegraph:joined': { span: number; wire: number; at: number; down: boolean };
+    /** Somebody has seen to a pole. If it was broken, it goes up again. */
+    'telegraph:seen': { pole: number };
     /** A wire has got hold of a helicopter, or slipped off it again. */
-    'telegraph:caught': { craft: Entity; span: number; wire: number; x: number; y: number; z: number };
-    'telegraph:slipped': { craft: Entity; span: number; wire: number };
-    /** It broke. `by` is what broke it, `count` how many that makes. */
+    'telegraph:caught': { craft: Entity; id: string; x: number; y: number; z: number };
+    'telegraph:slipped': { craft: Entity; id: string };
+    /** It broke. `live` if words went through it, `by` what broke it, `count` how many that makes. */
     'telegraph:cut': {
       craft: Entity;
-      span: number;
-      wire: number;
+      id: string;
+      live: boolean;
       x: number;
       y: number;
       z: number;

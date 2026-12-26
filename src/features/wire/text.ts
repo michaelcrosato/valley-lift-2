@@ -47,6 +47,7 @@ const text = defineText({
 
   'wire.deed.on': ['Let the Front listen in on Sorrel’s wire', 'What people remember about you.'],
   'wire.deed.off': ['Would not let the Front listen in on a wire', 'What people remember about you.'],
+  'wire.deed.cut': ['Flew into the wire over Six Arch', 'What people remember about you.'],
 
   'wire.offer.1': [
     'Emil is here. He walked. He’s looking at my table as if it owed him money.',
@@ -188,6 +189,22 @@ const text = defineText({
   'wire.lost.3': [
     'I’ve found another one. Don’t ask what was standing on it.',
     'Yet another drum of wire is lost.',
+  ],
+  'wire.cut.1': [
+    'That was the wire. The one you brought.',
+    'The helicopter has flown into the new telegraph wire over the gap in the bridge. Ylva saw it.',
+  ],
+  'wire.cut.2': [
+    'It has stopped singing. I will bring the pliers. Both pairs.',
+    'Emil can hear the wire hum. He owns two pairs of pliers.',
+  ],
+  'wire.cut.again': [
+    'Again. I’ve started to hang washing on it, you know.',
+    'The helicopter has flown into the wire over the gap once more.',
+  ],
+  'wire.mended': [
+    'It’s up again. I shot a thread across with a bow. Don’t tell Emil how many arrows are in the river.',
+    'Ylva and Emil have put the wire over the gap back after the helicopter tore it.',
   ],
   'wire.lost.hers': [
     'A drum of wire that isn’t tied to anything. I’ll have it as a table.',

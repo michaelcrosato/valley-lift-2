@@ -52,6 +52,23 @@ describe('the wire over the gap', () => {
     expect(out).toBeLessThan(1.5);
   });
 
+  it('hangs down on either side where something has gone through it', () => {
+    const s = new Strand();
+    const o = air(0);
+    s.lay(one, other, 66.2, o);
+    s.tear(vec3(0, 59, 30));
+    play(s, 60, one, other, 66.2, o);
+    const [a, b] = s.pieces;
+    expect(s.pieces.length).toBe(2);
+    expect(a!.length + b!.length).toBe(s.points.length);
+    // Each half hangs from its own arm, is as long as it was, and is nearly done with swinging.
+    expect(a![0]!.z).toBe(0);
+    expect(b!.at(-1)!.z).toBe(66);
+    expect(Math.abs(a!.at(-1)!.y - 30)).toBeLessThan(3);
+    expect(Math.abs(b![0]!.y - 24)).toBeLessThan(3);
+    expect(Math.max(...a!.map((p) => Math.abs(p.z)))).toBeLessThan(4);
+  });
+
   it('neither stretches nor bursts, however slow the machine that draws it', () => {
     for (const dt of [1 / 144, 1 / 60, 1 / 20, 1 / 4]) {
       const s = new Strand();

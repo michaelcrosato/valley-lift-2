@@ -44,6 +44,8 @@ export interface WireData {
   /** The day on which Sorrel's pump arrived. */
   pumped: number | null;
   strung: Strung | null;
+  /** When somebody flew into it, once it hung across the gap. Hours, as the clock counts them. */
+  torn: number | null;
   /** They have been told that there is a lot of it out. */
   long: boolean;
   /** How far the drum has turned in its frame while the wire ran off, radians. */
@@ -64,6 +66,7 @@ export const Wire = defineState<WireData>(
     lost: 0,
     pumped: null,
     strung: null,
+    torn: null,
     long: false,
     turned: 0,
     top: { on: 'drum', bends: null },

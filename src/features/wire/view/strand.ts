@@ -45,6 +45,8 @@ export class Strand {
   #long = 0;
   #owed = 0;
   #turn = 0;
+  /** The number of the last point before the spot where it is torn. */
+  #torn: number | undefined;
   /** How far the wind has it swung out, metres for each metre it hangs down. */
   readonly #out = { x: 0, z: 0 };
 
@@ -53,9 +55,27 @@ export class Strand {
     return this.#long;
   }
 
+  /** What there is of it in one piece: all of it, or the two halves. */
+  get pieces(): readonly (readonly Vector3[])[] {
+    const { points } = this;
+    const at = this.#torn;
+    return at === undefined ? [points] : [points.slice(0, at + 1), points.slice(at + 1)];
+  }
+
+  /** Something has gone through it there. The halves stay where they are held, and swing down. */
+  tear({ x, y, z }: Vec3): void {
+    v1.set(x, y, z);
+    let least = Infinity;
+    for (let i = 1; i + 2 < this.#real.length; i++) {
+      const away = this.#real[i]!.distanceTo(v1) + this.#real[i + 1]!.distanceTo(v1);
+      if (away < least) [least, this.#torn] = [away, i];
+    }
+  }
+
   /** Puts it between two spots the way it hangs once it is quiet. */
   lay(first: Vec3, last: Vec3, long: number, { floor }: Around): void {
     this.#long = long;
+    this.#torn = undefined;
     this.#owed = 0;
     this.#piece = FINEST;
     while (long / this.#piece > MOST) this.#piece *= 2;
@@ -109,7 +129,8 @@ export class Strand {
   at(metres: number, out: Vector3, way: Vector3): void {
     const { points } = this;
     const last = points.length - 1;
-    const i = Math.min(last - 1, Math.max(0, Math.floor(metres / this.#piece)));
+    let i = Math.min(last - 1, Math.max(0, Math.floor(metres / this.#piece)));
+    if (i === this.#torn) i--;
     const [a, b] = [points[i]!, points[i + 1]!];
     const piece = i === last - 1 ? this.#long - i * this.#piece : this.#piece;
     way.subVectors(b, a);
@@ -194,6 +215,7 @@ export class Strand {
     const n = real.length - 1;
     for (let k = 0; k < n; k++) {
       const i = back ? n - 1 - k : k;
+      if (i === this.#torn) continue;
       const [a, b] = [real[i]!, real[i + 1]!];
       const piece = i === n - 1 ? this.#long - i * this.#piece : this.#piece;
       const d = a.distanceTo(b);
@@ -207,7 +229,9 @@ export class Strand {
 
   /** Nor is any of it further from an end that is held than there is wire between the two. */
   #reach(end: Vector3, back: boolean): void {
+    const torn = this.#torn;
     for (const [i, p] of this.#real.entries()) {
+      if (torn !== undefined && i > torn !== back) continue;
       const way = back ? this.#long - Math.min(this.#long, i * this.#piece) : i * this.#piece;
       const d = p.distanceTo(end);
       if (d > way && d > 1e-6 && way > 0) p.lerpVectors(end, p, way / d);
@@ -219,7 +243,8 @@ export class Strand {
     const real = this.#real;
     const [a, b] = [real[0]!, real.at(-1)!];
     const far = Math.max(0.01, a.distanceTo(b));
-    const taut = held && far > 2 ? 1 - smoothstep(TAUT.from, TAUT.until, this.#long / far) : 0;
+    const whole = held && this.#torn === undefined;
+    const taut = whole && far > 2 ? 1 - smoothstep(TAUT.from, TAUT.until, this.#long / far) : 0;
     const mid = winds[winds.length >> 1]!;
     const ease = 1 - Math.exp(-1.6 * dt);
     this.#out.x += (mid.x * Math.abs(mid.x) * 0.0022 - this.#out.x) * ease;
@@ -246,6 +271,7 @@ export class Strand {
   #over(floor: Around['floor']): void {
     const { points } = this;
     for (let i = 0; i + 1 < points.length; i++) {
+      if (i === this.#torn) continue;
       const [a, b] = [points[i]!, points[i + 1]!];
       const top = Math.max(a.y, b.y) + 0.5;
       const [ga, gb] = [floor(a.x, a.z, top), floor(b.x, b.z, top)];

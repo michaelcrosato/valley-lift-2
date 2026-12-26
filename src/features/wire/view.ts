@@ -9,6 +9,7 @@ import type { Stage } from '#view/stage.ts';
 import { WireMesh } from '#view/wires.ts';
 import { Wire, WOUND } from './api.ts';
 import { drumOf, type Drum } from './drum.ts';
+import { GAP } from './gap.ts';
 import { topAt } from './table.ts';
 import { Strand, type Around } from './view/strand.ts';
 
@@ -76,7 +77,7 @@ const aroundIn = (world: World, stage: Stage): Around => {
 };
 
 /** One curve for each of its points, from half way before to half way after. */
-const draw = (mesh: WireMesh, { points }: Strand): void => {
+const draw = (mesh: WireMesh, points: readonly Vector3[]): void => {
   for (let i = 0; i < points.length; i++) {
     const [a, b, c] = [points[i - 1], points[i]!, points[i + 1]];
     if (a) from.addVectors(a, b).multiplyScalar(0.5);
@@ -111,7 +112,8 @@ export default defineView({
     ]);
     const mesh = new WireMesh(stage, 160);
     let strand: Strand | undefined;
-    let fallen: { readonly strand: Strand; age: number } | undefined;
+    /** One that came down. When it was torn in the middle, both ends are still fast. */
+    let fallen: { readonly strand: Strand; readonly ends?: readonly [Vec3, Vec3]; age: number } | undefined;
 
     const near = { reach: { near: true, mid: true } } as const;
     const flat = solids.build(freight, { ...near, only: ['table-top'] }).root;
@@ -158,6 +160,13 @@ export default defineView({
       reset() {
         strand = fallen = undefined;
       },
+      event(e) {
+        if (e.type !== 'telegraph:cut' || e.data.id !== GAP || !strand) return;
+        const [a, b] = [strand.points[0]!, strand.points.at(-1)!];
+        fallen = { strand, ends: [vec3(a.x, a.y, a.z), vec3(b.x, b.y, b.z)], age: 0 };
+        strand.tear(e.data);
+        strand = undefined;
+      },
       frame({ dt, alpha, world }) {
         const s = world.state(Wire);
         const { strung } = s;
@@ -181,12 +190,15 @@ export default defineView({
             strand.lay(strung.first, last, strung.out, around);
           }
           strand.frame(dt, strung.first, last, strung.out, around);
-          draw(mesh, strand);
+          draw(mesh, strand.points);
+          if (fallen?.ends) fallen = undefined;
         }
         if (fallen) {
           fallen.age += dt;
-          if (fallen.age < FALLS) fallen.strand.frame(dt, undefined, undefined, fallen.strand.long, around);
-          draw(mesh, fallen.strand);
+          const { strand: s, ends: [a, b] = [] } = fallen;
+          // What still hangs somewhere goes on swinging.
+          if (a || fallen.age < FALLS) s.frame(dt, a, b, s.long, around);
+          for (const piece of s.pieces) draw(mesh, piece);
           if (eye.distanceTo(fallen.strand.points[0]!) > REACH) fallen = undefined;
         }
         mesh.end();

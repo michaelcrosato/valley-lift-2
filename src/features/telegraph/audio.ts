@@ -1,4 +1,4 @@
-import { vec3, type Vec3, type World } from '#kernel/index.ts';
+import { hashString, vec3, type Vec3, type World } from '#kernel/index.ts';
 import { burst, filter, hiss, mix as add, peak, RATE, ring, samples, type Samples } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { Rush, whoosh, type Upright } from '#audio/rush.ts';
@@ -88,6 +88,9 @@ const singing = (
   return found;
 };
 
+/** From 0 to 1, always the same for the same wire. */
+const own = (id: string): number => (hashString(id) % 101) / 100;
+
 /** What the wires have to say about it, and the poles as you go past. */
 export default defineAudio({
   id: 'telegraph',
@@ -138,16 +141,17 @@ export default defineAudio({
             at: { x, y, z },
             near: 12,
             gain: 0.45,
-            speed: 0.9 + 0.12 * e.data.wire,
+            speed: 0.9 + 0.36 * own(e.data.id),
           });
         } else if (e.type === 'telegraph:cut') {
-          const { x, y, z, wire, by, craft } = e.data;
+          const { x, y, z, id, by, craft } = e.data;
           const at = { x, y, z };
           // Each wire has its own length and its own note.
-          const speed = [0.94, 1.06, 0.87, 1.13][wire]!;
+          const speed = 0.87 + 0.26 * own(id);
           mix.shot(sound('snap'), { at, near: 18, gain: by === 'rotor' ? 0.95 : 0.8, speed, echo: 0.7 });
           const b = ctx.sim.world.get(craft, Body);
-          if (b) mix.shot(sound('lash'), { at: b.p, near: 10, gain: 0.4, speed, after: 0.08 + 0.05 * wire });
+          if (b)
+            mix.shot(sound('lash'), { at: b.p, near: 10, gain: 0.4, speed, after: 0.08 + 0.15 * own(id) });
         }
       },
     };

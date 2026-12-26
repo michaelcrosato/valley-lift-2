@@ -8,9 +8,10 @@ import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { free, loadOf } from '#features/hook/api.ts';
 import { Jobs, objective, workingOn } from '#features/jobs/api.ts';
-import { BRACKETS, onRoad, ROAD, toBridge } from '#features/narrows/api.ts';
-import { POST } from '#features/narrows/bridge.ts';
+import { BRACKETS, inBridge, onRoad, ROAD, toBridge } from '#features/narrows/api.ts';
+import { BRIDGE, POST } from '#features/narrows/bridge.ts';
 import { findPerson } from '#features/people/api.ts';
+import { Body } from '#features/physics/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { Radio } from '#features/radio/api.ts';
 import { said } from '#features/talk/api.ts';
@@ -18,6 +19,7 @@ import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { follow, play } from '../../../tests/support/journey.ts';
 import { Wire, WIRE } from './api.ts';
 import { bankOf, drumOf, far, inCamp, loose } from './drum.ts';
+import { GAP } from './gap.ts';
 import { DOWN } from './job.ts';
 import { STAYS } from './work.ts';
 
@@ -84,6 +86,7 @@ beforeAll(async () => {
       200,
     );
   play(sim, () => paid(sim), 200);
+  keep(sim, 'paid');
   whole = { sim, log: [...log], before };
 });
 
@@ -185,6 +188,45 @@ describe('a wire for Six Arch', () => {
     expect(objective(world)?.text).toBe('wire.goal.short');
     expect(findPerson(world, 'emil')!.aboard).not.toBeNull();
     play(sim, () => paid(sim), 260);
+  });
+
+  it('can be flown into once it hangs there, and hangs there again the next morning', async () => {
+    const sim = await from('paid');
+    const { world } = sim;
+    const log = follow(sim);
+    const trust = standing(world, 'sorrel');
+    const { strung } = world.state(Wire);
+    // Up the river, between the two halves of the bridge, a little below the wire.
+    const at = inBridge(-20, 0);
+    hoverAt(sim, at.x, at.z, 40, BRIDGE.heading + Math.PI / 2, 17);
+    const { entity, craft } = playerCraft(world)!;
+    const { p } = world.need(entity, Body);
+    p.y = strung!.first.y - 0.6;
+    craft.hold.height = p.y;
+    sim.send('flight:stick', { pitch: 0.4, roll: 0, yaw: 0, climb: 0 });
+    sim.advance(2);
+    expect(log.filter((e) => e.type === 'telegraph:cut').map((e) => e.data)).toMatchObject([
+      { id: GAP, live: true, by: 'body' },
+    ]);
+    expect(craft.wrecked).toBe(false);
+    expect(craft.condition).toBeLessThan(1);
+    expect(world.state(Wire).strung).toBeNull();
+    expect(standing(world, 'sorrel')).toBeLessThan(trust);
+    sim.advance(1);
+    expect(said('wire.cut')(world)).toBe(true);
+    // Nobody tells you that this one had been dead for four years.
+    sim.advance(6);
+    expect(said('dagny.wires.live')(world)).toBe(true);
+    expect(said('dagny.wires.cut')(world)).toBe(false);
+
+    hoverAt(sim, -870, 1070, 0, 0);
+    sim.send('clock:pass', { until: 6 });
+    sim.advance(4);
+    expect(world.state(Wire).strung).toBeNull();
+    sim.send('clock:pass', { until: 8 });
+    sim.advance(4);
+    expect(world.state(Wire).strung).toMatchObject({ tied: true, fast: true });
+    expect(world.state(Wire).strung!.out).toBeCloseTo(strung!.out, 1);
   });
 
   it('comes off when it is taken too far, and is tied again', async () => {

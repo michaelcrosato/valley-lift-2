@@ -34,6 +34,9 @@ export const hourOf = (world: World): number => hoursAt(world) % 24;
 /** The first day is 1. */
 export const dayOf = (world: World): number => Math.floor(hoursAt(world) / 24) + 1;
 
+/** The first time after some other at which it is this hour of the day. Both are counted like `hoursAt`. */
+export const nextAt = (from: number, hour: number): number => from + ((((hour - from) % 24) + 24) % 24);
+
 /** Condition: it is later than the one hour of the day and not yet the other. Through midnight too. */
 export const between =
   (from: number, to: number) =>
@@ -57,12 +60,12 @@ export const rushing = (world: World): boolean => world.state(Clock).rush !== nu
  */
 export const passTo = (world: World, until: number, seconds = 0): void => {
   const now = hoursAt(world);
-  const wait = (((until - now) % 24) + 24) % 24;
-  if (wait === 0) return;
+  const to = nextAt(now, until);
+  if (to === now) return;
   const s = world.state(Clock);
   s.hours = now;
   s.since = world.time;
-  s.rush = { to: now + wait, lasts: seconds };
+  s.rush = { to, lasts: seconds };
   if (seconds <= 0) arrive(world);
 };
 

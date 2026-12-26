@@ -314,17 +314,31 @@ export default defineSim({
     remark('dagny.wires.cut', {
       on: 'telegraph:cut',
       who: 'dagny',
-      when: [mine, craft(() => true)],
+      when: [mine, craft(() => true), (_, e) => !e.live],
       once: true,
       after: 2,
     }),
     remark('dagny.wires.cut.again', {
       on: 'telegraph:cut',
       who: 'dagny',
-      when: [mine, craft(() => true), (_, e) => e.count > 4],
+      when: [mine, craft(() => true), (_, e) => !e.live, (_, e) => e.count > 4],
       every: 60,
       after: 2,
       params: (_, e) => ({ count: e.count }),
+    }),
+    remark('dagny.wires.live', {
+      on: 'telegraph:cut',
+      who: 'dagny',
+      when: [mine, craft(() => true), (_, e) => e.live],
+      once: true,
+      after: 2,
+    }),
+    remark('dagny.wires.live.again', {
+      on: 'telegraph:cut',
+      who: 'dagny',
+      when: [mine, craft(() => true), (_, e) => e.live],
+      every: 60,
+      after: 2,
     }),
     remark('dagny.rattle', {
       on: 'watch',

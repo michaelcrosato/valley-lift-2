@@ -146,6 +146,14 @@ const text = defineText({
     'That’s {count, number} wires. If anybody ever mends that line, I’m sending them to you.',
     'The number of telegraph wires the pilot has cut so far, 5 or more.',
   ],
+  'dagny.wires.live': [
+    'Four years those wires were dead. You found the one that isn’t.',
+    'The pilot has cut a telegraph wire that somebody had just mended.',
+  ],
+  'dagny.wires.live.again': [
+    'Another live one. I’m told you can see them from above. That’s where I’d be.',
+    'The pilot has cut a mended telegraph wire again. To see them from above, fly higher.',
+  ],
 
   'dagny.rattle': [
     'Something’s rattling that wasn’t. Bring her home, shut her down, and I’ll look at it with a hammer.',
