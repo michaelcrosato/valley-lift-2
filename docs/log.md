@@ -21,6 +21,10 @@ commits.
   a second after (`sorrel/audio/doors.ts`). Tents and awnings flap in a hard wind and under the rotor, by the same numbers
   the picture moves them with (`src/audio/cloth.ts`). Rain runs down the walls of the two houses nearest to you, and goes on
   for a while when the shower is over (`sorrel/audio/eaves.ts`).
+- **Three saved games** (`src/app/games.ts`). _Continue_ goes on with the one played last, _Saved games_ lists all of them with
+  the day, the money and when they were played. A new game takes a free place without a word, and asks only when all three
+  are taken. The one there was before is the first of them. What a feature says about a game in that list: `about` in its
+  `ui.tsx`.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
 - Checked: 400 changes in a row leave no button shared or missing, for a pad and for a board, and what a broken or older

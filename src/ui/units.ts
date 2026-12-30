@@ -22,6 +22,15 @@ export const timeOfDay = (hours: number): string =>
     // To the second, or a third of an hour would come out as nineteen minutes.
   }).format(Math.round(hours * 3600) * 1000);
 
+/** The day and the time on the player's own calendar. */
+export const dayAndTime = (when: number): string =>
+  new Intl.DateTimeFormat(language.value === TEST_LANGUAGE ? 'en' : language.value, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(when);
+
 /** The way to somewhere is in kilometres for everyone. Pilots who want miles know the sum. */
 export const distance = (m: number): string =>
   m < 950

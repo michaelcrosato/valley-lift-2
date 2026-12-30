@@ -11,6 +11,7 @@ import { Assets } from '#view/assets.ts';
 import type { Frame, ViewFeature, ViewPart } from '#view/feature.ts';
 import type { Quality } from '#view/quality.ts';
 import { Stage } from '#view/stage.ts';
+import type { Slot } from './games.ts';
 import { Governor } from './governor.ts';
 import type { Saves } from './saves.ts';
 
@@ -41,6 +42,8 @@ export class Game {
   time = 0;
   /** Set to let tests and tools step the game by hand. */
   held = false;
+  /** Where this one is saved. */
+  slot: Slot = 'auto';
   /** Set by tools to put the camera anywhere, after the camera feature has had its say. */
   pose: ((camera: Stage['camera']) => void) | undefined;
   ui: UiHost | undefined;
@@ -177,7 +180,8 @@ export class Game {
   async save(): Promise<void> {
     if (this.#saving || screen.value !== 'play') return;
     this.#saving = true;
-    await this.saves.write('auto', this.sim.save());
+    const about = this.ui?.about(this.sim.world) ?? [];
+    await this.saves.write(this.slot, { data: this.sim.save(), about });
     this.#saving = false;
   }
 

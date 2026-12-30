@@ -297,6 +297,14 @@ kbd svg,
 [dir='rtl'] .item-value i {
   scale: -1 1;
 }
+/* How far a saved game has got, a dot between one thing and the next. */
+.games {
+  min-width: min(52rem, 100%);
+}
+.about span + span::before {
+  content: '·';
+  margin-inline: 0.7rem;
+}
 /* The heading and the way out stay where they are while what is between them moves. */
 .panel:has(> .pages) {
   display: flex;

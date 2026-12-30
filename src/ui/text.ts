@@ -15,14 +15,21 @@ const text = defineText({
   'ui.failed.other': ['Something went wrong while loading. Reload the page to try again.'],
   'ui.continue': ['Continue', 'Go on with the saved game.'],
   'ui.new': ['New game'],
-  'ui.new.sure': ['This replaces your saved game.'],
+  'ui.new.sure': [
+    'There is room for three. Pick the one that the new game replaces.',
+    'Above a list of the three saved games, when somebody wants to begin a fourth.',
+  ],
+  'ui.games': [
+    'Saved games',
+    'Opens a list of up to three, to go on with any of them. Also the heading above it.',
+  ],
+  'ui.game': ['Game {number, number}', 'One of up to three saved games, in that list.'],
   'ui.options': ['Options'],
   'ui.controls': ['Controls'],
   'ui.resume': ['Resume', 'Close the pause menu.'],
   'ui.paused': ['Paused'],
   'ui.quit': ['Back to the title'],
   'ui.back': ['Back'],
-  'ui.yes': ['Yes, start over'],
   'ui.select': ['Select', 'What the confirm button does in menus.'],
   'ui.saved.no': ['This browser is not keeping saved games.'],
   'ui.silent': [

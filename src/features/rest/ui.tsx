@@ -71,6 +71,7 @@ export default defineUi({
         offered.value = undefined;
         still = 0;
       },
+      about: (world) => ({ id: 'rest.day', values: { day: dayOf(world) } }),
       frame({ dt, world }) {
         still = talking.value ? 0 : still + dt;
         offered.value = still > PAUSE && mayRest(world) ? (nextRest(world).hint as MessageId) : undefined;

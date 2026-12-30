@@ -11,6 +11,7 @@ import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
 import type { Game } from '#app/game.ts';
+import type { Kept } from '#app/games.ts';
 import type * as Flight from '#features/flight/api.ts';
 import type { CraftData } from '#features/flight/api.ts';
 import type * as Hover from '#app/debug/hover.ts';
@@ -208,6 +209,32 @@ const visit = async (
 
 /** The menus, and everything there is on the way through the first job, a crash and a rest. */
 const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Promise<void> => {
+  // As it is with three saved games.
+  const keep = (many: number): Promise<void> =>
+    page.evaluate(async (many) => {
+      const path = '/src/app/screens/title.tsx';
+      const { games } = (await import(path)) as { games: { value: readonly Kept[] } };
+      games.value = (['auto', 'second', 'third'] as const).slice(0, many).map((slot, i) => ({
+        slot,
+        when: Date.UTC(2027, 10, 28 - i, 21, 45),
+        build: '',
+        data: {} as Kept['data'],
+        about: [
+          { id: 'rest.day', values: { day: 12 * i + 1 } },
+          { id: 'outfit.money', values: { amount: 340 + 21450 * i } },
+        ],
+      }));
+      await new Promise((r) => setTimeout(r));
+    }, many);
+  await keep(3);
+  await shot('title-games');
+  await pick(1);
+  await shot('games');
+  await pick(-1);
+  await pick(2);
+  await shot('new');
+  await pick(-1);
+  await keep(0);
   await shot('title');
   await pick(-2);
   await shot('options');
