@@ -42,7 +42,7 @@ interface Seeing {
    * the screen (`.lie-down`). The autopilot flies if it is asked to.
    */
   readonly until: (event: string, most: number, fly?: boolean) => Promise<void>;
-  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest' | 'drop') => Promise<void>;
+  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest' | 'drop' | 'tune') => Promise<void>;
   /** Changes something about the helicopter. */
   readonly craft: (change: Partial<CraftData>) => Promise<void>;
 }
@@ -291,6 +291,21 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await shot('hours');
   await tap('confirm');
   await until('rest:over', 10);
+  await play(1);
+  // The other receiver on Dagny's table: just before the news, with a hand on the knob.
+  await page.evaluate(() => {
+    (window as unknown as Page).lift.sim.send('clock:pass', { until: 17.95 });
+  });
+  await until('.dial-offer', 40);
+  await shot('dial-offer');
+  await tap('tune');
+  await until('.dial', 2);
+  await page.evaluate(() => {
+    (window as unknown as Page).lift.sim.send('dial:tune', { to: 782 });
+  });
+  await play(14);
+  await shot('dial');
+  await tap('tune');
   await play(1);
   await page.keyboard.press('Escape');
   await shot('pause');

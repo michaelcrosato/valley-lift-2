@@ -84,6 +84,10 @@ const text = defineText({
   'ui.control.view': ['Change view'],
   'ui.control.lamp': ['Landing light on or off'],
   'ui.control.rest': ['Rest at the camp', 'Lets hours go by, while parked at the camp with the engine off.'],
+  'ui.control.tune': [
+    'The other radio at the camp',
+    'Switches it on and off. It is an old receiver that only listens.',
+  ],
   'ui.control.drop': ['Let go of what hangs on the hook'],
   'ui.control.pause': ['Pause'],
   'ui.control.job': ['Read the job'],

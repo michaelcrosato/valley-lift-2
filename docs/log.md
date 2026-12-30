@@ -41,6 +41,16 @@ commits.
   while after, as one hears it. The rotor blows them aside. None falls on whoever stands at the hatch of the bakery or at the
   door of the shop. Where the roofs end is in `sorrel/roofs.ts`, for eyes and ears. Whatever else falls as water can be
   drawn with `src/view/streaks.ts`, as the rain is now.
+- **Another radio at the camp** (`dial`). Dagny has a second receiver, an old one with a glass scale. With the engine off, G or
+  a press on the left stick switches it on, and whatever tilts the helicopter turns the needle, or a finger on the glass.
+  Between the stations it hisses and whistles, and the whistle goes down as one comes near, as on a real one. By day one gets
+  Campion and nothing else. After dark the far ones come in, and fade in and out. Six stations: news at Campion, the Front,
+  who see the same day differently, a kitchen with recipes, a dance hall, a lightship that reads its log, and two people who
+  play a game of chess over the air, in five evenings, with real moves. There is a bedtime story in five parts at Campion.
+  The news knows what you have done, and the forecast is the weather as it is going to be. What is told in parts
+  goes on only after one has heard the last part, so nobody misses any. What you have found gets a pencil mark on the glass. The words
+  are written out, and half of one is missing when it comes in badly. The waltz is ours (`dial/audio/waltz.ts`).
+- What waits its turn while hands are busy at the camp: `busy` in `src/ui/aside.ts`.
 - `browser:play` makes every shader of the game at the end, also of what it has not flown past, so a mistake in one is found.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
@@ -58,6 +68,8 @@ commits.
   feet are on the ground in every pose and at every speed. Every pose was drawn by a small program and looked at. How its
   hair looks in the light of the game nobody has seen, and nobody has heard it bark. Its mind costs less than a ten
   thousandth of a second for each second of the game.
+- Checked: the other radio in 17 tests. The game of chess is played through by its own rules, every move is legal and it ends
+  in mate. The forecast is held against the showers that fall. Every sound was measured, nobody has listened to it.
 - Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
 
 ## 26 December 2026, late: a town that lives on what you bring

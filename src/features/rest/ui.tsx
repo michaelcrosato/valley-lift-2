@@ -3,7 +3,7 @@ import { createRef, Fragment, type JSX } from 'preact';
 import { dayOf, hourOf } from '#features/clock/api.ts';
 import type { MessageId } from '#text/messages.ts';
 import { pieces, t } from '#text/text.ts';
-import { talking } from '#ui/aside.ts';
+import { busy, talking } from '#ui/aside.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph, type GlyphName } from '#ui/glyph.tsx';
 import { timeOfDay } from '#ui/units.ts';
@@ -74,7 +74,8 @@ export default defineUi({
       about: (world) => ({ id: 'rest.day', values: { day: dayOf(world) } }),
       frame({ dt, world }) {
         still = talking.value ? 0 : still + dt;
-        offered.value = still > PAUSE && mayRest(world) ? (nextRest(world).hint as MessageId) : undefined;
+        offered.value =
+          still > PAUSE && !busy.value && mayRest(world) ? (nextRest(world).hint as MessageId) : undefined;
         const { stage } = world.state(Rest);
         drowsy.value = resting(world);
         watching.value = stage === 'sleeps' || stage === 'stirs';

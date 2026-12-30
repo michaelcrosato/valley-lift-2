@@ -26,6 +26,7 @@ const SAYS: Readonly<Record<KeyOwn, MessageId>> = {
   recentre: 'ui.own.recentre',
   lamp: 'ui.control.lamp',
   rest: 'ui.control.rest',
+  tune: 'ui.control.tune',
   drop: 'ui.control.drop',
   job: 'ui.control.job',
   first: 'ui.own.first',

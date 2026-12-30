@@ -16,6 +16,7 @@ export const ACTIONS = [
   'recentre',
   'lamp',
   'rest',
+  'tune',
   'drop',
   'first',
   'second',
@@ -91,6 +92,7 @@ export const PAD_OWN = [
   'recentre',
   'lamp',
   'rest',
+  'tune',
   'drop',
   'job',
 ] as const;
@@ -122,6 +124,7 @@ export const BUTTONS: PadLayout = {
   recentre: ['rs'],
   lamp: ['down'],
   rest: ['up'],
+  tune: ['ls'],
   drop: ['left'],
   job: ['select'],
 };
@@ -139,6 +142,7 @@ export const KEYS: KeyLayout = {
   recentre: ['KeyX'],
   lamp: ['KeyL'],
   rest: ['KeyT'],
+  tune: ['KeyG'],
   drop: ['KeyF'],
   job: ['Tab'],
   first: ['Digit1', 'Numpad1'],
