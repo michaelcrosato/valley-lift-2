@@ -1,15 +1,25 @@
 import type { JSX } from 'preact';
-import { KEYS, KEY_AXES, PAD_BUTTONS, type Action, type PadButton } from '#input/bindings.ts';
+import {
+  FIXED_BUTTONS,
+  FIXED_KEYS,
+  type Action,
+  type FixedAction,
+  type KeyOwn,
+  type PadButton,
+  type PadOwn,
+} from '#input/bindings.ts';
 import type { MessageId } from '#text/messages.ts';
 import { t } from '#text/text.ts';
 import { device, keyLetters, padFamily } from './device.ts';
+import { ownButtons, ownKeys, settings } from './settings.ts';
 
 /** Things a picture can stand for: every button, and the ways to push a stick. */
-export type GlyphName = Action | 'tilt' | 'climb' | 'descend' | 'yaw' | 'look';
+export type GlyphName = Action | KeyOwn | 'tilt' | 'yaw' | 'look';
 
 const NAMED: Record<string, MessageId> = {
   Space: 'ui.key.space',
   ShiftLeft: 'ui.key.shift',
+  ShiftRight: 'ui.key.shift.right',
   Enter: 'ui.key.enter',
   Escape: 'ui.key.escape',
   Tab: 'ui.key.tab',
@@ -19,11 +29,21 @@ const ARROWS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', Arrow
 
 const Key = ({ code }: { code: string }): JSX.Element => {
   const named = NAMED[code];
+  return <kbd class="key">{named ? t(named) : (ARROWS[code] ?? letterOf(code))}</kbd>;
+};
+/** What is printed on a key, as far as the browser tells. */
+const letterOf = (code: string): string => {
   // The number keys give other signs on some boards, but the number is printed on all of them.
-  const letter = /^Digit/.test(code)
-    ? code.slice(5)
-    : (keyLetters.value.get(code) ?? code.replace(/^Key/, ''));
-  return <kbd class="key">{named ? t(named) : (ARROWS[code] ?? letter.toUpperCase())}</kbd>;
+  if (/^Digit/.test(code)) return code.slice(5);
+  if (/^Numpad/.test(code)) return t('ui.key.numpad', { key: SIGNS[code.slice(6)] ?? code.slice(6) });
+  const known = keyLetters.value.get(code) ?? SIGNS[code];
+  return (known ?? code.replace(/^Key/, '').replace(/(?<=[a-z])(?=[A-Z])/g, ' ')).toUpperCase();
+};
+
+const SIGNS: Record<string, string> = {
+  ...{ Semicolon: ';', Comma: ',', Period: '.', Slash: '/', Quote: "'", Backquote: '`', Backslash: '\\' },
+  ...{ BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=' },
+  ...{ Add: '+', Subtract: '-', Multiply: '×', Divide: '÷', Decimal: '.' },
 };
 
 const PLAYSTATION: Partial<Record<PadButton, JSX.Element>> = {
@@ -94,59 +114,45 @@ const Stick = ({ side, pressed }: { side: 'L' | 'R'; pressed?: boolean }): JSX.E
 
 /** A picture of the button for something, on whatever the player is holding. */
 export const Glyph = ({ name }: { name: GlyphName }): JSX.Element => {
-  if (device.value === 'pad') {
-    switch (name) {
-      case 'tilt':
-        return <Stick side="L" />;
-      case 'look':
-        return <Stick side="R" />;
-      case 'climb':
-        return <Pad b="rt" />;
-      case 'descend':
-        return <Pad b="lt" />;
-      case 'yaw':
-        return (
-          <>
-            <Pad b="lb" />
-            <Pad b="rb" />
-          </>
-        );
-      default:
-        return <Pad b={PAD_BUTTONS[name]} />;
-    }
-  }
   if (device.value === 'touch') return <TouchMark name={name} />;
-  switch (name) {
-    case 'tilt':
-      return (
-        <span class="keys">
-          {['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((c) => (
-            <Key key={c} code={c} />
-          ))}
-        </span>
-      );
-    case 'look':
-      return <kbd class="key">{t('ui.key.mouse')}</kbd>;
-    case 'climb':
-      return <Key code={KEY_AXES.climb![1][0]!} />;
-    case 'descend':
-      return <Key code={KEY_AXES.climb![0][0]!} />;
-    case 'yaw':
-      return (
-        <>
-          <Key code="KeyQ" />
-          <Key code="KeyE" />
-        </>
-      );
-    default:
-      return <Key code={KEYS[name][0]!} />;
-  }
+  const pad = device.value === 'pad';
+  if (pad && (name === 'tilt' || name === 'look'))
+    return <Stick side={(name === 'tilt') === settings.swapSticks.value ? 'R' : 'L'} />;
+  if (name === 'look') return <kbd class="key">{t('ui.key.mouse')}</kbd>;
+  if (name === 'yaw')
+    return (
+      <>
+        <Glyph name="turnLeft" />
+        <Glyph name="turnRight" />
+      </>
+    );
+  if (name === 'tilt')
+    return (
+      <span class="keys">
+        {(['forward', 'leanLeft', 'backward', 'leanRight'] as const).map((n) => (
+          <Glyph key={n} name={n} />
+        ))}
+      </span>
+    );
+  if (!pad)
+    return (
+      <Key code={(name in FIXED_KEYS ? FIXED_KEYS[name as FixedKey] : ownKeys.value[name as KeyOwn])[0]!} />
+    );
+  return (
+    <Pad
+      b={name in FIXED_BUTTONS ? FIXED_BUTTONS[name as FixedAction] : ownButtons.value[name as PadOwn][0]!}
+    />
+  );
 };
+type FixedKey = keyof typeof FIXED_KEYS;
 
 /** On a touch screen the picture is the control itself, small. */
 const TouchMark = ({ name }: { name: GlyphName }): JSX.Element => {
   if (name === 'look') return <kbd class="key">{t('ui.key.drag')}</kbd>;
   if (name === 'tilt') return <Stick side="L" />;
+  if (name === 'forward' || name === 'backward' || name === 'leanLeft' || name === 'leanRight')
+    return <Stick side="L" />;
+  if (name === 'turnLeft' || name === 'turnRight') return <TouchMark name="yaw" />;
   if (name === 'climb' || name === 'descend' || name === 'yaw')
     return (
       <kbd class="stick">

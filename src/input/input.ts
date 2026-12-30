@@ -1,13 +1,17 @@
 import { approach, clamp, damp, stickCurve } from '#kernel/index.ts';
 import {
   ACTIONS,
-  KEY_AXES,
+  BUTTONS,
+  FIXED_BUTTONS,
+  FIXED_KEYS,
   KEYS,
   PAD,
-  PAD_BUTTONS,
   type Action,
   type Axis,
+  type KeyLayout,
+  type KeyOwn,
   type PadButton,
+  type PadLayout,
 } from './bindings.ts';
 
 /** What the player last touched. Prompts show its buttons. */
@@ -18,6 +22,15 @@ export type PadFamily = 'xbox' | 'playstation' | 'nintendo';
 const DEAD = 0.12;
 /** Seconds between repeats when a direction is held in a menu. */
 const REPEAT = [0.42, 0.13] as const;
+/** What the keys push down and up. */
+const PUSH = {
+  pitch: ['backward', 'forward'],
+  roll: ['leanLeft', 'leanRight'],
+  yaw: ['turnLeft', 'turnRight'],
+  climb: ['descend', 'climb'],
+} as const satisfies Partial<Record<Axis, readonly [KeyOwn, KeyOwn]>>;
+/** A key or a button that somebody waits for. Keys by their code. */
+export type Heard = { readonly key: string } | { readonly button: PadButton };
 
 /** By maker number first. Sony's pads call themselves just "Wireless Controller", and Microsoft's "Xbox Wireless ...". */
 export const family = (id: string): PadFamily => {
@@ -46,6 +59,10 @@ export class Input {
   pads: PadFamily = 'xbox';
   /** The player may not want it. */
   rumbles = true;
+  /** The player's own keys and buttons, and whether the sticks have changed places. */
+  keys: KeyLayout = KEYS;
+  buttons: PadLayout = BUTTONS;
+  swapped = false;
   /** True while menus are open: keys and sticks move the choice, not the helicopter. */
   menu = false;
 
@@ -67,6 +84,9 @@ export class Input {
   readonly #held = new Map<Action, number>();
   readonly #watch = new Set<(d: Device) => void>();
   readonly #element: HTMLElement;
+  /** Buttons that have had their say already, until they are let go. */
+  readonly #deaf = new Set<PadButton>();
+  #ear: ((h: Heard) => void) | undefined;
   #pad: Gamepad | undefined;
   #dragging: number | undefined;
 
@@ -74,8 +94,13 @@ export class Input {
     this.#element = element;
     this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
     addEventListener('keydown', (e) => {
+      if (this.#ear) {
+        e.preventDefault();
+        if (!e.repeat) this.#ear({ key: e.code });
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
-      if (known.has(e.code)) e.preventDefault();
+      if (this.#knows(e.code)) e.preventDefault();
       if (!e.repeat) {
         this.#keys.add(e.code);
         this.#tapped.add(e.code);
@@ -130,6 +155,20 @@ export class Input {
     this.#use('touch');
   }
 
+  /**
+   * Tells `fn` every key and button that is pressed from now on, and nobody else hears of them. For the screen where the
+   * player chooses their own. Call what it returns when done.
+   */
+  listen(fn: (h: Heard) => void): () => void {
+    this.#ear = fn;
+    this.#hush();
+    return () => {
+      if (this.#ear === fn) this.#ear = undefined;
+      // The button that was heard is still down, and means nothing else.
+      this.#hush();
+    };
+  }
+
   /** True only on the frame it was pressed. */
   pressed(a: Action): boolean {
     return this.#fresh.has(a);
@@ -151,12 +190,14 @@ export class Input {
     this.#before.clear();
     for (const a of this.#down) this.#before.add(a);
     this.#down.clear();
-    const button = (b: PadButton): boolean => pad?.buttons[PAD[b]]?.pressed ?? false;
-    const amount = (b: PadButton): number => pad?.buttons[PAD[b]]?.value ?? 0;
-    const lx = pad?.axes[0] ?? 0;
-    const ly = pad?.axes[1] ?? 0;
-    const rx = pad?.axes[2] ?? 0;
-    const ry = pad?.axes[3] ?? 0;
+    for (const b of this.#deaf) if (!pad?.buttons[PAD[b]]?.pressed) this.#deaf.delete(b);
+    const amount = (b: PadButton): number => (this.#deaf.has(b) ? 0 : (pad?.buttons[PAD[b]]?.value ?? 0));
+    const button = (b: PadButton): boolean => !this.#deaf.has(b) && (pad?.buttons[PAD[b]]?.pressed ?? false);
+    if (this.#ear) {
+      this.#eavesdrop(button);
+      return;
+    }
+    const [lx = 0, ly = 0, rx = 0, ry = 0] = pad?.axes ?? [];
 
     for (const a of ACTIONS) {
       const stick =
@@ -165,7 +206,7 @@ export class Input {
           (a === 'down' && ly > 0.55) ||
           (a === 'left' && lx < -0.55) ||
           (a === 'right' && lx > 0.55));
-      const key = KEYS[a].some((k) => this.#keys.has(k) || this.#tapped.has(k));
+      const key = this.#keysOf(a).some((k) => this.#keys.has(k) || this.#tapped.has(k));
       // In a menu the flying keys choose, and space says yes, as people expect.
       const also =
         this.menu &&
@@ -175,7 +216,7 @@ export class Input {
           (a === 'right' && this.#keys.has('KeyD')) ||
           (a === 'confirm' && this.#tapped.has('Space')));
       const finger = [...this.#fingers.values()].includes(a);
-      if (button(PAD_BUTTONS[a]) || stick || key || also || finger) this.#down.add(a);
+      if (this.#buttonsOf(a).some(button) || stick || key || also || finger) this.#down.add(a);
       if (!this.#down.has(a)) this.#held.delete(a);
       else if (!this.#before.has(a)) {
         this.#fresh.add(a);
@@ -199,17 +240,27 @@ export class Input {
     }
 
     const { axes } = this;
-    const [tx, ty] = stick2(lx, ly);
-    const [vx, vy] = stick2(rx, ry);
+    const [tx, ty] = this.swapped ? stick2(rx, ry) : stick2(lx, ly);
+    const [vx, vy] = this.swapped ? stick2(lx, ly) : stick2(rx, ry);
+    const squeeze = (list: readonly PadButton[]): number =>
+      stickCurve(Math.max(...list.map(amount)), 0.04, 1.35);
+    const own = this.buttons;
     const wantPad = {
       pitch: -ty,
       roll: tx,
-      yaw: (button('rb') ? 1 : 0) - (button('lb') ? 1 : 0),
-      climb: stickCurve(amount('rt'), 0.04, 1.35) - stickCurve(amount('lt'), 0.04, 1.35),
+      yaw: squeeze(own.turnRight) - squeeze(own.turnLeft),
+      climb: squeeze(own.climb) - squeeze(own.descend),
+    };
+    const triggers = (list: readonly PadButton[]): boolean => list.some((b) => b === 'lt' || b === 'rt');
+    const sudden = {
+      pitch: false,
+      roll: false,
+      yaw: !triggers([...own.turnLeft, ...own.turnRight]),
+      climb: !triggers([...own.climb, ...own.descend]),
     };
     for (const a of ['pitch', 'roll', 'yaw', 'climb'] as const) {
-      const [less, more] = KEY_AXES[a]!;
-      const on = (list: readonly string[]): number => (list.some((k) => this.#keys.has(k)) ? 1 : 0);
+      const [less, more] = PUSH[a];
+      const on = (what: KeyOwn): number => (this.keys[what].some((k) => this.#keys.has(k)) ? 1 : 0);
       const key = this.menu ? 0 : on(more) - on(less);
       // A key is all or nothing, so ease it in. A quick tap is a small push, as with a stick.
       const quick = key === 0 ? 5.5 : Math.sign(key) === -Math.sign(this.#soft[a]) ? 8 : 2.6;
@@ -217,8 +268,8 @@ export class Input {
       const push = this.menu ? 0 : wantPad[a];
       const options = [push, this.#soft[a], this.menu ? 0 : this.touch[a]];
       const best = options.reduce((m, v) => (Math.abs(v) > Math.abs(m) ? v : m), 0);
-      // Bumpers are switches too. The nose should not start to turn all at once.
-      axes[a] = a === 'yaw' && best === push ? damp(axes[a], best, 9, dt) : best;
+      // Buttons are switches too. The nose should not start to turn all at once.
+      axes[a] = best === push && sudden[a] ? damp(axes[a], best, 9, dt) : best;
       if (Math.abs(axes[a]) < 0.004) axes[a] = 0;
       axes[a] = clamp(axes[a], -1, 1);
     }
@@ -251,14 +302,48 @@ export class Input {
     return this.#element;
   }
 
+  #keysOf(a: Action): readonly string[] {
+    return a in FIXED_KEYS ? FIXED_KEYS[a as keyof typeof FIXED_KEYS] : this.keys[a as KeyOwn];
+  }
+
+  #buttonsOf(a: Action): readonly PadButton[] {
+    return a in FIXED_BUTTONS
+      ? [FIXED_BUTTONS[a as keyof typeof FIXED_BUTTONS]]
+      : this.buttons[a as keyof PadLayout];
+  }
+
+  /** Whether the browser should keep its hands off this key. */
+  #knows(code: string): boolean {
+    // Space says yes in a menu, and the browser would say it a second time.
+    if (this.menu && code === 'Space') return true;
+    return [FIXED_KEYS, this.keys].some((all) => Object.values(all).some((list) => list.includes(code)));
+  }
+
+  /** Whatever is held down now does nothing until it is let go and pressed again. */
+  #hush(): void {
+    for (const b of Object.keys(PAD) as PadButton[])
+      if (this.#pad?.buttons[PAD[b]]?.pressed) this.#deaf.add(b);
+    this.#keys.clear();
+    this.#tapped.clear();
+    this.#taps.clear();
+    this.#down.clear();
+    this.#fresh.clear();
+  }
+
+  /** One at a time: which button somebody who waits for one gets to hear. */
+  #eavesdrop(button: (b: PadButton) => boolean): void {
+    const b = (Object.keys(PAD) as PadButton[]).find(button);
+    if (!b) return;
+    this.#deaf.add(b);
+    this.#ear?.({ button: b });
+  }
+
   #use(d: Device): void {
     if (this.device === d) return;
     this.device = d;
     for (const fn of this.#watch) fn(d);
   }
 }
-
-const known = new Set([...Object.values(KEYS).flat(), ...Object.values(KEY_AXES).flatMap((v) => v.flat())]);
 
 const typing = (e: KeyboardEvent): boolean =>
   e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;

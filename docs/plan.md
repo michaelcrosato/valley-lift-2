@@ -26,16 +26,16 @@ for Ylva.
 
 ## 1. What is there, better
 
-Done: 1, what was said on the radio, to read again in the pause menu. 2, skids that sound of what they stand on.
+Done: 1, what was said on the radio, to read again in the pause menu. 2, skids that sound of what they stand on. 3,
+buttons of one’s own.
 
-|     | Item                        | What the player gets                                                                                               | Done when                                                                                  | Size |
-| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---- |
-| 3   | Buttons of one’s own        | Every key and button can be changed in the options. Nobody has to fly with a layout that does not fit their hands. | Changed buttons show in every hint, survive a reload, and two things never share one.      | M    |
-| 4   | Hard landings cost          | Sheets on the pad tear loose if one lands too hard, and somebody has to hammer them down again.                    | A gentle landing leaves them alone, in every game.                                         | M    |
-| 5   | Animals that hear you       | Sheep run from the noise, bunch up and come back to grazing.                                                       | They run from low flight and not from high, never through walls, and cost next to nothing. | M    |
-| 6   | Doors, canvas, roofs        | Doors are heard, canvas flaps under the rotor, water runs off the roofs of Sorrel.                                 | Each heard and measured in `browser:sound`, seen in a shower.                              | M    |
-| 7   | Three games side by side    | Three places for saved games, so that a family can share a sofa.                                                   | The old saved game turns up as the first of them.                                          | M    |
-| 8   | Small faults of the picture | The list under _Small and still open_ in the roadmap, a few at a time.                                             | Before and after, in pictures.                                                             | M    |
+|     | Item                        | What the player gets                                                                            | Done when                                                                                  | Size |
+| --- | --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---- |
+| 4   | Hard landings cost          | Sheets on the pad tear loose if one lands too hard, and somebody has to hammer them down again. | A gentle landing leaves them alone, in every game.                                         | M    |
+| 5   | Animals that hear you       | Sheep run from the noise, bunch up and come back to grazing.                                    | They run from low flight and not from high, never through walls, and cost next to nothing. | M    |
+| 6   | Doors, canvas, roofs        | Doors are heard, canvas flaps under the rotor, water runs off the roofs of Sorrel.              | Each heard and measured in `browser:sound`, seen in a shower.                              | M    |
+| 7   | Three games side by side    | Three places for saved games, so that a family can share a sofa.                                | The old saved game turns up as the first of them.                                          | M    |
+| 8   | Small faults of the picture | The list under _Small and still open_ in the roadmap, a few at a time.                          | Before and after, in pictures.                                                             | M    |
 
 ## 2. More to do in the same valley
 
@@ -62,4 +62,5 @@ before that.
 Built and tested, but nobody has seen it in a real browser yet:
 
 - What was said, in the pause menu: `said` among the pictures of `browser:screens`.
+- Your own keys and buttons: `own` among the same pictures.
 - To listen to: a landing on the planks of the camp, on their edge, on the earth of Sorrel, and one that slides.

@@ -11,7 +11,8 @@ import { Root } from '#ui/root.tsx';
 import { closeDialog, openDialog, screen } from '#ui/screens.ts';
 import { loaded, trouble } from '#ui/screens/loading.tsx';
 import { Controls, Options } from '#ui/screens/options.tsx';
-import { settings } from '#ui/settings.ts';
+import { OWN, ownScreen } from '#ui/screens/own.tsx';
+import { ownButtons, ownKeys, settings } from '#ui/settings.ts';
 import type { ViewFeature } from '#view/feature.ts';
 import { QUALITY, type Quality } from '#view/quality.ts';
 import { Game } from './game.ts';
@@ -67,6 +68,9 @@ const boot = async (): Promise<void> => {
   const input = new Input(canvas);
   effect(() => {
     input.rumbles = settings.rumble.value;
+    input.keys = ownKeys.value;
+    input.buttons = ownButtons.value;
+    input.swapped = settings.swapSticks.value;
   });
   const act: Actions = {
     play: (save) => void begin(save),
@@ -79,6 +83,7 @@ const boot = async (): Promise<void> => {
     dialogs: {
       options: Options,
       controls: Controls,
+      [OWN]: ownScreen(input),
       new: newGame(act, () => closeDialog('new')),
       pause: pauseMenu(act, () => closeDialog('pause')),
     },

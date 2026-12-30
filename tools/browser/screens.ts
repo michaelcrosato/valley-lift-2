@@ -211,6 +211,15 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await shot('title');
   await pick(-2);
   await shot('options');
+  if (await page.evaluate(() => document.documentElement.dataset.device !== 'touch')) {
+    await pick(1);
+    await pick(4);
+    await page.waitForFunction(() => document.querySelector('.own .waits') !== null);
+    await shot('own');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('.own .waits') === null);
+    await pick(-1);
+  }
   await pick(-1);
   await pick(-1);
   await shot('controls');

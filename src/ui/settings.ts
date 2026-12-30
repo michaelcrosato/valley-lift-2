@@ -1,4 +1,5 @@
-import { effect, signal, type Signal } from '@preact/signals';
+import { computed, effect, signal, type Signal } from '@preact/signals';
+import { keyLayout, padLayout, type KeyLayout, type PadLayout } from '#input/bindings.ts';
 
 /** What the player can change. Kept in the browser, apart from saved games, because it belongs to this screen. */
 export interface SettingValues {
@@ -11,6 +12,11 @@ export interface SettingValues {
   invertLook: boolean;
   /** Pull back to go nose up is normal. Some want it the other way round. */
   invertPitch: boolean;
+  /** The player's own keys and buttons. Nothing in it means the usual ones. */
+  keys: Partial<KeyLayout>;
+  buttons: Partial<PadLayout>;
+  /** Tilt with the right stick and look with the left one. */
+  swapSticks: boolean;
   lookSpeed: number;
   shake: boolean;
   /** Smear what rushes past close by. */
@@ -30,6 +36,9 @@ const DEFAULTS: SettingValues = {
   assist: 'full',
   invertLook: false,
   invertPitch: false,
+  keys: {},
+  buttons: {},
+  swapSticks: false,
   lookSpeed: 1,
   shake: true,
   smear: true,
@@ -68,3 +77,7 @@ effect(() => {
     // Nothing to do: see above.
   }
 });
+
+/** Which key and which button does what now. */
+export const ownKeys = computed(() => keyLayout(settings.keys.value));
+export const ownButtons = computed(() => padLayout(settings.buttons.value));
