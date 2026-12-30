@@ -102,6 +102,12 @@
   inset-inline-end: var(--edge-x);
   align-items: flex-end;
 }
+.slot.side {
+  top: calc(var(--edge-y) + 8rem);
+  right: var(--edge-x);
+  align-items: flex-end;
+  z-index: 2;
+}
 .slot.instruments {
   bottom: var(--edge-y);
   left: var(--edge-x);
@@ -515,6 +521,10 @@ kbd svg,
 .slot.buttons {
   display: contents;
 }
+/* Below the round buttons. */
+[data-device='touch'] .slot.side {
+  top: calc(var(--edge-y) + 5.6rem + 46px);
+}
 #ui .round {
   width: 46px;
   height: 46px;
@@ -533,7 +543,7 @@ kbd svg,
   visibility: hidden;
 }
 /* After a crash there is nothing to start or steer. */
-#ui:has(.wreck) :is(.zone, .round.engine, .round.job) {
+#ui:has(.wreck) :is(.zone, .round.engine, .round.job, .round.map) {
   display: none;
 }
 /* Thumbs cover the lower corners of a phone, so what lives there moves up to the middle. */
@@ -575,6 +585,10 @@ kbd svg,
   top: var(--edge-y);
   max-width: none;
 }
+/* Below the instruction, which has as many lines as a language needs. */
+[data-room='narrow'] .slot.side {
+  top: calc(var(--edge-y) + max(11.6rem, 6.6rem + var(--tracker, 0px)));
+}
 [data-room='narrow'] .foot {
   bottom: calc(var(--edge-y) + 16rem);
   width: min(54rem, 100vw - 2 * var(--edge-x));
@@ -601,6 +615,17 @@ kbd svg,
 }
 [data-device='touch'][data-room='narrow'] .rounds {
   top: var(--below);
+}
+/* With something on the hook at night there are seven of them. */
+[data-device='touch'][data-room='narrow'] #ui .rounds:has(.slot.buttons > :nth-child(3)) {
+  gap: 5px;
+}
+[data-device='touch'][data-room='narrow'] #ui .rounds:has(.slot.buttons > :nth-child(3)) .round {
+  width: 42px;
+  height: 42px;
+}
+[data-device='touch'][data-room='narrow'] .slot.side {
+  top: calc(var(--below) + 6.6rem);
 }
 [data-device='touch'][data-room='narrow'] .slot.instruments {
   top: calc(var(--below) + 6.6rem);

@@ -1,0 +1,108 @@
+/* The back of a feed bill, folded twice so that it goes into a flying jacket. North is up. */
+.chart {
+  --sheet: min(31rem, 34vw, 100vh - 36.5rem);
+  width: var(--sheet);
+  padding: 0.9rem 0.9rem 0.8rem;
+  color: var(--paper-ink);
+  text-shadow: none;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 32.7%,
+      rgb(96 74 40 / 0.2) 33.2%,
+      rgb(255 250 235 / 0.35) 33.6%,
+      transparent 35%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 66%,
+      rgb(96 74 40 / 0.2) 66.6%,
+      rgb(255 250 235 / 0.35) 67%,
+      transparent 68.4%
+    ),
+    linear-gradient(
+      transparent 49.2%,
+      rgb(96 74 40 / 0.22) 49.8%,
+      rgb(255 250 235 / 0.35) 50.2%,
+      transparent 51.4%
+    ),
+    linear-gradient(172deg, #ece1c4, #ddcfac);
+  rotate: 0.6deg;
+  box-shadow: 0 0.7rem 2rem rgb(0 0 0 / 0.45);
+  animation: unfold 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.chart.whole {
+  --sheet: min(48rem, 40vw, 100vh - 18rem);
+}
+@keyframes unfold {
+  from {
+    transform: scaleX(0.34) translateY(2rem);
+    opacity: 0;
+  }
+}
+.chart canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.chart p {
+  display: flex;
+  justify-content: space-between;
+  gap: 0 1.4rem;
+  margin-top: 0.5rem;
+  font-size: 1.8rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.chart small {
+  font-size: inherit;
+  font-weight: 500;
+  opacity: 0.72;
+  text-align: end;
+}
+/* What is said stays between the paper and the dials. */
+.hud:has(.chart) .foot {
+  width: min(54rem, 100vw - 2 * (var(--edge-x) + max(29.4rem, min(31rem, 34vw, 100vh - 36.5rem) + 1.6rem)));
+  translate: -50% 0;
+}
+:root:not([data-device='touch'], [data-room='narrow']) .hud:has(.chart.whole) .foot {
+  left: calc(var(--edge-x) + 29.4rem);
+  right: calc(var(--edge-x) + min(48rem, 40vw, 100vh - 18rem) + 1.6rem);
+  width: auto;
+  translate: none;
+}
+/* On a phone it lies under the right thumb, and the stick still works through it. A landing needs the room more. */
+[data-device='touch'] .chart {
+  --sheet: min(31rem, 100vh - 13.4rem - 46px);
+}
+[data-device='touch'] #ui:has(.chart) .zone.right .thumb:not(.held) {
+  visibility: hidden;
+}
+[data-device='touch'] .hud:has(.slot.aid .on) .chart {
+  visibility: hidden;
+}
+[data-device='touch'] .hud:has(.chart) .foot {
+  left: auto;
+  right: calc(var(--edge-x) + min(31rem, 100vh - 13.4rem - 46px) + 1.6rem);
+  width: min(36rem, 34vw);
+  translate: none;
+}
+[data-room='narrow'] .chart {
+  --sheet: 26rem;
+}
+[data-room='narrow'] .chart.whole {
+  --sheet: min(44rem, 100vw - 2 * var(--edge-x));
+}
+[data-room='narrow'] .hud:has(.chart) .foot {
+  left: 50%;
+  right: auto;
+  width: min(54rem, 100vw - 2 * var(--edge-x));
+  translate: -50% 0;
+}
+/* An upright phone has the dials where the paper goes. */
+[data-device='touch'][data-room='narrow'] .hud:has(.chart) .slot.instruments {
+  visibility: hidden;
+}
+[data-device='touch'][data-room='narrow'] .hud:has(.slot.aid .on) .slot.instruments {
+  visibility: visible;
+}

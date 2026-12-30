@@ -46,4 +46,4 @@ from close by · puddles far away have steps for edges · leaves do not lie unde
 ## Later, one line each
 
 Crew with traits and moods · stores and prices per town · factions that hold ground and move · trade heard on the net ·
-more craft · weapons, planes, vehicles · recorded voices · a map drawn by hand as you find things
+more craft · weapons, planes, vehicles · recorded voices

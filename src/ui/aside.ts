@@ -6,6 +6,12 @@ import { signal } from '@preact/signals';
  */
 export const aside = signal(0);
 
+/**
+ * Which paper is in your hand: there is room for one. Whoever picks one up says so here, and the other one goes away by
+ * itself.
+ */
+export const inHand = signal<'job' | 'map' | undefined>(undefined);
+
 /** The camera has walked up to somebody. Dials and sticks step back for as long as that lasts. */
 export const closeUp = signal(false);
 

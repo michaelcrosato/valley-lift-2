@@ -32,11 +32,10 @@ export class Laid {
   /** Only these are out of their place now. */
   without(sheets: ReadonlySet<number>): void {
     const at = this.#at;
-    let changed = false;
+    const before = at.updateRanges.length;
     const put = (i: number, y: number): void => {
       at.setY(i, y);
       at.addUpdateRange(i * at.itemSize, at.itemSize);
-      changed = true;
     };
     for (const [sheet, heights] of this.#gone) {
       if (sheets.has(sheet)) continue;
@@ -55,6 +54,6 @@ export class Laid {
       // Under the earth, where nobody sees it.
       for (const i of corners) put(i, -0.4);
     }
-    if (changed) at.needsUpdate = true;
+    if (at.updateRanges.length > before) at.needsUpdate = true;
   }
 }

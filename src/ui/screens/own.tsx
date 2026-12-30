@@ -29,6 +29,7 @@ const SAYS: Readonly<Record<KeyOwn, MessageId>> = {
   tune: 'ui.control.tune',
   drop: 'ui.control.drop',
   job: 'ui.control.job',
+  map: 'ui.control.map',
   first: 'ui.own.first',
   second: 'ui.own.second',
 };

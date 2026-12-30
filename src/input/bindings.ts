@@ -18,6 +18,7 @@ export const ACTIONS = [
   'rest',
   'tune',
   'drop',
+  'map',
   'first',
   'second',
 ] as const;
@@ -95,6 +96,7 @@ export const PAD_OWN = [
   'tune',
   'drop',
   'job',
+  'map',
 ] as const;
 /** The same for the keyboard, which has no sticks. */
 export const KEYS_OWN = [
@@ -127,6 +129,7 @@ export const BUTTONS: PadLayout = {
   tune: ['ls'],
   drop: ['left'],
   job: ['select'],
+  map: ['right'],
 };
 export const KEYS: KeyLayout = {
   forward: ['KeyW'],
@@ -145,6 +148,7 @@ export const KEYS: KeyLayout = {
   tune: ['KeyG'],
   drop: ['KeyF'],
   job: ['Tab'],
+  map: ['KeyM'],
   first: ['Digit1', 'Numpad1'],
   second: ['Digit2', 'Numpad2'],
 };

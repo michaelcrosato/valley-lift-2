@@ -10,6 +10,7 @@ import type { Told } from './host.ts';
  *
  *   top           middle of the top edge: the compass
  *   job, money    the two top corners
+ *   side          the right edge, below the money, for something to hold beside the view
  *   instruments   bottom left
  *   aid           bottom right
  *   hints, radio  middle of the bottom edge, hints above
@@ -21,6 +22,7 @@ export const SLOTS = [
   'top',
   'job',
   'money',
+  'side',
   'instruments',
   'aid',
   'hints',

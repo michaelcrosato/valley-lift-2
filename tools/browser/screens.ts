@@ -42,7 +42,7 @@ interface Seeing {
    * the screen (`.lie-down`). The autopilot flies if it is asked to.
    */
   readonly until: (event: string, most: number, fly?: boolean) => Promise<void>;
-  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest' | 'drop' | 'tune') => Promise<void>;
+  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest' | 'drop' | 'tune' | 'map') => Promise<void>;
   /** Changes something about the helicopter. */
   readonly craft: (change: Partial<CraftData>) => Promise<void>;
 }
@@ -78,7 +78,7 @@ const buried = (): string[] =>
       if (width === 0) return false;
       const there = document.elementFromPoint(left + width / 2, top + height / 2);
       // A menu or a paper may cover the buttons behind it.
-      const cover = there?.closest('.dialog, .paper, .wreck');
+      const cover = there?.closest('.dialog, .paper, .chart, .wreck');
       return !there || !(b.contains(there) || (cover && !cover.contains(b)));
     })
     .map((b) => b.textContent.trim() || b.className);
@@ -89,7 +89,7 @@ const crossed = (): string[] => {
     .map((el) => ({
       box: el.getBoundingClientRect(),
       name: `${el.className} “${el.textContent.trim().slice(0, 24)}”`,
-      paper: el.matches('.paper'),
+      paper: el.matches('.paper, .chart'),
       said: el.closest('.foot') !== null,
       // What is fading away is as good as gone.
       seen: !el.matches('.gone') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
@@ -259,6 +259,11 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await tap('confirm');
   await play(1.2);
   await shot('engine');
+  // On the ground the whole valley lies on one's knees.
+  await tap('map');
+  await play(1.5);
+  await shot('map-whole');
+  await tap('map');
   await until('flight:liftoff', 90, true);
   await play(8, true);
   await shot('flying');
@@ -271,8 +276,16 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await play(0.4, true);
   await shot('paper');
   await tap('job');
+  await tap('map');
+  await play(1, true);
+  await shot('map');
+  await tap('map');
   await until('question', 90, true);
   await shot('question');
+  await tap('map');
+  await play(0.3, true);
+  await shot('question-map');
+  await tap('map');
   await until('jobs:paid', 200, true);
   await play(1.5);
   await shot('paid');
@@ -362,6 +375,10 @@ const later = async ({ page, shot, play, until, tap, craft }: Seeing): Promise<v
   await place(-640, 840, 50, 10);
   await until('earshot:blow', 60);
   await shot('heard');
+  await tap('map');
+  await play(1);
+  await shot('map-lost');
+  await tap('map');
   await place(-880, 1080, 0, 0);
   await craft({ engine: 'off' });
   await until('.lie-down', 60);

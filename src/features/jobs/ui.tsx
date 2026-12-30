@@ -7,7 +7,7 @@ import { Ground } from '#features/ground/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
 import type { MessageId } from '#text/messages.ts';
-import { aside, besides } from '#ui/aside.ts';
+import { aside, besides, inHand } from '#ui/aside.ts';
 import { device } from '#ui/device.ts';
 import { number, say, t } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
@@ -223,7 +223,11 @@ export default defineUi({
         active.value = s.active;
         slip.value = s.slip;
         // A loaded game may begin with a paper that was never read.
-        if (paper.value === undefined && s.slip) paper.value = 'slip';
+        if (paper.value === undefined && s.slip) {
+          // Whoever would rather look at the map has read enough.
+          if (inHand.value === 'map') ctx.sim.send('jobs:read', {});
+          else paper.value = 'slip';
+        }
         if (paper.value === 'slip' && !s.slip) paper.value = undefined;
 
         const { x, y, z } = stage.focus;

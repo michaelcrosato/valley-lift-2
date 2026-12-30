@@ -91,6 +91,7 @@ const text = defineText({
   'ui.control.drop': ['Let go of what hangs on the hook'],
   'ui.control.pause': ['Pause'],
   'ui.control.job': ['Read the job'],
+  'ui.control.map': ['Your map', 'Unfolds the map that the pilot draws of the valley, or folds it up.'],
 
   'ui.own': ['Your own buttons', 'A menu where every key or button can be changed.'],
   'ui.own.keys': ['Your own keys', 'The same menu, for somebody who plays with the keyboard.'],

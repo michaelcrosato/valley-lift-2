@@ -42,7 +42,7 @@ export default defineView({
     stage.scene.add(root);
     root.updateMatrixWorld();
 
-    const camp = (file.scene.getObjectByName('camp') as Mesh<BufferGeometry>).geometry;
+    const camp = (file.scene.getObjectByName('camp') as Mesh).geometry;
     const from = {
       at: camp.getAttribute('position'),
       uv: camp.getAttribute('uv'),

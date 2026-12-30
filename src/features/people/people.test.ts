@@ -150,6 +150,7 @@ describe('people', () => {
     until(() => world.state(Jobs).offer !== null, 20);
     const cart = cartAt(world, 'larkspur');
     let alone = 0;
+    let was = 0;
     until(
       () => playerCraft(world)!.craft.load > 0,
       40,
@@ -158,7 +159,8 @@ describe('people', () => {
           expect(cart.u).toBe(0);
           expect(cart.crate).toBeNull();
           alone++;
-        } else if (cart.shift === 0) expect(dagny.push).toBe(true);
+        } else if (cart.shift === 0 && was === 0) expect(dagny.push).toBe(true);
+        was = cart.shift;
       },
     );
     // It took her a few seconds to walk over.

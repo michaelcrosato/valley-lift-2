@@ -28,8 +28,8 @@ interface Tool {
   craft?: Entity;
 }
 
-/** The pictures, in order: wait for an event (and so many seconds more), or for a time or place. */
-const MOMENTS: readonly { name: string; after: string; wait: number }[] = [
+/** The pictures, in order: wait for an event (and so many seconds more), or for a time or place. One has the map in it. */
+const MOMENTS: readonly { name: string; after: string; wait: number; map?: true }[] = [
   { name: 'camp', after: 'start', wait: 3 },
   { name: 'offer', after: 'jobs:offered', wait: 2.5 },
   { name: 'loading', after: 'jobs:accepted', wait: 7 },
@@ -38,6 +38,7 @@ const MOMENTS: readonly { name: string; after: string; wait: number }[] = [
   { name: 'liftoff', after: 'flight:liftoff', wait: 1.6 },
   { name: 'climb', after: 'flight:liftoff', wait: 9 },
   { name: 'river', after: 'flight:liftoff', wait: 22 },
+  { name: 'map', after: 'flight:liftoff', wait: 23, map: true },
   { name: 'hail', after: 'landmark:in', wait: 2.5 },
   { name: 'narrows', after: 'at:narrows', wait: 0 },
   { name: 'bridge', after: 'at:bridge', wait: 0 },
@@ -164,8 +165,8 @@ await page.evaluate(() => {
   });
 });
 
-let paid = false;
-let stuck = false;
+/** How it went so far. */
+const went = { paid: false, stuck: false };
 /** Lets time go by until something has happened, and so many seconds more. False if it never did. */
 const until = async (after: string, wait: number, flies = true): Promise<boolean> => {
   const r = await page.evaluate(
@@ -204,20 +205,30 @@ const until = async (after: string, wait: number, flies = true): Promise<boolean
     { after, wait, flies },
   );
   for (const l of r.log) console.log(l);
-  paid ||= r.paid;
+  went.paid ||= r.paid;
   if (r.ok) return true;
   print(`waited in vain for ${after}`);
-  stuck = true;
+  went.stuck = true;
   await picture('stuck');
   return false;
 };
+const map = (): Promise<void> =>
+  page.evaluate(() => {
+    (window as unknown as Tool).lift.input.tap('map', false);
+  });
 for (const m of MOMENTS) {
   if (!(await until(m.after, m.wait))) break;
+  if (m.map) {
+    await map();
+    // Long enough to draw all there is to see on it.
+    await until(m.after, m.wait + 1);
+  }
   await picture(m.name);
+  if (m.map) await map();
   if (m.name === o.until) break;
 }
 // Nobody lands like that on purpose, so say it was so: sheets of the pad come loose, and somebody hammers one down.
-if (!stuck && !o.until) {
+if (!went.stuck && !o.until) {
   await page.evaluate(() => {
     const { lift, craft } = window as unknown as Tool;
     const { sim } = lift;
@@ -248,5 +259,5 @@ print(`${made} shaders made`);
 const errors = g.errors.filter((e) => !/GL Driver Message|GPU stall due to ReadPixels/.test(e));
 for (const e of errors.slice(0, 8)) console.log(`page: ${e.slice(0, 1500)}`);
 await g.close();
-print(paid ? 'paid' : 'not paid');
-process.exitCode = errors.length > 0 || stuck || (!paid && !o.until) ? 1 : 0;
+print(went.paid ? 'paid' : 'not paid');
+process.exitCode = errors.length > 0 || went.stuck || (!went.paid && !o.until) ? 1 : 0;

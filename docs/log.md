@@ -68,10 +68,22 @@ commits.
   They lie flat under skids and boots. The sheet that lay there is taken out of the model of the camp by its ten corners
   (`sheets.json`, held against the model in a test), and a springy one is drawn in its place. `job.high` below 0.75 m now
   has whoever hammers go down on their heels.
+- **A map drawn by hand** (`chart`). M, or right on the cross of the pad, unfolds the pilot’s own map on their knee: pencil on
+  the back of a feed bill, north up, with nothing on it but what they have seen. The valley is 128 by 128 squares of 64
+  metres, and one gets drawn when no hill is in the way, no fog, and the light is good enough: from the pad only the next
+  street, from 170 metres up all that is a kilometre and a half around. It has fields, woods stroke by stroke, slopes, the
+  river, roads, houses and poles, all of it from the same numbers as the land (`chart/ui/ink.ts`). In the air one sees 3.4
+  kilometres of it, on the ground all of it. Red pencil is where the job wants you. A cross stays where you crashed.
+- **In fog the map loses you.** Below 260 metres of sight the arrow is gone. There is a cross where you were sure last, and a
+  dashed line to where you must be by compass and watch. That leaves out the wind, as a compass does, so it is off by as
+  much as the wind has carried you. When you come out, the map finds you again, and Dagny knows how far off you were.
+- Two papers in one hand is one too many: the job’s paper and the map change places (`inHand` in `src/ui/aside.ts`).
 - What waits its turn while hands are busy at the camp: `busy` in `src/ui/aside.ts`.
 - `browser:play` ends with a hard landing at the camp: `torn`, `hammer` and `flat` are pictures of the pad.
 - `browser:play` makes every shader of the game at the end, also of what it has not flown past, so a mistake in one is found.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
+- Checked: the map in tests: what hills and fog hide, that it can be finished, that it comes back from a saved game, and how
+  far off one is after a flight in fog. The drawing was looked at in pictures made without the game.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
 - Checked: 400 changes in a row leave no button shared or missing, for a pad and for a board, and what a broken or older
   browser store holds is made whole.

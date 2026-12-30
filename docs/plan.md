@@ -29,7 +29,8 @@ for Ylva.
 Done: 1, what was said on the radio, to read again in the pause menu. 2, skids that sound of what they stand on. 3,
 buttons of one’s own. 4, sheets of the pad that come loose after a hard landing. 5, sheep that run from the noise. 6, doors and canvas that one hears, and
 water that runs off the roofs of Sorrel. 7, three saved games side by side. 12, a stray dog at the camp,
-and a second radio there that one turns by hand.
+and a second radio there that one turns by hand. 14, a map that the pilot draws, and that
+loses its way in fog when you do.
 
 |     | Item                        | What the player gets                                                   | Done when                      | Size |
 | --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
@@ -48,7 +49,6 @@ and a second radio there that one turns by hand.
 |     | Item                    | What the player gets                                                                            | Done when                                                                         | Size |
 | --- | ----------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---- |
 | 13  | The second silent place | Found from the air before it is heard: smoke, a line of washing, a field somebody has ploughed. | A player can find it without being told, and nobody on the radio knows it before. | L    |
-| 14  | A map drawn by hand     | Paper on the knee that fills in with what one has flown over.                                   | It shows only what was seen, and helps to find the way home in fog.               | L    |
 | 15  | Trade on the net        | Places ask each other for things, and one hears it.                                             | Two places live better when one carries between them unasked.                     | L    |
 
 After that the roadmap’s _Later_ line, and the ideas of the first Valley Lift that the owner picks. None of those are built
@@ -72,6 +72,9 @@ Built and tested, but nobody has seen it in a real browser yet:
 - Crates: a load on and off at the camp and in Sorrel, from close by, in the first and the last corner of the row.
 - The pad after a hard landing: sheets that spring up, rattle under the rotor and lie flat under a boot, and Dagny on her
   heels with the hammer. `torn`, `hammer` and `flat` at the end of `browser:play`.
+- The map: `map-whole`, `map`, `question-map` and `map-lost` among the pictures of `browser:screens`, and `map` in
+  `browser:play`. In the hand: how it reads with a stick in the other one, and whether it finds the way home in fog.
+- To listen to: the map as it is unfolded and put away.
 - To listen to: steel sheets torn up, rattling, and hammered down.
 - To listen to: that radio from one end of the glass to the other, by day and at ten at night. The waltz from the hotel, the
   whistle beside a station, and whether the words fall silent when Dagny speaks.
