@@ -13,6 +13,9 @@ drum of wire hangs on a line under the helicopter, across the gap in a broken br
 What was built and how it was checked is in `log.md`. Nobody has played it with a real controller, on a phone or on a
 graphics card yet, so whatever the owner says about it goes to the top of the list below.
 
+The order in which the branch `claude/valley-lift-rounds` takes what follows, and how one can tell that an item is done, is
+in `plan.md`.
+
 ## Next: make it good before making it big
 
 1. **Everyday work that is worth doing.** Calls that come out of what a town needs, each a flying problem of its own, and a
