@@ -59,6 +59,9 @@ commits.
   ground, turns round with it by the front of the cart and sets it down on the deck. At the cabin they shove it in from
   the far side, and it comes to rest by itself. The other one keeps the cart still. Three seconds more for each crate. What
   stands in a second row, too far for a pair of arms, still goes by itself.
+- **No two features style the same class** (`tests/styles.test.ts`). The new radio had taken `.dial` from the helicopter’s
+  dials, which put them on brown boards and over the pad on a phone. The clock had been given the looks of the bar that
+  runs out under a question in the same way, for some time, and nobody had noticed.
 - What waits its turn while hands are busy at the camp: `busy` in `src/ui/aside.ts`.
 - `browser:play` makes every shader of the game at the end, also of what it has not flown past, so a mistake in one is found.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.

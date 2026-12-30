@@ -64,7 +64,7 @@ export default defineUi({
 
     const Offer = (): JSX.Element | null =>
       offered.value ? (
-        <button type="button" class="hint dial-offer" onClick={() => input.tap('tune', false)}>
+        <button type="button" class="hint tuner-offer" onClick={() => input.tap('tune', false)}>
           {pieces('dial.hint', { tune: <Glyph name="tune" /> }).map((p, i) => (
             <Fragment key={i}>{p}</Fragment>
           ))}
@@ -132,7 +132,7 @@ export default defineUi({
 
     const Receiver = (): JSX.Element | null =>
       on.value ? (
-        <section class="dial" aria-label={t('dial.name')}>
+        <section class="tuner" aria-label={t('dial.name')}>
           <header>
             <Name />
             <span>{now.value ? t(`dial.on.${now.value}` as MessageId) : null}</span>

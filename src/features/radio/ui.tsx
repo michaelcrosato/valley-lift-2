@@ -37,7 +37,7 @@ export default defineUi({
             </button>
           ))}
         </div>
-        <div class="clock" aria-hidden="true">
+        <div class="hurry" aria-hidden="true">
           <i ref={clock} />
         </div>
       </>

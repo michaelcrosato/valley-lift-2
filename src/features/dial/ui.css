@@ -1,12 +1,12 @@
-#ui .dial-offer {
+#ui .tuner-offer {
   font-size: 2.3rem;
   font-weight: 500;
   background: var(--plate);
 }
-#ui .dial-offer:hover {
+#ui .tuner-offer:hover {
   background: var(--plate-2);
 }
-.dial {
+.tuner {
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -17,25 +17,25 @@
   pointer-events: auto;
   animation: rise 0.18s ease-out;
 }
-.dial header {
+.tuner header {
   display: flex;
   align-items: center;
   gap: 0 1.1rem;
   font-size: 1.85rem;
   color: var(--ink-2);
 }
-.dial header b {
+.tuner header b {
   color: var(--yellow);
 }
-.dial header span {
+.tuner header span {
   flex: 1;
 }
-.dial header small {
+.tuner header small {
   font-size: inherit;
   white-space: nowrap;
 }
 /* A magic eye: a green ring with a dark wedge that closes the better a station comes in. */
-.dial header em {
+.tuner header em {
   --dark: 150deg;
   flex: none;
   width: 2.5rem;
@@ -51,13 +51,13 @@
     );
 }
 /* Three lines have room, so the glass stays where it is while a finger is on it. */
-.dial p {
+.tuner p {
   min-height: 3.9em;
   font-size: 2.15rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.dial .pencil {
+.tuner .pencil {
   color: var(--ink-2);
   font-style: italic;
 }
@@ -119,7 +119,7 @@
   background: #b3261e;
   box-shadow: 0.2rem 0 0.25rem rgb(60 30 0 / 0.35);
 }
-.dial footer {
+.tuner footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -127,15 +127,15 @@
   font-size: 1.85rem;
   color: var(--ink-2);
 }
-.dial footer :is(span, button) {
+.tuner footer :is(span, button) {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
 }
-#ui .dial footer button:hover {
+#ui .tuner footer button:hover {
   color: var(--ink);
 }
-[data-device='touch'] .dial {
+[data-device='touch'] .tuner {
   gap: 0.5rem;
   padding: 0.7rem 1.2rem;
 }

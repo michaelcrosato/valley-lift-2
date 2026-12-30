@@ -76,19 +76,19 @@
 #ui .answer:hover {
   background: rgb(255 255 255 / 0.2);
 }
-.clock {
+.hurry {
   grid-column: 2;
   height: 0.35rem;
   margin-top: 0.9rem;
   background: rgb(255 255 255 / 0.12);
 }
-.clock i {
+.hurry i {
   display: block;
   height: 100%;
   background: var(--yellow);
   transform-origin: left;
 }
-[dir='rtl'] .clock i {
+[dir='rtl'] .hurry i {
   transform-origin: right;
 }
 [data-device='touch'] #ui .answer {

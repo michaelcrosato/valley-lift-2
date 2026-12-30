@@ -296,10 +296,10 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await page.evaluate(() => {
     (window as unknown as Page).lift.sim.send('clock:pass', { until: 17.95 });
   });
-  await until('.dial-offer', 40);
+  await until('.tuner-offer', 40);
   await shot('dial-offer');
   await tap('tune');
-  await until('.dial', 2);
+  await until('.tuner', 2);
   await page.evaluate(() => {
     (window as unknown as Page).lift.sim.send('dial:tune', { to: 782 });
   });
