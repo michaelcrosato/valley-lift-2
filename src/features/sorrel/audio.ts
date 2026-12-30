@@ -1,14 +1,20 @@
 import { siteSpot } from '#world/site.ts';
 import { level, ring } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { offTheRoof } from '#audio/rain.ts';
 import '#features/earshot/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { PLACES } from '#features/places/api.ts';
+import { DoorSounds, opens, shuts } from './audio/doors.ts';
+import { Eaves } from './audio/eaves.ts';
 import { things } from './layout.ts';
 
 const BELL = 392;
 
-/** Sorrel rings the bell in its tower when a delivery is safe, and for whoever cannot see the town for fog. */
+/**
+ * Sorrel rings the bell in its tower when a delivery is safe, and for whoever cannot see the town for fog. Its doors are
+ * heard when somebody goes in or out, and so is the rain that runs off its roofs.
+ */
 export default defineAudio({
   id: 'sorrel',
   sounds: {
@@ -28,13 +34,24 @@ export default defineAudio({
         ]),
         0.12,
       ),
+    opens,
+    shuts,
+    runs: () => offTheRoof(991),
   },
   create({ mix, sound, sim }) {
     const { world } = sim;
     const place = world.content(PLACES).get('sorrel')!;
     const { x, z } = things.find((t) => t.what === 'tower')!;
     const at = siteSpot(place, world.use(Ground).height(place.x, place.z) + 15, x, z);
+    const doors = new DoorSounds(place);
+    const eaves = new Eaves(mix, sound('runs'), place);
     return {
+      frame({ world, dt }) {
+        if (dt === 0) return;
+        doors.frame(world, dt, mix, sound);
+        eaves.frame(world, dt, mix.ear);
+      },
+      reset: () => doors.reset(),
       event(e) {
         // It is heard further off than it would be, because somebody is listening for it.
         if (e.type === 'earshot:blow' && e.data.strikes === 'bell' && e.data.place === 'sorrel')

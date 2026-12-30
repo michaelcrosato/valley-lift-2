@@ -17,12 +17,18 @@ commits.
   should be. Two that meet change places, so nothing is ever shared or without a button. The sticks can change places too.
   Every hint in the game follows. Yes, no and the menu (A, B, Start, Enter, Escape, P) stay where they are, so that nobody
   can lock themselves out. A button on a pad that now climbs or descends eases in, as the bumpers do.
+- **Doors, canvas and roofs are heard.** The five front doors of Sorrel creak open for whoever goes in or out, and fall shut
+  a second after (`sorrel/audio/doors.ts`). Tents and awnings flap in a hard wind and under the rotor, by the same numbers
+  the picture moves them with (`src/audio/cloth.ts`). Rain runs down the walls of the two houses nearest to you, and goes on
+  for a while when the shower is over (`sorrel/audio/eaves.ts`).
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
 - Checked: 400 changes in a row leave no button shared or missing, for a pad and for a board, and what a broken or older
   browser store holds is made whole.
 - Checked: the log in a unit test, and `browser:screens` opens it on a controller, on a phone both ways and in the stretched
   test language, on GitHub’s machines.
+- Checked: a door is heard once each way in tests, not twice when two go through, and not from across the town. Canvas is
+  still below 2 m/s, and at its loudest at 10. Nobody has listened to any of it. No water is seen at those eaves yet.
 - Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
 
 ## 26 December 2026, late: a town that lives on what you bring
