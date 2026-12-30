@@ -139,16 +139,23 @@ export const THINGS: readonly Piece[] = layout.things.map(({ x, z, turn, size: [
   size: [w, h, l],
 }));
 
-/** What is left of the road, to stand on and to land on. */
+/** How high the top of a parapet is, and how far its middle is from the middle of the road. */
+export const COPING = { y: layout.deck + PARAPET.tall, off: PARAPET.off, wide: PARAPET.thick } as const;
+
+/** What is left of the road, to stand on and to land on, and the tops of its parapets: as wide as one skid needs. */
 export const FLOOR: readonly Floor[] = [
   ...layout.floors.map(({ from, to }) => ({
-    ...{ x: 0, z: (from + to) / 2, turn: 0 },
+    ...{ x: 0, y: ROAD, z: (from + to) / 2, turn: 0 },
     size: [layout.width, to - from] as const,
   })),
-  ...round('land', 0, layout.width),
-].map(({ x, z, turn, size: [wide, long] }) => ({
+  ...round('land', 0, layout.width).map((r) => ({ ...r, y: ROAD })),
+  ...layout.parapets.map((p) => ({
+    ...{ x: p.side * COPING.off, y: COPING.y, z: (p.from + p.to) / 2, turn: 0 },
+    size: [COPING.wide, Math.abs(p.to - p.from)] as const,
+  })),
+].map(({ x, y, z, turn, size: [wide, long] }) => ({
   ...inBridge(x, z),
-  ...{ y: ROAD, heading: site.heading + turn * DEGREE, wide, long, kind: 'gravel' },
+  ...{ y, heading: site.heading + turn * DEGREE, wide, long, kind: 'gravel' },
 }));
 
 /** So wide is the nothing beside the road, for people who look for a way. Metres. */

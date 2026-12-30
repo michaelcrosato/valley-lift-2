@@ -8,7 +8,7 @@ import {
   type Simulation,
   type World,
 } from '#kernel/index.ts';
-import { Hanging, playerCraft } from '#features/flight/api.ts';
+import { Hanging, perchedOn, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { heavy } from '#features/heavy/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
@@ -94,6 +94,8 @@ export interface Aim {
   /** Stay above it, the skids between so many metres and so many over the ground. */
   readonly hover?: readonly [low: number, high: number] | undefined;
   readonly heading?: number | undefined;
+  /** Rest one skid on something so high above the sea, with nothing under the other. */
+  readonly perch?: number | undefined;
   /** How exactly, where there is little room: so many metres off at most. */
   readonly within?: number | undefined;
 }
@@ -137,7 +139,10 @@ export class Autopilot {
       const dz = goal.z - b.p.z;
       const away = Math.hypot(dx, dz);
       // On a pad there is room. Beside a load, or with one, there may be a wall, or an edge.
-      const near = Math.min(sets ? 1.1 : goal.hover ? 0.9 : 3.2, goal.within ?? Infinity);
+      const near = Math.min(
+        sets ? 1.1 : goal.hover || goal.perch !== undefined ? 0.9 : 3.2,
+        goal.within ?? Infinity,
+      );
       const turn = wrapAngle(Math.atan2(dx, -dz) - craft.read.heading);
       unrotate3(this.#v, b.q, b.v);
       const ahead = -this.#v.z;
@@ -147,7 +152,8 @@ export class Autopilot {
       else if (goal.heading !== undefined)
         stick.yaw = clamp(wrapAngle(goal.heading - craft.read.heading) * 1.2, -0.7, 0.7);
       // As fast as still lets it stop in time.
-      const landing = (goal.land || sets || goal.hover !== undefined) && away < 260;
+      const comes = goal.land || sets || goal.hover !== undefined || goal.perch !== undefined;
+      const landing = comes && away < 260;
       const full = heavy(world);
       const want =
         Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * 1.35)) *
@@ -209,6 +215,15 @@ export class Autopilot {
         const low = sets ? tows.low : craft.read.height;
         const h = still ? -4 : clamp((away - 10) * 0.16, 5, this.height);
         const calm = !sets || Math.hypot(tows.off.x, tows.off.z) < 1;
+        if (goal.perch !== undefined && away < 12) {
+          // Level with the wall it stops, and lets itself down as soon as it has the hands off the stick.
+          const above = b.p.y - 1.75 - goal.perch;
+          const rests = perchedOn(world, craft, b) !== 0;
+          const down = this.#rests && away < near && above > -0.3;
+          stick.climb = rests ? 0 : down ? -0.25 : clamp((1.6 - above) * 0.4 - b.v.y * 0.15, -0.5, 0.8);
+          this.#hands.stick(stick);
+          return;
+        }
         const holds = goal.hover && (goal.hover[0] + goal.hover[1]) / 2 - craft.read.height;
         stick.climb = still
           ? holds !== undefined
@@ -243,6 +258,7 @@ export class Autopilot {
       this.goal = target && {
         ...{ x: target.x, z: target.z, heading: target.heading },
         ...{ land: target.land === true, set: target.set === true, hover: target.hover },
+        perch: target.perch === undefined ? undefined : target.y,
         within: roomAt(world, target),
       };
     else if (world.state(Jobs).done.length > 0) {

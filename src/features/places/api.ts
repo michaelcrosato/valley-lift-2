@@ -106,6 +106,11 @@ interface Open {
    */
   readonly hover?: readonly [low: number, high: number];
   /**
+   * It does not come down here either, but rests the skid on this side of it, -1 left and 1 right, on top of something: a
+   * wall, with nothing under the other one. `where` says where its middle is then, and how high what it rests on.
+   */
+  readonly perch?: -1 | 1;
+  /**
    * Show how far `radius` reaches: that is how long somebody's arms are, or a rope. Or another circle, so many metres wide
    * from its middle: in there the blades are clear of whatever stands around it.
    */

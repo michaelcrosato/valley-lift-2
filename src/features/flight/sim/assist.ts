@@ -12,7 +12,14 @@ import {
   type Vec3,
 } from '#kernel/index.ts';
 import type { BodyData } from '#features/physics/api.ts';
-import { newHold, totalMass, type Airframe, type CraftData, type HangingData } from '../api.ts';
+import {
+  newHold,
+  totalMass,
+  type Airframe,
+  type CraftData,
+  type GuideData,
+  type HangingData,
+} from '../api.ts';
 import { downwash, pitchFor, thrustFor, type Push } from './rotor.ts';
 
 /** What the assist knows about the air and ground around it. */
@@ -25,6 +32,12 @@ export interface Senses {
   readonly standing: number;
   /** Any skid is on the ground. */
   readonly touching: boolean;
+  /** One skid is on something, and under the other there is nothing. To let the weight down here would be to fall off. */
+  readonly perched: boolean;
+  /** How hard what it stands on turns it over to the right, N m. */
+  readonly tips: number;
+  /** Somebody beside it talks it in to a spot this near, and which way it has to point there. */
+  readonly guide: GuideData | undefined;
   /** What hangs under it, and what the help believes that to pull with, N in world axes. */
   readonly hangs: HangingData | undefined;
   readonly felt: Vec3;
@@ -58,6 +71,29 @@ const LOOSE = 2.2;
 const GIVES = 0.6;
 /** And sinking for want of power, it means to get back no more than so many metres of what it lost. */
 const KEEPS = 1.5;
+/**
+ * With one skid on a wall it goes on flying and only leans on that, with this share of its weight, or a little more with
+ * the lever pushed down. That is enough for the wind not to push it off, and not enough to tip it over the edge.
+ *
+ * Its foot is held then, and all of it stands on that like a broom on a finger: what turns it is slower, and wants to go on.
+ * So it steers against that so many times as hard, and against how fast it goes.
+ */
+const LEANS = { on: 0.18, down: 0.2, firm: 5, calm: 4 } as const;
+/**
+ * Somebody who talks it in is heard this far from the spot, and this high above it, metres. It holds more firmly to what
+ * they say, waits so high above that until it is over it and still, and then comes down slowly, m/s.
+ */
+const TALKED = {
+  near: 2.6,
+  above: 6,
+  slow: 1.6,
+  firm: 0.8,
+  quick: 1.1,
+  waits: 0.45,
+  off: 0.2,
+  still: 0.4,
+  sinks: 0.5,
+} as const;
 const up = vec3();
 const spin = vec3();
 const own = vec3();
@@ -119,7 +155,9 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
 
   const full = c.assist === 'full';
   // Once a skid is down and the hand is not pulling up, let it settle. Otherwise it would hang there, half flying.
-  const standing = s.standing > 0.25 || (s.touching && stick.climb < 0.05 && Math.abs(b.v.y) < 0.9);
+  const perched = s.perched && stick.climb < 0.05;
+  const standing =
+    !s.perched && (s.standing > 0.25 || (s.touching && stick.climb < 0.05 && Math.abs(b.v.y) < 0.9));
 
   // ---- how far to lean
 
@@ -130,12 +168,19 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   const levelP = -a.rotor.mastTilt;
   const levelR = -clamp((0.85 * c.tail.thrust) / weight, -0.12, 0.12);
 
+  // How far it is from the spot it is talked in to, to the side and up.
+  const { guide } = s;
+  const aside = guide ? Math.hypot(guide.x - b.p.x, guide.z - b.p.z) : Infinity;
+  const above = guide ? b.p.y - guide.y : Infinity;
+  const talked = full && aside < TALKED.near && above > -TALKED.near && above < TALKED.above;
+
   let pullP = 0;
   let pullR = 0;
   if (slow > 0 && !standing) {
     // Stop, then stay over the same spot.
     if (freeP * freeR > 0.98 && speed < 1.2) h.spot ??= { x: b.p.x, z: b.p.z };
     else h.spot = null;
+    if (h.spot && guide && talked && speed < TALKED.slow) h.spot = { x: guide.x, z: guide.z };
     // What stands on the ground is lifted from right above. On the way up it goes there by itself.
     if (hangs && stands && stick.climb > 0.05 && freeP * freeR > 0.98 && s.height > 1.5)
       h.spot = { x: b.p.x + hangs.off.x, z: b.p.z + hangs.off.z };
@@ -148,10 +193,22 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       backR = clamp(-dx * fz + dz * fx, -4, 4);
     }
     // A light touch works against this, so it means a walking pace: enough to line up with a pad.
-    const firm = lerp(0.55, AFTER.spot, laden);
+    const close = talked || s.perched;
+    const firm = close ? TALKED.firm : lerp(0.55, AFTER.spot, laden);
     const hard = lerp(0.23, LADEN.brake, laden);
-    pullP = clamp((backF * firm - forward) / (G * 1.5) + stick.pitch * 0.25, -hard, hard) * slow * freeP;
-    pullR = clamp((backR * firm - right) / (G * 1.4) + stick.roll * 0.25, -hard, hard) * slow * freeR;
+    pullP =
+      clamp((backF * firm - forward) / (G * (close ? TALKED.quick : 1.5)) + stick.pitch * 0.25, -hard, hard) *
+      slow *
+      freeP;
+    pullR =
+      clamp((backR * firm - right) / (G * (close ? TALKED.quick : 1.4)) + stick.roll * 0.25, -hard, hard) *
+      slow *
+      freeR;
+    // What it leans on holds it better than it could. To pull at that would tear it loose.
+    if (perched) {
+      pullP = 0;
+      pullR = 0;
+    }
     // The wind keeps its direction when the nose turns, so what was learned about it has to turn the other way.
     const swung = yawRate * dt;
     const before = h.forwardSum;
@@ -161,7 +218,8 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     // lesson learned while braking would pull against the player's hand later.
     const calm = freeP * freeR * (1 - smoothstep(1.5, 3.5, speed));
     const forget = 1 - Math.exp(-0.7 * (1 - calm) * dt);
-    const some = 0.024 * calm * (1 - smoothstep(0.01, 0.06, Math.hypot(stick.pitch, stick.roll))) * dt;
+    const some =
+      (s.perched ? 0 : 0.024) * calm * (1 - smoothstep(0.01, 0.06, Math.hypot(stick.pitch, stick.roll))) * dt;
     h.forwardSum = clamp(h.forwardSum + (backF * 0.3 - forward) * some, -0.06, 0.06);
     h.rightSum = clamp(h.rightSum + (backR * 0.3 - right) * some, -0.06, 0.06);
     h.forwardSum -= h.forwardSum * forget;
@@ -232,7 +290,12 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     (wp * wp * (errP + 0.8 * h.pitchSum) + 2 * wp * (h.pitchRate - noseDownRate)) / quickP +
     a.rotor.lag * noseDownRate;
   const cycR =
-    (wr * wr * (errR + 0.8 * h.rollSum) + 2 * wr * (h.rollRate - rollRate)) / quickR + a.rotor.lag * rollRate;
+    (wr * wr * (errR + 0.8 * h.rollSum) * (s.perched ? LEANS.firm : 1) +
+      2 * wr * (h.rollRate - rollRate) * (s.perched ? LEANS.calm : 1)) /
+      quickR +
+    a.rotor.lag * rollRate -
+    // The disc leans towards the wall it stands on, or that would push it off.
+    (s.perched ? s.tips / grip : 0);
   const reach = a.rotor.tiltMax * (0.12 + 0.88 * loose);
   lever.forward = clamp(cycP, -reach, reach);
   lever.right = clamp(cycR, -reach, reach);
@@ -246,6 +309,9 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
   let turn = stick.yaw * quickTurn + (swing * G * Math.tan(bank)) / Math.max(forward, 12);
   if (Math.abs(stick.yaw) < 0.02 && swing < 0.05 && !standing) {
     if (h.heading === null && Math.abs(yawRate) < 0.12) h.heading = heading;
+    // Who talks it in says that too, if it points nearly the right way already.
+    if (h.heading !== null && s.guide && h.spot && Math.abs(wrapAngle(s.guide.heading - heading)) < 0.5)
+      if (h.spot.x === s.guide.x && h.spot.z === s.guide.z) h.heading = s.guide.heading;
     if (h.heading !== null) turn += clamp(wrapAngle(h.heading - heading) * 1.4, -0.5, 0.5);
   } else h.heading = null;
   if (standing) turn = stick.yaw * quickTurn * (1 - smoothstep(0.25, 0.7, s.standing));
@@ -281,6 +347,16 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
       if (h.height === null && Math.abs(b.v.y) < 0.7 && Math.abs(h.climb) < 0.4) h.height = b.p.y;
       if (h.height !== null) climb = clamp((h.height - b.p.y) * 0.9, -2.5, 2.5);
     } else h.height = null;
+    if (talked && !s.perched && !standing) {
+      // Not down beside it. It waits above that until it is lined up, and then it comes down softly.
+      const lined = aside < TALKED.off && speed < TALKED.still;
+      const lift = TALKED.waits - above;
+      if (!lined && lift > climb * 0.5) {
+        climb = Math.max(climb, clamp(lift * 1.2, -1, 1.2));
+        if (h.height !== null) h.height = Math.max(h.height, b.p.y + lift);
+      } else if (lined && climb < 0)
+        climb = Math.max(climb, -TALKED.sinks - Math.max(0, above - TALKED.sinks));
+    }
   } else h.height = null;
   // A line that goes taut with a jerk breaks. Take up the last of it slowly, and the load comes off the ground softly.
   if (full && hangs && hangs.low < 0.25) climb = Math.min(climb, 0.9 + 0.8 * hangs.slack);
@@ -302,6 +378,13 @@ export const flyLevers = (a: Airframe, c: CraftData, b: BodyData, s: Senses, dt:
     h.light = approach(Math.max(h.light, 0.12), 1.12, (0.22 + 0.75 * stick.climb) * dt);
     thrust = weight * h.light;
     h.climb = Math.max(0, b.v.y);
+  } else if (perched) {
+    // It stays in the air, and leans on what it touches.
+    h.light = 1;
+    h.climb = 0;
+    h.height = null;
+    const leans = lerp(LEANS.on, LEANS.down, clamp(-stick.climb, 0, 1));
+    thrust = (weight * (1 - leans) - mass * clamp(b.v.y * 1.6, -3, 3)) / tilt;
   } else {
     h.light = clamp(rotor.thrust / weight, 0.12, 1.1);
     const err = clamp(asked + (h.climb - b.v.y) * 1.15, -5.5, 5.5);

@@ -11,6 +11,8 @@ export interface Footing {
   /** Fastest any point met the ground this tick, straight into it and along it, m/s. */
   into: number;
   drift: number;
+  /** How hard all that turns it over to the right, N m. */
+  tips: number;
 }
 
 const at = vec3();
@@ -33,6 +35,7 @@ export const stepSkids = (
   out.touching = 0;
   out.into = 0;
   out.drift = 0;
+  out.tips = 0;
   const { spring, damper, grip } = a.skids;
   a.skids.points.forEach((p, i) => {
     const s = c.skids[i]!;
@@ -78,6 +81,7 @@ export const stepSkids = (
     f.z += pz;
     push(b, f, at);
     out.load += press;
+    out.tips -= press * p.x;
     out.touching++;
   });
 };

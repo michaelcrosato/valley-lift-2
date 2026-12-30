@@ -1,14 +1,18 @@
 import {
+  add3,
   clamp,
   defineComponent,
   defineRegistry,
   defineState,
+  rotate3,
   smoothstep,
+  vec3,
   type Entity,
   type Vec3,
   type World,
 } from '#kernel/index.ts';
-import { Body } from '#features/physics/api.ts';
+import { Ground } from '#features/ground/api.ts';
+import { Body, type BodyData } from '#features/physics/api.ts';
 
 /** A spot on its skin that opens up, and where somebody stands on the ground to get at it. In the craft's own axes. */
 export interface Panel {
@@ -258,6 +262,19 @@ export interface HangingData {
 }
 export const Hanging = defineComponent<HangingData>('flight.hanging', { transient: true });
 
+/**
+ * Somebody stands beside where a craft is wanted and talks it in, to the hand: near enough and with the stick let go, its
+ * flying help takes it to that spot. Whoever talks says so here for as long as they do.
+ */
+export interface GuideData {
+  x: number;
+  /** How high the middle of the craft is when it stands on that. */
+  y: number;
+  z: number;
+  heading: number;
+}
+export const Guide = defineComponent<GuideData>('flight.guide', { transient: true });
+
 /** Which craft the player flies. */
 export const Pilot = defineState<{ craft: Entity | null; assist: Assist }>('flight.pilot', () => ({
   craft: null,
@@ -374,6 +391,28 @@ export const newHold = (): Hold => ({
   gust: 0,
   drive: 0,
 });
+
+/** So far below a skid there is nothing that it could come to stand on, metres. */
+const NOTHING_UNDER = 0.8;
+const foot = vec3();
+/**
+ * On which side of it a craft has a skid on something while there is nothing under the other: a wall, or the edge of a
+ * bridge. -1 is left, 1 is right, and 0 is neither. It is still flying then, or it would fall off.
+ */
+export const perchedOn = (world: World, c: CraftData, b: Readonly<BodyData>): -1 | 0 | 1 => {
+  const { points } = world.define(AIRFRAMES, c.airframe).skids;
+  const on = (side: -1 | 1): boolean =>
+    points.some((p, i) => Math.sign(p.x) === side && c.skids[i]?.on === true);
+  const side = on(-1) ? -1 : 1;
+  if (c.wrecked || !on(side) || on(side === 1 ? -1 : 1)) return 0;
+  const ground = world.use(Ground);
+  const nothing = points.every((p) => {
+    if (Math.sign(p.x) === side) return true;
+    add3(foot, rotate3(foot, b.q, p), b.p);
+    return foot.y - ground.top(foot.x, foot.z, foot.y) > NOTHING_UNDER;
+  });
+  return nothing ? side : 0;
+};
 
 /** How high a craft's origin sits above the ground when it is parked. */
 export const parkedHeight = (a: Airframe): number =>

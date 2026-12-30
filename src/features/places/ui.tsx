@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { createRef } from 'preact';
 import { clamp, damp, lerp, type World } from '#kernel/index.ts';
-import { toSite } from '#world/site.ts';
+import { fromSite, toSite } from '#world/site.ts';
 import { AIRFRAMES, Hanging, playerCraft, washReaches } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
@@ -29,14 +29,17 @@ const LOADED = 14;
 /** Metres from the middle of the picture to its edge, far out and close in. Where the wind does harm one sees it all. */
 const REACH = [46, 15] as const;
 const REACH_WIND = [46, 31] as const;
+/** Onto a wall it goes by the width of a hand. */
+const REACH_WALL = [46, 5.5] as const;
 /** Somebody waits for you at a landing without a pad, so it goes before a pad that is so many metres closer. */
 const WANTED = 12;
 /** Under a helicopter that is to stay in the air they have their arms up already, whatever pad is right below. */
 const RAISED = 40;
 /** The bar for the height is so many metres long then, and otherwise, and with something on a line. */
-const TALL = { hover: 7, land: 30 } as const;
-/** From the skids up to the middle of the body, metres. */
+const TALL = { hover: 7, perch: 7, land: 30 } as const;
+/** From the skids up to the middle of the body, metres, and how far to each side they are, and how long. */
 const SKIDS = 1.75;
+const SKID = { out: 1.15, wide: 0.24, long: 3.6 } as const;
 /**
  * Wires so close by are drawn, and so many of them at most. Where there is no pad this is shown because of them too: to a
  * pilot this close to one, this low, and this slow.
@@ -89,6 +92,15 @@ export default defineUi({
             <circle key={`${x} ${z}`} class="spare" cx={x} cy={z} r={DOT} />
           ))}
           <rect class="mark" x={-wide / 2} y={-long / 2} width={wide} height={long} />
+          {l.perch && (
+            <rect
+              class="rest"
+              x={l.perch * SKID.out - SKID.wide / 2}
+              y={-SKID.long / 2 - 0.1}
+              width={SKID.wide}
+              height={SKID.long}
+            />
+          )}
         </>
       );
     };
@@ -167,11 +179,16 @@ export default defineUi({
         for (const [, q] of world.content(PLACES)) nearer(q);
         for (const [, l] of world.content(LANDINGS))
           if (l.when(world) && (l.load === true) === (hangs !== undefined)) nearer(landingAt(world, l), l);
-        const height = hangs?.low ?? read.height;
+        // What is under its middle does not matter when only one skid is to come down.
+        const rests = open?.perch && best?.y !== undefined ? { ...best, y: best.y } : undefined;
+        const height = hangs?.low ?? (rests ? Math.max(0, b.p.y - SKIDS - rests.y) : read.height);
         // Up on a bridge it matters most where that ends.
         const ground = world.use(Ground);
+        const wall = rests && fromSite(rests, (open?.perch ?? 0) * SKID.out, 0);
         const floor =
-          ground.floor(b.p.x, b.p.z, b.p.y) ?? (best && ground.floor(best.x, best.z, best.y ?? -Infinity));
+          (wall && ground.floor(wall.x, wall.z, b.p.y)) ??
+          ground.floor(b.p.x, b.p.z, b.p.y) ??
+          (best && ground.floor(best.x, best.z, best.y ?? -Infinity));
         // There are hundreds of wires, so they are not looked for in every picture.
         if ((look -= dt) < 0) {
           look = 0.2;
@@ -203,7 +220,7 @@ export default defineUi({
           const turn = ((q.heading - read.heading) * 180) / Math.PI;
           return `translate(${(x * k).toFixed(2)} ${(z * k).toFixed(2)}) rotate(${turn.toFixed(2)}) scale(${(wide * k).toFixed(3)} ${(long * k).toFixed(3)})`;
         };
-        const [out, in_] = open?.spares ? REACH_WIND : REACH;
+        const [out, in_] = open?.spares ? REACH_WIND : open?.perch ? REACH_WALL : REACH;
         const wide = lerp(in_, out, best ? clamp((far - 6) / 40, 0, 1) : 0);
         reach = damp(reach, Math.max(wide, wire < WIRES.close + 6 ? wire + 5 : 0), 2, dt);
         const k = 92 / reach;
@@ -265,7 +282,7 @@ export default defineUi({
         const holds = open?.hover;
         const quick = height < 12 && (read.climb < (hangs ? -1.6 : -1.9) || Math.hypot(vx, vz) > 2.6);
         box.current.classList.toggle('quick', quick);
-        const tall = hangs ? LOADED : holds ? TALL.hover : TALL.land;
+        const tall = hangs ? LOADED : holds ? TALL.hover : rests ? TALL.perch : TALL.land;
         if (bar.current) bar.current.style.transform = `scaleY(${clamp(height / tall, 0, 1)})`;
         // Between two marks they can reach the hook.
         const fits = holds !== undefined && height > holds[0] && height < holds[1];

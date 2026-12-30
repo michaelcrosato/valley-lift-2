@@ -4,14 +4,14 @@ import type { SimFeature, Simulation } from '#kernel/index.ts';
 import { toSite } from '#world/site.ts';
 import { hoverAt, slingOn } from '#app/debug/hover.ts';
 import { Autopilot, byCommand } from '#app/debug/autopilot.ts';
-import { Hanging, playerCraft } from '#features/flight/api.ts';
+import { Guide, Hanging, perchedOn, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { loadOf } from '#features/hook/api.ts';
 import { board, engage, leave, walkTo, type PersonData } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { follow } from '../../../tests/support/journey.ts';
-import { BRIDGE, inBridge, ROAD } from './bridge.ts';
+import { BRIDGE, COPING, inBridge, ROAD } from './bridge.ts';
 
 let features: SimFeature[];
 beforeAll(async () => {
@@ -60,6 +60,37 @@ describe('the deck of Six Arch', () => {
     sim.advance(5);
     expect(craft.read.landed).toBe(false);
     expect(craft.read.height).toBeGreaterThan(4);
+  });
+
+  it('lets a skid rest on its wall, while somebody talks the helicopter in', async () => {
+    const [x, z] = [COPING.off + 1.15, -48];
+    const sim = await start(1, x + 5, z + 3);
+    const { world } = sim;
+    const { craft, entity } = playerCraft(world)!;
+    const body = world.need(entity, Body);
+    body.p.y = COPING.y + 6;
+    const mark = { ...inBridge(x, z), heading: BRIDGE.heading };
+    world.add(entity, Guide, { ...mark, y: COPING.y + 1.74 });
+    const pilot = new Autopilot(byCommand(sim));
+    pilot.goal = { ...mark, land: false, perch: COPING.y };
+    const rests = (): boolean => perchedOn(world, craft, body) === -1;
+    expect(until(sim, pilot, rests, 40)).toBe(true);
+    // From here on it is all in not doing anything. A few times it may lift off for a moment.
+    let on = 0;
+    for (let t = 0; t < 20; t += 0.05) {
+      pilot.fly();
+      sim.advance(0.05);
+      if (rests()) on += 0.05;
+      expect(Math.abs(own(body.p).x - x)).toBeLessThan(0.6);
+    }
+    expect(on).toBeGreaterThan(17);
+    expect(craft.wrecked).toBe(false);
+    expect(craft.condition).toBe(1);
+
+    pilot.goal = { ...inBridge(x + 60, z), land: false };
+    expect(until(sim, pilot, () => own(body.p).x > x + 30, 30)).toBe(true);
+    expect(perchedOn(world, craft, body)).toBe(0);
+    expect(craft.condition).toBe(1);
   });
 
   it('gives half a cushion to a rotor that hangs half over the edge', async () => {

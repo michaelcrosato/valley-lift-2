@@ -25,8 +25,10 @@ import {
   AIRFRAMES,
   crash,
   Craft,
+  Guide,
   Hanging,
   hurt,
+  perchedOn,
   Pilot,
   playerCraft,
   setEngine,
@@ -49,6 +51,10 @@ interface Scratch {
   off: number;
   /** What is left of the last knock, 0 to 1. */
   jolt: number;
+  /** Above 0 it has one skid on something and nothing under the other: seconds until it would no longer count. */
+  perch: number;
+  /** How hard what it stands on turns it over, as the help knows it. */
+  tips: number;
   /** How fast it went a tick ago, and how its speed has been changing for the last moment, up and to the right. */
   was: Vec3 | null;
   rise: number;
@@ -68,10 +74,12 @@ const scratch = (world: World, e: Entity): Scratch => {
     s = {
       push: newPush(),
       air: { u: vec3(), wind: vec3(), noseDown: 0, rollRight: 0, density: 1.2, height: 50 },
-      foot: { load: 0, touching: 0, into: 0, drift: 0 },
+      foot: { load: 0, touching: 0, into: 0, drift: 0, tips: 0 },
       height: 0,
       off: 0,
       jolt: 0,
+      perch: 0,
+      tips: 0,
       was: null,
       rise: 0,
       slide: 0,
@@ -91,6 +99,11 @@ const each = (
   for (const [e, c, b] of world.query(Craft, Body))
     run(e, c, b, world.define(AIRFRAMES, c.airframe), scratch(world, e));
 };
+
+/** So many seconds may a skid be off a wall and still be on it. */
+const HOPS = 0.4;
+/** And how soon the help knows how hard it leans on that, 1/s. */
+const FELT = 12;
 
 /** Landing speeds, straight down in m/s. */
 export const SOFT = 1.4;
@@ -179,6 +192,8 @@ const levers = (world: World, dt: number): void =>
       c.lever.right = damp(c.lever.right, 0, 3, dt);
       return;
     }
+    // A skid that hops on a wall has not left it yet.
+    s.perch = perchedOn(world, c, b) === 0 ? (s.foot.touching > 0 ? 0 : s.perch - dt) : HOPS;
     flyLevers(
       a,
       c,
@@ -189,6 +204,9 @@ const levers = (world: World, dt: number): void =>
         height: s.height,
         standing: clamp(s.foot.load / (b.mass * 9.81), 0, 1),
         touching: s.foot.touching > 0,
+        perched: s.perch > 0,
+        tips: (s.tips = damp(s.tips, s.foot.tips, FELT, dt)),
+        guide: world.get(e, Guide),
         hangs,
         felt: s.felt ?? NOTHING,
       },
@@ -501,7 +519,7 @@ const shatter = (world: World, e: Entity): void => {
 export default defineSim({
   id: 'flight',
   requires: ['physics', 'ground', 'weather'],
-  components: [Craft, Hanging],
+  components: [Craft, Hanging, Guide],
   states: [Pilot],
   milestones: ['flight:landed'],
   systems: [
