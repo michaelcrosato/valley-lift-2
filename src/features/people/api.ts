@@ -301,6 +301,12 @@ export const wayTo = (world: World, p: PersonData, to: Point): Point[] => {
   return [...out, ...route(start, end, [...walls(world, p), ...about]), ...way.slice(1)];
 };
 
+/** The way of anything else on legs that stays out of doors, corner by corner. */
+export const pathOn = (world: World, from: Point, to: Point): Point[] => {
+  const about = [...world.content(ROUND).values()].flatMap((find) => find(world, from, to));
+  return route(from, to, [...walls(world, from), ...about]);
+};
+
 /** Sends somebody somewhere on foot. */
 export const walkTo = (
   world: World,

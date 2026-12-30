@@ -30,6 +30,12 @@ commits.
   corner of their field, never over its wall. When it is gone they stand about for a while, call for each other, and walk
   back. Some flocks have a bell on the ewe that leads, and most have a daub of paint, by which a farmer knows his own. With
   the engine off beside them one hears them tear off the grass. Dagny has something to say about it.
+- **A dog** (`dog`). When two jobs are done and Sorrel is on the air, something black and white stands behind the broken tail
+  beside the pad. Whoever sits there with the engine off sees it come nearer, four times, until it sits at the door. The
+  rotor sends it back, but not to the start. After a minute and a half of quiet it stays for good, and Dagny gives it a name.
+  From then on it runs under the awning when the rotor turns, barks at whoever comes in, sits at your door when you are
+  back, sleeps by the fire, gets wet and shakes itself. It is made of the same rings as the sheep (`src/view/rings.ts`), with
+  22 bones and hair in up to 14 layers. Seventeen lines on the radio.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
 - Checked: 400 changes in a row leave no button shared or missing, for a pad and for a board, and what a broken or older
@@ -42,6 +48,10 @@ commits.
   look up at about 75 metres above them, and higher up they go on eating. 16 flocks around the player cost 3 thousandths of
   a second for each second of the game. The shape of a sheep was drawn by a small program and looked at in four poses. How it
   looks in the light of the game nobody has seen, and nobody has listened to them.
+- Checked: the dog in tests, in the whole game: it comes, stays, runs, barks, greets and is where it was in a saved game. Its
+  feet are on the ground in every pose and at every speed. Every pose was drawn by a small program and looked at. How its
+  hair looks in the light of the game nobody has seen, and nobody has heard it bark. Its mind costs less than a ten
+  thousandth of a second for each second of the game.
 - Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
 
 ## 26 December 2026, late: a town that lives on what you bring

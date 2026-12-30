@@ -149,7 +149,7 @@ export const live = (
 
     let [wx, wz] = [0, 0];
     let pace = 0;
-    let head = 0;
+    let head: number;
     if (s.fear > RUNS) {
       running++;
       head = 0.75;

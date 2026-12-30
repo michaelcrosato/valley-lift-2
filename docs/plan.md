@@ -28,7 +28,7 @@ for Ylva.
 
 Done: 1, what was said on the radio, to read again in the pause menu. 2, skids that sound of what they stand on. 3,
 buttons of one’s own. 5, sheep that run from the noise. 6, doors, canvas and roofs, as far as one hears them. 7, three saved
-games side by side.
+games side by side. The first half of 12: a stray dog at the camp.
 
 |     | Item                        | What the player gets                                                                            | Done when                                                                       | Size |
 | --- | --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---- |
@@ -43,7 +43,7 @@ games side by side.
 | 9   | What the wire is for   | Sorrel’s half is mended, the bell at Six Arch rings, and a mother talks to her daughter.                               | It can be heard from the ground at the bridge, and it comes of the player’s own work. Waits for the poles of the other branch. | L    |
 | 10  | One skid on the bridge | Casper sends his sister a bicycle. There is no room to land: one skid on the parapet, held there while it is unloaded. | A new way of flying that the pad can do, with the flying help on. In tests by the autopilot, in the game by hand.              | L    |
 | 11  | Emil’s walk            | Before the job he comes to the camp on foot, and one meets him on the road.                                            | He walks it in real time, whether or not anybody looks.                                                                        | M    |
-| 12  | Camp life              | Somebody besides Dagny, and things to do between flights.                                                              | An hour at the camp in which something happens that was not a job.                                                             | L    |
+| 12  | Between flights        | Something to do with one’s own hands at the camp, beside a dog that is about.                                          | A quarter of an hour at the camp that nobody hurries, and that one comes back to.                                              | L    |
 
 ## 3. Further out
 
@@ -64,6 +64,9 @@ Built and tested, but nobody has seen it in a real browser yet:
 - Three saved games: `title-games`, `games` and `new` among the same pictures.
 - Your own keys and buttons: `own` among the same pictures.
 - Sheep: a flock from the ground beside it, from low over it as it runs, and from 300 metres, in sun and in rain.
+- The dog: at every step on its way to you, at the door, asleep by the fire, running from the rotor, wet and shaking itself.
+  From beside it and from the air, in sun and in shade.
+- To listen to: the dog barking at somebody who comes in, and whining at the door.
 - To listen to: the same flock with the engine off, and right after a fright.
 - To listen to: a landing on the planks of the camp, on their edge, on the earth of Sorrel, and one that slides.
 - To listen to: the camp and the stall in Sorrel as you come in over them, people at their doors, and the walls of Sorrel in

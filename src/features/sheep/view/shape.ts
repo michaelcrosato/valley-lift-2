@@ -1,17 +1,15 @@
-import { hash2, lerp, smoothstep } from '#kernel/index.ts';
+import { lerp, smoothstep } from '#kernel/index.ts';
+import { knit, type Ring, type Skin, type Tube } from '#view/rings.ts';
 
 /**
  * A sheep, made of rings of points: a barrel of wool on four thin legs, a neck, a narrow face, two ears and a tail. It
  * stands on y = 0 and looks to -z with its head up. What bends how far is written on each point, and view.ts bends it.
  */
-export interface Shape {
-  readonly position: Float32Array;
-  readonly normal: Float32Array;
+export interface Shape extends Skin {
   /** What it is (see WOOL to EYE), how far it goes with the neck, and with the head, and how much sky it sees. */
   readonly skin: Float32Array;
   /** How far it goes with a leg, where the hip of that is, and when it steps: walking, and running, in strides. */
   readonly leg: Float32Array;
-  readonly index: Uint16Array;
 }
 export const WOOL = 0;
 export const FACE = 1;
@@ -27,16 +25,10 @@ export const HIP = 0.5;
 export const BOWS = 2.02;
 export const NODS = 0.98;
 
-/** One ring: where its middle is, half as wide and half as high as it is. */
-type Ring = readonly [x: number, y: number, z: number, wide: number, high: number];
-interface Limb {
-  readonly rings: readonly Ring[];
-  readonly sides: number;
+interface Limb extends Tube {
   /** For a ring's place in the row, 0 to 1. */
   readonly of: (t: number, ring: Ring) => { kind: number; neck?: number; head?: number; ao?: number };
   readonly leg?: { readonly z: number; readonly walks: number; readonly runs: number };
-  /** How lumpy it is, metres. */
-  readonly lumps?: number;
 }
 
 /** Its body from the tail to the chest. */
@@ -161,73 +153,17 @@ const limbs = (fine: 0 | 1 | 2): readonly Limb[] => {
 };
 
 export const shape = (fine: 0 | 1 | 2): Shape => {
-  const position: number[] = [];
+  const all = limbs(fine);
   const skin: number[] = [];
   const leg: number[] = [];
-  const index: number[] = [];
-  for (const [l, limb] of limbs(fine).entries()) {
-    const { rings, sides } = limb;
-    const first = position.length / 3;
-    for (const [i, ring] of rings.entries()) {
-      const [x, y, z, wide, high] = ring;
-      const [a, b] = [rings[Math.max(0, i - 1)]!, rings[Math.min(rings.length - 1, i + 1)]!];
-      // The ring stands across the way the limb goes. `u` lies as level as it can.
-      const w = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-      const long = Math.hypot(w[0]!, w[1]!, w[2]!);
-      const [wx, wy, wz] = [w[0]! / long, w[1]! / long, w[2]! / long];
-      const level = Math.abs(wx) > 0.7;
-      const flat = level ? Math.hypot(wx, wz) : Math.hypot(wy, wz);
-      const u = level ? [-wz / flat, 0, wx / flat] : [1, 0, 0];
-      const v = [wy * u[2]! - wz * u[1]!, wz * u[0]! - wx * u[2]!, wx * u[1]! - wy * u[0]!];
-      const t = i / (rings.length - 1);
-      const { kind, neck = 0, head = 0, ao } = limb.of(t, ring);
-      for (let k = 0; k < sides; k++) {
-        const at = ((k + (i % 2) * 0.5) / sides) * Math.PI * 2;
-        const lump = 1 + ((limb.lumps ?? 0) * (hash2(k, i, 700 + l) - 0.5) * 2) / Math.max(wide, 0.05);
-        const [c, s] = [Math.cos(at) * wide * lump, Math.sin(at) * high * lump];
-        const y1 = y + u[1]! * c + v[1]! * s;
-        position.push(x + u[0]! * c + v[0]! * s, y1, z + u[2]! * c + v[2]! * s);
-        // Little light gets under a sheep.
-        const sky = ao ?? (kind === WOOL && neck === 0 ? lerp(0.5, 1, smoothstep(0.34, 0.62, y1)) : 1);
-        skin.push(kind, neck, head, sky);
-        if (limb.leg) {
-          leg.push(smoothstep(0.52, 0.36, y1), limb.leg.z, limb.leg.walks, limb.leg.runs);
-        } else leg.push(0, 0, 0, 0);
-        if (i === rings.length - 1) continue;
-        const [p, q] = [first + i * sides, first + (i + 1) * sides];
-        const n = (k + 1) % sides;
-        // The rings are turned by half a side against each other, now this way and now that.
-        if (i % 2 === 0) index.push(p + k, p + n, q + k, p + n, q + n, q + k);
-        else index.push(p + k, q + n, q + k, p + k, p + n, q + n);
-      }
-    }
-    // A lid on each end.
-    for (const [ring, back] of [
-      [0, true],
-      [rings.length - 1, false],
-    ] as const)
-      for (let k = 1; k + 1 < sides; k++) {
-        const o = first + ring * sides;
-        index.push(o, o + (back ? k + 1 : k), o + (back ? k : k + 1));
-      }
-  }
-  const normal = new Float32Array(position.length);
-  for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = [index[i]! * 3, index[i + 1]! * 3, index[i + 2]! * 3];
-    const e = [0, 1, 2].map((k) => position[b + k]! - position[a + k]!);
-    const f = [0, 1, 2].map((k) => position[c + k]! - position[a + k]!);
-    const n = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!];
-    for (const at of [a, b, c]) for (let k = 0; k < 3; k++) normal[at + k]! += n[k]!;
-  }
-  for (let i = 0; i < normal.length; i += 3) {
-    const l = Math.hypot(normal[i]!, normal[i + 1]!, normal[i + 2]!) || 1;
-    for (let k = 0; k < 3; k++) normal[i + k]! /= l;
-  }
-  return {
-    position: new Float32Array(position),
-    normal,
-    skin: new Float32Array(skin),
-    leg: new Float32Array(leg),
-    index: new Uint16Array(index),
-  };
+  const knitted = knit(all, 700, ({ y, ring, t }, l) => {
+    const { of, leg: moves } = all[l]!;
+    const { kind, neck = 0, head = 0, ao } = of(t, ring);
+    // Little light gets under a sheep.
+    const sky = ao ?? (kind === WOOL && neck === 0 ? lerp(0.5, 1, smoothstep(0.34, 0.62, y)) : 1);
+    skin.push(kind, neck, head, sky);
+    if (moves) leg.push(smoothstep(0.52, 0.36, y), moves.z, moves.walks, moves.runs);
+    else leg.push(0, 0, 0, 0);
+  });
+  return { ...knitted, skin: new Float32Array(skin), leg: new Float32Array(leg) };
 };
