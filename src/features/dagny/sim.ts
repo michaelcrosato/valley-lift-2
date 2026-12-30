@@ -12,6 +12,7 @@ import { PEOPLE } from '#features/people/api.ts';
 import { goalOf, playerAt, PLACES } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
+import '#features/sheep/api.ts';
 import { remark, unsaid } from '#features/talk/api.ts';
 import { wiresNear } from '#features/telegraph/api.ts';
 import { rain } from './rain.ts';
@@ -154,6 +155,23 @@ export default defineSim({
       once: true,
       after: 1.2,
       urgency: 'chat',
+    }),
+    remark('dagny.sheep', {
+      on: 'sheep:bolt',
+      who: 'dagny',
+      when: [mine, flying],
+      once: true,
+      after: 1.6,
+      urgency: 'chat',
+    }),
+    remark('dagny.sheep.again', {
+      on: 'sheep:bolt',
+      who: 'dagny',
+      ways: 3,
+      when: [mine, flying],
+      after: 1.6,
+      urgency: 'chat',
+      every: 1500,
     }),
     remark('dagny.scarecrow', {
       on: 'countryside:ruined',

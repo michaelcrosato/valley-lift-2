@@ -25,6 +25,11 @@ commits.
   the day, the money and when they were played. A new game takes a free place without a word, and asks only when all three
   are taken. The one there was before is the first of them. What a feature says about a game in that list: `about` in its
   `ui.tsx`.
+- **Sheep** (`sheep`, and `src/world/flocks.ts` for where they are). 75 flocks stand on the pastures of the valley, always the
+  same ones. They graze, one looks up now and then, and from a helicopter that comes low they run: together, into the far
+  corner of their field, never over its wall. When it is gone they stand about for a while, call for each other, and walk
+  back. Some flocks have a bell on the ewe that leads, and most have a daub of paint, by which a farmer knows his own. With
+  the engine off beside them one hears them tear off the grass. Dagny has something to say about it.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
 - Checked: 400 changes in a row leave no button shared or missing, for a pad and for a board, and what a broken or older
@@ -33,6 +38,10 @@ commits.
   test language, on GitHub’s machines.
 - Checked: a door is heard once each way in tests, not twice when two go through, and not from across the town. Canvas is
   still below 2 m/s, and at its loudest at 10. Nobody has listened to any of it. No water is seen at those eaves yet.
+- Checked: every one of the 75 flocks was flown at, 14 metres up, and got 45 to 123 metres away from it on its own land. They
+  look up at about 75 metres above them, and higher up they go on eating. 16 flocks around the player cost 3 thousandths of
+  a second for each second of the game. The shape of a sheep was drawn by a small program and looked at in four poses. How it
+  looks in the light of the game nobody has seen, and nobody has listened to them.
 - Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
 
 ## 26 December 2026, late: a town that lives on what you bring

@@ -103,6 +103,22 @@ const text = defineText({
     'I’ve had a letter about the hay. It’s not a nice letter. There’s a drawing.',
     'About the many haycocks the pilot has ruined.',
   ],
+  'dagny.sheep': [
+    'I can hear sheep. They had nowhere to be all day, and now they do. Go round them.',
+    'The noise of the helicopter has frightened a flock. She hears them bleat over the radio.',
+  ],
+  'dagny.sheep.again.1': [
+    'Sheep again. They get one thought a day, and you’ve just used it up.',
+    'The helicopter has frightened another flock.',
+  ],
+  'dagny.sheep.again.2': [
+    'Somewhere behind you there’s a shepherd learning new words.',
+    'The words are swear words. The helicopter has frightened a flock.',
+  ],
+  'dagny.sheep.again.3': [
+    'Those are people’s socks you’re chasing. A bit higher, and they won’t even look up.',
+    'Socks are knitted from the wool of the sheep. Sheep don’t mind a helicopter that flies high.',
+  ],
   'dagny.scarecrow': [
     'Was that a scarecrow? It had one job, and it was better at it than you.',
     'The wind from the rotor tipped over a scarecrow.',
