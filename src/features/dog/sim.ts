@@ -42,7 +42,7 @@ const besideHer = (world: World): boolean => {
 /** A dog that nobody has asked for. It comes nearer the quieter you are, and one day it stays. */
 export default defineSim({
   id: 'dog',
-  requires: ['flight', 'places', 'people', 'talk', 'camera', 'clock', 'jobs', 'net', 'showers'],
+  requires: ['flight', 'places', 'people', 'talk', 'clock', 'jobs', 'net', 'showers'],
   states: [Dog],
   content: [
     SIGHTS.entry('dog', (world) => {

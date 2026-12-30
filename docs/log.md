@@ -36,6 +36,12 @@ commits.
   From then on it runs under the awning when the rotor turns, barks at whoever comes in, sits at your door when you are
   back, sleeps by the fire, gets wet and shakes itself. It is made of the same rings as the sheep (`src/view/rings.ts`), with
   22 bones and hair in up to 14 layers. Seventeen lines on the radio.
+- **Water runs off the roofs of Sorrel** (`sorrel/view/eaves.ts`): about a thousand strings of it along the slates, drops that
+  fall as fast as things do, small splashes where they land. The harder it rains the more of them run, and they go on for a
+  while after, as one hears it. The rotor blows them aside. None falls on whoever stands at the hatch of the bakery or at the
+  door of the shop. Where the roofs end is in `sorrel/roofs.ts`, for eyes and ears. Whatever else falls as water can be
+  drawn with `src/view/streaks.ts`, as the rain is now.
+- `browser:play` makes every shader of the game at the end, also of what it has not flown past, so a mistake in one is found.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
 - Checked: 400 changes in a row leave no button shared or missing, for a pad and for a board, and what a broken or older
@@ -43,7 +49,7 @@ commits.
 - Checked: the log in a unit test, and `browser:screens` opens it on a controller, on a phone both ways and in the stretched
   test language, on GitHub’s machines.
 - Checked: a door is heard once each way in tests, not twice when two go through, and not from across the town. Canvas is
-  still below 2 m/s, and at its loudest at 10. Nobody has listened to any of it. No water is seen at those eaves yet.
+  still below 2 m/s, and at its loudest at 10. Nobody has listened to any of it.
 - Checked: every one of the 75 flocks was flown at, 14 metres up, and got 45 to 123 metres away from it on its own land. They
   look up at about 75 metres above them, and higher up they go on eating. 16 flocks around the player cost 3 thousandths of
   a second for each second of the game. The shape of a sheep was drawn by a small program and looked at in four poses. How it

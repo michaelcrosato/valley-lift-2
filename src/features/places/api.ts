@@ -226,6 +226,8 @@ export interface Thing {
   /** Width, height and length. */
   readonly size: readonly number[];
   readonly solid?: boolean;
+  /** Which of its kind it is, where no two are the same. */
+  readonly seed?: number;
 }
 
 const box = ({ x, z, turn, size: [w = 1, h = 1, l = 1] }: Omit<Thing, 'what'>): Omit<Block, 'kind'> => ({

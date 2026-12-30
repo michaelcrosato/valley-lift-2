@@ -210,6 +210,17 @@ for (const m of MOMENTS) {
   await picture(m.name);
   if (m.name === o.until) break;
 }
+// A shader is only made when something is drawn with it for the first time. Whatever this flight had no use for, like rain
+// or a dog, is made here, so that a mistake in it is found as well.
+const made = await page.evaluate(() => {
+  const { stage } = (window as unknown as Tool).lift;
+  const { renderer, scene, shadows, camera } = stage;
+  for (const all of [scene, shadows.casters]) renderer.compile(all, camera);
+  for (const p of renderer.info.programs ?? []) p.getUniforms();
+  return renderer.info.programs?.length ?? 0;
+});
+print(`${made} shaders made`);
+
 const errors = g.errors.filter((e) => !/GL Driver Message|GPU stall due to ReadPixels/.test(e));
 for (const e of errors.slice(0, 8)) console.log(`page: ${e.slice(0, 1500)}`);
 await g.close();

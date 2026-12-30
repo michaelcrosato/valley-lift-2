@@ -14,6 +14,7 @@ import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
 import { clockTurns } from './clock.ts';
 import { Doors } from './view/doors.ts';
+import { Falls } from './view/eaves.ts';
 
 /** A helicopter over the roofs at night: the share of windows that light up, and seconds until then and until all is quiet. */
 const WOKEN = 0.6;
@@ -49,6 +50,7 @@ export default defineView({
       return { name, lit };
     });
     const doors = new Doors(stage, place, town);
+    const falls = new Falls(stage, world, place, root);
     /** The share of them that something has woken up. */
     let stir = 0;
 
@@ -107,6 +109,7 @@ export default defineView({
         awake.value = Math.max(lit, isDark(world) ? stir : 0);
         for (const w of windows) w.lit.value = world.content(WINDOWS).get(w.name)?.(world) ?? awake.value;
         doors.frame(world, dt);
+        falls.frame(world, dt);
       },
     };
   },

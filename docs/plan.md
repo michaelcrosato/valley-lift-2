@@ -27,14 +27,13 @@ for Ylva.
 ## 1. What is there, better
 
 Done: 1, what was said on the radio, to read again in the pause menu. 2, skids that sound of what they stand on. 3,
-buttons of one’s own. 5, sheep that run from the noise. 6, doors, canvas and roofs, as far as one hears them. 7, three saved
-games side by side. The first half of 12: a stray dog at the camp.
+buttons of one’s own. 5, sheep that run from the noise. 6, doors and canvas that one hears, and
+water that runs off the roofs of Sorrel. 7, three saved games side by side. The first half of 12: a stray dog at the camp.
 
-|     | Item                        | What the player gets                                                                            | Done when                                                                       | Size |
-| --- | --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---- |
-| 4   | Hard landings cost          | Sheets on the pad tear loose if one lands too hard, and somebody has to hammer them down again. | A gentle landing leaves them alone, in every game.                              | M    |
-| 6   | Water at the eaves          | It is seen running off the roofs of Sorrel, where it is heard already.                          | In a picture of a shower over the town, for no more time than the awnings take. | S    |
-| 8   | Small faults of the picture | The list under _Small and still open_ in the roadmap, a few at a time.                          | Before and after, in pictures.                                                  | M    |
+|     | Item                        | What the player gets                                                                            | Done when                                          | Size |
+| --- | --------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---- |
+| 4   | Hard landings cost          | Sheets on the pad tear loose if one lands too hard, and somebody has to hammer them down again. | A gentle landing leaves them alone, in every game. | M    |
+| 8   | Small faults of the picture | The list under _Small and still open_ in the roadmap, a few at a time.                          | Before and after, in pictures.                     | M    |
 
 ## 2. More to do in the same valley
 
@@ -66,6 +65,8 @@ Built and tested, but nobody has seen it in a real browser yet:
 - Sheep: a flock from the ground beside it, from low over it as it runs, and from 300 metres, in sun and in rain.
 - The dog: at every step on its way to you, at the door, asleep by the fire, running from the rotor, wet and shaking itself.
   From beside it and from the air, in sun and in shade.
+- Water off the roofs of Sorrel in a shower: from the street, from the air beside the tower, under the rotor, and as it
+  stops.
 - To listen to: the dog barking at somebody who comes in, and whining at the door.
 - To listen to: the same flock with the engine off, and right after a fright.
 - To listen to: a landing on the planks of the camp, on their edge, on the earth of Sorrel, and one that slides.
