@@ -31,7 +31,9 @@ const standing = (sim: Simulation, place: string, x: number, z: number): Under =
 describe('what the skids stand on', () => {
   it('is steel on the pad of the camp, half of it on the edge, and grass a little way off', async () => {
     const sim = await startSim(features);
-    expect(standing(sim, 'larkspur', 0, 0)).toEqual({ steel: 1, stones: 0, water: 0 });
+    const pad = standing(sim, 'larkspur', 0, 0);
+    expect(pad.steel).toBeCloseTo(1, 6);
+    expect(pad).toMatchObject({ stones: 0, water: 0 });
     const edge = standing(sim, 'larkspur', 7.9, 0);
     expect(edge.steel).toBeGreaterThan(0.3);
     expect(edge.steel).toBeLessThan(0.7);

@@ -185,8 +185,9 @@ describe('choosing a button', () => {
 
   it('tells whoever listens, and nobody else', () => {
     const { input, down, frame, key } = table();
-    vi.stubGlobal('HTMLInputElement', class {});
-    vi.stubGlobal('HTMLTextAreaElement', class {});
+    // Nobody is typing in a field.
+    vi.stubGlobal('HTMLInputElement', Map);
+    vi.stubGlobal('HTMLTextAreaElement', Map);
     const heard: Heard[] = [];
     // The button that opened the screen is still down, and is not the answer.
     down.add('a');
@@ -214,8 +215,9 @@ describe('choosing a button', () => {
 
   it('does what it was changed to, on both', () => {
     const { input, down, frame, key } = table();
-    vi.stubGlobal('HTMLInputElement', class {});
-    vi.stubGlobal('HTMLTextAreaElement', class {});
+    // Nobody is typing in a field.
+    vi.stubGlobal('HTMLInputElement', Map);
+    vi.stubGlobal('HTMLTextAreaElement', Map);
     input.buttons = assign(BUTTONS, 'climb', 'y');
     input.keys = assign(KEYS, 'turnLeft', 'KeyZ');
     down.add('y');

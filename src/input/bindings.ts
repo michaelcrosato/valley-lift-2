@@ -205,7 +205,7 @@ export const readLayout = <T extends string, B extends string>(
   return [...out.values()].some((list) => list.length === 0) ? usual : table(out);
 };
 
-const LETTERS = [...'ABCDEFGHIJKLMNOQRSTUVWXYZ'].map((l) => `Key${l}`);
+const LETTERS = Array.from('ABCDEFGHIJKLMNOQRSTUVWXYZ', (l) => `Key${l}`);
 export const padLayout = (kept: unknown): PadLayout =>
   readLayout(BUTTONS, kept, mayButton, (Object.keys(PAD) as PadButton[]).filter(mayButton));
 export const keyLayout = (kept: unknown): KeyLayout => readLayout(KEYS, kept, mayKey, LETTERS);
