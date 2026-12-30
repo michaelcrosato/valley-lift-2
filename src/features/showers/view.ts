@@ -3,19 +3,23 @@ import { vec3 } from '#kernel/index.ts';
 import { hoursAt, rushing } from '#features/clock/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
+import { puffsFor } from '#view/puffs.ts';
 import { ROOFS, type Awning, type Damp } from '#view/wet.ts';
 import { rainOf } from '#world/weather.ts';
-import { lately, rainsAt, shelters, wetBy, type Falling } from './api.ts';
+import { lately, rainsAt, shelters, wetBy, type Fallen, type Falling } from './api.ts';
 import { Drops } from './view/drops.ts';
+import { Steam } from './view/steam.ts';
 
 export default defineView({
   id: 'showers',
   create(ctx) {
     const { stage } = ctx;
     const drops = new Drops(stage);
+    const steam = new Steam(puffsFor(stage));
     const wind = vec3();
     const was = new Vector3();
     let rains: Falling[] = [];
+    let fallen: Fallen[] = [];
     // All of the land at once after loading. Later a few rows of it in every picture.
     let fresh = true;
     const hard = (x: number, z: number): number => rains.reduce((m, r) => Math.max(m, rainOf(r, x, z)), 0);
@@ -27,6 +31,9 @@ export default defineView({
       drops.frame(dt, wind, here);
       stage.lens.frame(dt, here, dt > 0 ? Math.min(90, was.distanceTo(eye) / dt) : 0);
       was.copy(eye);
+      const { world } = ctx.sim;
+      if (dt > 0 && fallen.length > 0 && !rushing(world))
+        steam.frame(dt, world, eye, (x, z) => wetBy(fallen, x, z), hard);
     });
     // Those near the camera keep the rain off what is under them.
     const roofs = shelters(ctx.sim.world);
@@ -40,7 +47,7 @@ export default defineView({
         const hours = hoursAt(world);
         rains = rainsAt(world, hours);
         stage.veil.rains(rains);
-        const fallen = lately(world, hours);
+        fallen = lately(world, hours);
         const at = (out: Damp, x: number, z: number): void => {
           out.wet = wetBy(fallen, x, z);
           out.rain = hard(x, z);

@@ -86,6 +86,11 @@ export interface PhysicsService {
   discHits(at: Vec3, q: Quat, radius: number, thickness: number): SolidKind | undefined;
   /** Whether there is nothing fixed but the ground within so many metres of a spot. */
   clear(at: Vec3, radius: number): boolean;
+  /**
+   * How far one sees from one spot towards another before a house, a tent or a wall is in the way, as a share of the way:
+   * 1 is all of it. Trees and the ground do not count.
+   */
+  sight(from: Readonly<Vec3>, to: Readonly<Vec3>): number;
 }
 export const Physics = defineService<PhysicsService>('physics');
 

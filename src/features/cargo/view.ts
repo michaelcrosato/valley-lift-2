@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
-import { clamp01, headingToQuat, lerp, quat, smoothstep, vec3, type World } from '#kernel/index.ts';
+import { clamp01, headingToQuat, lerp, quat, vec3, type World } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -10,6 +10,7 @@ import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import { cartAt, Depot, freeSlot, freeSpot, Hold, type CartData, type Crate } from './api.ts';
 import { along, type Stop } from './cart.ts';
+import { across, byPile, lifted, slid } from './lift.ts';
 import { Dust } from './view/dust.ts';
 
 /** What is in the freight model and is not freight. */
@@ -115,22 +116,34 @@ export default defineView({
       deck.at.set(at.x, world.use(Ground).height(at.x, at.z) + DECK, at.z);
       deck.turn.copy(headingToQuat(at.heading));
       // Up onto the cart, along on it, or down from it.
-      const on = cart.crate ? 1 - smoothstep(0, 1, cart.shift) : smoothstep(0, 1, cart.shift);
+      const on = cart.crate ? 1 - across(cart.shift) : across(cart.shift);
       const { task } = cart;
       const craft = task && world.get(task.craft, Craft);
       const body = task && world.get(task.craft, Body);
       if (task && craft && body && (task.way === 'in') === (cart.crate !== null)) {
         const slot = 'slot' in crate.at ? crate.at.slot : freeSlot(world.need(task.craft, Hold).crates);
         inCabin(f, craft, body, slot, rest);
-      } else onGround(y, world, 'x' in crate.at ? crate.at : freeSpot(world, id), rest);
+      } else {
+        const spot = 'x' in crate.at ? crate.at : freeSpot(world, id);
+        onGround(y, world, spot, rest);
+        const lift = byPile(at, spot, on);
+        if (lift) {
+          // In somebody's arms.
+          rest.at.set(lift.crate.x, lifted(rest.at.y, deck.at.y, on), lift.crate.z);
+          rest.turn.copy(headingToQuat(lift.crate.heading));
+          put(crate.look ?? crate.kind, rest);
+          return;
+        }
+      }
       // Up first and then across, or across and then down.
       const high = Math.max(rest.at.y, deck.at.y) + 0.05;
       // A crate looks the same turned half round, so never swing it more than a quarter.
       half.copy(deck.turn).multiply(HALF);
       if (Math.abs(half.dot(rest.turn)) > Math.abs(deck.turn.dot(rest.turn))) deck.turn.copy(half);
-      rest.at.lerp(deck.at, on);
-      rest.at.y = lerp(rest.at.y, high, Math.sin(Math.PI * clamp01(on)) * 0.8);
-      rest.turn.slerp(deck.turn, on);
+      const far = cart.crate ? slid(on) : on;
+      rest.at.lerp(deck.at, far);
+      rest.at.y = lerp(rest.at.y, high, Math.sin(Math.PI * clamp01(far)) * 0.8);
+      rest.turn.slerp(deck.turn, far);
       put(crate.look ?? crate.kind, rest);
     };
 

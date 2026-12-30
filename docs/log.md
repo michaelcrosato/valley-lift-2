@@ -50,6 +50,15 @@ commits.
   The news knows what you have done, and the forecast is the weather as it is going to be. What is told in parts
   goes on only after one has heard the last part, so nobody misses any. What you have found gets a pencil mark on the glass. The words
   are written out, and half of one is missing when it comes in badly. The waltz is ours (`dial/audio/waltz.ts`).
+- **Nothing stands in the way** (`camera/over.ts`). When a house, a wall or a tent comes between the eye and the helicopter,
+  the eye goes up until it sees over it, waits a moment and comes down again. Under a roof it comes nearer instead. A pole
+  or a post is not enough to move it: two of three lines of sight have to be cut.
+- **Wet land steams** (`showers/view/steam.ts`). When a shower is over and the sun is up, wisps rise from roads, fields and
+  woods for a while, most from what dries first, and the rotor sweeps them away.
+- **Crates are carried** (`cargo/lift.ts`). One of the two lets go of the bar, walks round the cart, takes the crate off the
+  ground, turns round with it by the front of the cart and sets it down on the deck. At the cabin they shove it in from
+  the far side, and it comes to rest by itself. The other one keeps the cart still. Three seconds more for each crate. What
+  stands in a second row, too far for a pair of arms, still goes by itself.
 - What waits its turn while hands are busy at the camp: `busy` in `src/ui/aside.ts`.
 - `browser:play` makes every shader of the game at the end, also of what it has not flown past, so a mistake in one is found.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
@@ -70,6 +79,8 @@ commits.
   thousandth of a second for each second of the game.
 - Checked: the other radio in 17 tests. The game of chess is played through by its own rules, every move is legal and it ends
   in mate. The forecast is held against the showers that fall. Every sound was measured, nobody has listened to it.
+- Checked: the eye over houses, the steam and the crates in tests: the crate stays in their arms all the way, is above the
+  deck before it comes over it, and nobody walks through a wheel. How any of it looks nobody has seen.
 - Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
 
 ## 26 December 2026, late: a town that lives on what you bring

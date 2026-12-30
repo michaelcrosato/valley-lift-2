@@ -68,6 +68,9 @@ Built and tested, but nobody has seen it in a real browser yet:
 - Water off the roofs of Sorrel in a shower: from the street, from the air beside the tower, under the rotor, and as it
   stops.
 - The other radio at the camp: `dial-offer` and `dial` among the pictures of `browser:screens`, on every screen there.
+- The eye behind a house: a landing in Sorrel close to a wall, under the awning at the camp, and past the tower.
+- Steam after a shower: the road and the fields by the camp in low sun, from the ground, from the air, and under the rotor.
+- Crates: a load on and off at the camp and in Sorrel, from close by, in the first and the last corner of the row.
 - To listen to: that radio from one end of the glass to the other, by day and at ten at night. The waltz from the hotel, the
   whistle beside a station, and whether the words fall silent when Dagny speaks.
 - To listen to: the dog barking at somebody who comes in, and whining at the door.

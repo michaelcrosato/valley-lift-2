@@ -15,6 +15,8 @@ const groups = (member: number, meets: number): number => ((member << 16) | meet
 const EVERYTHING = 0xffff;
 /** For asking about whatever is fixed and stands on the ground. */
 const THINGS = groups(EVERYTHING, SOLID_BITS.building | SOLID_BITS.prop | SOLID_BITS.tree);
+/** For asking about what people have built. */
+const BUILT = groups(EVERYTHING, SOLID_BITS.building | SOLID_BITS.prop);
 
 /** Slowest change of speed worth telling anyone about, in m/s. */
 const QUIET = 0.45;
@@ -65,6 +67,10 @@ export default defineSim({
       },
       clear: (at, radius) =>
         r.intersectionWithShape(at, NO_TURN, new RAPIER.Ball(radius), undefined, THINGS) === null,
+      sight(from, to) {
+        const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+        return r.castRay(new RAPIER.Ray(from, way), 1, true, undefined, BUILT)?.timeOfImpact ?? 1;
+      },
     });
   },
   systems: [{ id: 'physics.move', phase: 'move', run: (world) => move(world) }],
