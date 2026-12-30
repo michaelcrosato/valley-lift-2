@@ -26,11 +26,10 @@ for Ylva.
 
 ## 1. What is there, better
 
-Done: 1, what was said on the radio, to read again in the pause menu.
+Done: 1, what was said on the radio, to read again in the pause menu. 2, skids that sound of what they stand on.
 
 |     | Item                        | What the player gets                                                                                               | Done when                                                                                  | Size |
 | --- | --------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---- |
-| 2   | Skids on what they stand on | Gravel crunches, steel matting rings, grass only thuds.                                                            | Three sounds one can tell apart, chosen by the ground under the skids.                     | S    |
 | 3   | Buttons of one’s own        | Every key and button can be changed in the options. Nobody has to fly with a layout that does not fit their hands. | Changed buttons show in every hint, survive a reload, and two things never share one.      | M    |
 | 4   | Hard landings cost          | Sheets on the pad tear loose if one lands too hard, and somebody has to hammer them down again.                    | A gentle landing leaves them alone, in every game.                                         | M    |
 | 5   | Animals that hear you       | Sheep run from the noise, bunch up and come back to grazing.                                                       | They run from low flight and not from high, never through walls, and cost next to nothing. | M    |
@@ -63,3 +62,4 @@ before that.
 Built and tested, but nobody has seen it in a real browser yet:
 
 - What was said, in the pause menu: `said` among the pictures of `browser:screens`.
+- To listen to: a landing on the planks of the camp, on their edge, on the earth of Sorrel, and one that slides.

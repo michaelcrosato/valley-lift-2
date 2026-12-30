@@ -9,6 +9,12 @@ commits.
 - **What was said** (`radio`): the pause menu has the last forty lines from the radio, with what you answered. A line that was
   cut short stands there whole, small talk that never got on the air does not. Up and down move the page, with a stick, keys
   or a finger. `Pages` in `src/ui/menu.tsx` does that for anything longer than the screen.
+- **Skids sound of what they stand on** (`flight/audio/skids.ts`). The steel planks at the camp ring and clatter, and once more
+  as you leave them. Stones crunch, bare earth a little, grass only thuds, a wet landing splashes. Half on the pad is half of
+  each. Sliding sounds of it too, and so do boots. What people lay on the earth is `LAID` in `ground/api.ts`, asked with
+  `tread`.
+- Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
+- Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
 - Checked: the log in a unit test, and `browser:screens` opens it on a controller, on a phone both ways and in the stretched
   test language, on GitHub’s machines.
 - Not checked: nobody has looked at the pictures. No browser could be opened where this was written.

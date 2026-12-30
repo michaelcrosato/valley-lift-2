@@ -15,32 +15,11 @@ import {
 } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { dip } from '#audio/pot.ts';
-import { Ground } from '#features/ground/api.ts';
+import { grains } from '#audio/stones.ts';
+import { Ground, type Tread } from '#features/ground/api.ts';
 import { atHand, indoors, Person, RUNG, SHOVE, shoves, type Handiwork, type PersonData } from './api.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
-
-/** Small stones that give way: each of them clicks once, in a voice of its own. */
-const grains = (
-  x: Samples,
-  o: {
-    readonly many: number;
-    readonly seed: number;
-    readonly from: number;
-    readonly to: number;
-    readonly loud: (t: number) => number;
-    readonly circle?: boolean;
-  },
-): void => {
-  const next = hiss(o.seed);
-  for (let k = 0; k < o.many; k++) {
-    const t = o.from + (o.to - o.from) * Math.abs(next());
-    const stone = ring(0.012, [
-      { hertz: 1400 + 5000 * next() ** 2, gain: 1, dies: 0.0012 + 0.0022 * Math.abs(next()) },
-    ]);
-    add(x, stone, o.loud(t) * (0.14 + 0.86 * Math.abs(next()) ** 3), at(t), o.circle);
-  }
-};
 
 /** A boot on loose stones: the heel, and then the rest of it. */
 const gravel = (): Samples => {
@@ -61,6 +40,21 @@ const grass = (): Samples => {
   peak(x, 0.4);
   add(x, burst(0.12, 1128, { from: 40, to: 150, dies: 0.02 }), 0.4);
   return peak(x, 0.5);
+};
+
+/** And on steel planks, which are loose, and hollow underneath. */
+const plank = (): Samples => {
+  const x = samples(0.3);
+  const steel = ring(0.2, [
+    { hertz: 268, gain: 0.7, dies: 0.03 },
+    { hertz: 655, gain: 0.45, dies: 0.026 },
+    { hertz: 1390, gain: 0.24, dies: 0.016 },
+    { hertz: 2480, gain: 0.1, dies: 0.008 },
+  ]);
+  add(x, steel, 0.8);
+  add(x, burst(0.12, 1133, { from: 45, to: 260, dies: 0.016 }), 0.8);
+  add(x, steel, 0.4, at(0.092));
+  return peak(x, 0.55);
 };
 
 /** On a rung, and the ladder knocks against what it leans on. */
@@ -154,13 +148,13 @@ const GOES: Partial<Record<Handiwork['does'], readonly [seconds: number, sound: 
   sup: [3.6, 'dip', 0.3],
 };
 type Work = 'twist' | 'haul' | 'dip';
-/** Kinds of ground that are soft to walk on. */
-const SOFT: readonly string[] = ['grass', 'forest'];
+/** What a boot sounds like on it, where that is not stones. */
+const BOOT: Partial<Record<Tread, 'grass' | 'plank'>> = { grass: 'grass', forest: 'grass', steel: 'plank' };
 
 /** What people do with their hands and feet. Beside a running engine nobody hears any of it. */
 export default defineAudio({
   id: 'people',
-  sounds: { gravel, grass, rung, wheels, twist, haul, dip, shove },
+  sounds: { gravel, grass, plank, rung, wheels, twist, haul, dip, shove },
   create(ctx) {
     const { mix, sound, stage } = ctx;
     const cart = mix.spot(5, 90);
@@ -209,7 +203,7 @@ export default defineAudio({
     const steps = (world: World): void => {
       const ground = world.use(Ground);
       for (const f of stage.footfalls)
-        mix.shot(sound(SOFT.includes(ground.kind(f.x, f.z, f.y)) ? 'grass' : 'gravel'), {
+        mix.shot(sound(BOOT[ground.tread(f.x, f.z, f.y)] ?? 'gravel'), {
           at: f,
           near: FEET,
           reach: 60,

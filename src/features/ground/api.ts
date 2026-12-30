@@ -28,6 +28,8 @@ export interface GroundService {
   /** Height of whatever you would land on: earth or water. */
   top(x: number, z: number, from?: number): number;
   kind(x: number, z: number, from?: number): GroundKind;
+  /** What a foot or a skid meets there: the same, or what has been laid on top of it. */
+  tread(x: number, z: number, from?: number): Tread;
   /** Trees whose trunks are within `reach` metres. */
   trees(x: number, z: number, reach: number): readonly TreeSpot[];
 }
@@ -56,6 +58,16 @@ export interface Floor {
 }
 /** It only says where one can stand. What one bumps into from the side or from below has to be solid by itself. */
 export const FLOORS = defineRegistry<readonly Floor[]>('ground.floors');
+
+/**
+ * Something thin that people have laid on the earth. It is as high as the earth and as good to land on, and only what steps
+ * on it can tell.
+ */
+export interface Laid extends Pick<Floor, 'x' | 'z' | 'heading' | 'wide' | 'long'> {
+  readonly of: 'steel';
+}
+export const LAID = defineRegistry<readonly Laid[]>('ground.laid');
+export type Tread = GroundKind | Laid['of'];
 
 /** Something that stands on the land and can be flown into. */
 export interface Standing {

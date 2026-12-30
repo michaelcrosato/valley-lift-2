@@ -79,6 +79,7 @@ const plain = (slope: number): ReturnType<typeof defineSim> =>
         water: () => undefined,
         top: height,
         kind: () => 'grass',
+        tread: () => 'grass',
         trees: () => [],
       });
       const solid = world.use(Physics);
