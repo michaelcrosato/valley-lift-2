@@ -48,7 +48,7 @@ const observe = (world: World, up: number): void => {
       if (far > reach) continue;
       // What one stands on one sees, whatever is around.
       if (far > SQUARE) {
-        if (!free(terrain.height, eye, x, z)) continue;
+        if (!free(terrain, eye, x, z)) continue;
         spot.x = x;
         spot.y = terrain.height(x, z) + 4;
         spot.z = z;

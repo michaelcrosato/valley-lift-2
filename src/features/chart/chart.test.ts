@@ -84,7 +84,7 @@ describe('the map', () => {
       for (let j = 0; j < SQUARES; j++) {
         const [x, z] = [middleOf(i), middleOf(j)];
         if (Math.hypot(x - eye.x, z - eye.z) > reachFrom(60)) continue;
-        if (free(terrain.height, eye, x, z)) open++;
+        if (free(terrain, eye, x, z)) open++;
         else hidden++;
       }
     expect(open).toBeGreaterThan(50);
@@ -95,23 +95,23 @@ describe('the map', () => {
     for (let i = 0; i < SQUARES; i++)
       for (let j = 0; j < SQUARES; j++) {
         const [x, z] = [middleOf(i), middleOf(j)];
-        if (Math.hypot(x - eye.x, z - eye.z) <= reachFrom(60) && free(terrain.height, eye, x, z)) above++;
+        if (Math.hypot(x - eye.x, z - eye.z) <= reachFrom(60) && free(terrain, eye, x, z)) above++;
       }
     expect(above).toBeGreaterThan(open);
   });
 
   it('can be finished', async () => {
-    const { height } = await loadTerrain(diskAsset);
+    const terrain = await loadTerrain(diskAsset);
     const c = { seen: Array.from({ length: (SQUARES * SQUARES) / 32 }, () => 0), count: 0 } as ChartData;
     const up = 90;
     for (let x = -3300; x <= 3300; x += 440)
       for (let z = -3300; z <= 3300; z += 440) {
-        const eye = { x, y: height(x, z) + up, z };
+        const eye = { x, y: terrain.height(x, z) + up, z };
         for (let i = squareAt(x - reachFrom(up)); i <= squareAt(x + reachFrom(up)); i++)
           for (let j = squareAt(z - reachFrom(up)); j <= squareAt(z + reachFrom(up)); j++) {
             const [mx, mz] = [middleOf(i), middleOf(j)];
             if (isDrawn(c, i, j) || Math.hypot(mx - x, mz - z) > reachFrom(up)) continue;
-            if (free(height, eye, mx, mz) && draw(c, i, j) && reachable(i, j)) c.count++;
+            if (free(terrain, eye, mx, mz) && draw(c, i, j) && reachable(i, j)) c.count++;
           }
       }
     expect(shareOf(c)).toBeGreaterThan(0.98);
@@ -171,7 +171,7 @@ describe('the drawing', () => {
     const land: Land = {
       terrain,
       ways: [wayOf(ROAD)],
-      farm: { things: new Float32Array(0), starts: new Uint32Array(100_000) } as unknown as Land['farm'],
+      farm: { things: new Float32Array(0), starts: new Uint32Array(100_000) },
       buildings: [],
       poles: [],
     };

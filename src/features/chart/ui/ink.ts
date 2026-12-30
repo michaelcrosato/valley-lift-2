@@ -115,7 +115,9 @@ export const drawPiece = (g: Pencil, land: Land, i: number, j: number): void => 
     g.lineWidth = width;
     g.strokeStyle = colour;
     g.beginPath();
-    points.forEach(([x, y], k) => void (k === 0 ? g.moveTo(x, y) : g.lineTo(x, y)));
+    for (const [k, [x, y]] of points.entries())
+      if (k === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
     g.stroke();
   };
 

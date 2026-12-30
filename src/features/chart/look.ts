@@ -1,4 +1,5 @@
 import type { Vec3 } from '#kernel/index.ts';
+import type { Terrain } from '#world/terrain.ts';
 
 /** Metres between two looks at the land on the way to a square, close by, and how much wider they get further out. */
 const STEP = 36;
@@ -7,18 +8,14 @@ const WIDER = 1.16;
 const STANDS = 7;
 
 /** Whether the land leaves the view free from an eye to a spot. */
-export const free = (
-  height: (x: number, z: number) => number,
-  eye: Readonly<Vec3>,
-  x: number,
-  z: number,
-): boolean => {
+export const free = (land: Pick<Terrain, 'height'>, eye: Readonly<Vec3>, x: number, z: number): boolean => {
   const far = Math.hypot(x - eye.x, z - eye.z);
-  const top = height(x, z) + STANDS;
+  const top = land.height(x, z) + STANDS;
   let step = STEP;
   for (let s = step; s < far - STEP; s += step *= WIDER) {
     const f = s / far;
-    if (height(eye.x + (x - eye.x) * f, eye.z + (z - eye.z) * f) > eye.y + (top - eye.y) * f) return false;
+    if (land.height(eye.x + (x - eye.x) * f, eye.z + (z - eye.z) * f) > eye.y + (top - eye.y) * f)
+      return false;
   }
   return true;
 };
