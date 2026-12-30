@@ -27,14 +27,13 @@ for Ylva.
 ## 1. What is there, better
 
 Done: 1, what was said on the radio, to read again in the pause menu. 2, skids that sound of what they stand on. 3,
-buttons of one’s own. 5, sheep that run from the noise. 6, doors and canvas that one hears, and
+buttons of one’s own. 4, sheets of the pad that come loose after a hard landing. 5, sheep that run from the noise. 6, doors and canvas that one hears, and
 water that runs off the roofs of Sorrel. 7, three saved games side by side. 12, a stray dog at the camp,
 and a second radio there that one turns by hand.
 
-|     | Item                        | What the player gets                                                                            | Done when                                          | Size |
-| --- | --------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---- |
-| 4   | Hard landings cost          | Sheets on the pad tear loose if one lands too hard, and somebody has to hammer them down again. | A gentle landing leaves them alone, in every game. | M    |
-| 8   | Small faults of the picture | The list under _Small and still open_ in the roadmap, a few at a time.                          | Before and after, in pictures.                     | M    |
+|     | Item                        | What the player gets                                                   | Done when                      | Size |
+| --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
+| 8   | Small faults of the picture | The list under _Small and still open_ in the roadmap, a few at a time. | Before and after, in pictures. | M    |
 
 ## 2. More to do in the same valley
 
@@ -71,6 +70,9 @@ Built and tested, but nobody has seen it in a real browser yet:
 - The eye behind a house: a landing in Sorrel close to a wall, under the awning at the camp, and past the tower.
 - Steam after a shower: the road and the fields by the camp in low sun, from the ground, from the air, and under the rotor.
 - Crates: a load on and off at the camp and in Sorrel, from close by, in the first and the last corner of the row.
+- The pad after a hard landing: sheets that spring up, rattle under the rotor and lie flat under a boot, and Dagny on her
+  heels with the hammer. `torn`, `hammer` and `flat` at the end of `browser:play`.
+- To listen to: steel sheets torn up, rattling, and hammered down.
 - To listen to: that radio from one end of the glass to the other, by day and at ten at night. The waltz from the hotel, the
   whistle beside a station, and whether the words fall silent when Dagny speaks.
 - To listen to: the dog barking at somebody who comes in, and whining at the door.

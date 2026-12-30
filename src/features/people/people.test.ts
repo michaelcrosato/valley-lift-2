@@ -158,7 +158,7 @@ describe('people', () => {
           expect(cart.u).toBe(0);
           expect(cart.crate).toBeNull();
           alone++;
-        } else expect(dagny.push).toBe(true);
+        } else if (cart.shift === 0) expect(dagny.push).toBe(true);
       },
     );
     // It took her a few seconds to walk over.

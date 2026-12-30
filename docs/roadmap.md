@@ -38,8 +38,7 @@ in `plan.md`.
 
 Whenever somebody can: measure on a real graphics chip. By estimate the picture now fits (`frame-time.md`).
 
-Small and still open: mist over the camp a little thick · sheets on
-the pad should tear loose if you land too hard · wheel ruts that begin abruptly beside the
+Small and still open: mist over the camp a little thick · wheel ruts that begin abruptly beside the
 road near (−1560, 600) · the beacon is a flat blob up close · the town clock could have lit faces once it is mended ·
 the river is a little too coloured in rain · fences and walls far away sparkle a little when the picture moves slowly · black slits at the corners of crates and bags
 from close by · puddles far away have steps for edges · leaves do not lie under the trees they fell from.

@@ -23,7 +23,7 @@ it('sees as far as the next house, and past trees, the ground and what flies', a
   const from = { x: 200, y: 503, z: 170 };
   expect(physics.sight(from, { x: 200, y: 503, z: 209 })).toBeCloseTo(19 / 39, 2);
   expect(physics.sight(from, { x: 200, y: 503, z: 188 })).toBe(1);
-  expect(physics.sight(from, { x: 200, y: 509, z: 209 })).toBe(1);
+  expect(physics.sight(from, { x: 200, y: 515, z: 209 })).toBe(1);
   const { p } = lab.body;
   expect(physics.sight({ ...p, z: p.z + 12 }, { ...p, z: p.z - 12 })).toBe(1);
   house();

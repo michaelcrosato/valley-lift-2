@@ -13,7 +13,7 @@ import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
 import type { Game } from '#app/game.ts';
-import type { GameEvent } from '#kernel/index.ts';
+import type { Entity, GameEvent } from '#kernel/index.ts';
 import { folder, open } from './lib.ts';
 
 interface Tool {
@@ -24,6 +24,8 @@ interface Tool {
   pad?: { axes: number[]; buttons: { pressed: boolean; value: number }[] };
   log: string[];
   seen: Record<string, number>;
+  /** What one flies. */
+  craft?: Entity;
 }
 
 /** The pictures, in order: wait for an event (and so many seconds more), or for a time or place. */
@@ -153,6 +155,7 @@ await page.evaluate(() => {
     if (e.type === 'physics:hit') return;
     mark(e.type);
     if (e.type === 'flight:engine' && e.data.state === 'running') mark('engine:running');
+    if (e.type === 'flight:touchdown') w.craft = e.data.craft;
     if (e.type === 'flight:landed' && w.seen['jobs:paid'] !== undefined) mark('home:landed');
     if (e.type !== 'cargo:moving')
       w.log.push(
@@ -163,9 +166,10 @@ await page.evaluate(() => {
 
 let paid = false;
 let stuck = false;
-for (const m of MOMENTS) {
+/** Lets time go by until something has happened, and so many seconds more. False if it never did. */
+const until = async (after: string, wait: number, flies = true): Promise<boolean> => {
   const r = await page.evaluate(
-    async ({ after, wait }) => {
+    async ({ after, wait, flies }) => {
       const w = window as unknown as Tool;
       const { lift, pilot, seen } = w;
       const { stage } = lift;
@@ -181,7 +185,7 @@ for (const m of MOMENTS) {
         if (at !== undefined && lift.sim.world.time >= at + wait) break;
         owed += 1 / 30;
         if (owed >= 0.05) {
-          pilot!.work();
+          if (flies) pilot!.work();
           owed = 0;
         }
         lift.frame(1000 / 30);
@@ -197,18 +201,38 @@ for (const m of MOMENTS) {
       const log = w.log.splice(0);
       return { log, ok: seen[after] !== undefined, paid: seen['jobs:paid'] !== undefined };
     },
-    { after: m.after, wait: m.wait },
+    { after, wait, flies },
   );
   for (const l of r.log) console.log(l);
   paid ||= r.paid;
-  if (!r.ok) {
-    print(`waited in vain for ${m.after}`);
-    stuck = true;
-    await picture('stuck');
-    break;
-  }
+  if (r.ok) return true;
+  print(`waited in vain for ${after}`);
+  stuck = true;
+  await picture('stuck');
+  return false;
+};
+for (const m of MOMENTS) {
+  if (!(await until(m.after, m.wait))) break;
   await picture(m.name);
   if (m.name === o.until) break;
+}
+// Nobody lands like that on purpose, so say it was so: sheets of the pad come loose, and somebody hammers one down.
+if (!stuck && !o.until) {
+  await page.evaluate(() => {
+    const { lift, craft } = window as unknown as Tool;
+    const { sim } = lift;
+    sim.send('flight:engine', { on: false });
+    if (craft !== undefined)
+      sim.world.emit('flight:touchdown', { craft, speed: 4.2, drift: 0, grade: 'hard', aloft: 60 });
+  });
+  for (const [name, after, wait] of [
+    ['torn', 'matting:loose', 1],
+    ['hammer', 'matting:blow', 0.6],
+    ['flat', 'matting:flat', 0.5],
+  ] as const) {
+    if (!(await until(after, wait, false))) break;
+    await picture(name);
+  }
 }
 // A shader is only made when something is drawn with it for the first time. Whatever this flight had no use for, like rain
 // or a dog, is made here, so that a mistake in it is found as well.

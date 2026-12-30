@@ -62,7 +62,14 @@ commits.
 - **No two features style the same class** (`tests/styles.test.ts`). The new radio had taken `.dial` from the helicopter’s
   dials, which put them on brown boards and over the pad on a phone. The clock had been given the looks of the bar that
   runs out under a question in the same way, for some time, and nobody had noticed.
+- **Hard landings cost** (`matting`). From 2.2 m/s straight down, or sliding at 4.5, steel sheets of the pad at the camp come
+  off their pegs: one end stands up, springs, and rattles under the rotor. One to five of them, by how hard it was. When
+  everything stands still Dagny kneels beside each and hammers it down, for 3 cr of pegs, and has something to say about it.
+  They lie flat under skids and boots. The sheet that lay there is taken out of the model of the camp by its ten corners
+  (`sheets.json`, held against the model in a test), and a springy one is drawn in its place. `job.high` below 0.75 m now
+  has whoever hammers go down on their heels.
 - What waits its turn while hands are busy at the camp: `busy` in `src/ui/aside.ts`.
+- `browser:play` ends with a hard landing at the camp: `torn`, `hammer` and `flat` are pictures of the pad.
 - `browser:play` makes every shader of the game at the end, also of what it has not flown past, so a mistake in one is found.
 - Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
 - Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
@@ -84,6 +91,8 @@ commits.
   in mate. The forecast is held against the showers that fall. Every sound was measured, nobody has listened to it.
 - Checked: the eye over houses, the steam and the crates in tests: the crate stays in their arms all the way, is above the
   deck before it comes over it, and nobody walks through a wheel. How any of it looks nobody has seen.
+- Checked: sheets of the pad in tests, in the whole game: a gentle landing never loosens one, a hard one takes more the
+  harder it is, Dagny hammers each down with some eight blows, not while an engine runs, and a saved game goes on with it.
 - Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
 
 ## 26 December 2026, late: a town that lives on what you bring

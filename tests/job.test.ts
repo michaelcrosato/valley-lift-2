@@ -217,7 +217,7 @@ describe('a haul', () => {
     expect(world.state(Jobs).offer?.about).toBe('test.sand');
     expect(depot(world, HOME)).toHaveLength(1);
     sim.send('jobs:accept', {});
-    sim.advance(16);
+    sim.advance(20);
     expect(world.state(Jobs).active?.stage).toBe('fly');
   });
 

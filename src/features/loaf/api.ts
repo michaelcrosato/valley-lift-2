@@ -39,7 +39,7 @@ export const Loaf = defineState<LoafData>('loaf', () => ({
 }));
 
 /** Two kilos of bread are still warm in the middle after so many hours. Straight home takes a little less. */
-export const WARM = 1.05;
+export const WARM = 1.08;
 
 /** Somebody is on the way to a door with it or for it, or stands beside it and looks at you. */
 export const atDoor = (s: Readonly<LoafData>, now: number): boolean =>

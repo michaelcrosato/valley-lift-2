@@ -187,6 +187,9 @@ const held = (handle: Vector3, strikes: Vector3): Quaternion => {
 /** Laid back over the shoulder, and at the moment it hits: its handle up and a little inwards, its face ahead. */
 const RAISED = held(new Vector3(0.3, 0.72, 0.62), new Vector3(0, 0.6, -0.8));
 const HITS = held(new Vector3(-0.34, 0.94, 0), new Vector3(0, 0, -1));
+/** The same down on one's heels, with something that lies on the earth: lifted over it, and flat on it. */
+const LIFTED = held(new Vector3(0.15, 0.85, -0.35), new Vector3(0, -0.35, -0.85));
+const NAILS = held(new Vector3(-0.2, -0.4, -0.9), new Vector3(0, -1, 0));
 /** The same for a ladle on a pan that is held up on the left: it comes from the right and a little from the front. */
 const SWUNG = held(new Vector3(0.12, 0.86, -0.42), new Vector3(-0.9, -0.3, 0.1));
 const CLANGS = held(new Vector3(-0.84, 0.44, -0.3), new Vector3(-0.8, -0.2, 0.55));
@@ -412,11 +415,14 @@ export class Figure {
     reached.lerp(v1.copy(this.job.at), 1 - Math.exp(-9 * dt));
     const low = now.reach * smoothstep(0.8, 0.35, reached.y);
     const under = now.lift * clamp((1 - high) / 0.8, 0, 1);
+    const knelt = now.mend * clamp((0.75 - high) / 0.3, 0, 1);
     const stoop = Math.max(
       now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow),
-      ...[low, under, 0.62 * now.dip],
+      ...[low, under, knelt, 0.62 * now.dip],
     );
-    const bend = Math.max(0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * low, 1.22 * now.dip);
+    const bend = Math.max(
+      ...[0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * Math.max(low, knelt), 1.22 * now.dip],
+    );
     // A spoonful: into it, out of it, up, and back again. Then they look about for a moment before the next.
     const bite = (t * SUPS) % 1;
     const scoops = smoothstep(0, 0.1, bite) * (1 - smoothstep(0.2, 0.3, bite));
@@ -495,7 +501,7 @@ export class Figure {
       now.sup * (0.2 + 0.07 * mouth) +
       now.shove * (0.06 + 0.13 * blow) +
       // Down to something low, and into every blow.
-      now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
+      now.mend * ((1 - knelt) * clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
     const to = this.#aim(dt, t, walk);
     // Over a hip that drops, the shoulder goes up.
     const askew = 0.32 * now.shove;
@@ -606,6 +612,15 @@ export class Figure {
       high - lerp(0.02, 0.25, blow),
       lerp(-0.2, -0.46, blow),
       0.7,
+    );
+    this.#hand('l', knelt, -0.15, 0.56, -0.36, 0.6);
+    this.#hand(
+      'r',
+      knelt,
+      lerp(0.26, 0.06, blow),
+      lerp(0.62, high + 0.11, blow),
+      lerp(-0.46, -0.36, blow),
+      0.5,
     );
     // They go round slowly with the wire between them, and back quickly without it.
     const round = (t * TWISTS) % 1;
@@ -722,6 +737,7 @@ export class Figure {
     else if (now.sup > 0.01) q2.copy(SCOOPS).slerp(SIPS, mouth);
     else if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
     else if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
+    else if (knelt > 0.5) q2.copy(LIFTED).slerp(NAILS, blow);
     else if (now.mend > 0.01) q2.copy(RAISED).slerp(HITS, blow);
     else q2.setFromRotationMatrix(m1.extractRotation(j.head.matrixWorld)).multiply(SPEAKS);
     const long = Math.max(now.shove, stands, now.bear);
