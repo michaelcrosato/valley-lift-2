@@ -297,6 +297,17 @@ kbd svg,
 [dir='rtl'] .item-value i {
   scale: -1 1;
 }
+/* The heading and the way out stay where they are while what is between them moves. */
+.panel:has(> .pages) {
+  display: flex;
+  flex-direction: column;
+}
+.pages {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .options {
   width: min(92vw, 88rem);
 }

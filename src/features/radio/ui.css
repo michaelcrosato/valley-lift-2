@@ -105,3 +105,28 @@
 [data-device='touch'] .radio-line {
   padding: 0.7rem 1.2rem;
 }
+.radio-log {
+  width: min(92vw, 76rem);
+}
+.radio-log dl > div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0 1.6rem;
+  padding: 0.6rem 1.3rem 0.6rem 0.2rem;
+}
+.radio-log dt {
+  font-weight: 700;
+  color: var(--yellow);
+  overflow-wrap: anywhere;
+}
+.radio-log dd {
+  font-size: 2.05rem;
+  line-height: 1.28;
+  text-wrap: pretty;
+}
+.radio-log .own :is(dt, dd) {
+  color: var(--ink-2);
+}
+[data-room='narrow'] .radio-log dl > div {
+  grid-template-columns: 1fr;
+}

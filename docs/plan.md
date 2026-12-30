@@ -26,9 +26,10 @@ for Ylva.
 
 ## 1. What is there, better
 
+Done: 1, what was said on the radio, to read again in the pause menu.
+
 |     | Item                        | What the player gets                                                                                               | Done when                                                                                  | Size |
 | --- | --------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---- |
-| 1   | What was said               | The last lines from the radio, to read again in the pause menu. Lines come while one is busy landing.              | A line that was cut short can be read whole, with a pad, keys and a finger.                | S    |
 | 2   | Skids on what they stand on | Gravel crunches, steel matting rings, grass only thuds.                                                            | Three sounds one can tell apart, chosen by the ground under the skids.                     | S    |
 | 3   | Buttons of one’s own        | Every key and button can be changed in the options. Nobody has to fly with a layout that does not fit their hands. | Changed buttons show in every hint, survive a reload, and two things never share one.      | M    |
 | 4   | Hard landings cost          | Sheets on the pad tear loose if one lands too hard, and somebody has to hammer them down again.                    | A gentle landing leaves them alone, in every game.                                         | M    |
@@ -61,4 +62,4 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
-- nothing so far
+- What was said, in the pause menu: `said` among the pictures of `browser:screens`.

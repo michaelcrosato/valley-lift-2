@@ -20,6 +20,13 @@ const handlers = new WeakMap<Element, Handlers>();
 const boxes = (): Element[] => [...document.querySelectorAll('[data-menu]')];
 const itemsIn = (box: Element): HTMLElement[] => [...box.querySelectorAll<HTMLElement>('[data-item]')];
 
+/** Moves on by less than what is in view, so that the last line read is still there. */
+const turn = (pages: Element, by: -1 | 1): void => {
+  const was = pages.scrollTop;
+  pages.scrollTop += by * pages.clientHeight * 0.4;
+  if (pages.scrollTop !== was) uiSound('move');
+};
+
 /** Moves through whatever menu is on top. The host calls it once a frame. */
 export const steerMenu = (input: Input): void => {
   const box = boxes().at(-1);
@@ -31,6 +38,11 @@ export const steerMenu = (input: Input): void => {
     uiSound('move');
   };
   if (at < 0 && items.length > 0 && device.value !== 'touch') items[0]?.focus();
+  const pages = box.querySelector('[data-pages]');
+  if (pages) {
+    if (input.take('down')) turn(pages, 1);
+    if (input.take('up')) turn(pages, -1);
+  }
   if (input.take('down')) go(at + 1);
   if (input.take('up')) go(at < 0 ? 0 : at - 1);
   const here = at >= 0 ? handlers.get(items[at]!) : undefined;
@@ -120,6 +132,29 @@ export const Item = ({
         </span>
       )}
     </button>
+  );
+};
+
+/**
+ * Something to read inside a menu that may be longer than the screen. Up and down move it instead of the choice, so such
+ * a menu has only one thing to choose: the way out.
+ */
+export const Pages = ({
+  from = 'start',
+  children,
+}: {
+  /** Which end to begin at. */
+  readonly from?: 'start' | 'end';
+  readonly children: ComponentChildren;
+}): JSX.Element => {
+  const self = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (self.current && from === 'end') self.current.scrollTop = self.current.scrollHeight;
+  }, [from]);
+  return (
+    <div class="pages" ref={self} data-pages>
+      {children}
+    </div>
   );
 };
 

@@ -3,6 +3,16 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 30 December 2026: a plan, and what was said
+
+- **A plan** (`plan.md`): 15 items in order, each with what the player gets and how one can tell that it is done.
+- **What was said** (`radio`): the pause menu has the last forty lines from the radio, with what you answered. A line that was
+  cut short stands there whole, small talk that never got on the air does not. Up and down move the page, with a stick, keys
+  or a finger. `Pages` in `src/ui/menu.tsx` does that for anything longer than the screen.
+- Checked: the log in a unit test, and `browser:screens` opens it on a controller, on a phone both ways and in the stretched
+  test language, on GitHub’s machines.
+- Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
+
 ## 26 December 2026, late: a town that lives on what you bring
 
 Until now a delivery was a number on a slip. Now it is flour, and one sees where it goes.

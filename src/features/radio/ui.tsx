@@ -1,15 +1,19 @@
 import { signal } from '@preact/signals';
 import { createRef, type JSX } from 'preact';
 import { clamp01 } from '#kernel/index.ts';
-import { say } from '#text/text.ts';
+import { say, t } from '#text/text.ts';
 import { speaker, talking } from '#ui/aside.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
+import { Item } from '#ui/menu.tsx';
+import { openDialog } from '#ui/screens.ts';
 import { Radio, SPEAKERS, type Question } from './api.ts';
+import { logScreen } from './ui/log.tsx';
 import { air } from './ui/shared.ts';
 import './ui.css';
 
 const BUTTONS = ['first', 'second'] as const;
+const LOG = 'said';
 
 /** What is said on the radio, written out, and what you can say back. */
 export default defineUi({
@@ -62,8 +66,13 @@ export default defineUi({
         </div>
       );
     };
+    const Again = (): JSX.Element | null =>
+      air.heard.value.length > 0 ? <Item onPick={() => openDialog(LOG, true)}>{t('radio.log')}</Item> : null;
+
     return {
       slots: { radio: Line },
+      dialogs: { [LOG]: logScreen(ctx, LOG) },
+      pause: Again,
       reset: () => air.clear(),
       frame({ dt, world }) {
         const q = world.state(Radio).question;
@@ -78,6 +87,11 @@ export default defineUi({
       event(e) {
         if (e.type === 'radio:say') air.say(e.data);
         else if (e.type === 'radio:hush') air.hush();
+        else if (e.type === 'radio:answered') {
+          const q = question.peek();
+          const given = q?.id === e.data.id ? q.answers.find((a) => a.id === e.data.answer) : undefined;
+          if (q && given) air.reply(given.text, q);
+        }
       },
     };
   },

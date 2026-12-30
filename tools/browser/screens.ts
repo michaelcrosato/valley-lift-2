@@ -258,6 +258,9 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await play(1);
   await page.keyboard.press('Escape');
   await shot('pause');
+  await pick(-2);
+  await page.waitForSelector('.radio-log');
+  await shot('said');
 };
 
 /** What the weather brings: a paper with more on it than any other, a landing in a field, and a morning in fog. */

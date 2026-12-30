@@ -1,14 +1,23 @@
 import { signal } from '@preact/signals';
 import type { GameEvents } from '#kernel/index.ts';
-import type { Urgency } from '../api.ts';
+import type { Params, Question, Urgency } from '../api.ts';
 
 export interface Spoken {
   readonly key: number;
   readonly who: string;
   readonly text: string;
 }
+/** Something that was on the air, by the id of its line, so that it can be read again in another language too. */
+export interface Heard {
+  readonly key: number;
+  /** Undefined for what you said yourself. */
+  readonly who: string | undefined;
+  readonly line: string;
+  readonly params: Params;
+}
 interface Waiting extends Spoken {
   readonly line: string;
+  readonly params: Params;
   /** The key of the first line of what this one belongs to. */
   readonly talk: number;
   readonly urgency: Urgency;
@@ -21,6 +30,8 @@ const STALE = 7;
 const GAP = 0.55;
 /** How many lines back somebody can still answer. */
 const RECALLS = 6;
+/** How many lines can be read again. That is a job and what came before it. */
+const KEPT = 40;
 
 /** Seconds a line stays up: long enough to read it twice at an easy pace. */
 export const reading = (text: string): number => Math.max(2.4, 1.3 + text.length * 0.058);
@@ -34,6 +45,8 @@ export class Air {
   readonly now = signal<Spoken | undefined>(undefined);
   /** A question that waits for its answer. It stays up after it was spoken, and small talk waits. */
   readonly open = signal<Spoken | undefined>(undefined);
+  /** What was said, the latest last. Lines that never got on the air are not in it. */
+  readonly heard = signal<readonly Heard[]>([]);
   #waiting: Waiting[] = [];
   /** What was on the air, the latest last. */
   #said: Waiting[] = [];
@@ -48,7 +61,16 @@ export class Air {
 
   say({ who, line, params, urgency, behind }: GameEvents['radio:say']): void {
     const key = ++this.#key;
-    const next = { key, who, line, text: this.#words(line, params), talk: key, urgency, since: this.#time };
+    const next = {
+      key,
+      who,
+      line,
+      params,
+      text: this.#words(line, params),
+      talk: key,
+      urgency,
+      since: this.#time,
+    };
     const to = [...this.#said, ...this.#waiting].findLast((w) => w.line === behind);
     if (to) {
       this.#follow({ ...next, talk: to.talk, urgency: to.urgency, since: to.since });
@@ -80,6 +102,18 @@ export class Air {
     // The same line, whether it is waiting, being spoken or was never spoken because the game was loaded here.
     const said = [this.now.value, ...this.#waiting].find((w) => w?.text === text);
     this.open.value = { key: said?.key ?? ++this.#key, who: q.who, text };
+  }
+
+  /** What you said back. Whoever reads it later wants to know to what, so the question goes before it if it was not heard. */
+  reply(line: string, to: Pick<Question, 'who' | 'line' | 'params'>): void {
+    const last = this.heard.peek().findLast((h) => h.who !== undefined);
+    if (last?.line !== to.line)
+      this.#keep({ key: ++this.#key, who: to.who, line: to.line, params: to.params });
+    this.#keep({ key: ++this.#key, who: undefined, line, params: to.params });
+  }
+
+  #keep({ key, who, line, params }: Heard): void {
+    this.heard.value = [...this.heard.peek().slice(1 - KEPT), { key, who, line, params }];
   }
 
   /** Somebody is talking, has more to say or waits for an answer. */
@@ -115,6 +149,7 @@ export class Air {
     const [next] = this.#waiting.splice(Math.max(0, first), 1);
     if (!next) return;
     this.now.value = next;
+    this.#keep(next);
     this.#said = [...this.#said.slice(1 - RECALLS), next];
     this.#left = reading(next.text);
   }
@@ -127,6 +162,7 @@ export class Air {
   clear(): void {
     this.#waiting = [];
     this.#said = [];
+    this.heard.value = [];
     this.now.value = undefined;
     this.open.value = undefined;
     this.#left = 0;
