@@ -28,7 +28,7 @@ export class Cloth {
 
   constructor(part: Object3D) {
     part.traverse((o) => {
-      if (o instanceof Mesh) this.#sewn.push({ mesh: o, raw: o.geometry as BufferGeometry });
+      if (o instanceof Mesh) this.#sewn.push({ mesh: o as Mesh, raw: o.geometry as BufferGeometry });
     });
   }
 
