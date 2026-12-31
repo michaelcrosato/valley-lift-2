@@ -235,7 +235,7 @@ export class Mould {
           [a, -b],
           [a, b],
           [-a, b],
-        ].map(([p, q]) => along(at, u, p!, v, q!));
+        ].map(([p, q]) => along(at, u, p!, v, q));
         this.#face(ring, [n[0] * way, n[1] * way, n[2] * way], s);
       }
     return this;

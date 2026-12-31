@@ -276,7 +276,7 @@ const hers = (world: World, s: BicycleData, on: boolean): void => {
       const near = rests && own ? Math.min(MARK.z + 3, Math.max(MARK.z - 2, own.z)) : MARK.z + STRAPPED.z;
       const there = send(world, p, by(near), does === 'comes' ? HURRY : WALK);
       if (there && does === 'comes') now('stands');
-      if (!there || !rests || !own || !pose || Math.abs(own.z - near) > REACH) {
+      if (!there || !rests || !own || Math.abs(own.z - near) > REACH) {
         if (does === 'stands') p.works = null;
         return;
       }
