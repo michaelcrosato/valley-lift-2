@@ -106,58 +106,50 @@ describe('the mirror in the window', () => {
 });
 
 describe('the place that nobody mentions', () => {
-  it(
-    'has no name until you land there, and then a dyer who asks you about some smoke',
-    async () => {
-      const t = await trip(10);
-      const { world } = t.sim;
-      expect([known(t), found(world)]).toEqual([false, false]);
-      t.land();
-      expect(known(t)).toBe(true);
-      expect(onNet(TEASEL)(world)).toBe(false);
-      t.wait(40, () => world.state(Radio).question !== null);
-      expect(lines(t)).toEqual(['teasel.hello.1', 'teasel.hello.2']);
-      t.wait(12);
-      expect(world.state(Radio).question?.id).toBe('teasel.smoke');
-      t.answer('flour');
-      t.wait(80, () => lines(t).includes('teasel.call.6'));
-      t.wait(6);
-      expect(lines(t).slice(2)).toEqual([
-        ...['teasel.smoke', 'teasel.brother.flour.1', 'teasel.brother.flour.2'],
-        ...[1, 2, 3, 4, 5, 6].map((i) => `teasel.call.${i}`),
-      ]);
-      // Every line of it could be read to its end.
-      for (const h of t.ear.heard.filter(({ id }) => id.startsWith('teasel.')))
-        expect(h.read, h.id).toBeGreaterThan(0.9);
-      // He has come over to you, and it is your radio that he spoke into.
-      const luka = findPerson(world, 'luka')!;
-      expect(Math.hypot(luka.x - site.x, luka.z - site.z)).toBeLessThan(20);
-      t.wait(60);
-      expect(onAir(world, 'luka')).toBe(false);
-      expect(lines(t)).toHaveLength(11);
-    },
-    { timeout: 60_000 },
-  );
+  it('has no name until you land there, and then a dyer who asks you about some smoke', async () => {
+    const t = await trip(10);
+    const { world } = t.sim;
+    expect([known(t), found(world)]).toEqual([false, false]);
+    t.land();
+    expect(known(t)).toBe(true);
+    expect(onNet(TEASEL)(world)).toBe(false);
+    t.wait(40, () => world.state(Radio).question !== null);
+    expect(lines(t)).toEqual(['teasel.hello.1', 'teasel.hello.2']);
+    t.wait(12);
+    expect(world.state(Radio).question?.id).toBe('teasel.smoke');
+    t.answer('flour');
+    t.wait(80, () => lines(t).includes('teasel.call.6'));
+    t.wait(6);
+    expect(lines(t).slice(2)).toEqual([
+      ...['teasel.smoke', 'teasel.brother.flour.1', 'teasel.brother.flour.2'],
+      ...[1, 2, 3, 4, 5, 6].map((i) => `teasel.call.${i}`),
+    ]);
+    // Every line of it could be read to its end.
+    for (const h of t.ear.heard.filter(({ id }) => id.startsWith('teasel.')))
+      expect(h.read, h.id).toBeGreaterThan(0.9);
+    // He has come over to you, and it is your radio that he spoke into.
+    const luka = findPerson(world, 'luka')!;
+    expect(Math.hypot(luka.x - site.x, luka.z - site.z)).toBeLessThan(20);
+    t.wait(60);
+    expect(onAir(world, 'luka')).toBe(false);
+    expect(lines(t)).toHaveLength(11);
+  }, 60_000);
 
-  it(
-    'asks nothing about smoke while there is none, and calls nobody who sleeps',
-    async () => {
-      const t = await trip(10, ['emil.radio']);
-      t.land();
-      t.wait(60);
-      expect(lines(t)).toEqual(['teasel.hello.1', 'teasel.hello.2', 'teasel.smoke.none']);
-      const late = await trip(22.5);
-      late.land();
-      late.wait(45, () => late.sim.world.state(Radio).question !== null);
-      late.answer('face');
-      late.wait(40);
-      expect(lines(late)).toEqual([
-        ...['teasel.hello.dark.1', 'teasel.hello.dark.2', 'teasel.smoke'],
-        ...['teasel.brother.face.1', 'teasel.brother.face.2'],
-      ]);
-    },
-    { timeout: 60_000 },
-  );
+  it('asks nothing about smoke while there is none, and calls nobody who sleeps', async () => {
+    const t = await trip(10, ['emil.radio']);
+    t.land();
+    t.wait(60);
+    expect(lines(t)).toEqual(['teasel.hello.1', 'teasel.hello.2', 'teasel.smoke.none']);
+    const late = await trip(22.5);
+    late.land();
+    late.wait(45, () => late.sim.world.state(Radio).question !== null);
+    late.answer('face');
+    late.wait(40);
+    expect(lines(late)).toEqual([
+      ...['teasel.hello.dark.1', 'teasel.hello.dark.2', 'teasel.smoke'],
+      ...['teasel.brother.face.1', 'teasel.brother.face.2'],
+    ]);
+  }, 60_000);
 
   it('says something else to whoever comes without having seen the mirror', async () => {
     const t = await trip(17.6);
@@ -166,28 +158,24 @@ describe('the place that nobody mentions', () => {
     expect(lines(t)).toEqual(['teasel.hello.dull.1', 'teasel.hello.dull.2']);
   });
 
-  it(
-    'is drawn into her map in pencil by Dagny, if you say what is there',
-    async () => {
-      for (const [say, then] of [
-        ['dyer', 'teasel.pencil.dyer'],
-        ['trees', 'teasel.pencil.trees'],
-        [undefined, 'teasel.pencil.silence'],
-      ] as const) {
-        const t = await trip(10);
-        t.land();
-        t.wait(8);
-        t.sim.send('flight:stick', { pitch: 0, roll: 0, yaw: 0, climb: 0.8 });
-        t.wait(30, () => t.sim.world.state(Radio).question?.id === 'teasel.map');
-        expect(t.sim.world.state(Radio).question?.id).toBe('teasel.map');
-        if (say) t.answer(say);
-        t.sim.send('flight:stick', { pitch: 0, roll: 0, yaw: 0, climb: 0 });
-        t.wait(40, () => said(then)(t.sim.world));
-        expect(said(then)(t.sim.world), then).toBe(true);
-      }
-    },
-    { timeout: 90_000 },
-  );
+  it('is drawn into her map in pencil by Dagny, if you say what is there', async () => {
+    for (const [say, then] of [
+      ['dyer', 'teasel.pencil.dyer'],
+      ['trees', 'teasel.pencil.trees'],
+      [undefined, 'teasel.pencil.silence'],
+    ] as const) {
+      const t = await trip(10);
+      t.land();
+      t.wait(8);
+      t.sim.send('flight:stick', { pitch: 0, roll: 0, yaw: 0, climb: 0.8 });
+      t.wait(30, () => t.sim.world.state(Radio).question?.id === 'teasel.map');
+      expect(t.sim.world.state(Radio).question?.id).toBe('teasel.map');
+      if (say) t.answer(say);
+      t.sim.send('flight:stick', { pitch: 0, roll: 0, yaw: 0, climb: 0 });
+      t.wait(40, () => said(then)(t.sim.world));
+      expect(said(then)(t.sim.world), then).toBe(true);
+    }
+  }, 90_000);
 
   it('takes its cloth in for the night and for rain, while nobody looks', async () => {
     const t = await trip(18);
