@@ -6,14 +6,15 @@ import { dinAt } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { onNet } from '#features/net/api.ts';
-import { astir } from '#features/people/api.ts';
+import { astir, passing } from '#features/people/api.ts';
 import { PLACES, WINDOWS } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
+import { Doors } from '#view/doors.ts';
 import { defineView } from '#view/feature.ts';
 import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
 import { clockTurns } from './clock.ts';
-import { Doors } from './view/doors.ts';
+import { spots } from './layout.ts';
 import { Falls } from './view/eaves.ts';
 
 /** A helicopter over the roofs at night: the share of windows that light up, and seconds until then and until all is quiet. */
@@ -49,7 +50,7 @@ export default defineView({
       root.add(solids.build(file, { reach: { near: true }, awake: lit, only: [name] }).root);
       return { name, lit };
     });
-    const doors = new Doors(stage, place, town);
+    const doors = new Doors(stage, place, spots, town);
     const falls = new Falls(stage, world, place, root);
     /** The share of them that something has woken up. */
     let stir = 0;
@@ -108,7 +109,7 @@ export default defineView({
         stir = goal > stir ? Math.min(goal, stir + dt / WAKES) : Math.max(goal, stir - dt / CALMS);
         awake.value = Math.max(lit, isDark(world) ? stir : 0);
         for (const w of windows) w.lit.value = world.content(WINDOWS).get(w.name)?.(world) ?? awake.value;
-        doors.frame(world, dt);
+        doors.frame(dt, isDark(world), (spot) => passing(world, place, place.spots![spot]!));
         falls.frame(world, dt);
       },
     };

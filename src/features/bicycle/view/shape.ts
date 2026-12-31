@@ -1,6 +1,6 @@
 import { TAU } from '#kernel/index.ts';
+import { arc, curve, Mould, type P, type Shape, type Stuff } from '#view/mould.ts';
 import { STRAPPED } from '../pose.ts';
-import { arc, curve, Mould, type P, type Shape, type Stuff } from './mesh.ts';
 
 /**
  * A bicycle that somebody of nineteen has built out of what others had thrown away: a frame that one can step through, two

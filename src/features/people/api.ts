@@ -69,6 +69,8 @@ export interface Someone {
   /** What they are seen in, by its name in assets/people/cast, and how tall they are. 1 is 1.76 m. */
   readonly figure: string;
   readonly size?: number;
+  /** Other colours for what somebody else wears too: from which one to which, as "#rrggbb". */
+  readonly dyed?: Readonly<Record<string, string>>;
   readonly mass: number;
   /** How they stand about. */
   readonly manner?: 'hips' | 'folded';
@@ -77,6 +79,8 @@ export interface Someone {
   readonly holds?: Omit<Held, 'condition'>;
   /** What they have against rain. Whoever has nothing keeps under a roof until it is over. */
   readonly rain?: Rainwear;
+  /** Whether they have something to speak into. Left out, they do, and what they say is said on the radio. */
+  readonly handset?: (world: World) => boolean;
 }
 export interface Rainwear {
   /** Which model they are in a coat. They put it on indoors, or where nobody sees them do it. */
@@ -128,7 +132,10 @@ export const TIP = { x: 0.05, z: -0.42 } as const;
 export const SHOVE = 4.2;
 export const shoves = (time: number): boolean => hash2(Math.floor(time / SHOVE), 5, 0) > 0.22;
 
-export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain'> {
+export interface PersonData extends Omit<
+  Someone,
+  'figure' | 'dyed' | 'lives' | 'holds' | 'rain' | 'handset'
+> {
   readonly who: string;
   /** Another model puts them in other clothes. */
   figure: string;
@@ -358,6 +365,9 @@ export const homeOf = (
 };
 /** What somebody has against rain. */
 export const rainwear = (world: World, who: string): Rainwear => world.content(PEOPLE).get(who)?.rain ?? {};
+/** Whether what they say goes into a radio. */
+export const onAir = (world: World, who: string): boolean =>
+  world.content(PEOPLE).get(who)?.handset?.(world) !== false;
 
 /** People go to bed between these hours and get up between those, some sooner than others. */
 const BED = [20.3, 21] as const;

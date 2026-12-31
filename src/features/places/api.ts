@@ -15,6 +15,8 @@ import { Body, type SolidKind } from '#features/physics/api.ts';
 export interface Place {
   /** Message id of its name. */
   readonly name: string;
+  /** Whether you know that it is there. Until you do, nothing on the screen gives it away. Left out, you always have. */
+  readonly known?: (world: World) => boolean;
   /** Who runs it. */
   readonly faction?: string;
   /** Middle of the landing pad. Heading is compass radians. `onSite` fills these in. */

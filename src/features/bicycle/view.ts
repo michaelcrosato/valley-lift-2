@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, Quaternion, Vector3 } from 'three';
+import { Group, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three';
 import {
   clamp,
   damp,
@@ -16,10 +16,10 @@ import { findPerson } from '#features/people/api.ts';
 import { between, Body } from '#features/physics/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { defineView } from '#view/feature.ts';
-import { solidsFor } from '#view/solid.ts';
+import type { P } from '#view/mould.ts';
+import { geometryOf, solidsFor } from '#view/solid.ts';
 import { Bicycle } from './api.ts';
 import { lifted, newPose, poseOf, tied, type Bearers } from './pose.ts';
-import type { P, Shape } from './view/mesh.ts';
 import { HEAD, HINGE, HUBS, shapes, WHEEL } from './view/shape.ts';
 import { HE } from './work.ts';
 
@@ -51,14 +51,7 @@ export default defineView({
     const geometry = (name: keyof typeof all): BufferGeometry => {
       const old = meshes.get(name);
       if (old) return old;
-      const from: Shape = all[name];
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(from.position, 3));
-      g.setAttribute('normal', new BufferAttribute(from.normal, 3));
-      g.setAttribute('uv', new BufferAttribute(from.uv, 2));
-      g.setAttribute('color', new BufferAttribute(from.color, 4));
-      g.setAttribute('_surf', new BufferAttribute(from.surf, 4));
-      g.setIndex(new BufferAttribute(from.index, 1));
+      const g = geometryOf(all[name]);
       meshes.set(name, g);
       return g;
     };

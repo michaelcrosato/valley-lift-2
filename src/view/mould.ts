@@ -1,13 +1,18 @@
 import { TAU } from '#kernel/index.ts';
 
-/** Across, up and back, in metres. The bicycle looks along -z. */
+/** Across, up and back, in metres. Whatever is made here looks along -z. */
 export type P = readonly [x: number, y: number, z: number];
+/** Something that view/solid.ts moves by itself: canvas that breathes in the breeze and beats under a rotor. */
+export const CLOTH = 0.667;
 /** What something is made of: its colour, which of the pictures in view/solid.ts lies on it, how rough it is, and how much metal. */
 export interface Stuff {
   readonly colour: string;
   readonly surf: number;
   readonly rough: number;
   readonly metal?: number;
+  /** How much of the sky it sees, 0 to 1. All of it, unless it says so. */
+  readonly open?: number;
+  readonly flag?: typeof CLOTH;
 }
 /** What the graphics card gets to see, in the way that models from Blender have it. */
 export interface Shape {
@@ -17,6 +22,14 @@ export interface Shape {
   readonly color: Float32Array;
   readonly surf: Float32Array;
   readonly index: Uint16Array;
+}
+
+/** One corner of a sheet: where it is, which way it looks, and what of the picture lies on it, in metres. */
+export interface Corner {
+  readonly p: P;
+  readonly n: P;
+  readonly u: number;
+  readonly v: number;
 }
 
 const sub = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -62,7 +75,7 @@ export const arc = (middle: P, radius: number, from: number, to: number, steps: 
     return [middle[0], middle[1] + radius * Math.sin(a), middle[2] - radius * Math.cos(a)];
   });
 
-/** Puts tubes, plates and blocks together into one shape. */
+/** Puts tubes, plates, blocks and sheets together into one shape, for what cannot be a model because it has to fit where it is. */
 export class Mould {
   readonly #position: number[] = [];
   readonly #normal: number[] = [];
@@ -76,15 +89,12 @@ export class Mould {
     this.#normal.push(...n);
     this.#uv.push(u, v);
     const of = (at: number): number => parseInt(s.colour.slice(at, at + 2), 16) / 255;
-    this.#color.push(of(1), of(3), of(5), 1);
-    this.#surf.push(s.surf / 255, s.rough, s.metal ?? 0, 0);
+    this.#color.push(of(1), of(3), of(5), s.open ?? 1);
+    this.#surf.push(s.surf / 255, s.rough, s.metal ?? 0, s.flag ?? 0);
   }
 
   /** A sheet of so many rows of corners, seen from the side their normals are on. */
-  #sheet(
-    rows: readonly (readonly { readonly p: P; readonly n: P; readonly u: number; readonly v: number }[])[],
-    s: Stuff,
-  ): void {
+  sheet(rows: readonly (readonly Corner[])[], s: Stuff): this {
     const first = this.#position.length / 3;
     const wide = rows[0]!.length;
     for (const { p, n, u, v } of rows.flat()) this.#corner(p, n, u, v, s);
@@ -97,6 +107,7 @@ export class Mould {
         if (dot(looks, to) >= 0) this.#index.push(o, o + 1, o + wide + 1, o, o + wide + 1, o + wide);
         else this.#index.push(o, o + wide + 1, o + 1, o, o + wide, o + wide + 1);
       }
+    return this;
   }
 
   /** A flat piece with these corners, one after the other round it. It has to bulge everywhere. */
@@ -143,7 +154,7 @@ export class Mould {
         };
       });
     });
-    this.#sheet(rows, s);
+    this.sheet(rows, s);
     const [a, b] = [rows[0]!, rows.at(-1)!];
     const ends = Math.hypot(...sub(path[0]!, path.at(-1)!)) > 1e-4;
     if (ends) {
@@ -172,11 +183,11 @@ export class Mould {
         };
       });
     });
-    this.#sheet(rows, s);
+    this.sheet(rows, s);
     return this;
   }
 
-  /** A strip of metal bent along points, `wide` across the bicycle, with its middle `crown` higher than its edges. */
+  /** A strip of metal bent along points, `wide` across, with its middle `crown` higher than its edges. */
   strip(path: readonly P[], wide: number, crown: number, s: Stuff): this {
     const HALF = [-1, -0.55, 0, 0.55, 1];
     for (const inside of [false, true]) {
@@ -193,7 +204,7 @@ export class Mould {
           ...{ u: k * wide, v: far },
         }));
       });
-      this.#sheet(rows, s);
+      this.sheet(rows, s);
     }
     return this;
   }
@@ -213,7 +224,7 @@ export class Mould {
       const n = unit([0, (b[1] - a[1]) * Math.sign(turns), (a[0] - b[0]) * Math.sign(turns)]);
       return [x0, x1].map((x) => ({ p: [x, y, z] as const, n, u: x, v: y + z }));
     });
-    this.#sheet(edge, s);
+    this.sheet(edge, s);
     return this;
   }
 

@@ -1,4 +1,6 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
   CustomBlending,
   DoubleSide,
   FrontSide,
@@ -11,7 +13,6 @@ import {
   Vector2,
   Vector3,
   Vector4,
-  type BufferGeometry,
   type RawShaderMaterial,
   type Side,
   type Texture,
@@ -20,6 +21,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Assets } from './assets.ts';
 import type { Lamp } from './lamps.ts';
 import { ORDER } from './order.ts';
+import type { Shape } from './mould.ts';
 import type { Uniforms } from './pass.ts';
 import type { Reach, Stage } from './stage.ts';
 
@@ -606,4 +608,16 @@ export const solidsFor = (stage: Stage, assets: Assets): Promise<Solids> => {
     made.set(stage, s);
   }
   return s;
+};
+
+/** What was made in mould.ts, the way a model from Blender comes out of its file. */
+export const geometryOf = (from: Shape): BufferGeometry => {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(from.position, 3));
+  g.setAttribute('normal', new BufferAttribute(from.normal, 3));
+  g.setAttribute('uv', new BufferAttribute(from.uv, 2));
+  g.setAttribute('color', new BufferAttribute(from.color, 4));
+  g.setAttribute('_surf', new BufferAttribute(from.surf, 4));
+  g.setIndex(new BufferAttribute(from.index, 1));
+  return g;
 };

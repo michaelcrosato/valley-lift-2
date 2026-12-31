@@ -32,8 +32,10 @@ const PAUSE = 1.5;
 const THERE = 220;
 const WAYS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
 
+/** What is written on it: everything you know the name of. */
 const namesOf = (world: World): Label[] => {
-  const all = [...world.content(PLACES).values(), ...world.content(LANDMARKS).values()];
+  const places = [...world.content(PLACES).values()].filter((p) => p.known?.(world) !== false);
+  const all = [...places, ...world.content(LANDMARKS).values()];
   const names = new Map<string, Label>();
   for (const { name, x, z } of all)
     if (name !== undefined && !names.has(name)) names.set(name, { x, z, text: say(name) });

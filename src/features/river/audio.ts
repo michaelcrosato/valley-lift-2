@@ -1,26 +1,8 @@
-import { smoothstep, TAU } from '#kernel/index.ts';
+import { smoothstep } from '#kernel/index.ts';
 import { RIVER_LINE } from '#world/river.ts';
-import { filter, hiss, level, mix as add, RATE, samples, whiteNoise, type Samples } from '#audio/dsp.ts';
+import { filter, level, mix as add, whiteNoise } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
-
-/** Bubbles: each one a tiny note that rises as it closes. Thousands of them are what a stream is made of. */
-const bubbles = (seconds: number, many: number, low: number, high: number, seed: number): Samples => {
-  const x = samples(seconds);
-  const next = hiss(seed);
-  for (let k = 0; k < seconds * many; k++) {
-    const hertz = low * (high / low) ** (0.5 + 0.5 * next());
-    const n = Math.round((0.01 + 0.03 * Math.abs(next())) * RATE);
-    const at = Math.floor((0.5 + 0.5 * next()) * (x.length - 1));
-    const gain = 0.2 + 0.8 * next() ** 2;
-    let phase = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / n;
-      phase += (hertz * (1 + 0.35 * t)) / RATE;
-      x[(at + i) % x.length]! += gain * Math.min(1, t * 12) * Math.exp(-4 * t) * Math.sin(TAU * phase);
-    }
-  }
-  return x;
-};
+import { bubbles } from '#audio/water.ts';
 
 /** The river, from wherever it is nearest. */
 export default defineAudio({

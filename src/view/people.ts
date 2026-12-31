@@ -1,5 +1,6 @@
-import { Mesh, Sphere, Vector3, type BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3 } from 'three';
 import type { Assets } from './assets.ts';
+import { dye } from './dye.ts';
 import { BONES, Figure, type Physique } from './figure.ts';
 import { solidsFor } from './solid.ts';
 import type { Stage } from './stage.ts';
@@ -16,8 +17,8 @@ const LEVELS = [
 
 /** Everybody there is a model of. */
 export interface People {
-  /** Makes somebody and puts them in the picture. `size` 1 is 1.76 m tall. */
-  person(name: string, size?: number): Figure;
+  /** Makes somebody and puts them in the picture. `size` 1 is 1.76 m tall. `dyed` is other colours for their clothes. */
+  person(name: string, size?: number, dyed?: Readonly<Record<string, string>>): Figure;
 }
 
 interface Shape {
@@ -25,6 +26,24 @@ interface Shape {
   readonly levels: readonly BufferGeometry[];
   readonly body: Physique;
 }
+
+/** The same shape in other colours. Everything else about it is on the graphics card once. */
+const inColours = (g: BufferGeometry, dyed: Readonly<Record<string, string>>): BufferGeometry => {
+  const other = new BufferGeometry();
+  other.setIndex(g.index);
+  for (const [name, a] of Object.entries(g.attributes)) other.setAttribute(name, a);
+  const [colour, surf] = [g.getAttribute('color'), g.getAttribute('_surf')];
+  const now = new Uint8Array(colour.count * 4);
+  for (let i = 0; i < colour.count; i++)
+    now.set(
+      [colour.getX(i), colour.getY(i), colour.getZ(i), colour.getW(i)].map((v) => Math.round(v * 255)),
+      i * 4,
+    );
+  const next = dye(now, (i) => surf.getX(i), dyed);
+  other.setAttribute('color', new BufferAttribute(next, 4, true));
+  other.boundingSphere = g.boundingSphere;
+  return other;
+};
 
 const made = new WeakMap<Stage, Promise<People>>();
 
@@ -75,13 +94,22 @@ const load = async (stage: Stage, assets: Assets): Promise<People> => {
     }
   });
 
+  const dyes = new Map<string, readonly BufferGeometry[]>();
+  const levelsOf = (name: string, { levels }: Shape, dyed: Readonly<Record<string, string>> | undefined) => {
+    if (!dyed) return levels;
+    const key = `${name} ${JSON.stringify(dyed)}`;
+    let own = dyes.get(key);
+    if (!own) dyes.set(key, (own = levels.map((g) => inColours(g, dyed))));
+    return own;
+  };
+
   return {
-    person(name, size = 1) {
+    person(name, size = 1, dyed) {
       const shape = shapes.get(name);
       if (!shape)
         throw new Error(`There is nobody called "${name}". There is: ${[...shapes.keys()].join(', ')}`);
-      const { levels, body } = shape;
-      const figure = new Figure(name, size, body);
+      const levels = levelsOf(name, shape, dyed);
+      const figure = new Figure(name, size, shape.body);
       const o = {
         bones: BONES,
         uniforms: { uBones: { value: figure.bones }, uRoom: { value: figure.room } },

@@ -10,6 +10,7 @@
     "stall-side": { "x": -17.4, "z": 7.6, "turn": 110 },
     "stall-end": { "x": -13.2, "z": 3, "turn": 90 },
     "well": { "x": 7.6, "z": 33, "turn": 160 },
+    "edge": { "x": 60, "z": 28, "turn": 114 },
     "well-side": { "x": 11.2, "z": 32.6, "turn": 215 },
     "pad-left": { "x": -12.2, "z": 8.8, "turn": 66 },
     "pad-back": { "x": -10.2, "z": 9.9, "turn": 46 },

@@ -549,13 +549,15 @@ for (let y = 0; y < m; y++) {
       const q = Math.hypot(p.x - s.x, p.z - s.z);
       trees *= smoothstep(s.radius * 0.9, s.radius * 1.35 + glades * 40, q);
     }
+    // Nor do bushes come up in a strip that is kept clear, however near the woods are.
+    let kept = 1;
     for (const s of places)
       for (const c of s.clear ?? []) {
         // A tree grows where the mask says so between the cells. Clear a cell more, so none comes back.
         const q = toSite(s, p.x, p.z);
         const e = toSite({ x: c.x, z: c.z, heading: (c.turn * Math.PI) / 180 }, q.x, q.z);
         const spare = cellM * Math.SQRT2;
-        if (Math.abs(e.x) < c.wide + spare && Math.abs(e.z) < c.long + spare) trees = 0;
+        if (Math.abs(e.x) < c.wide + spare && Math.abs(e.z) < c.long + spare) trees = kept = 0;
       }
     treeAt[i] = trees;
 
@@ -572,7 +574,7 @@ for (let y = 0; y < m; y++) {
 
     // Where there are fields at all. Which one a spot belongs to follows from its position, see src/world/plots.ts.
     const farmed = flat * smoothstep(40, 80, d) * (1 - smoothstep(0.05, 0.3, trees));
-    lived[i] = smoothstep(-10, 45, nearSite);
+    lived[i] = kept * smoothstep(-10, 45, nearSite);
     tint[i * 4] = byte(open[i]! ** 1.4);
     tint[i * 4 + 1] = byte(
       0.35 +

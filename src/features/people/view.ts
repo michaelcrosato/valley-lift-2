@@ -32,6 +32,8 @@ import {
   housed,
   indoors,
   litUp,
+  onAir,
+  PEOPLE,
   Person,
   POLES,
   rainwear,
@@ -129,7 +131,7 @@ export default defineView({
       if (old) drop(e, old);
       const s: Shown = {
         name,
-        figure: people.person(name, who.size),
+        figure: people.person(name, who.size, ctx.sim.world.content(PEOPLE).get(who.who)?.dyed),
         holds: undefined,
         load: undefined,
         tool: undefined,
@@ -356,11 +358,12 @@ export default defineView({
           // With a light or an umbrella in one hand there is still another for the radio.
           const free = talking > 0 && !who.push && !full && !climbs && !taken && !waves;
           doing.listen = free && figure.headset && !lit && !under ? 1 : 0;
-          doing.speak = free && !figure.headset && !who.hammer && !who.hand ? 1 : 0;
+          const heard = onAir(world, who.who);
+          doing.speak = free && heard && !figure.headset && !who.hammer && !who.hand ? 1 : 0;
           const arms = idle && !waves && !talking && blown < 0.3 && !lit && !under;
           doing.hips = arms && who.manner === 'hips' ? 1 : 0;
           doing.folded = arms && who.manner === 'folded' ? 1 : 0;
-          doing.tell = arms && chats ? 1 : 0;
+          doing.tell = (arms && chats) || (free && !heard && !who.hammer && !who.hand) ? 1 : 0;
           figure.look = null;
           const other = who.looks === null ? undefined : findPerson(world, who.looks);
           if (other)

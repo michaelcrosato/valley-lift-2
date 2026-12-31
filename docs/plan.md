@@ -45,10 +45,10 @@ loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one s
 
 ## 3. Further out
 
-|     | Item                    | What the player gets                                                                            | Done when                                                                         | Size |
-| --- | ----------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---- |
-| 13  | The second silent place | Found from the air before it is heard: smoke, a line of washing, a field somebody has ploughed. | A player can find it without being told, and nobody on the radio knows it before. | L    |
-| 15  | Trade on the net        | Places ask each other for things, and one hears it.                                             | Two places live better when one carries between them unasked.                     | L    |
+|     | Item                    | What the player gets                                                                                                                     | Done when                                                                            | Size |
+| --- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---- |
+| 13  | The second silent place | Its first half is there: Teasel, found by its smoke, its cloth and a mirror. Next it gets a radio of its own, flour, and the ferry back. | What they weave is worn in Sorrel, and one can cross the river without a helicopter. | M    |
+| 15  | Trade on the net        | Places ask each other for things, and one hears it.                                                                                      | Two places live better when one carries between them unasked.                        | L    |
 
 After that the roadmap’s _Later_ line, and the ideas of the first Valley Lift that the owner picks. None of those are built
 before that.

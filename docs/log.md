@@ -3,6 +3,32 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 31 December 2026: a place that nobody mentions
+
+- **Teasel** (`teasel`): four log houses, a dye house and ten lengths of cloth on a hill above the old ferry, 1.2 km from Sorrel
+  through the woods. No road goes there, it has no pad, it is on no map and nobody says a word about it. One finds it by the
+  smoke of the dye house, which burns all day, by red, yellow and blue on a green hill, or because a girl at a window has a
+  mirror: in the sun, whoever flies within three kilometres gets the letter S from her, over and over.
+- Luka is a dyer, and his face is one you know. He asks whether you know who makes that smoke over Sorrel. What you say decides
+  how he takes it, and if you wait, he borrows your radio. Afterwards Dagny asks what is there, and draws it into her map in
+  pencil, or does not. If you have brought no flour yet there is no smoke to ask about, and at night nobody in Sorrel is up.
+- They take their cloth in for the night and before rain, but only while nobody sees it. In the evening two brothers stand at the
+  edge of two places and look at each other's sky. That was so before you came, for whoever notices: there is a worn path.
+- **Places you do not know yet** (`known` in `PLACES`). Until it says yes, nothing on the screen names such a place. The map
+  still shows roofs that you have flown over, without a name.
+- **Clothes in other colours** (`dyed` in `PEOPLE`, `src/view/dye.ts`). A figure can come out of other vats: every shade of one
+  colour becomes the same shade of another, hair and skin stay as they are. And somebody without a radio of their own talks
+  with their hands (`handset`).
+- What was in one feature and is now for all: shapes made in numbers (`src/view/mould.ts`, once the bicycle's), front doors
+  (`src/view/doors.ts`, once Sorrel's) and bubbles (`src/audio/water.ts`, once the river's). Cloth and frames follow the
+  ground they stand on, so the game makes them (`teasel/view/cloth.ts`).
+- Checked: in tests, from the first landing to the last word of the two brothers, by day and by night, with flour in Sorrel and
+  without, all three answers to Dagny, the cloth, the mirror (never as fast as twice a second) and the walk in the evening. The
+  shape of the cloth, on a slope. The houses in drawings from a dozen sides by a small program of our own.
+- Not checked: the model was put together here without Blender, by the same script (`assets/places/teasel.py`), so
+  `npm run assets -- teasel` would make it once more and slightly different. Nobody has seen the place in the light of the
+  game, or the mirror from the air.
+
 ## 31 December 2026: a bicycle for Ylva
 
 - **One skid on the bridge** (`bicycle`). A day after Casper is home he has built his sister a bicycle, blue, out of other
