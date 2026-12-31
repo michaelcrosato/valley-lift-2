@@ -86,6 +86,14 @@ export const PLACES = defineRegistry<Place>('places');
 export const WINDOWS = defineRegistry<(world: World) => number>('windows');
 
 /**
+ * Cloth that has been dyed since: which colours of it have become which others, as "#rrggbb". By a part of the model of a
+ * place, as in "larkspur-sock", or by whoever wears it, as in "hedda". It keeps its own colours for as long as there is no
+ * answer. An answer has to be the same object each time, and to change where nobody is looking.
+ */
+export const CLOTHS = defineRegistry<(world: World) => Colours | undefined>('cloths');
+export type Colours = Readonly<Record<string, string>>;
+
+/**
  * Somewhere to land that has no pad: a field, a road, a bank of gravel. There is no cart, and people come on foot. Where to
  * touch down, and which way that looks best, is given in the axes of a place nearby, like the spots there, or, for what
  * moves or belongs to no place, in the world.

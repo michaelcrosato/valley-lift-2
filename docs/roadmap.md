@@ -35,8 +35,8 @@ in `plan.md`.
    - _One skid on the bridge_ is there: Casper has sent his sister a bicycle. Next: somewhere else that wants one skid and
      somebody who gets in or out over it.
 3. **Camp life.** There are a dog and a radio to turn now. Next, things to do between flights on foot.
-4. **Teasel**, the second silent place, is there (see the log). Next: a radio with somebody on it who knows one letter, cloth for
-   Sorrel and flour back, and a rope across the Curlew for the ferry.
+4. **Teasel**, the second silent place, is there, with half a radio and a girl who can spell by now (see the log). Next: a rope
+   across the Curlew for the ferry, and the day on which Tilda sees who has been answering her.
 
 Whenever somebody can: measure on a real graphics chip. By estimate the picture now fits (`frame-time.md`).
 

@@ -67,10 +67,19 @@ const whole = (world: World, { from = HOME, to, riders = [] }: Haul): boolean =>
   );
 };
 
+/** Crates that wait somewhere else have been brought out before you come. Nobody sees them appear. */
+const watched = (world: World, { from = HOME }: Haul): boolean => {
+  const you = playerAt(world);
+  if (!you || from === HOME) return false;
+  const { x, z } = world.define(PLACES, from);
+  return Math.hypot(you.x - x, you.z - z) < UNSEEN;
+};
+
 /** Everything that could be done now. */
 const open = (world: World): Choice[] =>
   [...world.content(HAULS)].filter(
-    ([id, h]) => whole(world, h) && !(h.once && times(world, id) > 0) && (h.when?.(world) ?? true),
+    ([id, h]) =>
+      whole(world, h) && !watched(world, h) && !(h.once && times(world, id) > 0) && (h.when?.(world) ?? true),
   );
 
 /** What cannot wait, or what went wrong, or something that has not been done, or not lately. */
@@ -107,6 +116,10 @@ const facts = (world: World, h: Haul): Fact[] =>
     {
       label: 'haul.fact.aboard',
       lines: (h.riders ?? []).map((r) => ({ text: r.note ?? world.define(PEOPLE, r.who).name })),
+    },
+    {
+      label: 'haul.fact.from',
+      lines: h.from === undefined || h.from === HOME ? [] : [{ text: world.define(PLACES, h.from).name }],
     },
     { label: 'haul.fact.to', lines: [{ text: goalOf(world, h.to).name }] },
     { label: 'haul.fact.risk', lines: h.risk === undefined ? [] : [{ text: h.risk }] },
@@ -238,7 +251,8 @@ const haul: JobType = {
     const place = goalOf(world, job.to).name;
     const moving = at?.place === undefined ? 0 : underway(world, at.place);
     if (job.stage === 'load') {
-      if (at?.place !== d.from)
+      // Over the pad is not on it.
+      if (at?.place !== d.from || !at.craft.read.landed)
         return {
           text: 'haul.goal.back',
           params: { place: world.define(PLACES, d.from).name },

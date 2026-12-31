@@ -21,7 +21,7 @@ import { isDark } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
-import { underRoof } from '#features/places/api.ts';
+import { CLOTHS, underRoof, type Colours } from '#features/places/api.ts';
 import { speaker } from '#ui/aside.ts';
 import { defineView } from '#view/feature.ts';
 import type { Figure } from '#view/figure.ts';
@@ -85,8 +85,13 @@ const ALOFT = 110;
 const CALLS = 900;
 const STILL = [45, 80] as const;
 
+/** The colours of what somebody wears: what has been dyed since, or what they have always been in. */
+const clothes = (world: World, who: string): Colours | undefined =>
+  world.content(CLOTHS).get(who)?.(world) ?? world.content(PEOPLE).get(who)?.dyed;
+
 interface Shown {
   readonly name: string;
+  readonly dyed: Colours | undefined;
   readonly figure: Figure;
   /** What they were last seen holding, and how, and the picture of it. */
   holds: string | undefined;
@@ -127,11 +132,13 @@ export default defineView({
     const show = (e: Entity, who: PersonData): Shown => {
       const old = shown.get(e);
       const name = (who.coated ? rainwear(ctx.sim.world, who.who).coat : undefined) ?? who.figure;
-      if (old?.name === name) return old;
+      const dyed = clothes(ctx.sim.world, who.who);
+      if (old?.name === name && old.dyed === dyed) return old;
       if (old) drop(e, old);
       const s: Shown = {
         name,
-        figure: people.person(name, who.size, ctx.sim.world.content(PEOPLE).get(who.who)?.dyed),
+        dyed,
+        figure: people.person(name, who.size, dyed),
         holds: undefined,
         load: undefined,
         tool: undefined,

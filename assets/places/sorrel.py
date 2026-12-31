@@ -451,7 +451,8 @@ def farm_truck(m, w, h, l):
 
 
 def stall(m, w, h, l):
-    """A market table under a striped awning. There is not much on it."""
+    """A market table under a striped awning. There is not much on it. The awning is a part of its own, so that somebody can
+    dye it, and so are the lengths of cloth over the front of the table, which only hang there once there are any."""
     rng = np.random.default_rng(15)
     wood = {"colour": "#7d6c54", "surf": PLANKS, "rough": 0.92}
     front, back, half = -l / 2, l / 2, w / 2
@@ -460,6 +461,8 @@ def stall(m, w, h, l):
         m.box((0.09, h - 0.55, 0.09), (s * half, (h - 0.55) / 2, front), None, 0.01, **wood)
         m.box((0.07, 0.07, l + 0.5), (s * half, h - 0.30, 0), rot(x=-math.degrees(math.atan2(0.55, l))), 0.008, **wood)
     n, strips = 9, 10
+    town = m.at
+    m.node("awning")
     for k in range(strips):
         x0, x1 = -half - 0.2 + k * (w + 0.4) / strips, -half - 0.2 + (k + 1) * (w + 0.4) / strips
         sheet = [[(x, h - 0.02 - 0.62 * t - 0.10 * math.sin(math.pi * t) * (1 - 0.6 * abs(x / half) ** 2), back + 0.2 - (l + 0.75) * t) for x in (x0, (x0 + x1) / 2, x1)] for t in np.linspace(0, 1, n)]
@@ -468,6 +471,14 @@ def stall(m, w, h, l):
         # The front edge hangs down in scallops.
         y, z = sheet[-1][0][1], sheet[-1][0][2]
         blanket(m, [[(x0, y, z), ((x0 + x1) / 2, y, z), (x1, y, z)], [(x0, y - 0.10, z - 0.01), ((x0 + x1) / 2, y - 0.21, z - 0.02), (x1, y - 0.10, z - 0.01)]], colour)
+    m.node("lengths")
+    # From in front, the nearest boards of the table are behind them. Nobody cuts two of them to the same length.
+    for i, (x, wide, colour, down) in enumerate(((-1.18, 0.62, "#3f618c", 0.62), (-0.42, 0.56, "#d3a83a", 0.5), (0.30, 0.60, "#a8402f", 0.66), (1.02, 0.58, "#87a3ba", 0.54))):
+        edge = front + 0.45 - 0.115
+        over = [(0.90, 0.40), (0.905, 0.20), (0.90, 0.03), (0.885, -0.006), (0.83, -0.018), (0.86 - down * 0.5, -0.030), (0.86 - down, -0.026)]
+        sheet = [[(x + (j / 6 - 0.5) * wide * (1 + 0.05 * q), y, edge + z - (0.022 * math.sin(j * 2.1 + i) if q > 3 else 0)) for j in range(7)] for q, (y, z) in enumerate(over)]
+        blanket(m, sheet, colour)
+    m.node(town)
     for i in range(5):
         m.box((w - 0.1, 0.035, 0.19), (0, 0.86 + 0.02 * i, front + 0.45 + i * 0.20), rot(x=-6), 0.004, **{**wood, "colour": shades(rng, "#94805f", 0.12)})
     for s in (-1, 1):

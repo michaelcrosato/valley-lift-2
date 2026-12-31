@@ -1,4 +1,5 @@
 import { defineState, type World } from '#kernel/index.ts';
+import type { Sign } from './mirror.ts';
 
 /** A place by the ferry that has not gone for four years, and that nobody ever mentions. */
 export const TEASEL = 'teasel';
@@ -10,11 +11,38 @@ export interface TeaselData {
   visits: number;
   /** Their cloth is out, on its frames and on the grass. */
   out: boolean;
+  /** The time since which they have had half a radio: they hear everybody, and nobody hears them. Null without one. */
+  hears: number | null;
+  /** What the girl with the mirror sends now, and for how many seconds you could have seen it so far. */
+  seen: { sign: Sign; seconds: number };
+  /** What has become of their cloth, once nobody was looking. */
+  worn: { camp: boolean; sorrel: boolean };
 }
-export const Teasel = defineState<TeaselData>('teasel', () => ({ found: null, visits: 0, out: true }));
+export const Teasel = defineState<TeaselData>(
+  'teasel',
+  () => ({
+    ...{ found: null, visits: 0, out: true, hears: null },
+    seen: { sign: 'S', seconds: 0 },
+    worn: { camp: false, sorrel: false },
+  }),
+  {
+    version: 2,
+    migrate: (old) => ({
+      ...(old as TeaselData),
+      hears: null,
+      seen: { sign: 'S', seconds: 0 },
+      worn: { camp: false, sorrel: false },
+    }),
+  },
+);
 
 /** Condition: you have been there, so it has a name. */
 export const found = (world: World): boolean => world.state(Teasel).found !== null;
+/** Condition: they have had half a radio for so many seconds. */
+export const hears =
+  (ago = 0) =>
+  (world: World): boolean =>
+    world.time - (world.state(Teasel).hears ?? Infinity) >= ago;
 
 declare module '#kernel/events.ts' {
   interface GameEvents {

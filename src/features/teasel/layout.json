@@ -1,5 +1,6 @@
 {
   "about": "Teasel, in the green's own axes, in the same format as Camp Larkspur: x to the right, which is down the slope, z back. Read by layout.ts for collisions and by assets/places/teasel.py for the model. The frames that cloth is stretched on and the strips that lie on the grass follow the hill, so view/cloth.ts makes them in the game.",
+  "freight": { "x": -6.4, "z": -1.6, "turn": 180, "raise": 0, "hands": ["luka"] },
   "spots": {
     "vats": { "x": -4.2, "z": 20.6, "turn": 6, "lit": true },
     "kettle": { "x": -1.4, "z": 21.2, "turn": 172, "lit": true },

@@ -598,6 +598,89 @@ def netting(m):
             m.tube([crumpled(*((a, b) if swap else (b, a))) for b in fine], 0.0135 if edge else 0.0080, 5 if edge else 4, colour="#7f6a44" if edge else "#8f7850", surf=SACK, rough=0.95, smooth=100, least=0.22)
 
 
+def ear(m, at, r, size, colour=ORANGE):
+    """What Dagny has painted on the half that listens, with what was left in the tin from the pad. Lies like `hand`."""
+    strokes = (
+        [(-0.17, 0.02), (-0.21, 0.24), (-0.07, 0.45), (0.16, 0.44), (0.29, 0.22), (0.22, -0.03), (0.10, -0.18), (0.05, -0.38), (-0.10, -0.46), (-0.20, -0.36)],
+        [(-0.06, 0.12), (-0.02, 0.27), (0.11, 0.26), (0.14, 0.10), (0.03, -0.02), (-0.03, -0.14)],
+    )
+    for k, stroke in enumerate(strokes):
+        q = np.asarray(stroke)
+        t = np.linspace(0, len(q) - 1, 6 * len(q))
+        # Round through all of its points, as a brush goes.
+        i = np.clip(t.astype(int), 0, len(q) - 2)
+        u = (t - i)[:, None]
+        a, b, c, d = q[np.maximum(i - 1, 0)], q[i], q[i + 1], q[np.minimum(i + 2, len(q) - 1)]
+        line = 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u**2 + (3 * b - a - 3 * c + d) * u**3)
+        tan = unit(np.gradient(line, axis=0))
+        side = np.stack([-tan[:, 1], tan[:, 0]], 1)
+        # The brush was full when it set out.
+        wide = np.interp(t, (0, 0.4, len(q) - 1.5, len(q) - 1), (0.030, 0.046, 0.034, 0.012))[:, None]
+        edges = [np.column_stack([(line + s * wide * side) * size, np.full(len(t), 0.003)]) @ r.T + vec(*at) for s in (1, -1)]
+        rows = np.stack(edges, 1)
+        m.add(rows.reshape(-1, 3), [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(len(t) - 1)], n=np.tile(r @ vec(0, 0, 1), (2 * len(t), 1)), colour=colour, surf=PAINT, rough=0.6)
+        if k == 0:
+            # It has run a little.
+            x, y = line[-8] * size
+            run = [(x - 0.006, y), (x + 0.006, y), (x + 0.004, y - 0.05), (x - 0.004, y - 0.05)]
+            m.add(np.column_stack([run, np.full(4, 0.003)]) @ r.T + vec(*at), [(3, 2, 1, 0)], n=np.tile(r @ vec(0, 0, 1), (4, 1)), colour=colour, surf=PAINT, rough=0.6)
+
+
+def receiver(m):
+    """Half a radio in a crate, with half a lid: one sees the brown felt that it lies in, and its loudspeaker."""
+    w, h, l = 0.74, 0.52, 0.56
+    crate(m, (w, h, l), "#9a8660", 71, mark=ear)
+    # And on the front, large, for whoever unloads it.
+    ear(m, (0, 0.07 + (h - 0.07) / 2, -l / 2 + 0.028 - 0.002), rot(y=180), 0.33)
+    straps(m, w, h, l, "#5a5136", (-0.33, 0.33))
+    # A roll of wire is tied on top. It is the aerial.
+    for k, (r, y) in enumerate(((0.125, 0.012), (0.120, 0.030), (0.127, 0.047))):
+        a = np.linspace(0, 2 * math.pi, 27) + k
+        m.tube([(0.02 + r * math.cos(q), h + y + 0.004 * math.sin(3 * q + k), 0.01 + r * math.sin(q)) for q in a], 0.010, 6, caps=False, colour="#a8703f", surf=METAL, metal=0.8, rough=0.4)
+    for q in (0.5, 2.6, 4.7):
+        x, z = 0.02 + 0.124 * math.cos(q), 0.01 + 0.124 * math.sin(q)
+        m.box((0.045, 0.07, 0.02), (x, h + 0.03, z), rot(y=-math.degrees(q)), 0.004, colour="#a98f5e", surf=SACK, rough=0.95)
+
+
+def roll(m, at, r, half, colour, seed):
+    """A length of cloth, rolled up, along z."""
+    rng = np.random.default_rng(seed)
+    x, y, z = at
+    c = np.asarray(shades(rng, colour, 0.07))
+    look = {"surf": CLOTH, "rough": 0.95}
+    m.lathe([(0, -half), (r * 0.90, -half), (r, -half + 0.012), (r * 1.005, 0), (r, half - 0.012), (r * 0.90, half), (0, half)], (x, y, z), rot(x=90), 16, colour=c, tint=lambda p: 0.86 + 0.24 * noise3(p * vec(9, 9, 2.5), seed), **look)
+    a0 = rng.uniform(0, 6)
+    for s in (-1, 1):
+        spiral = [(x + q * math.cos(a0 + 26 * q / r), y + q * math.sin(a0 + 26 * q / r), z + s * (half + 0.001)) for q in np.linspace(r * 0.14, r * 0.90, 44)]
+        m.tube(spiral, 0.0032, 3, caps=False, colour=c * 0.55, **look)
+    # Where it ends one sees the edge.
+    q = rng.uniform(0.5, 2.6)
+    p = [[(x + e * math.cos(q + b), y + e * math.sin(q + b), k * half * 0.98 + z) for k in (-1, 0, 1)] for e, b in ((r + 0.001, 0.30), (r + 0.006, 0.02), (r + 0.001, -0.01))]
+    m.grid(p, both=True, colour=c * 1.06, smooth=20, **look)
+
+
+def bolts(m):
+    """Ten lengths of what they weave in Teasel, on a pallet. Hedda has asked for blue."""
+    pallet(m, 0.96, 0.80, seed=74)
+    r, half = 0.100, 0.36
+    blue, sky = "#3f618c", "#87a3ba"
+    colours = iter((blue, sky, blue, blue, blue, "#a8402f", blue, sky, "#d3a83a", blue))
+    step = r * math.sqrt(3)
+    low = 0.134 + r
+    for row in range(4):
+        for i in range(4 - row):
+            roll(m, ((i - (3 - row) / 2) * 2 * r, low + row * step, 0.012 * math.sin(row * 5 + i * 3)), r, half, next(colours), 740 + row * 4 + i)
+    # Two bands over the lot, down to the pallet, and a chock on either side.
+    e, top = r + 0.005, low + 3 * step
+    arc = lambda cx, cy, a, b: [(cx + e * math.cos(q), cy + e * math.sin(q)) for q in np.radians(np.linspace(a, b, 5))]
+    over = [(-3 * r - e, 0.12), *arc(-3 * r, low, 180, 150), *arc(0, top, 150, 30), *arc(3 * r, low, 30, 0), (3 * r + e, 0.12)]
+    for z in (-0.20, 0.20):
+        m.grid([[(x, y, z - 0.022), (x, y, z + 0.022)] for x, y in over], flip=True, colour="#8a7a4c", surf=CLOTH, rough=0.9, smooth=50)
+        m.box((0.05, 0.035, 0.05), (-0.255, low + 1.45 * step, z), rot(z=60), 0.004, colour=STEEL, surf=METAL, metal=0.7, rough=0.4)
+    for s in (-1, 1):
+        m.box((0.05, 0.06, 0.74), (s * (3 * r + e + 0.028), 0.163, 0), None, 0.004, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -680,6 +763,10 @@ def build():
     batteries(m)
     m.node("mast")
     mast(m)
+    m.node("receiver")
+    receiver(m)
+    m.node("cloth")
+    bolts(m)
     m.node("medicine")
     crate(m, (0.86, 0.62, 0.72), "#d8cfb8", 11, mark=hand)
     straps(m, 0.86, 0.62, 0.72)

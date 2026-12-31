@@ -429,18 +429,91 @@ def flume(m, w, h, l):
     m.node("place")
 
 
+def sock(m, at, turn, long, colour, seed):
+    """It hangs by its cuff, and is still damp."""
+    rng = np.random.default_rng(seed)
+    k = {"colour": colour, "surf": CLOTH, "rough": 0.96, "flag": "cloth"}
+    r, foot = long * 0.125, long * 0.62
+    with m.put(*at, turn + rng.uniform(-14, 14)):
+        q = [(0, 0.01, 0), (0, -long * 0.5, 0), (0.004, -long * 0.86, 0), (foot * 0.22, -long * 1.0, 0), (foot * 0.62, -long * 1.09, 0), (foot, -long * 1.13, 0)]
+        m.tube(q, [r, r * 0.94, r * 0.98, r * 1.05, r * 0.88, r * 0.45], 7, squash=0.45, smooth=80, **k)
+        # A band of another colour at the top, and the peg.
+        m.tube([(0, 0.014, 0), (0, -long * 0.14, 0)], r * 1.07, 7, squash=0.5, **{**k, "colour": RAW})
+        for s in (-1, 1):
+            m.box((0.012, 0.075, 0.010), (0, 0.02, s * 0.011), rot(x=-s * 5), 0, colour="#a08a64", surf=PLANKS, rough=0.85)
+
+
+def egg(m, p, d):
+    """A china insulator."""
+    m.tube([p - d * 0.05, p - d * 0.03, p, p + d * 0.03, p + d * 0.05], [0.012, 0.032, 0.026, 0.032, 0.012], 9, colour="#ece7da", surf=PAINT, rough=0.15)
+
+
+def aerial(m, house, shed):
+    """What hears the whole valley, and looks like eleven people's socks. A line runs round two wheels, from the end of the
+    gallery to a pole at the dyehouse, so that one can hang things on it without going down. Over it is a second wire, and
+    that one goes in at the kitchen window."""
+    size, base = {t["what"]: t["size"] for t in LAYOUT["things"]}, 2.86
+    turned, moved = house
+    w, l = size["dyer"][0], size["dyer"][2]
+    spot = lambda f, *p: f[0] @ vec(*p) + f[1]
+    # A post is nailed to the end of the gallery, and a pole stands beside the shed.
+    a = spot(house, w / 2 + 0.24, base + 2.30, -l / 2 - 1.0)
+    pole(m, tuple(spot(house, w / 2 + 0.10, base - 0.35, -l / 2 - 1.0)), tuple(a + vec(0, 0.16, 0)), 0.055, 8, "#8b8071")
+    wide, deep = size["dyehouse"][0], size["dyehouse"][2]
+    foot = spot(shed, -wide / 2 - 0.42, -0.4, -deep / 2 + 0.05)
+    b = vec(foot[0], 4.62, foot[2])
+    pole(m, tuple(foot), tuple(b + vec(0.03, 0.18, 0)), 0.075, 8, "#8b8071")
+    d = b - a
+    flat = unit(d * vec(1, 0, 1))
+    side = vec(-flat[2], 0, flat[0])
+    turn = math.degrees(math.atan2(flat[0], -flat[2]))
+    a, b = a + flat * 0.10, b - flat * 0.12
+    # How far it hangs through: the wet things pull on the lower strand.
+    line = lambda t, sag, drop=0.0: a + (b - a) * t - vec(0, drop + sag * 4 * t * (1 - t), 0)
+    ts = np.linspace(0, 1, 25)
+    for p, s in ((a, 1), (b, -1)):
+        hub = p - vec(0, 0.24, 0)
+        m.lathe([(0.085, -0.018), (0.065, 0), (0.085, 0.018), (0, 0.022)], hub, rot(z=90, y=-turn + 90), 14, colour=IRONGREY, surf=METAL, metal=0.6, rough=0.5)
+        m.box((0.04, 0.30, 0.05), hub + vec(0, 0.10, 0) - flat * s * 0.03 + side * 0.035, rot(y=-turn), 0, colour="#6d5c45", surf=PLANKS, rough=0.9)
+        egg(m, p + flat * s * 0.35 - vec(0, 0.02, 0), flat)
+    rope = {"colour": "#b5a57e", "surf": SACK, "rough": 0.95}
+    m.tube([line(t, 0.42, 0.16) for t in ts], 0.009, 5, caps=False, **rope)
+    m.tube([line(t, 0.62, 0.32) for t in ts], 0.009, 5, caps=False, **rope)
+    m.tube([line(t, 0.22) for t in ts], 0.006, 5, caps=False, colour="#a8703f", surf=METAL, metal=0.8, rough=0.4)
+    # Eleven pairs, and one that has lost the other.
+    rng = np.random.default_rng(88)
+    dyes = (BLUE, RED, YELLOW, GREEN, "#87a3ba", "#c98a7c", "#54688a", RAW, "#2f4a70", "#8c4a30", BLUE)
+    long = (0.40, 0.36, 0.38, 0.41, 0.33, 0.34, 0.37, 0.39, 0.42, 0.35, 0.22)
+    far = float(np.linalg.norm(b - a))
+    x = 1.5
+    for i, (c, high) in enumerate(zip(dyes, long)):
+        for k in range(2):
+            sock(m, line(x / far, 0.62, 0.33), turn - 90, high, shades(rng, c, 0.06), 100 + i * 2 + k)
+            x += 0.24 + 0.4 * high * (k == 0)
+        x += rng.uniform(0.25, 1.05)
+    sock(m, line(x / far, 0.62, 0.33), turn - 90, 0.37, "#d8641c", 140)
+    # From the end of the wire along the wall and in at the window.
+    end = line(0.35 / far, 0.22)
+    wall_ = lambda x, y, z=-0.06: spot(house, x, y, -l / 2 + z)
+    lead = [end, a + vec(0, -0.10, 0) - flat * 0.02, spot(house, w / 2 + 0.03, base - 0.05, -l / 2 - 0.9), wall_(w / 2 - 0.15, base - 0.32), wall_(2.62, 2.34), wall_(2.50, 1.60), wall_(2.42, 1.25, 0.05)]
+    m.tube(lead, 0.008, 5, caps=False, colour="#2b2a27", surf=RUBBER, rough=0.8)
+
+
 THINGS = {"dyer": dyer, "dyehouse": dyehouse, "wood": wood, "sledge": sledge, "flume": flume}
 
 
 def build():
     m = Model().node("place")
-    smoke = []
+    smoke, stands = [], {}
     for t in LAYOUT["things"]:
         what, size = t["what"], t["size"]
         with m.put(t["x"], 0, t["z"], t["turn"]):
+            stands[what] = m.frame
             out = cot(m, *size, t["seed"]) if what == "cot" else THINGS[what](m, *size)
             if out is not None:
                 smoke.append(here(m, out))
     for i, p in enumerate(smoke):
         m.node(f"smoke-{i}", p)
+    m.node("aerial")
+    aerial(m, stands["dyer"], stands["dyehouse"])
     return m

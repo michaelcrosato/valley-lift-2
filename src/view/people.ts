@@ -1,7 +1,7 @@
-import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3 } from 'three';
+import { Mesh, Sphere, Vector3, type BufferGeometry } from 'three';
 import type { Assets } from './assets.ts';
-import { dye } from './dye.ts';
 import { BONES, Figure, type Physique } from './figure.ts';
+import { inColours } from './recolour.ts';
 import { solidsFor } from './solid.ts';
 import type { Stage } from './stage.ts';
 
@@ -26,24 +26,6 @@ interface Shape {
   readonly levels: readonly BufferGeometry[];
   readonly body: Physique;
 }
-
-/** The same shape in other colours. Everything else about it is on the graphics card once. */
-const inColours = (g: BufferGeometry, dyed: Readonly<Record<string, string>>): BufferGeometry => {
-  const other = new BufferGeometry();
-  other.setIndex(g.index);
-  for (const [name, a] of Object.entries(g.attributes)) other.setAttribute(name, a);
-  const [colour, surf] = [g.getAttribute('color'), g.getAttribute('_surf')];
-  const now = new Uint8Array(colour.count * 4);
-  for (let i = 0; i < colour.count; i++)
-    now.set(
-      [colour.getX(i), colour.getY(i), colour.getZ(i), colour.getW(i)].map((v) => Math.round(v * 255)),
-      i * 4,
-    );
-  const next = dye(now, (i) => surf.getX(i), dyed);
-  other.setAttribute('color', new BufferAttribute(next, 4, true));
-  other.boundingSphere = g.boundingSphere;
-  return other;
-};
 
 const made = new WeakMap<Stage, Promise<People>>();
 

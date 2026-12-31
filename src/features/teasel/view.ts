@@ -62,6 +62,8 @@ export default defineView({
     const hung = put(stretched(frames, hill), true);
     const lies = put(laid(strips, hill), false);
 
+    // A wire among the washing.
+    const aerial = part('aerial');
     root.updateMatrixWorld();
     const mirror = part('mirror');
     const window = root.localToWorld(mirror.position.clone());
@@ -91,11 +93,12 @@ export default defineView({
       frame({ dt, world }) {
         const eye = stage.camera.position;
         for (const p of plumes) p.plume.frame(dt, eye.distanceTo(p.at));
-        const { out } = world.state(Teasel);
+        const { out, seen, hears } = world.state(Teasel);
         hung.visible = lies.visible = out;
+        aerial.visible = hears !== null;
         const away = eye.distanceTo(window);
         lies.position.y = Math.min(MOST, away * RISES);
-        shines.level = signals(world) ? flash(world.time) * clamp(away / NEAR, 0.25, 1) : 0;
+        shines.level = signals(world) ? flash(world.time, seen.sign) * clamp(away / NEAR, 0.25, 1) : 0;
         // Behind their curtains they have no more light than they need.
         awake.value = lightsOn(hourOf(world)) * 0.7;
         lit.value = world.content(WINDOWS).get(WINDOW)?.(world) ?? awake.value;

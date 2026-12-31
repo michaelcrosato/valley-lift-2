@@ -28,7 +28,7 @@ export interface Length {
 }
 
 export const things: readonly Thing[] = layout.things;
-export const { spots, beds } = layout;
+export const { spots, beds, freight } = layout;
 export const roofs = awnings(layout.roofs);
 export const frames = layout.frames as readonly Length[];
 export const strips = layout.strips as readonly Length[];

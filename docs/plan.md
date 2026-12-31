@@ -45,10 +45,10 @@ loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one s
 
 ## 3. Further out
 
-|     | Item                    | What the player gets                                                                                                                     | Done when                                                                            | Size |
-| --- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---- |
-| 13  | The second silent place | Its first half is there: Teasel, found by its smoke, its cloth and a mirror. Next it gets a radio of its own, flour, and the ferry back. | What they weave is worn in Sorrel, and one can cross the river without a helicopter. | M    |
-| 15  | Trade on the net        | Places ask each other for things, and one hears it.                                                                                      | Two places live better when one carries between them unasked.                        | L    |
+|     | Item                    | What the player gets                                                                                                               | Done when                                                     | Size |
+| --- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---- |
+| 13  | The second silent place | Teasel is there, found by its smoke, its cloth and a mirror. It has half a radio, and Sorrel wears its blue. Next comes the ferry. | One can cross the river without a helicopter.                 | M    |
+| 15  | Trade on the net        | Places ask each other for things, and one hears it.                                                                                | Two places live better when one carries between them unasked. | L    |
 
 After that the roadmap’s _Later_ line, and the ideas of the first Valley Lift that the owner picks. None of those are built
 before that.
@@ -60,6 +60,11 @@ Built and tested, but nobody has seen it in a real browser yet:
 - The bicycle: beside the stall in Sorrel, wheeled across the square, on the step in flight, over the wall in Ylva’s hands, and
   on her bridge. And the skid on the wall by hand, with a pad, on a phone and in wind. `browser:shots` gets there with
   `--story 5 --next bicycle --hour 9`.
+- Teasel, all of it: from across the river by its smoke, its cloth from the air, the mirror in the sun from one and from three
+  kilometres, the green from the ground, windows behind curtains at night. Luka in his own colours. The washing line with the
+  wire in it, the crate with the ear, bales of cloth on the cart.
+- What is blue afterwards: the windsock at the camp, and in Sorrel the awning, the lengths over the table, and a scarf.
+- Crates from close by, on all four sides, at the camp, at Six Arch and in Sorrel. One could look through some of them.
 - What was said, in the pause menu: `said` among the pictures of `browser:screens`.
 - Three saved games: `title-games`, `games` and `new` among the same pictures.
 - Your own keys and buttons: `own` among the same pictures.
@@ -78,6 +83,7 @@ Built and tested, but nobody has seen it in a real browser yet:
   `browser:play`. In the hand: how it reads with a stick in the other one, and whether it finds the way home in fog.
 - To listen to: the map as it is unfolded and put away.
 - To listen to: steel sheets torn up, rattling, and hammered down.
+- To listen to: Teasel, with water in a wooden channel, a vat on the boil, and two voices that are brothers.
 - To listen to: that radio from one end of the glass to the other, by day and at ten at night. The waltz from the hotel, the
   whistle beside a station, and whether the words fall silent when Dagny speaks.
 - To listen to: the dog barking at somebody who comes in, and whining at the door.

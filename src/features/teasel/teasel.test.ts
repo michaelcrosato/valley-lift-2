@@ -14,7 +14,7 @@ import { fromSite } from '#world/site.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { Ear } from '../../../tests/support/heard.ts';
 import { found, Teasel, TEASEL } from './api.ts';
-import { flash, signals, UNIT } from './mirror.ts';
+import { flash, roundOf, signals, UNIT } from './mirror.ts';
 import site from './site.json' with { type: 'json' };
 
 let features: SimFeature[];
@@ -76,8 +76,8 @@ describe('the mirror in the window', () => {
     // How long it is bright and how long it is dark, in units, over three rounds.
     const step = 0.01;
     const turns: { on: boolean; lasts: number }[] = [];
-    for (let t = 0; t < 16; t += step) {
-      const on = flash(t) > 0.05;
+    for (let t = 0; t < 3 * roundOf('S'); t += step) {
+      const on = flash(t, 'S') > 0.05;
       const last = turns.at(-1);
       if (last?.on === on) last.lasts += step;
       else turns.push({ on, lasts: step });
@@ -88,8 +88,8 @@ describe('the mirror in the window', () => {
     // Not even twice a second.
     for (const d of turns.slice(1, -1).filter((t) => !t.on)) expect(d.lasts).toBeGreaterThan(0.28);
     for (let t = 0; t < 40; t += 0.05) {
-      expect(flash(t)).toBeGreaterThanOrEqual(0);
-      expect(flash(t)).toBeLessThanOrEqual(1);
+      expect(flash(t, 'TILDA')).toBeGreaterThanOrEqual(0);
+      expect(flash(t, 'TILDA')).toBeLessThanOrEqual(1);
     }
   });
 
@@ -130,9 +130,12 @@ describe('the place that nobody mentions', () => {
     // He has come over to you, and it is your radio that he spoke into.
     const luka = findPerson(world, 'luka')!;
     expect(Math.hypot(luka.x - site.x, luka.z - site.z)).toBeLessThan(20);
-    t.wait(60);
+    t.wait(60, () => !onAir(world, 'luka'));
     expect(onAir(world, 'luka')).toBe(false);
     expect(lines(t)).toHaveLength(11);
+    // They have talked it over behind you, and there is one thing they would like.
+    t.wait(40);
+    expect(lines(t).slice(11)).toEqual(['teasel.wants.1', 'teasel.wants.2']);
   }, 60_000);
 
   it('asks nothing about smoke while there is none, and calls nobody who sleeps', async () => {

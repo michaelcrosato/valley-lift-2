@@ -3,6 +3,34 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 31 December 2026: half a radio
+
+- **Half a radio for Teasel** (`teasel`). They have talked it over, all eleven of them: they would like to hear everybody, and
+  nobody is to hear them. Dagny takes out the half that talks and paints an ear on the rest. You fly it there without a beacon
+  and without anybody who talks you in. Luka hangs the aerial among the washing, where it is for socks. The pay is twelve metres
+  of blue cloth.
+- **Lessons** (`teasel/lessons.ts`). Tilda has been told that nobody is listening, takes that for a name, and teaches it to
+  spell over the open radio. The answers come out of a window, by mirror, in real Morse, and only you can see them from up
+  there. You tell her what came: a long one, a short one, nothing. A word depends on it. If the long one in V is forgotten, a
+  girl in the hills learns that at the end of what one says comes OSER, and that is how it stays, unless you count again.
+- **Blue.** Dagny makes a new windsock out of that cloth, Hedda sees it, and wants some for her stall. Cloth is fetched at
+  Teasel, where one dyer with a cart loads it, and goes to Sorrel. Then her awning is blue, her scarf too, four lengths hang
+  over the front of her table, and nobody asks aloud where they are from.
+- **What has been dyed since** (`CLOTHS` in `places/api.ts`, `src/view/recolour.ts`): any feature can change the colours of the
+  cloth on a part of a place, or of what somebody wears, while the game runs. It happens only where nobody is looking.
+- **Freight that waits somewhere else** (`from` in `HAULS`, there since the start and never used): the paper says where it has
+  to be picked up, the crates are never put down before your eyes, and over the pad does not count as on it: until now it said
+  "Loading" to somebody who was still hovering.
+- **A hole in the side of the medicine crate.** One could look right through it, and through a few more planks at the camp, at
+  Six Arch and in Sorrel: a board faced inwards wherever something stood close to it. The script that makes crates now says
+  which side is out. Five models were made again.
+- Checked: both flights played from the offer to the pay by the autopilot, the lessons with all their answers (the right ones,
+  the forgotten long one, silence, and a word put right later), that the mirror’s letters can be read by anybody with a pencil
+  and a book, and that nothing changes colour while you are near. The new crates, the washing line, the stall, the windsock and
+  the scarf in drawings by the small program of our own, before and after they are dyed.
+- Not checked: the models were put together here without Blender (`npm run assets -- larkspur bridge sorrel freight teasel`
+  makes them again). Nobody has seen any of it in the light of the game.
+
 ## 31 December 2026: a place that nobody mentions
 
 - **Teasel** (`teasel`): four log houses, a dye house and ten lengths of cloth on a hill above the old ferry, 1.2 km from Sorrel
