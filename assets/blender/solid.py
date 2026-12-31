@@ -201,7 +201,7 @@ class Model:
                         return ids[(*k3, axis)]
 
                     q = [key2(-1, u), key2(1, u), key2(1, w), key2(-1, w)]
-                    f.append(q if su * sw > 0 else q[::-1])
+                    f.append(q if su * sw < 0 else q[::-1])
         for sx in (-1, 1):
             for sy in (-1, 1):
                 for sz in (-1, 1):
@@ -456,11 +456,31 @@ class Model:
 
     def smooth(self):
         """Splits corners at sharp edges and works out the rest of the normals."""
+        for name, node in self.nodes.items():
+            for ch in node["chunks"]:
+                self._all_one_way(name, ch)
         for family in self.families():
             self._face_out(family)
         for node in self.nodes.values():
             node["out"] = [self._smooth(ch) for ch in node["chunks"]]
         return self
+
+    @staticmethod
+    def _all_one_way(name, ch):
+        """Two faces side by side go along the edge between them in opposite directions. Where they do not, one of them looks
+        inwards: it is not drawn, and one sees through a gap there. Every box in the game once had twelve of those."""
+        if ch["n"] is not None:
+            return
+        same = np.unique(np.round(ch["v"], 5), axis=0, return_inverse=True)[1].reshape(-1)
+        gone = set()
+        for q in ch["f"]:
+            q = [int(same[i]) for i in q]
+            for edge in zip(q, [*q[1:], q[0]]):
+                if edge[0] == edge[1]:
+                    continue
+                if edge in gone:
+                    raise ValueError(f"{name}: two faces that share an edge look opposite ways, near {ch['v'][list(same).index(edge[0])].round(3)}")
+                gone.add(edge)
 
     def _smooth(self, ch):
         v, faces = ch["v"], ch["f"]

@@ -3,6 +3,16 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 31 December 2026: everything square has edges
+
+- **Every box in the game had twelve gaps.** Boxes are built with cut edges, so that these catch the light, and all twelve
+  of them looked inwards: one saw through a slit there, dark or bright, whatever stood behind it. Crates, window frames, walls,
+  the seats in front of the camera in the cockpit, the instrument panel. It was one sign in `solid.py`, there since the first
+  day, and I had it down as a small fault of crates. All thirteen models with boxes in them are made again, the Heron too, and
+  the script now stops when two faces that share an edge look opposite ways.
+- Checked: no piece of any model has two such faces any more. Crate, cockpit, camp and town before and after, in drawings by
+  the small program of our own. The Heron made here without the fix is the one that was there, corner for corner.
+
 ## 31 December 2026: half a radio
 
 - **Half a radio for Teasel** (`teasel`). They have talked it over, all eleven of them: they would like to hear everybody, and
