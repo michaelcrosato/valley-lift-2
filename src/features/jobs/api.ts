@@ -201,6 +201,24 @@ export const comingUp =
 /** For things said once in every job. */
 export const perJob = (world: World): number => world.state(Jobs).active?.id ?? 0;
 
+/**
+ * This is what you are doing from now on. Most jobs come from the paper on Dagny's table. Something you have agreed to
+ * anywhere else can begin like this too, if there is nothing else in hand.
+ */
+export const takeOn = (world: World, job: Job): void => {
+  world.state(Jobs).active = job;
+  job.since = world.time;
+  world.define(JOB_TYPES, job.type).begin?.(world, job);
+  world.emit('jobs:accepted', { job });
+};
+/** What is known about a new job of that type, and the rest of it. */
+export const jobOf = (world: World, type: string, made: NewJob): Job => ({
+  ...made,
+  id: world.state(Jobs).next++,
+  type,
+  since: world.time,
+});
+
 /** Nobody comes to you with anything new for so many seconds. */
 export const quiet = (world: World, seconds: number): void => {
   world.state(Jobs).quietUntil = world.time + seconds;

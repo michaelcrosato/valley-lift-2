@@ -3,6 +3,27 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 31 December 2026: a table for Dagny
+
+- **Money buys something** (`table`). Since you flew Dagny’s table away with 60 metres of wire on it, she has eaten off two
+  crates. Hedda has a round one of oak that nobody has wanted since the spring, and Tilda sells it to you over the radio: 170,
+  or 150 if you let them think about it. Nobody pays you to carry it, except Dagny, who has not been told, and does not like it.
+- **A load that is a wing.** Casper rolls it to you on its rim and ties two ropes under it. Up to 70 km/h it hangs there. Faster,
+  and sooner into the wind, it dances on its line (`sail` in `LOADS`, for whatever is flat and hangs level). One of its legs is
+  from another table and is held by a bolt that was meant for a cart. It creaks before it goes, and then a leg falls into the
+  valley.
+- **In the camp** Dagny takes the boards off her crates, tips them over, shoves them together and throws a blanket over them: a
+  bench. Then she rolls the table there and tries it. If it has come with three legs, seven tins of beans are exactly as high as
+  the fourth. From then on she eats there in the evening, and there is a second mug.
+- It can be lost, dropped or smashed. Then Hedda finds another one, after a day or so, and you pay again.
+- **People with something wide at their side turn slowly** (`wide` in `PersonData`), and do not swing it through walls.
+- The check that all faces look the same way, new yesterday evening, stopped at three models because of faces without any width,
+  which nobody can see from either side: `npm run assets` would not have run through. It leaves those out now.
+- Checked: the whole of it flown by the autopilot from the offer to her first supper, with four legs and with three, and by the
+  way what happens when one leaves without it, drops it in a field or sets it down too hard; which speeds it stands and which
+  it does not; that nothing is left in anybody’s hands in a saved game. The models in drawings by our own program.
+- Not checked: nobody has seen or heard it in the game. The models were put together here without Blender.
+
 ## 31 December 2026: everything square has edges
 
 - **Every box in the game had twelve gaps.** Boxes are built with cut edges, so that these catch the light, and all twelve

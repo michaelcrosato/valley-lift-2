@@ -1030,6 +1030,30 @@ def pot_spilt(m):
         m.grid(ring, both=True, colour="#5b3a1c", surf=PLANKS, rough=0.45)
 
 
+ENAMEL = {"colour": "#e4e6df", "surf": PAINT, "rough": 0.22}
+BLUE = {"colour": "#2d4a78", "surf": PAINT, "rough": 0.25}
+
+
+def bowl(m):
+    """A bowl with a spoon in it, and soup."""
+    m.lathe([(0.040, 0), (0.046, 0.004), (0.075, 0.026), (0.092, 0.052), (0.088, 0.052), (0.070, 0.026), (0.040, 0.012), (0, 0.010)], (0, 0, 0), None, 18, smooth=60, **ENAMEL)
+    a = np.linspace(0, 2 * math.pi, 19)
+    m.tube([(0.090 * math.cos(t), 0.053, 0.090 * math.sin(t)) for t in a], 0.0026, 5, caps=False, **BLUE)
+    m.lathe([(0.076, 0.030), (0, 0.0305)], (0, 0, 0), None, 16, colour="#8d5a24", surf=PAINT, rough=0.12)
+    m.tube([(0.020, 0.030, 0.012), (0.065, 0.058, 0.030), (0.135, 0.084, 0.062)], [0.004, 0.003, 0.0045], 6, colour=STEEL, surf=METAL, metal=0.85, rough=0.3)
+
+
+def mug(m, full=True):
+    """The kind that every camp has, with coffee in it or without."""
+    m.lathe([(0.036, 0), (0.039, 0.004), (0.039, 0.080), (0.036, 0.080), (0.035, 0.010), (0, 0.010)], (0, 0, 0), None, 16, smooth=50, **ENAMEL)
+    if full:
+        m.lathe([(0.035, 0.058), (0, 0.0585)], (0, 0, 0), None, 14, colour="#33200f", surf=PAINT, rough=0.12)
+    a = np.linspace(-1.45, 1.45, 9)
+    m.tube([(0.037 + 0.028 * math.cos(t), 0.042 + 0.027 * math.sin(t), 0) for t in a], 0.0042, 6, **ENAMEL)
+    t = np.linspace(0, 2 * math.pi, 17)
+    m.tube([(0.0375 * math.cos(q), 0.081, 0.0375 * math.sin(q)) for q in t], 0.0022, 5, caps=False, **BLUE)
+
+
 def table_top(m):
     """What makes a table of a drum: three boards on two others, and what is left of a meal. Its middle is at 0."""
     rng = np.random.default_rng(45)
@@ -1038,23 +1062,11 @@ def table_top(m):
     for e in (-1, 1):
         m.box((0.70, 0.030, 0.07), (0, 0.016, e * 0.30), None, 0.004, colour=shades(rng, OLDWOOD, 0.08), surf=PLANKS, rough=0.9, along=0)
     top = 0.056
-    enamel = {"colour": "#e4e6df", "surf": PAINT, "rough": 0.22}
-    rim = {"colour": "#2d4a78", "surf": PAINT, "rough": 0.25}
-    # A bowl with a spoon in it, and soup.
     with m.put(-0.10, top, 0.25):
-        m.lathe([(0.040, 0), (0.046, 0.004), (0.075, 0.026), (0.092, 0.052), (0.088, 0.052), (0.070, 0.026), (0.040, 0.012), (0, 0.010)], (0, 0, 0), None, 18, smooth=60, **enamel)
-        a = np.linspace(0, 2 * math.pi, 19)
-        m.tube([(0.090 * math.cos(t), 0.053, 0.090 * math.sin(t)) for t in a], 0.0026, 5, caps=False, **rim)
-        m.lathe([(0.076, 0.030), (0, 0.0305)], (0, 0, 0), None, 16, colour="#8d5a24", surf=PAINT, rough=0.12)
-        m.tube([(0.020, 0.030, 0.012), (0.065, 0.058, 0.030), (0.135, 0.084, 0.062)], [0.004, 0.003, 0.0045], 6, colour=STEEL, surf=METAL, metal=0.85, rough=0.3)
+        bowl(m)
     # A mug, and the rings of all the mugs before it.
     with m.put(0.16, top, -0.22):
-        m.lathe([(0.036, 0), (0.039, 0.004), (0.039, 0.080), (0.036, 0.080), (0.035, 0.010), (0, 0.010)], (0, 0, 0), None, 16, smooth=50, **enamel)
-        m.lathe([(0.035, 0.058), (0, 0.0585)], (0, 0, 0), None, 14, colour="#33200f", surf=PAINT, rough=0.12)
-        a = np.linspace(-1.45, 1.45, 9)
-        m.tube([(0.037 + 0.028 * math.cos(t), 0.042 + 0.027 * math.sin(t), 0) for t in a], 0.0042, 6, **enamel)
-        t = np.linspace(0, 2 * math.pi, 17)
-        m.tube([(0.0375 * math.cos(q), 0.081, 0.0375 * math.sin(q)) for q in t], 0.0022, 5, caps=False, **rim)
+        mug(m)
     for x, z, r in ((0.02, -0.33, 0.038), (0.23, -0.12, 0.037), (-0.19, -0.18, 0.039)):
         t = np.linspace(rng.uniform(0, 3), rng.uniform(5, 6.2), 15)
         inner, outer = ([(x + q * math.cos(k), top + 0.0008, z + q * math.sin(k)) for k in t] for q in (r - 0.002, r + 0.0025))

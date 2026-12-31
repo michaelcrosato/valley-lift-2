@@ -4,6 +4,7 @@ is made fast, how big it is and what it weighs is in the LOADS of the feature th
 import math
 
 import numpy as np
+from furniture import round_table
 from parts import *  # noqa: F403
 from solid import Model
 
@@ -386,4 +387,5 @@ def build():
     rag(m)
     m.node("ring")
     ring(m)
+    round_table(m)
     return m

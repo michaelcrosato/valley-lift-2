@@ -1,10 +1,15 @@
 import {
+  addScaled3,
   clamp01,
+  cross3,
   defineSim,
+  dot3,
   len3,
+  lerp,
   noise1,
   rotate3,
   set3,
+  smoothstep,
   sub3,
   TICK,
   unrotate3,
@@ -26,6 +31,7 @@ import {
   LOADS,
   Slung,
   type Load,
+  type Sail,
   type SlungData,
 } from './api.ts';
 
@@ -53,6 +59,18 @@ const SET = 0.4;
 const TOUGH = 2.2;
 const HARM = 0.13;
 
+/** How a board takes the air that comes along it and square to it. */
+const SAIL = {
+  along: 1.9,
+  square: 1.2,
+  /** How far the middle of its push wanders, for each metre it is wide, and how fast it goes to and fro and across, radians a second. */
+  sways: 0.22,
+  beats: [13.3, 9.1],
+} as const;
+
+const up = vec3();
+const fore = vec3();
+const side = vec3();
 const hook = vec3();
 const eye = vec3();
 const line = vec3();
@@ -70,6 +88,41 @@ const lowOf = (l: Load, b: BodyData, floor: (x: number, z: number) => number): n
     low = Math.min(low, at.y + b.p.y - floor(at.x + b.p.x, at.z + b.p.z));
   }
   return low;
+};
+
+/** What air does to a board that meets it at this slant, 0 along it and 1 square to it, for each unit of its pressure. */
+const slants = (sine: number): number => sine * lerp(SAIL.along, SAIL.square, sine);
+/**
+ * Air that meets a board at a slant pushes on it near the edge that comes first, and tips that further the way it is
+ * already tipped. While that is slow the weight below the line puts it right again. From some speed on it does not.
+ */
+const sail = (world: World, { high, wide, area }: Sail, b: BodyData): void => {
+  rotate3(up, b.q, set3(up, 0, 1, 0));
+  set3(at, b.p.x + up.x * high, b.p.y + up.y * high, b.p.z + up.z * high);
+  windAt(wind, world, at);
+  sub3(u, speedAt(u, b, at), wind);
+  const across = dot3(u, up);
+  const along = Math.sqrt(Math.max(0, dot3(u, u) - across * across));
+  const all = Math.hypot(along, across);
+  // The edge that comes first is where it is going, not counting what goes through it.
+  const ahead = (wide / 4) * (along / (all + 0.5));
+  const far = along > 0.1 ? 1 / along : 0;
+  set3(fore, (u.x - up.x * across) * far, (u.y - up.y * across) * far, (u.z - up.z * across) * far);
+  cross3(side, up, fore);
+  // Behind a board that stands across the wind the air lets go of one edge and then of another.
+  const loose =
+    (SAIL.sways * wide * smoothstep(0.2, 0.55, Math.abs(across) / Math.max(0.1, all))) /
+    Math.max(1, all / 26);
+  addScaled3(at, at, fore, ahead + loose * Math.sin(world.time * SAIL.beats[0]));
+  addScaled3(at, at, side, loose * Math.sin(world.time * SAIL.beats[1]));
+  // There it moves differently while the board turns, and that is what calms it down.
+  sub3(u, speedAt(u, b, at), wind);
+  const fast = len3(u);
+  const through = dot3(u, up);
+  if (fast < 0.1) return;
+  const k =
+    -0.5 * airDensity(at.y) * area * fast * fast * slants(Math.abs(through) / fast) * Math.sign(through);
+  push(b, set3(f, up.x * k, up.y * k, up.z * k), at);
 };
 
 /** Air, water and branches on a load that is not standing. */
@@ -92,6 +145,7 @@ const resist = (world: World, e: Entity, l: Load, s: SlungData, b: BodyData): vo
     }
   set3(f, f.x - b.v.x * held, f.y - b.v.y * held, f.z - b.v.z * held);
   push(b, f, at);
+  if (l.sail) sail(world, l.sail, b);
   // It hangs on a swivel. The air turns it a little, now this way and now that, and stops it again.
   unrotate3(u, b.q, b.w);
   const { x, y, z } = b.inertia;

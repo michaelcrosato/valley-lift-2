@@ -4,6 +4,7 @@ import math
 
 import bakery
 import numpy as np
+from furniture import folded, seats
 from parts import *  # noqa: F403
 from solid import Model
 
@@ -269,38 +270,6 @@ def umbrella(m):
 def nut(m, at, r):
     """Half an inch across, on a bit of twine, sewn into the corner of a cloth."""
     m.lathe([(0.010, -0.008), (0.020, -0.008), (0.020, 0.008), (0.010, 0.008), (0.010, -0.008)], at, r, 6, colour="#8b8a84", surf=METAL, metal=0.75, rough=0.42, smooth=20)
-
-
-def folded(m, count, w, l, thick, seed, lies=None, colour="#b4b08e", **more):
-    """A pile of squares of cloth, each folded in eight, with the folds towards the front and the back. Returns how high it
-    is. `lies` takes each point to where it comes to be when the pile does not lie flat."""
-    rng = np.random.default_rng(seed)
-    lies = lies or (lambda p: p)
-    y = 0.0
-    # Going round one of them, from the front: how far along its length, and how far up from its middle.
-    way = [(0.5 - 0.5 * (1 - math.cos(q)) * k, math.sin(q)) for q, k in zip(np.linspace(0, math.pi / 2, 4), (0, 0.05, 0.06, 0.07))]
-    way += [(-p, q) for p, q in way[::-1]]
-    way += [(-p, -q) for p, q in way[1:]]
-    x = np.linspace(-1, 1, 5 if more.pop("flat", True) else 17)
-    x = np.sort(np.concatenate([x, more.pop("lines", [])]))
-    for i in range(count):
-        t = thick * rng.uniform(0.85, 1.12)
-        a, b = w * rng.uniform(0.95, 1.03), l * rng.uniform(0.95, 1.03)
-        dx, dz = rng.uniform(-0.012, 0.012, 2)
-        turn = rot(y=rng.uniform(-2.5, 2.5))
-        look = {"colour": shades(rng, colour, 0.12), "surf": CANVAS, "rough": 0.96, "smooth": 75, "least": 0.42, **more}
-        ring = [[lies((turn @ vec(a / 2 * u + dx, 0, b * p + dz)) + vec(0, y + t / 2 + t / 2 * q * (1 - 0.10 * u * u), 0)) for u in x] for p, q in way]
-        m.grid(ring, flip=True, **look)
-        # At its ends one sees that it is eight layers.
-        for s, k in ((-1, 0), (1, len(x) - 1)):
-            for j in range(3):
-                n = len(way) // 2
-                q = [ring[j][k], ring[n - 1 - j][k], ring[n - 2 - j][k], ring[j + 1][k]]
-                m.add(q, [(0, 1, 2, 3)[::-s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.82 if j % 2 else 1)})
-                q = [ring[-1 - j][k], ring[n - 1 + j][k], ring[n + j][k], ring[-2 - j][k]]
-                m.add(q, [(0, 1, 2, 3)[::s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.70 if j % 2 else 0.92)})
-        y += t * 0.95
-    return y
 
 
 def hats(m):
@@ -701,6 +670,8 @@ def build():
             crate(m, (0.62, 0.70, 0.40), "#8a7f5e", 48 + s, rope=False)
     with m.put(0, 0.699, 0):
         table_top(m)
+    # Without the boards, and what becomes of them once there is something better to eat off.
+    seats(m)
     # Both halves of a ladder, over the left shoulder: one side lies on it, and the other hangs down outside. Its foot is
     # ahead. The same numbers are in src/features/lineside/view/ladder.ts.
     m.node("bundle")

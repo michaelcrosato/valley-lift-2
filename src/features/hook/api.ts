@@ -31,8 +31,16 @@ export interface Load {
   readonly line: number;
   /** Square metres that the air pushes on. */
   readonly drag: number;
+  /** Something wide and thin lies across it, such as a board, and the wind gets hold of that as it does of a kite. */
+  readonly sail?: Sail;
   /** How it looks just now, if that changes. */
   readonly look?: (world: World, load: Entity) => Look;
+}
+/** A round or a square board that lies level: how high above the middle of the load it is, how wide, and how many square metres. */
+export interface Sail {
+  readonly high: number;
+  readonly wide: number;
+  readonly area: number;
 }
 /** Everything is as it was built, unless it is said here. */
 export interface Look {

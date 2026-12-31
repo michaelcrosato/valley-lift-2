@@ -18,13 +18,12 @@ import { HOME } from '#features/outfit/api.ts';
 import { gapTo, type Point } from '#features/people/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
-import { REEL, Wire } from './api.ts';
+import { REEL, TABLE, Wire } from './api.ts';
 
 export const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 export const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, from.z - to.z);
 
-/** Where the drum stands in the camp and has plates on it, and where a helicopter stands to get at it. In its axes. */
-export const TABLE = { x: -9.2, z: -0.7, turn: -12 } as const;
+/** Where a helicopter stands to get at the drum while that is a table. In the axes of the camp. */
 const HOP = { x: -4.5, z: -0.5, turn: 0 } as const;
 /** Whatever stands so near to the camp is Dagny's business. */
 const CAMP = 45;

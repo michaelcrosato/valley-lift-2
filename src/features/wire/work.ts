@@ -287,11 +287,12 @@ const waitsAt = (world: World, d: Drum): Point => {
 export const work = (world: World, yours: boolean): void => {
   const s = world.state(Wire);
   const d = drumOf(world);
+  if (s.top.spare && moveTop(world, 'awning')) letGo(world, 'dagny', BY);
   if (!d) return;
   if (yours) {
     dagny(world, s, d);
     his(world, s, d);
-  } else if (s.top.on !== 'crates' && moveTop(world, kept(world) ? 'drum' : 'awning'))
+  } else if (s.top.on !== 'crates' && !s.top.spare && moveTop(world, kept(world) ? 'drum' : 'awning'))
     letGo(world, 'dagny', BY);
   hers(world, s, d);
 };

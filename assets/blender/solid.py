@@ -475,6 +475,9 @@ class Model:
         gone = set()
         for q in ch["f"]:
             q = [int(same[i]) for i in q]
+            # One without a width goes there and back on the same way, and nobody sees it from any side.
+            if len(set(q)) < 3:
+                continue
             for edge in zip(q, [*q[1:], q[0]]):
                 if edge[0] == edge[1]:
                     continue

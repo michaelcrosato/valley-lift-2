@@ -3,14 +3,18 @@ import { fromSite } from '#world/site.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { engage, findPerson, halt, WALK, type Point } from '#features/people/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
-import { Wire, type Top } from './api.ts';
-import { drumOf, far, seenFrom, TABLE, UNSEEN } from './drum.ts';
+import { TABLE, Wire, type Top } from './api.ts';
+import { drumOf, far, seenFrom, UNSEEN } from './drum.ts';
 import { arrived, BY, send } from './people.ts';
 
 /** Under the awning, beside the way into the tent: where the top of the table lies while there is nothing under it. */
 const AWNING = { x: -13.1, z: -5.25, turn: 3 } as const;
 /** From the middle of it to whoever picks it up by one end, and how high its edge is there. Metres. */
-const ENDS = { drum: { away: 1, high: 1.24 }, awning: { away: 0.95, high: 0.2 } } as const;
+const ENDS = {
+  drum: { away: 1, high: 1.24 },
+  awning: { away: 0.95, high: 0.2 },
+  crates: { away: 0.95, high: 0.74 },
+} as const;
 /** Seconds to pick it up or to put it down, and when in that time it changes hands. */
 const BENDS = { long: 1.3, at: 0.75 } as const;
 /** Three boards, two more across them, and lunch. */
@@ -25,17 +29,17 @@ export const topAt = (world: World): Spot | undefined => {
   return standAt(world.define(PLACES, HOME), on === 'awning' ? AWNING : TABLE);
 };
 
-/** Where somebody stands who is after it: at one end of it, and on the drum at the end that is nearer to them. */
-const besideTop = (world: World, on: 'drum' | 'awning', from: Point): Spot => {
+/** Where somebody stands who is after it: at one end of it, and that is the nearer one unless it lies under the awning. */
+const besideTop = (world: World, on: keyof typeof ENDS, from: Point): Spot => {
   const d = drumOf(world);
   const lies =
     on === 'drum' && d
       ? { x: d.body.p.x, z: d.body.p.z, heading: quatToHeading(d.body.q) }
-      : standAt(world.define(PLACES, HOME), AWNING);
+      : standAt(world.define(PLACES, HOME), on === 'crates' ? TABLE : AWNING);
   const back = { ...fromSite(lies, 0, ENDS[on].away), heading: lies.heading };
   const front = { ...fromSite(lies, 0, -ENDS[on].away), heading: lies.heading + Math.PI };
   // At the other end of the awning is the radio.
-  return on === 'drum' && far(front, from) < far(back, from) ? front : back;
+  return on !== 'awning' && far(front, from) < far(back, from) ? front : back;
 };
 
 /** It has been picked up or put down. */
@@ -51,7 +55,7 @@ const put = (world: World, on: Top): void => {
  */
 export const moveTop = (world: World, to: 'drum' | 'awning'): boolean => {
   const { top } = world.state(Wire);
-  if (top.on === 'crates' || (top.on === to && !top.bends)) return true;
+  if ((top.on === 'crates' && !top.spare) || (top.on === to && !top.bends)) return true;
   if (seenFrom(world, world.define(PLACES, HOME)) > UNSEEN) {
     top.bends = null;
     put(world, to);

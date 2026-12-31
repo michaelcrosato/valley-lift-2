@@ -5,7 +5,7 @@ import { playerCraft } from '#features/flight/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt } from '#features/places/api.ts';
-import { GIVEN, JOB_TYPES, Jobs, type Job, type JobsData, type JobType } from './api.ts';
+import { GIVEN, JOB_TYPES, jobOf, Jobs, takeOn, type Job, type JobsData, type JobType } from './api.ts';
 
 /** Seconds on the ground at home before anybody comes to you with something new. */
 const BREATHER = 6;
@@ -108,7 +108,7 @@ const makeNext = (world: World, s: JobsData): Job | null => {
   for (const [type, t] of inOrder(world, s)) {
     const made = t.make(world);
     if (!made) continue;
-    const job = { ...made, id: s.next++, type, since: world.time };
+    const job = jobOf(world, type, made);
     if (s.again?.type === type) s.again = null;
     t.prepare?.(world, job);
     return job;
@@ -141,10 +141,7 @@ export default defineSim({
       if (!s.offer || s.active) return;
       const job = s.offer;
       s.offer = null;
-      s.active = job;
-      job.since = world.time;
-      world.define(JOB_TYPES, job.type).begin?.(world, job);
-      world.emit('jobs:accepted', { job });
+      takeOn(world, job);
     },
     'jobs:drop'(_, world) {
       over(world, 'dropped');

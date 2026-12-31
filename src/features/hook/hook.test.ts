@@ -1,6 +1,6 @@
 /** A load on a line, as the one who flies it notices it. */
 import { describe, expect, it } from 'vitest';
-import type { Entity, SaveData } from '#kernel/index.ts';
+import { vec3, type Entity, type SaveData } from '#kernel/index.ts';
 import { Pilot } from '#features/flight/api.ts';
 import { startLab, type Lab, type Stick } from '../../../tests/support/lab.ts';
 import { free, hookOn, loadOf } from './api.ts';
@@ -71,6 +71,39 @@ describe('a load on a line', () => {
     expect(angle(lab)).toBeGreaterThan(15);
     expect(angle(lab)).toBeLessThan(40);
     expect(lab.craft.read.speed).toBeGreaterThan(40);
+  });
+
+  it('dances when there is a board on it, from some speed on, and hangs still again below that', async () => {
+    const lab = await startLab({
+      height: 60,
+      slung: 34,
+      like: {
+        com: vec3(0, 0.58, 0),
+        inertia: vec3(3.6, 5.5, 3.6),
+        eye: vec3(0, 1.32, 0),
+        line: 6,
+        drag: 0.35,
+        sail: { high: 0.74, wide: 1.24, area: 1.2 },
+      },
+    });
+    /** How fast it tosses about, on average, and how fast the machine goes meanwhile. */
+    const tosses = (pitch: number): { w: number; speed: number } => {
+      lab.fly(20, { pitch });
+      let [w, n] = [0, 0];
+      lab.fly(20, { pitch }, () => {
+        w += Math.hypot(lab.load!.body.w.x, lab.load!.body.w.z);
+        n++;
+      });
+      return { w: w / n, speed: lab.craft.read.airspeed };
+    };
+    const slow = tosses(0.27);
+    expect(slow.speed).toBeGreaterThan(17);
+    expect(slow.w).toBeLessThan(1);
+    const fast = tosses(0.35);
+    expect(fast.speed).toBeGreaterThan(28);
+    expect(fast.w).toBeGreaterThan(2);
+    expect(tosses(0.2).w).toBeLessThan(1);
+    expect(lab.load!.slung).toMatchObject({ condition: 1, up: true });
   });
 
   it('comes off the ground softly, from right above, wherever the machine stood', async () => {

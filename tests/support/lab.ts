@@ -22,7 +22,7 @@ import flight from '#features/flight/sim.ts';
 import { Ground } from '#features/ground/api.ts';
 import { HERON } from '#features/heron/numbers.ts';
 import heron from '#features/heron/sim.ts';
-import { addLoad, hookOn, LOADS, Slung, type SlungData } from '#features/hook/api.ts';
+import { addLoad, hookOn, LOADS, Slung, type Load, type SlungData } from '#features/hook/api.ts';
 import hook from '#features/hook/sim.ts';
 import { Body, makeBody, Physics, SHAPES, type BodyData } from '#features/physics/api.ts';
 import physics from '#features/physics/sim.ts';
@@ -44,6 +44,8 @@ export interface LabOptions {
   readonly slope?: number;
   /** Kilograms on a line: in the air it hangs there, and on the ground it stands ahead and is hooked on. */
   readonly slung?: number;
+  /** What else that is than a box, 1.2 m wide. */
+  readonly like?: Partial<Load>;
   /** Goes on from here instead. */
   readonly save?: SaveData;
 }
@@ -116,6 +118,7 @@ export const startLab = async (o: LabOptions = {}): Promise<Lab> => {
         eye: vec3(0, 1.2, 0),
         line: box.line,
         drag: 1.4,
+        ...o.like,
       }),
     ],
     start(world) {
@@ -137,7 +140,9 @@ export const startLab = async (o: LabOptions = {}): Promise<Lab> => {
       if (slung !== undefined) {
         const { y } = world.need(e, Body).p;
         const at =
-          height > 0 ? vec3(0, y + HERON.hook!.y - LINE - 1.2, HERON.hook!.z) : vec3(0, PLAIN + box.half, -8);
+          height > 0
+            ? vec3(0, y + HERON.hook!.y - (o.like?.line ?? LINE) - (o.like?.eye?.y ?? 1.2), HERON.hook!.z)
+            : vec3(0, PLAIN + box.half, -8);
         if (!hookOn(world, e, addLoad(world, 'lab-box', at)))
           throw new Error('The line of the lab does not reach its hook.');
       }

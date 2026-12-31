@@ -1,4 +1,4 @@
-import { clamp, dampAngle, defineSim, lerp, type Entity, type World } from '#kernel/index.ts';
+import { clamp, dampAngle, defineSim, lerp, wrapAngle, type Entity, type World } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
 import '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
@@ -55,6 +55,8 @@ const UNSEEN = 170;
 const CLIMB = 2.4;
 /** Nobody steps down further than that, metres. */
 const FALLS = 0.8;
+/** How fast somebody turns with something wide at their side, radians a second. */
+const WIDE = 1.1;
 
 const between = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, from.z - to.z);
@@ -328,6 +330,13 @@ const stepTo = (ground: GroundService, p: PersonData, x: number, z: number, look
   return true;
 };
 
+/** Everybody turns quickly, and then less so. With something wide they do it steadily. */
+const turnTo = (p: PersonData, to: number, rate: number, dt: number): void => {
+  p.heading = p.wide
+    ? p.heading + clamp(wrapAngle(to - p.heading), -WIDE * dt, WIDE * dt)
+    : dampAngle(p.heading, to, rate, dt);
+};
+
 const walk = (world: World, dt: number): void => {
   const ground = world.use(Ground);
   for (const [, p] of world.query(Person)) {
@@ -339,16 +348,16 @@ const walk = (world: World, dt: number): void => {
     }
     const next = p.way[0];
     if (!next) {
-      if (p.face !== null) p.heading = dampAngle(p.heading, p.face, 3, dt);
+      if (p.face !== null) turnTo(p, p.face, 3, dt);
       continue;
     }
     const far = between(p, next);
-    const step = p.pace * dt;
+    const h = toward(p, next);
+    const slows = p.wide ? Math.max(0.1, Math.cos(wrapAngle(h - p.heading))) : 1;
+    const step = p.pace * slows * dt;
     const look = p.y !== null || world.tick % 12 === 0;
     if (far > step) {
-      const h = toward(p, next);
-      if (stepTo(ground, p, p.x + Math.sin(h) * step, p.z - Math.cos(h) * step, look))
-        p.heading = dampAngle(p.heading, h, 8, dt);
+      if (stepTo(ground, p, p.x + Math.sin(h) * step, p.z - Math.cos(h) * step, look)) turnTo(p, h, 8, dt);
       else halt(p);
       continue;
     }

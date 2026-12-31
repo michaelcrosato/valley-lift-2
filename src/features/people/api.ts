@@ -160,6 +160,8 @@ export interface PersonData extends Omit<
   busy: string | null;
   /** Hands on a bar in front of them. */
   push: boolean;
+  /** They have something at their side that is wider than they are, so they turn slowly, and mind where it goes. */
+  wide?: boolean;
   /** In their right hand. At work with it, `high` is how far above their feet, and `next` when the next blow falls. */
   hammer: 'carried' | { readonly high: number; readonly next: number } | null;
   /** What that is, if it is no hammer: a model of assets/places/freight.py. */
@@ -251,6 +253,7 @@ export const letGo = (world: World, who: string, by: string): void => {
   if (p?.busy !== by) return;
   p.busy = null;
   p.push = false;
+  p.wide = false;
   p.order = null;
   Object.assign(p, nothingInHand());
 };
@@ -478,7 +481,7 @@ export const sendHome = (
   if (!at) return;
   const { x, y, z, heading } = at;
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });
-  Object.assign(p, { busy: null, push: false, order: null, aboard: null, ...nothingInHand() });
+  Object.assign(p, { busy: null, push: false, wide: false, order: null, aboard: null, ...nothingInHand() });
 };
 
 /** Tells a craft how much the people in it weigh, and where they sit. */

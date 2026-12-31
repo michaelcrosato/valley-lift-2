@@ -8,6 +8,7 @@ import { onRoad, ROAD } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { findPerson, sendHome } from '#features/people/api.ts';
 import { putBy, Stock } from '#features/stock/api.ts';
+import { TABLE } from '#features/table/api.ts';
 import { Talk } from '#features/talk/api.ts';
 import { Wire, WIRE } from '#features/wire/api.ts';
 
@@ -125,6 +126,8 @@ export const storySoFar = (
 export const nextUp = ({ world }: Simulation, about: string): void => {
   clearTable(world);
   const jobs = world.state(Jobs);
+  // Hedda has heard what Dagny eats off.
+  if (about === TABLE) world.state(Talk).told['wire.table'] = { at: world.time };
   for (const id of [...world.content(HAULS).keys(), BICYCLE])
     if (id !== about && !jobs.done.some((d) => d.about === id))
       jobs.done.push({

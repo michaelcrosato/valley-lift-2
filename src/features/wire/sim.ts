@@ -99,7 +99,8 @@ export default defineSim({
         tidy(world);
         if (across(world)) {
           // By the time you are home, two crates are a table too.
-          if (seenFrom(world, world.define(PLACES, HOME)) > UNSEEN) world.state(Wire).top.on = 'crates';
+          const { top } = world.state(Wire);
+          if (!top.spare && seenFrom(world, world.define(PLACES, HOME)) > UNSEEN) top.on = 'crates';
           mend(world);
         } else if (!on(world) && inStock(world))
           // And if it was lost, Dagny has rolled the next one there.

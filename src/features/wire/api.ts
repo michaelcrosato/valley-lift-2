@@ -1,10 +1,12 @@
-import { defineState, type Entity, type Vec3 } from '#kernel/index.ts';
+import { defineState, type Entity, type Vec3, type World } from '#kernel/index.ts';
 import type { Bank } from '#features/narrows/api.ts';
 
 /** A drum of telegraph wire in its frame, as assets/places/slung.py builds it. */
 export const REEL = 'reel';
 /** Metres from the axle of the drum to the outermost turn of the wire, and how high the axle is. */
 export const WOUND = { radius: 0.43, axle: 0.68 } as const;
+/** Where the drum stands in the camp and has plates on it, and two crates after it. In the axes of the camp. */
+export const TABLE = { x: -9.2, z: -0.7, turn: -12 } as const;
 /** The job: across the gap in Six Arch with it. */
 export const WIRE = 'wire-gap';
 
@@ -51,7 +53,12 @@ export interface WireData {
   /** How far the drum has turned in its frame while the wire ran off, radians. */
   turned: number;
   /** While she bends over it, `then` is what it will be on when she comes up again. */
-  top: { on: Top; bends: { readonly since: number; readonly then: Top } | null };
+  top: {
+    on: Top;
+    bends: { readonly since: number; readonly then: Top } | null;
+    /** She has got another table. This one goes under the awning, and stays there. */
+    spare?: true;
+  };
   his: { does: His; since: number };
   hers: { does: Hers; since: number };
   /** You stand beside the drum, and the line is so many metres too short. */
@@ -77,6 +84,21 @@ export const Wire = defineState<WireData>(
   }),
   { version: 1 },
 );
+
+/** Dagny needs the top of her table no more. She takes it off the crates, which stay where they are. */
+export const spareTop = (world: World): void => {
+  world.state(Wire).top.spare = true;
+};
+/** She has it in her arms by now, or it is under the awning, and the crates are bare. */
+export const topOff = (world: World): boolean => {
+  const { on, spare } = world.state(Wire).top;
+  return spare === true && on !== 'crates';
+};
+/** And it is out of her way. */
+export const topAway = (world: World): boolean => {
+  const { on, bends, spare } = world.state(Wire).top;
+  return spare === true && on === 'awning' && !bends;
+};
 
 declare module '#kernel/events.ts' {
   interface GameEvents {
