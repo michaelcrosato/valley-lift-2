@@ -3,6 +3,27 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 31 December 2026: a bicycle for Ylva
+
+- **One skid on the bridge** (`bicycle`). A day after Casper is home he has built his sister a bicycle, blue, out of other
+  bicycles. He wheels it across the square to where you have landed, lifts it onto the step on the left and puts two straps
+  round it. There is nowhere to land on Six Arch: the left skid rests on the wall of the bridge, with nothing but the river
+  under the other one, while Ylva undoes the straps and lifts it over. She talks you in, a word at a time and only when it
+  helps. If the skid comes off, what she has undone stays undone, and you come round again. Then the bell rings, twice, and
+  everybody hears it. From then on the bicycle stands on her bridge, and one day she tells you that she has ridden it.
+- **A place to put one skid** (`perch` in `LANDINGS`, `perchedOn` in `flight/api.ts`), and somebody who talks the helicopter in
+  (`Guide`): near enough and with the stick let go, the flying help takes it to that spot and lets it down there.
+- The bicycle is drawn in numbers (`bicycle/view/shape.ts`), about seven thousand triangles: frame, chain guard, spokes, a
+  dynamo lamp, a stand that folds, a bell. The wheels turn as far as it has rolled, the bar is turned in for the flight, and
+  the one after a crash has tape on it. It ticks, as they do, rattles on the step, and rings.
+- `storySoFar` and `--next` know the bicycle, so a test or a picture can start before it or after it.
+- Checked: the whole job in tests, played by the autopilot: once through in one go, leaving too early, coming off the wall
+  half way, the wrong skid, landing on the road, a crash, and saved games in between. The bicycle never jumps, and never
+  leaves the ground without somebody who holds it. The jobs that now share their days with it still come when they should.
+- Checked: its shape in tests, and in drawings by a small program that puts it into the game’s own models: on the step of the
+  helicopter, clear of the hull and the door, and beside the stall. Its sounds were measured.
+- Not checked: nobody has seen it in the light of the game, flown it by hand or heard it.
+
 ## 30 December 2026: a plan, and what was said
 
 - **A plan** (`plan.md`): 15 items in order, each with what the player gets and how one can tell that it is done.

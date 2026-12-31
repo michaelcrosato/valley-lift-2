@@ -30,7 +30,7 @@ Done: 1, what was said on the radio, to read again in the pause menu. 2, skids t
 buttons of one’s own. 4, sheets of the pad that come loose after a hard landing. 5, sheep that run from the noise. 6, doors and canvas that one hears, and
 water that runs off the roofs of Sorrel. 7, three saved games side by side. 12, a stray dog at the camp,
 and a second radio there that one turns by hand. 14, a map that the pilot draws, and that
-loses its way in fog when you do.
+loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one skid on the wall of her bridge.
 
 |     | Item                        | What the player gets                                                   | Done when                      | Size |
 | --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
@@ -38,11 +38,10 @@ loses its way in fog when you do.
 
 ## 2. More to do in the same valley
 
-|     | Item                   | What the player gets                                                                                                   | Done when                                                                                                                      | Size |
-| --- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---- |
-| 9   | What the wire is for   | Sorrel’s half is mended, the bell at Six Arch rings, and a mother talks to her daughter.                               | It can be heard from the ground at the bridge, and it comes of the player’s own work. Waits for the poles of the other branch. | L    |
-| 10  | One skid on the bridge | Casper sends his sister a bicycle. There is no room to land: one skid on the parapet, held there while it is unloaded. | A new way of flying that the pad can do, with the flying help on. In tests by the autopilot, in the game by hand.              | L    |
-| 11  | Emil’s walk            | Before the job he comes to the camp on foot, and one meets him on the road.                                            | He walks it in real time, whether or not anybody looks.                                                                        | M    |
+|     | Item                 | What the player gets                                                                     | Done when                                                                                                                      | Size |
+| --- | -------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 9   | What the wire is for | Sorrel’s half is mended, the bell at Six Arch rings, and a mother talks to her daughter. | It can be heard from the ground at the bridge, and it comes of the player’s own work. Waits for the poles of the other branch. | L    |
+| 11  | Emil’s walk          | Before the job he comes to the camp on foot, and one meets him on the road.              | He walks it in real time, whether or not anybody looks.                                                                        | M    |
 
 ## 3. Further out
 
@@ -58,6 +57,9 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- The bicycle: beside the stall in Sorrel, wheeled across the square, on the step in flight, over the wall in Ylva’s hands, and
+  on her bridge. And the skid on the wall by hand, with a pad, on a phone and in wind. `browser:shots` gets there with
+  `--story 5 --next bicycle --hour 9`.
 - What was said, in the pause menu: `said` among the pictures of `browser:screens`.
 - Three saved games: `title-games`, `games` and `new` among the same pictures.
 - Your own keys and buttons: `own` among the same pictures.

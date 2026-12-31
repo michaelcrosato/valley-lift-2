@@ -20,7 +20,7 @@
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
- *            --next heavy.flour which delivery comes next, by its name in HAULS. Needs a --story
+ *            --next heavy.flour which delivery comes next, by its name in HAULS, or bicycle. Needs a --story
  *            --load game.json   goes on from this saved game, as `sim.save()` of a test or a script gives it
  *            --rain 0.9         a shower where the camera looks, and how hard it rains, 0 to 1. --rain=0.9,x,z puts it there,
  *                               and --rain none is a dry day

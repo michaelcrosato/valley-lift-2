@@ -267,6 +267,8 @@ export const Hanging = defineComponent<HangingData>('flight.hanging', { transien
  * flying help takes it to that spot. Whoever talks says so here for as long as they do.
  */
 export interface GuideData {
+  /** Who does, so that nobody takes back what somebody else has said. */
+  readonly by: string;
   x: number;
   /** How high the middle of the craft is when it stands on that. */
   y: number;

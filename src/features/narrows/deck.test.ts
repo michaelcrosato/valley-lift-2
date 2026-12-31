@@ -70,7 +70,7 @@ describe('the deck of Six Arch', () => {
     const body = world.need(entity, Body);
     body.p.y = COPING.y + 6;
     const mark = { ...inBridge(x, z), heading: BRIDGE.heading };
-    world.add(entity, Guide, { ...mark, y: COPING.y + 1.74 });
+    world.add(entity, Guide, { by: 'test', ...mark, y: COPING.y + 1.74 });
     const pilot = new Autopilot(byCommand(sim));
     pilot.goal = { ...mark, land: false, perch: COPING.y };
     const rests = (): boolean => perchedOn(world, craft, body) === -1;

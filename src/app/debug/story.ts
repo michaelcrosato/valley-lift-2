@@ -1,9 +1,10 @@
 import type { Simulation, World } from '#kernel/index.ts';
+import { Bicycle, BICYCLE } from '#features/bicycle/api.ts';
 import { Casper, LIVES } from '#features/casper/api.ts';
 import { rushing } from '#features/clock/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
-import { onRoad } from '#features/narrows/api.ts';
+import { onRoad, ROAD } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { findPerson, sendHome } from '#features/people/api.ts';
 import { putBy, Stock } from '#features/stock/api.ts';
@@ -35,6 +36,9 @@ const HEARD_WIRE = [
   ...['offer', 'take', 'board', 'up', 'rags', 'quick', 'near', 'out', 'tying', 'sings', 'here'],
 ].map((w) => `wire.${w}`);
 
+/** Jobs that are more than a delivery have a kind of their own. */
+const TYPES: Readonly<Record<string, string>> = { [WIRE]: 'wire', [BICYCLE]: 'bicycle' };
+
 /** Whatever has been got ready to be offered is taken back. */
 const clearTable = (world: World): void => {
   const jobs = world.state(Jobs);
@@ -48,8 +52,8 @@ const clearTable = (world: World): void => {
 /**
  * Puts a new game where the story has got to when Sorrel has its radio and a few jobs are done, at this hour of the day, so
  * that tests and pictures need not play that far. With `wire-gap` among them the wire hangs over Six Arch too, and Emil is
- * at work on the far bank. With `casper.home` Casper is back with his mother. `said` are remarks that have been heard by
- * then.
+ * at work on the far bank. With `casper.home` Casper is back with his mother, and with `bicycle` what he has built stands on
+ * his sister's bridge. `said` are remarks that have been heard by then.
  */
 export const storySoFar = (
   sim: Simulation,
@@ -64,7 +68,7 @@ export const storySoFar = (
   for (const about of done)
     jobs.done.push({
       id: jobs.next++,
-      type: about === WIRE ? 'wire' : 'haul',
+      type: TYPES[about] ?? 'haul',
       about,
       client: 'sorrel',
       to: 'sorrel',
@@ -91,6 +95,12 @@ export const storySoFar = (
     sendHome(world, casper);
     Object.assign(world.state(Casper), { stage: 'home', tried: true });
   }
+  if (world.hasState(Bicycle) && done.includes(BICYCLE))
+    Object.assign(world.state(Bicycle), {
+      at: 'down',
+      stood: { ...onRoad(3.03, -48.2), y: ROAD },
+      hers: { does: 'done', since: 0 },
+    });
   if (world.hasState(Wire) && done.includes('sorrel.pump')) {
     const wire = world.state(Wire);
     wire.pumped = 0;
@@ -115,10 +125,18 @@ export const storySoFar = (
 export const nextUp = ({ world }: Simulation, about: string): void => {
   clearTable(world);
   const jobs = world.state(Jobs);
-  for (const id of world.content(HAULS).keys())
+  for (const id of [...world.content(HAULS).keys(), BICYCLE])
     if (id !== about && !jobs.done.some((d) => d.about === id))
       jobs.done.push({
-        ...{ id: jobs.next++, type: 'haul', about: id, client: 'sorrel', to: 'sorrel', total: 400, time: 0 },
+        ...{
+          id: jobs.next++,
+          type: TYPES[id] ?? 'haul',
+          about: id,
+          client: 'sorrel',
+          to: 'sorrel',
+          total: 400,
+          time: 0,
+        },
       });
 };
 

@@ -32,7 +32,8 @@ in `plan.md`.
      half gets mended too, the bell at the bridge rings, and a mother can talk to her daughter. And before the job, his
      walk to the camp.
    - A patient who must not be shaken.
-   - One skid on the bridge: Casper sends his sister a bicycle.
+   - _One skid on the bridge_ is there: Casper has sent his sister a bicycle. Next: somewhere else that wants one skid and
+     somebody who gets in or out over it.
 3. **Camp life.** There are a dog and a radio to turn now. Next, things to do between flights on foot.
 4. **The second silent place**, found from the air before it is heard.
 
