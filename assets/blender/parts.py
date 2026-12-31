@@ -210,8 +210,8 @@ def crate(m, size, colour=WOOD, seed=0, mark=None, rope=True):
     lines = lambda size: [-size + 0.08, -size + 0.125, size - 0.125, size - 0.08]
     mid, tall = y + (h - 0.07) / 2, (h - 0.07) / 2
     for s in (-1, 1):
-        m.grid([[(a, mid + v, s * (l / 2 - t)) for a in lines(w / 2)] for v in lines(tall)], colour=side, smooth=1, **k)
-        m.grid([[(s * (w / 2 - t), mid + v, a) for a in lines(l / 2)] for v in lines(tall)], colour=side, smooth=1, **k)
+        m.grid([[(a, mid + v, s * (l / 2 - t)) for a in lines(w / 2)] for v in lines(tall)], flip=s < 0, colour=side, smooth=1, **k)
+        m.grid([[(s * (w / 2 - t), mid + v, a) for a in lines(l / 2)] for v in lines(tall)], flip=s > 0, colour=side, smooth=1, **k)
     m.box((w - 0.01, 0.02, l - 0.01), (0, h - 0.012, 0), None, 0.004, colour=side, **k)
     for s in (-1, 1):
         m.box((0.09, 0.07, l), (s * (w / 2 - 0.1), 0.035, 0), None, 0, colour=shades(rng, OLDWOOD), **k)
