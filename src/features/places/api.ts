@@ -274,8 +274,7 @@ export const aimOf = (world: World, entity: Entity): Aim => {
   // What is under its middle does not matter when only one skid is to come down.
   const rests = restsOn(goal, landing);
   const height =
-    hangs?.low ??
-    (rests ? Math.max(0, p.y - SKIDS - rests.y) : world.need(entity, Craft).read.height);
+    hangs?.low ?? (rests ? Math.max(0, p.y - SKIDS - rests.y) : world.need(entity, Craft).read.height);
   return { down, goal, landing, far, rests, height };
 };
 const restsOn = (goal: Goal | undefined, landing: Landing | undefined): Aim['rests'] =>

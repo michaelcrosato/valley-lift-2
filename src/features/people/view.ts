@@ -20,7 +20,14 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
-import { AIRFRAMES, Craft, Hanging, type Cabin, type CraftData, type HangingData } from '#features/flight/api.ts';
+import {
+  AIRFRAMES,
+  Craft,
+  Hanging,
+  type Cabin,
+  type CraftData,
+  type HangingData,
+} from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { CLOTHS, underRoof, type Colours } from '#features/places/api.ts';

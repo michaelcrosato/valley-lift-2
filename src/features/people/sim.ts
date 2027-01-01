@@ -1,4 +1,13 @@
-import { approach, clamp, dampAngle, defineSim, lerp, wrapAngle, type Entity, type World } from '#kernel/index.ts';
+import {
+  approach,
+  clamp,
+  dampAngle,
+  defineSim,
+  lerp,
+  wrapAngle,
+  type Entity,
+  type World,
+} from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
 import '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
