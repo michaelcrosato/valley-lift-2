@@ -24,13 +24,30 @@ def frame(m, a, b, thick, **k):
     m.tube([a, b], thick / math.sqrt(2), 4, smooth=20, **{**IRON_, **k})
 
 
+def fluted(m, rows, count, deep, **k):
+    """A column with hollows that run up it, from (radius, height) to (radius, height). They end short of both ends."""
+    rows = np.array(rows)
+    low, high = rows[0][1], rows[-1][1]
+    heights = [low, low + 0.016, low + 0.042, (low + high) / 2, high - 0.034, high - 0.012, high]
+    ends = [0, 0.25, 1, 1, 1, 0.3, 0]
+    turns = np.linspace(0, 2 * math.pi, count * 4 + 1)
+    hollow = np.abs(np.sin(turns * count / 2))
+    sheet = []
+    for y, end in zip(heights, ends):
+        r = np.interp(y, rows[:, 1], rows[:, 0]) - deep * end * hollow
+        sheet.append(np.stack([r * np.sin(turns), np.full(len(turns), y), r * np.cos(turns)], axis=1))
+    m.grid(sheet, smooth=46, **k)
+
+
 def post(m, lame=False):
     """Cast iron, with a bar for a ladder below the head, as they stood in every town once."""
     rng = np.random.default_rng(561)
     m.box((0.46, 0.13, 0.46), (0, 0.045, 0), rot(y=3), 0.02, colour="#8d8878", surf=CONCRETE, rough=0.9, tint=grime(0, 0.12, 0.35, 0.12, 562))
     rust = lambda v: np.clip(1 - 0.40 * smooth(0.55, 0.85, noise3(v * [6, 2.5, 6], 563))[:, None] * vec(0.15, 0.9, 1.3), 0, 1) * (0.90 + 0.22 * noise3(v * 11, 564))[:, None]
     look = {**IRON_, "tint": rust}
-    m.lathe([(0.160, 0.10), (0.160, 0.155), (0.148, 0.175), (0.126, 0.205), (0.112, 0.42), (0.104, 0.62), (0.118, 0.645), (0.128, 0.670), (0.122, 0.695), (0.082, 0.740), (0.060, 0.775)], (0, 0, 0), rot(y=22.5), 8, smooth=30, **look)
+    m.lathe([(0.160, 0.10), (0.160, 0.155), (0.148, 0.175), (0.124, 0.205)], (0, 0, 0), rot(y=22.5), 8, smooth=30, **look)
+    fluted(m, [(0.126, 0.205), (0.114, 0.42), (0.106, 0.62)], 12, 0.013, **look)
+    m.lathe([(0.100, 0.612), (0.116, 0.626), (0.122, 0.640), (0.118, 0.656), (0.126, 0.672), (0.120, 0.695), (0.082, 0.740), (0.060, 0.775)], (0, 0, 0), None, 16, smooth=40, **look)
     m.lathe([(0.055, 0.77), (0.066, 0.79), (0.066, 0.815), (0.052, 0.835), (0.0485, 1.30), (0.0445, 1.86), (0.058, 1.875), (0.061, 1.900), (0.058, 1.925), (0.0440, 1.940), (0.0390, 2.50), (0.052, 2.515), (0.056, 2.545), (0.050, 2.575), (0.036, 2.600), (0.032, 2.70)], (0, 0, 0), None, 12, smooth=35, **look)
     # Something to lean the ladder on, a little bent.
     m.tube([(-0.335, 2.532, 0.004), (0, 2.545, 0), (0.335, 2.556, 0.010)], 0.0135, 8, **look)

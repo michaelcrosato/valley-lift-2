@@ -421,6 +421,25 @@ class Model:
                 ch["ao"] = np.maximum(open_, ch["least"]) * ch["shade"]
 
     @staticmethod
+    def _torn(ch):
+        """Faces that look inwards are not drawn, so one would see right through the piece there. Two neighbours that look
+        the same way walk along the edge between them in opposite directions."""
+        if ch.get("both") or ch["n"] is not None:
+            return 0
+        v = ch["v"]
+        keys = [tuple(p) for p in np.round(v, 5)]
+        walked, twice = set(), 0
+        for q in ch["f"]:
+            p = v[list(q)]
+            if np.linalg.norm(np.cross(p, np.roll(p, -1, axis=0)).sum(0)) < 1e-9:
+                continue
+            for a, b in zip(q, (*q[1:], q[0])):
+                step = (keys[a], keys[b])
+                twice += step in walked and step[0] != step[1]
+                walked.add(step)
+        return twice
+
+    @staticmethod
     def _face_out(family):
         """Turns round every sheet that has more open sky behind it than in front, so nobody has to think about it."""
         from mathutils import Vector
@@ -464,32 +483,14 @@ class Model:
         """Splits corners at sharp edges and works out the rest of the normals."""
         for name, node in self.nodes.items():
             for ch in node["chunks"]:
-                self._all_one_way(name, ch)
+                torn = self._torn(ch)
+                if torn:
+                    raise ValueError(f"{name}: a piece with {len(ch['f'])} faces near {ch['v'].mean(0).round(2)} has {torn} edges where one face looks out and the next one in")
         for family in self.families():
             self._face_out(family)
         for node in self.nodes.values():
             node["out"] = [self._smooth(ch) for ch in node["chunks"]]
         return self
-
-    @staticmethod
-    def _all_one_way(name, ch):
-        """Two faces side by side go along the edge between them in opposite directions. Where they do not, one of them looks
-        inwards: it is not drawn, and one sees through a gap there. Every box in the game once had twelve of those."""
-        if ch["n"] is not None:
-            return
-        same = np.unique(np.round(ch["v"], 5), axis=0, return_inverse=True)[1].reshape(-1)
-        gone = set()
-        for q in ch["f"]:
-            q = [int(same[i]) for i in q]
-            # One without a width goes there and back on the same way, and nobody sees it from any side.
-            if len(set(q)) < 3:
-                continue
-            for edge in zip(q, [*q[1:], q[0]]):
-                if edge[0] == edge[1]:
-                    continue
-                if edge in gone:
-                    raise ValueError(f"{name}: two faces that share an edge look opposite ways, near {ch['v'][list(same).index(edge[0])].round(3)}")
-                gone.add(edge)
 
     def _smooth(self, ch):
         v, faces = ch["v"], ch["f"]
