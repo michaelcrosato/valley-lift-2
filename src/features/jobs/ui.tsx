@@ -265,7 +265,13 @@ export default defineUi({
         }
         const height = to.y ?? ground.top(to.x, to.z);
         const w = waypoint.value;
-        if (w?.x !== to.x || w.z !== to.z) waypoint.value = { x: to.x, y: height, z: to.z };
+        if (w?.x !== to.x || w.z !== to.z || w.about !== to.about)
+          waypoint.value = {
+            x: to.x,
+            y: height,
+            z: to.z,
+            ...(to.about !== undefined && { about: to.about }),
+          };
         const far = Math.hypot(to.x - x, to.z - z);
         away.value = distance(far);
         if (!pin.current) return;
@@ -280,7 +286,7 @@ export default defineUi({
         // the way.
         const { rem } = room;
         const free = seenNow && isFree(px - 4 * rem, py - 5 * rem, px + 4 * rem, py);
-        pin.current.style.opacity = free && far > CLOSE && !heard.value ? '1' : '0';
+        pin.current.style.opacity = free && far > Math.max(CLOSE, to.about ?? 0) && !heard.value ? '1' : '0';
         if (seenNow)
           pin.current.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translateY(-100%)`;
       },

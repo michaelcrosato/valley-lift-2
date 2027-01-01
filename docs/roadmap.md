@@ -41,6 +41,8 @@ in `plan.md`.
      somebody who gets in or out over it.
    - _Cows on the line_ are there (see the log): five of them, each with a temper, down from a pasture that nobody knew of.
      Next: what their milk is for, in the bakery and at the camp.
+   - _Looking for somebody_ is there (see the log): an old woman with a white umbrella, somewhere in a circle. Next: somebody who
+     has to be found in fog, by ear alone.
 3. **Camp life.** There are a dog and a radio to turn now. Next, things to do between flights on foot.
 4. **Teasel**, the second silent place, is there, with half a radio, a girl who can spell by now, and a ferry on which its
    people and Sorrel's visit each other (see the log). Next: the day on which Tilda sees who has been answering her.

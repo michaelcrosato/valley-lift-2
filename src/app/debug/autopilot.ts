@@ -71,6 +71,9 @@ const roomAt = (world: World, at: Pick<Aim, 'x' | 'z'>): number | undefined => {
   return undefined;
 };
 
+/** Where there is only one way to stand there is something beside it that has to be within reach, and it lands so many metres off. */
+const NARROW = 0.9;
+
 /** Metres from the skids to the lower end of a load, more than its line is long. */
 const TALL = 1.2;
 /** It passes over a wire if the middle of the helicopter comes this close to it, metres. Blades are seven long. */
@@ -86,6 +89,9 @@ const CARRIED = 18;
 /** Somebody runs towards it with a loaf for Dagny. Nobody with any manners takes off then, for so many seconds at most. */
 const awaited = (world: World): boolean => world.hasState(Loaf) && world.state(Loaf).at === 'comes';
 const MANNERS = 30;
+
+/** Looking for somebody: rings so many metres apart, flown from the outside in, with the next point so far ahead. */
+const RINGS = { apart: 190, least: 45, lead: 95 } as const;
 
 /** `heading` is which way it has to stand, where there is only one way. */
 export interface Aim {
@@ -123,6 +129,7 @@ export class Autopilot {
   #waits: number | undefined;
   #rests = false;
   #lean = 0;
+  #ring: { readonly x: number; readonly z: number; at: number; way: number; turned: number } | undefined;
   readonly #hands: Hands;
   readonly #v = vec3();
 
@@ -281,7 +288,8 @@ export class Autopilot {
         ...{ x: target.x, z: target.z, heading: target.heading },
         ...{ land: target.land === true, set: target.set === true, hover: target.hover },
         perch: target.perch === undefined ? undefined : target.y,
-        within: roomAt(world, target),
+        within: roomAt(world, target) ?? (target.land && target.heading !== undefined ? NARROW : undefined),
+        ...(target.about !== undefined && this.#search(world.need(p.entity, Body).p, target, target.about)),
       };
     else if (world.state(Jobs).done.length > 0) {
       const { x, z } = world.define(PLACES, HOME);
@@ -292,5 +300,30 @@ export class Autopilot {
       this.goal = back || waits ? undefined : { x, z, land: true };
     }
     this.fly();
+  }
+
+  /** Round and round inside that circle, a little further in each time, and then once more from the edge. */
+  #search(
+    you: { readonly x: number; readonly z: number },
+    { x, z }: { readonly x: number; readonly z: number },
+    about: number,
+  ): { readonly x: number; readonly z: number } {
+    const edge = about * 0.78;
+    if (Math.hypot(you.x - x, you.z - z) > about + 40) {
+      this.#ring = undefined;
+      return { x, z };
+    }
+    const way = Math.atan2(you.x - x, you.z - z);
+    if (this.#ring?.x !== x || this.#ring.z !== z) this.#ring = { x, z, at: edge, way, turned: 0 };
+    const ring = this.#ring;
+    ring.turned += wrapAngle(way - ring.way);
+    ring.way = way;
+    if (ring.turned > 2 * Math.PI) {
+      ring.turned = 0;
+      ring.at =
+        ring.at - RINGS.apart > RINGS.least ? ring.at - RINGS.apart : ring.at > edge / 2 ? RINGS.least : edge;
+    }
+    const next = way + RINGS.lead / Math.max(ring.at, RINGS.lead);
+    return { x: x + Math.sin(next) * ring.at, z: z + Math.cos(next) * ring.at };
   }
 }

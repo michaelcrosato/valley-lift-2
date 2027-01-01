@@ -34,7 +34,8 @@ loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one s
 thing that money buys: a round table for Dagny, on a line. 17, the second: paint for the Heron out of Luka’s vats. 18, the
 first crew: Casper looks down for you from the open door, for a wage. 13, a second silent place, and a ferry towed up the
 river, so that one can cross without you. 19, five cows that come down off a mountain on the line, each with a temper of her
-own, and the woman who blew a horn because nobody knew that she was there.
+own, and the woman who blew a horn because nobody knew that she was there. 20, somebody who is late, and whom one looks for in a
+circle on the chart, by eye and by ear.
 
 |     | Item                        | What the player gets                                                   | Done when                      | Size |
 | --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
@@ -60,6 +61,11 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- Ottilie in the woods: her white umbrella from 400, 200 and 50 metres, whether one takes it for a birch, how she turns and waves,
+  the lantern from the air at night, and how she stands at her tree and knocks. Basket, stick and umbrella beside her. The
+  pencil circle on the chart. `--story 7 --done casper.home --next mushrooms --hour 15.5,16.6`. And by hand: how long one looks.
+- The strings of mushrooms on the stove tent, from the ground before it.
+- To listen to: three knocks on a tree from 100 metres and from a kilometre, with the engine off.
 - Arnica: the shelf under the cliff from below and from the air, the hut, its path, the horn and how she holds it, and the pad.
   `--story 7 --done bicycle --next arnica.basket --hour 8`.
 - The cows, up there and on the common: how they stand, walk, lie, chew and look up, their five coats from close by and from 300

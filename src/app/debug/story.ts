@@ -8,6 +8,7 @@ import { BOAT, Ferry, put } from '#features/ferry/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
+import { Mushrooms, SEARCH } from '#features/mushrooms/api.ts';
 import { onRoad, ROAD } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
 import { DRUM, DRUMS, LIGHT, OIL } from '#features/oil/api.ts';
@@ -47,7 +48,14 @@ const HEARD_FERRY = ['offer', 'take', 'up', 'meets', 'paid'].map((w) => `ferry.$
 
 /** Jobs that are more than a delivery have a kind of their own. */
 const TYPES: Readonly<Record<string, string>> = {
-  ...{ [WIRE]: 'wire', [BICYCLE]: 'bicycle', [LIGHT]: 'oil', [BOAT]: 'ferry', [DOWN]: 'cow' },
+  ...{
+    [WIRE]: 'wire',
+    [BICYCLE]: 'bicycle',
+    [LIGHT]: 'oil',
+    [BOAT]: 'ferry',
+    [DOWN]: 'cow',
+    [SEARCH]: 'mushrooms',
+  },
 };
 
 /** Whatever has been got ready to be offered is taken back. */
@@ -151,6 +159,8 @@ export const nextUp = ({ world }: Simulation, about: string): void => {
   if (about === TABLE) world.state(Talk).told['wire.table'] = { at: world.time };
   // And Luka has heard the valley for the first time.
   if (about === BOAT) world.state(Ferry).heard = dayOf(world) - 1;
+  // And his grandmother has not been out for days.
+  if (about === SEARCH) world.state(Mushrooms).last = dayOf(world) - 9;
   for (const id of [...world.content(HAULS).keys(), BICYCLE])
     if (id !== about && !jobs.done.some((d) => d.about === id))
       jobs.done.push({

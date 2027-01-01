@@ -17,7 +17,8 @@ export interface Objective extends Line {
    * With `land` the helicopter is wanted on the ground there, with `set` what hangs under it, and with `hover` right above
    * it, the skids between so many metres and so many above the ground. `y` is how high the spot is, and `heading` which way
    * it has to stand, where there is only one way. With `perch` only the skid on that side comes to rest, at the height `y`,
-   * -1 for the left one and 1 for the right.
+   * -1 for the left one and 1 for the right. With `about` nobody knows it any better than that: it is somewhere within so
+   * many metres of there, and whoever is that near has to look for it.
    */
   readonly target?: {
     readonly x: number;
@@ -28,6 +29,7 @@ export interface Objective extends Line {
     readonly set?: true;
     readonly hover?: readonly [low: number, high: number];
     readonly perch?: -1 | 1;
+    readonly about?: number;
   };
   /** 0 to 1 while something is being done, such as loading. */
   readonly progress?: number;

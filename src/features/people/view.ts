@@ -49,6 +49,7 @@ import {
   Person,
   POLES,
   rainwear,
+  shadeOf,
   SHOVE,
   shoves,
   throughHatch,
@@ -303,9 +304,9 @@ export default defineView({
     };
 
     /** Puts an umbrella up over them, or away. */
-    const cover = (s: Shown, up: boolean): void => {
+    const cover = (s: Shown, up: boolean, kind = 'umbrella'): void => {
       if (up && !s.umbrella) {
-        s.umbrella = solids.build(freight, { reach: { near: true, mid: true }, only: ['umbrella'] }).root;
+        s.umbrella = solids.build(freight, { reach: { near: true, mid: true }, only: [kind] }).root;
         s.figure.light.add(s.umbrella);
       }
       if (s.umbrella) s.umbrella.visible = up;
@@ -334,7 +335,7 @@ export default defineView({
           const { doing } = figure;
           s.waving = Math.max(0, s.waving - dt);
           const seen =
-            Math.hypot(eye.x - who.x, eye.z - who.z) < (who.beacon ? SHINES : SEEN) &&
+            Math.hypot(eye.x - who.x, eye.z - who.z) < (who.beacon || who.shows ? SHINES : SEEN) &&
             who.rests !== 'lies' &&
             !indoors(world, who);
           if (figure.root.visible !== seen) figure.root.visible = seen;
@@ -398,7 +399,8 @@ export default defineView({
           doing.sit = who.rests === 'sits' ? 1 : 0;
           doing.push = who.push ? 1 : 0;
           // Whoever shows a helicopter where to land does not let go of the light when it blows on them.
-          const calls = who.beacon && idle && away < CALLS && near?.craft.read.landed === false;
+          const calls =
+            (who.beacon || who.shows === true) && idle && away < CALLS && near?.craft.read.landed === false;
           doing.brace = blown * (who.push || full || calls ? 0.4 : 0.7) * (who.works || climbs ? 0 : 1);
           doing.wave = waves ? 1 : 0;
           doing.steady = who.holds?.shouldered && !waves && !who.works ? 1 : 0;
@@ -413,7 +415,7 @@ export default defineView({
           doing.lantern = lit && !taken ? 1 : 0;
           // Not under a roof, and not where the rotor would turn it inside out.
           const under =
-            who.wet > world.time &&
+            (who.wet > world.time || who.shows === true) &&
             rainwear(world, who.who).umbrella === true &&
             // Nor for somebody who is running about with something to do.
             (who.busy === null || (who.way.length === 0 && who.holds === null)) &&
@@ -422,12 +424,14 @@ export default defineView({
             !climbs &&
             !lit &&
             !taken &&
-            blown < 0.2 &&
+            (blown < 0.2 || calls) &&
             !underRoof(world, who.x, who.z);
-          cover(s, under);
-          doing.umbrella = under ? 1 : 0;
+          cover(s, under, shadeOf(world, who.who));
+          // High up, and from side to side, so that one sees it move from far off.
+          const flags = under && calls && who.shows === true;
+          doing.umbrella = under && !flags ? 1 : 0;
           const comes = idle && away < ALOFT && near?.craft.read.landed === false;
-          doing.aloft = doing.lantern * (calls ? 1 : comes ? 1 - blown : 0);
+          doing.aloft = flags ? 1 : doing.lantern * (calls ? 1 : comes ? 1 - blown : 0);
           doing.signal = calls ? smoothstep(...STILL, away) : 0;
           // With a light or an umbrella in one hand there is still another for the radio.
           const free = talking > 0 && !who.push && !full && !climbs && !taken && !waves;

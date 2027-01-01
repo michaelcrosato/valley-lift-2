@@ -16,8 +16,8 @@ export interface Marks {
   readonly chart: ChartData;
   /** Where you are and which way your nose points, or nothing while nobody can tell. */
   readonly you: (Spot & { readonly heading: number }) | undefined;
-  /** Where to go. */
-  readonly goal: Spot | undefined;
+  /** Where to go, or around where to look, so many metres about. */
+  readonly goal: (Spot & { readonly about?: number }) | undefined;
   readonly names: readonly Label[];
   readonly river: string;
   /** The hour at which you last knew where you were, and what to write beside a note. */
@@ -137,16 +137,23 @@ export const drawMap = (
     const [gx, gy] = [px(m.goal.x), py(m.goal.z)];
     const edge = 1.6 * rem;
     const [ex, ey] = [clampTo(gx, edge, size), clampTo(gy, edge, size)];
-    if (ex === gx && ey === gy)
+    const { about } = m.goal;
+    // Whoever drew it round the woods did it twice, to be on the safe side.
+    if (about !== undefined)
+      line(0.22, RED, () => {
+        g.ellipse(gx, gy, about * k, about * k * 0.97, -0.4, 0.3, Math.PI * 2 + 0.22);
+        g.ellipse(gx, gy, about * k * 1.02, about * k, 0.5, Math.PI * 1.1, Math.PI * 1.9);
+      });
+    const off = ex !== gx || ey !== gy;
+    if (off) {
+      // It is off the paper, that way.
+      const way = Math.atan2(gy - ey, gx - ex);
+      arrow(g, ex, ey, way + Math.PI / 2, 0.8 * rem, RED, false);
+    } else if (about === undefined)
       line(0.28, RED, () => {
         // Drawn in one go, and not quite closed.
         g.ellipse(gx, gy, 1.25 * rem, 1.1 * rem, -0.3, 0.3, Math.PI * 2 + 0.1);
       });
-    else {
-      // It is off the paper, that way.
-      const way = Math.atan2(gy - ey, gx - ex);
-      arrow(g, ex, ey, way + Math.PI / 2, 0.8 * rem, RED, false);
-    }
   }
 
   const { sure, reckoned } = chart;

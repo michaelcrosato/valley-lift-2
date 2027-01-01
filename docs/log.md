@@ -3,6 +3,31 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027, night: late for supper
+
+- **Somebody is not back by evening** (`mushrooms`). Ottilie is seventy-nine and Hedda’s mother. Every third day or so she goes up
+  into the woods with a basket, and tells nobody where. When it gets late Tilda calls, and you look for her: the first job that
+  has no place to fly to, only a circle on the chart with a pencil line around it.
+- **Three ways to find her.** By eye: she holds up a white umbrella, and turns toward whoever she hears. By what the town
+  remembers: every two minutes or so somebody has noticed which way she went, or which boots are gone, and the circle gets smaller. All
+  of it is true, and the third time it is a pin. And by ear: land anywhere, switch off, and she knocks on her tree, three times, and
+  then she listens. After dark it is a lantern. With Casper in the door there are two more eyes, and he says on which side.
+- **She is somewhere else each time**: an old tree at the edge of a wood, with a meadow beside it that one can come down on, out of
+  sight of every house. Nobody has placed any of them. The game looks for them on the map.
+- **The mushrooms ride along**, and are paid for if they are still mushrooms. She talks on the way home, and then she and her daughter
+  have a word beside the stall.
+- **A secret.** Afterwards everybody wants to know where she was. Whoever tells has half of Sorrel up there the next morning, and
+  next time she walks further. Whoever says “outdoors” finds something on the stove tent a day later.
+- A goal can now be “somewhere in there”: `about` metres in `Objective.target`. The chart draws it in pencil, the compass shows no
+  mark once you are inside, and the autopilot flies rings.
+- Mended on the way: the mark beside the drum of wire on the broken bridge jumped from one side to the other while Emil turned the
+  drum. And on a phone the glass of the second receiver lay over the round buttons when a job’s paper was open beside it. The
+  autopilot lands within a metre where there is only one way to stand, and a test in which nothing comes of it says where it was.
+- Checked by tests: a whole afternoon from the call to the slip and the question afterwards; the places she waits at; the circles;
+  the knocks with the engine off and on; her lantern; what Casper sees; all the ways in which she gets home without you; and both
+  ends of the secret. Her umbrella, stick, basket and the strings at the camp were drawn by our own program.
+- Not checked: nobody has looked for her by hand. Whether the circle is too easy, or dull, is a guess.
+
 ## 1 January 2027, evening: cows from the mountain
 
 - **A horn on the mountain.** Above Sorrel, on a shelf under a cliff, somebody has lived since spring whom nobody has counted:

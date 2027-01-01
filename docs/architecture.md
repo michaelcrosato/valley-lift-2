@@ -377,6 +377,8 @@ It follows from the hour and the game's seed, so little of it is saved, and test
 - **A job with work of its own** is a feature that adds such an entry and runs its people itself. `src/features/hay` is the
   one to read: a landing in a field, four people who share fifty hats among fifty-one haycocks, and rain that sets out
   when you do.
+- **Somewhere in there.** A target with `about` is a circle, so many metres wide, and no place. The chart draws it in pencil, the
+  compass drops its mark inside it, and the autopilot flies rings in it. `src/features/mushrooms` is the one to read.
 
 ### The sound
 

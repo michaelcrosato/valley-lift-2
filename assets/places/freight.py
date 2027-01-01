@@ -244,17 +244,20 @@ def basket(m):
     m.tube([(-0.10, 0.215, -0.122), (-0.115, 0.175, -0.130), (-0.095, 0.150, -0.127), (-0.105, 0.120, -0.128)], 0.0022, 5, colour="#d8cba6", surf=SACK, rough=0.9)
 
 
-def umbrella(m):
+def umbrella(m, colour="#24262b", handle="#6a3f22", mended=None):
     """Black, sixty years old, and mended. The fist is at 0, and it stands straight up from there."""
     ribs, top, wide, tall = 8, 0.98, 0.56, 0.24
-    black = {"colour": "#24262b", "surf": CLOTH, "rough": 0.72, "least": 0.55, "smooth": 60}
+    cloth = {"colour": colour, "surf": CLOTH, "rough": 0.72, "least": 0.55, "smooth": 60}
     sheet = []
     for i in range(ribs * 4 + 1):
         a = 2 * math.pi * i / (ribs * 4)
         # Between two ribs the cloth is pulled in, and sags a little.
         between = abs(math.sin(a * ribs / 2))
         sheet.append([(wide * u * (1 - 0.075 * between * u) * math.cos(a), top - tall * u**1.9 - 0.012 * between * math.sin(math.pi * u), wide * u * (1 - 0.075 * between * u) * math.sin(a)) for u in np.linspace(0.02, 1, 7)])
-    m.grid(sheet, both=True, **black)
+    m.grid(sheet, both=True, **cloth)
+    if mended:
+        # One of the eight has been put in since, out of something else.
+        m.grid([[(x, y + 0.0015, z) for x, y, z in row] for row in sheet[20:25]], both=True, **{**cloth, "colour": mended})
     steel = {"colour": "#8f9294", "surf": METAL, "metal": 0.7, "rough": 0.4}
     for i in range(ribs):
         a = 2 * math.pi * i / ribs
@@ -264,7 +267,112 @@ def umbrella(m):
     m.tube([(0, -0.12, 0), (0, top + 0.07, 0)], 0.0065, 8, **steel)
     m.lathe([(0, 0), (0.016, 0.004), (0.016, 0.05), (0, 0.055)], (0, top - 0.33, 0), None, 8, **steel)
     crook = [(0, -0.10, 0), (0, -0.20, 0), (0, -0.245, 0.018), (0, -0.262, 0.05), (0, -0.245, 0.082), (0, -0.215, 0.095)]
-    m.tube(crook, 0.0115, 8, colour="#6a3f22", surf=PAINT, rough=0.35)
+    m.tube(crook, 0.0115, 8, colour=handle, surf=PAINT, rough=0.35)
+
+
+# A wedding umbrella: silk that was white once, a light cane, and one gore out of a pillowcase.
+SILK = {"colour": "#efe8d6", "handle": "#b88d55", "mended": "#d9ddd6"}
+
+
+def furled(m, colour, handle, mended):
+    """The same, shut, with its band round it. It stands on its tip, and the crook is at the top."""
+    n, folds = 24, 8
+    sheet = []
+    for y, r in ((0.10, 0.012), (0.20, 0.026), (0.42, 0.036), (0.60, 0.040), (0.70, 0.036), (0.74, 0.030)):
+        sheet.append([((r + 0.008 * math.cos(folds * a + 5 * y)) * math.cos(a), y, (r + 0.008 * math.cos(folds * a + 5 * y)) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n + 1)])
+    m.grid(sheet, both=True, colour=colour, surf=CLOTH, rough=0.72)
+    m.tube([(0.046 * math.cos(a), 0.555 + 0.004 * math.sin(a), 0.046 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)], 0.006, 5, caps=False, colour=mended, surf=CLOTH)
+    m.tube([(0, 0, 0), (0, 0.95, 0)], 0.0065, 8, colour="#8f9294", surf=METAL, metal=0.7, rough=0.4)
+    m.tube([(0, 0.93, 0), (0, 1.03, 0), (0, 1.075, 0.018), (0, 1.092, 0.05), (0, 1.075, 0.082), (0, 1.045, 0.095)], 0.0115, 8, colour=handle, surf=PAINT, rough=0.35)
+
+
+LAID = -60
+HAZEL = {"colour": "#7d6548", "surf": PLANKS, "rough": 0.85}
+
+
+def stick(m):
+    """Hazel, cut this morning. The end that knocks has lost its bark. A hand swings it as it does a hammer, but what
+    strikes is the tip: it lies in the fist turned forward from there, by LAID degrees."""
+    with m.put(r=rot(x=LAID)):
+        m.tube([(0.004, 0.003, 0.22), (-0.003, 0.0, 0.12), (0.003, -0.002, 0.02), (-0.001, 0.002, -0.10), (0.0, 0.0, -0.20)], [0.0140, 0.0132, 0.0126, 0.0120, 0.0116], 8, **HAZEL)
+        m.tube([(0, 0, -0.19), (0.001, 0, -0.27)], [0.0108, 0.0096], 8, colour="#d3b98c", surf=PLANKS, rough=0.7)
+        # Where a twig was, and where the fork was at the top.
+        for z, a in ((0.10, 40), (-0.08, 200)):
+            m.ball((0.008, 0.008, 0.011), (0.012 * math.cos(math.radians(a)), 0.012 * math.sin(math.radians(a)), z), None, 5, 7, colour="#a98d63", surf=PLANKS)
+        m.tube([(0.004, 0.003, 0.205), (0.014, 0.012, 0.245), (0.030, 0.026, 0.268)], [0.011, 0.009, 0.0085], 6, **HAZEL)
+
+
+def cep(m, at, r, lean=(0, 0, 0), colour="#7c4b27", tall=1.5):
+    """Brown on top like a bun, pale below, and as fat at the foot as she says she is. `r` is its cap."""
+    x, y, z = at
+    with m.put(x, y, z, r=rot(*lean)):
+        h = r * tall
+        m.lathe([(0, 0), (0.42 * r, 0.05 * r), (0.52 * r, 0.35 * r), (0.40 * r, 0.8 * r), (0.34 * r, h)], (0, 0, 0), None, 10, colour="#dccfae", surf=SACK, rough=0.9)
+        m.lathe([(0.34 * r, h - 0.03 * r), (0.86 * r, h - 0.12 * r), (0.99 * r, h - 0.02 * r)], (0, 0, 0), None, 14, colour="#d8c78f", surf=SACK, rough=0.95)
+        m.lathe([(0.99 * r, h - 0.02 * r), (r, h + 0.08 * r), (0.84 * r, h + 0.36 * r), (0.5 * r, h + 0.56 * r), (0, h + 0.63 * r)], (0, 0, 0), None, 14, colour=colour, surf=PAINT, rough=0.5)
+
+
+def chanterelle(m, at, r, seed, lean=(0, 0, 0)):
+    """Yellow as an egg, and frilled at the edge."""
+    x, y, z = at
+    with m.put(x, y, z, r=rot(*lean)):
+        rows = []
+        for u, g, h in ((0, 0.20, 0), (0.45, 0.24, 0.8), (0.8, 0.62, 1.35), (1, 1.0, 1.55)):
+            wave = lambda a: 1 + 0.16 * u * math.sin(3 * a + seed) + 0.07 * u * math.sin(7 * a + 2 * seed)
+            rows.append([(r * g * wave(a) * math.cos(a), r * (h + 0.16 * u * math.sin(4 * a + seed)), r * g * wave(a) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)])
+        rows.append([(0.25 * p, r * 1.30, 0.25 * q) for p, _, q in rows[-1]])
+        m.grid(rows, both=True, colour="#dd9a2e", surf=SACK, rough=0.8)
+
+
+def mushrooms(m):
+    """A round basket with a hoop over it, full of what she would rather not say where she found."""
+    rng = np.random.default_rng(79)
+    cane = np.asarray(hexc("#a07a48"))
+    n, rows = 36, 10
+
+    def ring(y, r, i):
+        return [((r + 0.0034 * math.cos(math.pi * (j % n) + math.pi * i)) * math.cos(2 * math.pi * j / n), y, (r + 0.0034 * math.cos(math.pi * (j % n) + math.pi * i)) * math.sin(2 * math.pi * j / n)) for j in range(n + 1)]
+
+    wide = lambda u: 0.128 + 0.056 * u**0.8
+    pale = lambda v: (0.72 + 0.42 * noise3(v * 60, 7))[:, None] * np.ones(3)
+    m.grid([ring(0.012 + 0.145 * i / (rows - 1), wide(i / (rows - 1)), i) for i in range(rows)], colour=cane, surf=SACK, rough=0.85, both=True, tint=pale)
+    m.lathe([(0, 0.004), (0.130, 0.004), (0.130, 0.018), (0, 0.018)], (0, 0, 0), None, 18, colour=cane * 0.7, surf=SACK, rough=0.9)
+    for y, r, thick in ((0.016, 0.130, 0.010), (0.160, 0.186, 0.012)):
+        m.tube([(r * math.cos(a), y, r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)], thick, 6, caps=False, colour=cane * 0.88, surf=SACK, rough=0.8)
+    # The hoop is hazel, and goes in on both sides down to the bottom.
+    hoop = [(-0.150, 0.03, 0), (-0.190, 0.15, 0)] + [(-0.190 * math.cos(a), 0.17 + 0.185 * math.sin(a), 0) for a in np.linspace(0.05, math.pi - 0.05, 13)] + [(0.190, 0.15, 0), (0.150, 0.03, 0)]
+    m.tube(hoop, 0.0088, 7, **HAZEL)
+    # Fern under them, so that they keep cool, and it looks out over the edge.
+    m.lathe([(0, 0.135), (0.178, 0.128)], (0, 0, 0), None, 16, colour="#55632f", surf=CLOTH, rough=0.95)
+    for a, long in ((0.4, 0.13), (1.3, 0.10), (2.5, 0.12), (3.5, 0.10), (4.3, 0.13), (5.5, 0.11)):
+        frond = []
+        for i, u in enumerate(np.linspace(0, 1, 17)):
+            out, up = 0.11 + long * u, 0.145 + 0.045 * math.sin(math.pi * min(1, u * 1.15)) - 0.075 * u * u
+            half = 0.036 * (1 - u) ** 0.8 * (1.0 if i % 2 else 0.28) + 0.001
+            frond.append([(out * math.cos(a) - s * half * math.sin(a), up - 0.006 * abs(s), out * math.sin(a) + s * half * math.cos(a)) for s in (-1, 0, 1)])
+        m.grid(frond, both=True, colour=shades(rng, "#6c7a3a", 0.12), surf=CLOTH, rough=0.9)
+    for x, z, r, lean, c in ((0.0, 0.02, 0.058, (8, 0, -6), "#7c4b27"), (-0.085, -0.045, 0.047, (-22, 0, 20), "#8b5930"), (0.082, -0.055, 0.050, (-20, 0, -18), "#6a3d1f"), (0.075, 0.075, 0.040, (24, 0, -14), "#8f6236"), (-0.07, 0.078, 0.044, (22, 0, 18), "#73431f"), (0.0, -0.105, 0.036, (-34, 0, 2), "#85552d"), (0.128, 0.018, 0.031, (4, 0, -36), "#7a4924"), (-0.126, 0.012, 0.030, (2, 0, 34), "#94643a"), (0.012, 0.118, 0.030, (36, 0, -4), "#6f4222"), (-0.052, 0.022, 0.029, (-10, 0, 14), "#9a6a3c"), (0.058, 0.012, 0.027, (14, 0, -12), "#855128")):
+        cep(m, (x, 0.118, z), r, lean, c, 1.1)
+    for i, (x, z) in enumerate(((0.145, -0.032), (-0.145, 0.050), (0.052, 0.138), (-0.022, 0.138), (0.040, -0.045), (-0.130, -0.085), (0.122, -0.108), (0.118, 0.100), (-0.118, 0.108), (-0.045, -0.062), (0.045, -0.135), (-0.050, -0.138), (-0.030, 0.072))):
+        chanterelle(m, (x, 0.130, z), rng.uniform(0.022, 0.031), i * 1.7, (rng.uniform(-22, 22), 0, rng.uniform(-22, 22)))
+    # Her knife, with a brush at the other end.
+    with m.put(-0.03, 0.214, -0.035, 64):
+        m.box((0.014, 0.011, 0.085), (0, 0, 0), None, 0.004, colour="#8a3f2a", surf=PLANKS, rough=0.5)
+        m.ball((0.008, 0.007, 0.012), (0, 0, 0.050), None, 5, 7, colour="#cdbd98", surf=SACK)
+
+
+def strung(m):
+    """A yard of dried mushrooms on a thread, in slices, to hang between two nails. It is 0 in the middle, where the nails are."""
+    rng = np.random.default_rng(78)
+    sag = lambda x: -0.115 * (1 - (2 * x) ** 2)
+    m.tube([(x, sag(x), 0) for x in np.linspace(-0.5, 0.5, 13)], 0.0022, 4, caps=False, colour="#d8cba6", surf=SACK, rough=0.9)
+    for i, x in enumerate(np.linspace(-0.43, 0.43, 21)):
+        r = rng.uniform(0.026, 0.040)
+        # Cut lengthwise: one still sees what it was.
+        half = [(0.30, -1.15), (0.36, -0.7), (0.26, -0.12), (0.95, -0.18), (1.0, 0.12), (0.72, 0.50), (0.0, 0.66)]
+        shape = [(r * a, r * b - 0.35 * r) for a, b in half] + [(-r * a * rng.uniform(0.85, 1), r * b - 0.35 * r) for a, b in half[-2::-1]]
+        with m.put(x, sag(x), rng.uniform(-0.004, 0.004), 90 + rng.uniform(-38, 38), r=rot(z=rng.uniform(-22, 22), x=rng.uniform(-14, 14))):
+            m.slab(shape[::-1], 0.0055, (0, 0, 0), None, 0, colour=shades(rng, "#cdb083" if i % 3 else "#b98f5c", 0.1), surf=SACK, rough=0.95)
 
 
 def nut(m, at, r):
@@ -921,6 +1029,17 @@ def build():
     ladle(m)
     m.node("umbrella")
     umbrella(m)
+    # And those of an old woman who goes for mushrooms.
+    m.node("parasol")
+    umbrella(m, **SILK)
+    m.node("parasol-shut")
+    furled(m, **SILK)
+    m.node("stick")
+    stick(m)
+    m.node("mushrooms")
+    mushrooms(m)
+    m.node("strung")
+    strung(m)
     # To carry: it hangs down from the hand.
     m.node("lantern")
     lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)

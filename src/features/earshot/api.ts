@@ -15,6 +15,8 @@ export interface Caller {
   readonly from?: Readonly<Vec3>;
   readonly when?: (world: World) => boolean;
 }
+/** What else one goes by the sound of, with a ring where it sounds: somebody who knocks on a tree. */
+export type Struck = Caller['strikes'] | 'knock';
 export const CALLERS = defineRegistry<Caller>('callers');
 
 export interface Calling {
@@ -59,7 +61,7 @@ declare module '#kernel/events.ts' {
     'earshot:blow': {
       place: string;
       who: string;
-      strikes: Caller['strikes'];
+      strikes: Struck;
       x: number;
       y: number;
       z: number;

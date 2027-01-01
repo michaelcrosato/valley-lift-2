@@ -6,6 +6,8 @@ export interface Waypoint {
   /** Height above the sea of what to look at. */
   readonly y: number;
   readonly z: number;
+  /** It is only known to be within so many metres of there. Whoever is that near gets no more help. */
+  readonly about?: number;
 }
 export const waypoint = signal<Waypoint | undefined>(undefined);
 

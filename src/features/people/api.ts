@@ -81,6 +81,8 @@ export interface Someone {
   readonly holds?: Omit<Held, 'condition'>;
   /** What they have against rain. Whoever has nothing keeps under a roof until it is over. */
   readonly rain?: Rainwear;
+  /** Which umbrella is theirs, a model of assets/places/freight.py. Left out, it is a black one. */
+  readonly shade?: string;
   /** Whether they have something to speak into. Left out, they do, and what they say is said on the radio. */
   readonly handset?: (world: World) => boolean;
   /** How high they talk, hertz. One hears it whenever they `chat` with somebody near by, and never what they say. */
@@ -162,7 +164,7 @@ export const strokeAt = (time: number): number | undefined => {
 
 export interface PersonData extends Omit<
   Someone,
-  'figure' | 'dyed' | 'lives' | 'holds' | 'rain' | 'handset' | 'voice'
+  'figure' | 'dyed' | 'lives' | 'holds' | 'rain' | 'shade' | 'handset' | 'voice'
 > {
   readonly who: string;
   /** Another model puts them in other clothes. */
@@ -214,6 +216,8 @@ export interface PersonData extends Omit<
   lamp: Point | null;
   /** They have it with them whatever the hour, to show a helicopter the way, and hold it up while that is in the air. */
   beacon: boolean;
+  /** Dry as it is, they have their umbrella up, and hold it high while a helicopter is in the air, so that they are seen. */
+  shows?: boolean;
   /** Something keeps them out of bed until then, however late it is. */
   up: number;
   /** They reckon with rain until then. */
@@ -312,7 +316,8 @@ export const letGo = (world: World, who: string, by: string): void => {
 };
 const nothingInHand = (): Pick<
   PersonData,
-  'hammer' | 'tool' | 'works' | 'hand' | 'climbs' | 'rests' | 'hugs' | 'lamp' | 'beacon' | 'looks'
+  | ('hammer' | 'tool' | 'works' | 'hand' | 'climbs')
+  | ('rests' | 'hugs' | 'lamp' | 'beacon' | 'shows' | 'looks')
 > => ({
   hammer: null,
   tool: null,
@@ -323,6 +328,7 @@ const nothingInHand = (): Pick<
   hugs: 0,
   lamp: null,
   beacon: false,
+  shows: false,
   looks: null,
 });
 
@@ -452,6 +458,9 @@ export const homeOf = (
 };
 /** What somebody has against rain. */
 export const rainwear = (world: World, who: string): Rainwear => world.content(PEOPLE).get(who)?.rain ?? {};
+/** Which model of an umbrella is theirs. */
+export const shadeOf = (world: World, who: string): string =>
+  world.content(PEOPLE).get(who)?.shade ?? 'umbrella';
 /** Whether what they say goes into a radio. */
 export const onAir = (world: World, who: string): boolean =>
   world.content(PEOPLE).get(who)?.handset?.(world) !== false;

@@ -9,8 +9,8 @@ import './ui.css';
 
 /** So many blows can be on the screen at once. */
 const RINGS = 6;
-/** Milliseconds a ring spreads. A bell takes its time. */
-const SPREADS = { pan: 900, bell: 1700 } as const;
+/** Milliseconds a ring spreads. A bell takes its time, and wood has none. */
+const SPREADS = { pan: 900, bell: 1700, knock: 800 } as const;
 /** How big it gets: right in front of you, and from as far off as it matters. */
 const [CLOSE, FAR] = [1.25, 0.6];
 
