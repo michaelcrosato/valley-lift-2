@@ -33,6 +33,9 @@ The figures for the night are the most it can be: every pixel is taken to be lit
 are. Counted in the same views, a pixel at the camp is in reach of 0.9 of them on average, and elsewhere of next to none.
 The others are out after one question (`lampAt`), so the night should cost hardly more than the day.
 
+With its street lamps lit Sorrel has eleven lamps in the picture (1 January 2027, high, a quarter past seven in the evening):
+7.7 / 30.6 ms on a dry evening and 9.3 / 37.1 on wet ground after a shower. That too is the most it can be.
+
 While hours race by, as when somebody rests, clouds and hills are drawn anew all the time. That comes to about 5 ms more on
 an Iris Xe, for a few seconds. Reckoned by hand from the same figures.
 
@@ -49,7 +52,7 @@ says how much less work it is, and nothing about a player's machine.
 
 1. A player can: Options, Show frame rate. One line with frames a second, the graphics card's own time and its name.
 2. `npm run browser:chips -- --only camp --quality high` lists every material with its steps and reads. The shaders and
-   what the driver said stay in `out/chips`. `--hour 22`, `--rain 0.9` and `--fog 40` as for the pictures.
+   what the driver said stay in `out/chips`. `--hour 22`, `--rain 0.9`, `--fog 40` and `--load` as for the pictures.
 3. `npm run browser:perf -- --parts` measures how long every material takes here. For comparing before and after.
 4. `npm run browser:shots` before and after, then `npm run browser:compare -- before after` puts the pictures next to each
    other with what differs. Something got cheaper only if it still looks the same.

@@ -12,6 +12,7 @@ import { PLACES } from '#features/places/api.ts';
 import { rigging } from '#features/rig/api.ts';
 import { inStock, putBy, useUp } from '#features/stock/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
+import { Ear } from '../../../tests/support/heard.ts';
 import { follow, play, type Happened } from '../../../tests/support/journey.ts';
 import { DRUM, DRUMS, LIGHT, Oil, OIL, TOWN } from './api.ts';
 import { netOf } from './net.ts';
@@ -30,6 +31,8 @@ let hooked: SaveData;
 let above: SaveData;
 let rolling: SaveData;
 let whole: Happened[];
+/** What one hears on the way to the hook, and for a while after it. */
+let ear: Ear;
 /** How near anybody was to the net on the ground while it hung over the town, and how far a drum got in a twentieth second. */
 let nearest = Infinity;
 let furthest = 0;
@@ -86,14 +89,23 @@ beforeAll(async () => {
   const sim = await begin(15.9);
   const { world } = sim;
   whole = follow(sim);
-  play(sim, () => stage(world) === 'fly', 120);
+  ear = await Ear.on(sim);
+  const hears = (done: () => boolean) => (): boolean => {
+    ear.frame(0.05);
+    return done();
+  };
+  play(
+    sim,
+    hears(() => stage(world) === 'fly'),
+    120,
+  );
   hooked = sim.save();
   play(
     sim,
-    () => {
+    hears(() => {
       watch(world, new Map());
       return at(world) < 0.9 && high(world) < 2.2;
-    },
+    }),
     200,
   );
   above = sim.save();
@@ -130,6 +142,13 @@ describe('lamp oil for Sorrel', () => {
       expect(said).toContain(line);
     // And nobody talks about what did not happen.
     expect(said.filter((l) => /^oil\..*(again|off|far|leaks|lost|kneel)/.test(l))).toEqual([]);
+  });
+
+  it('is not explained to somebody who has already hooked it on', () => {
+    const ids = ear.heard.map((h) => h.id);
+    const on = ids.findIndex((id) => id.startsWith('oil.hooked'));
+    expect(on).toBeGreaterThan(0);
+    expect(ids.slice(on).filter((id) => id.startsWith('oil.take'))).toEqual([]);
   });
 
   it('comes down where nobody stands', () => {

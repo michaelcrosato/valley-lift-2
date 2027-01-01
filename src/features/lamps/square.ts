@@ -4,7 +4,7 @@ import { reached } from '#features/casper/api.ts';
 import { HOUR, hourOf } from '#features/clock/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { TOWN } from '#features/oil/api.ts';
-import { findPerson, type Errand, type PersonData, type Point } from '#features/people/api.ts';
+import { asleep, findPerson, type Errand, type PersonData, type Point } from '#features/people/api.ts';
 import { PLACES, playerAt, standAt } from '#features/places/api.ts';
 import { burning, HELPER, Lamps, lighted, STREET, type LampsData } from './api.ts';
 import { FLAME, isAt, lampAt, toward } from './posts.ts';
@@ -97,6 +97,20 @@ const spends = (world: World, p: PersonData): Errand | undefined => {
   if (hour < COOKS[0] || hour > (LEAVES[p.who] ?? COOKS[1])) return undefined;
   const place = world.define(PLACES, TOWN);
   return standAt(place, place.spots![KITCHEN]!);
+};
+
+/** Where those are who have no light of their own, and how many are there by now. */
+export const kitchenAt = (world: World): Point => {
+  const place = world.define(PLACES, TOWN);
+  return fromSite(place.site, place.spots![KITCHEN]!.door!.x, place.spots![KITCHEN]!.door!.z);
+};
+export const inKitchen = (world: World): number => {
+  const place = world.define(PLACES, TOWN);
+  const there = standAt(place, place.spots![KITCHEN]!);
+  return [...Object.keys(CIRCLE), HELPER].filter((who) => {
+    const p = findPerson(world, who);
+    return p !== undefined && isAt(p, there) && !asleep(world, who);
+  }).length;
 };
 
 /** She has got to one of them: points up at it, and says its number. */

@@ -46,6 +46,11 @@ const text = defineText({
   'sorrel.stores.call.1': ['Sorrel to Larkspur. I have a list. It’s quite long. Are you sitting down? Over.'],
   'sorrel.stores.call.2': ['It’s Tilda. We’ve run out again. It’s because everybody keeps eating. Over.'],
   'sorrel.stores.call.3': ['Larkspur, Hedda says we need nothing. Oleg says we need everything. Over.'],
+  'sorrel.stores.call.4': ['The list’s got two pages now. One of them only says flour. Over.'],
+  'sorrel.stores.call.5': [
+    'Oleg turned the flour sack inside out, and there was a bit more. He did it twice. Over.',
+    'The baker has run out of flour.',
+  ],
   'sorrel.stores.gone': [
     'Never mind Sorrel’s list. They’ll manage until the next one. They’ve had practice.',
     'Dagny. The pilot has not taken the job for so long that it is too late in the day for it.',
@@ -53,6 +58,7 @@ const text = defineText({
   'sorrel.stores.thanks.1': ['That’s all of it. Everybody says thank you, all at once. Over.'],
   'sorrel.stores.thanks.2': ['We counted it twice, because it was nice to count. Over.'],
   'sorrel.stores.thanks.3': ['Yara says you can come back any time. She doesn’t say that a lot. Over.'],
+  'sorrel.stores.thanks.4': ['Oleg shook hands with the sacks. Over.', 'Oleg is the baker, and it is flour.'],
 
   'sorrel.shelves.title': [
     'Everything but flour',
@@ -72,15 +78,31 @@ const text = defineText({
   'sorrel.shelves.call.3': [
     'Hedda wants nails and Yara wants cough mixture. The cat wants fish, but I said I’d ask last. Over.',
   ],
+  'sorrel.shelves.call.4': ['There’s no more soap. I don’t mind. Hedda minds. Over.'],
+  'sorrel.shelves.call.5': [
+    'Yara says the cough’s been all the way round, and now it’s starting again. Over.',
+    'Yara is the doctor.',
+  ],
+  'sorrel.shelves.call.6': [
+    'It’s a very short list today. It only says “please”. The rest’s on the back. Over.',
+  ],
   'sorrel.shelves.thanks.1': [
     'Yara’s put the medicine on the top shelf, so I can’t reach it. I can reach it. Over.',
   ],
   'sorrel.shelves.thanks.2': ['It’s all in the cellar. Nothing’s allowed to stand next to the flour. Over.'],
   'sorrel.shelves.thanks.3': ['Somebody’s hammering already. They say thank you, in between. Over.'],
+  'sorrel.shelves.thanks.4': ['Hedda’s found soap in there, and now she’s looking at me. Over.'],
+  'sorrel.shelves.thanks.5': [
+    'The nails are for the roof. Oleg says he’ll go up when it’s stopped being so high. Over.',
+  ],
 
   'sorrel.near.1': ['I can see you! I can see you! Over!'],
   'sorrel.near.2': ['I heard you before I saw you. Everybody did. The hens did. Over.'],
   'sorrel.near.3': ['Oleg says a bit to the left. No. The other left. Over.'],
+  'sorrel.near.4': ['Oleg’s waving. I told him you can’t wave back. …Can you wave back? Over.'],
+  'sorrel.near.5': ['Everybody’s holding their hats. That’s how I know it’s you. Over.'],
+  'sorrel.near.6': ['You’re this big! I’m showing you with my fingers. Now you’re this big! Over!'],
+  'sorrel.near.7': ['I’ve told everybody you’re coming. They knew. I told them again. Over.'],
 
   'sorrel.near.dark': ['I can see your light! It’s like a star, but loud. Over.', 'At night.'],
   'sorrel.near.hidden': [
@@ -172,6 +194,8 @@ const text = defineText({
   ],
   'sorrel.goodnight.3': ['Goodnight, Larkspur. Hedda says pilots need sleep too. She shouted it. Over.'],
   'sorrel.goodnight.4': ['Goodnight, valley. Over.'],
+  'sorrel.goodnight.5': ['Goodnight to everybody who’s still up. You know who you are. Over.'],
+  'sorrel.goodnight.6': ['Goodnight. I’m whispering, because I’m supposed to be in bed. Over.'],
 
   'sorrel.hay': [
     'Hedda said a word about your helicopter that I’m not allowed to say. It’s because of the hay. Over.',

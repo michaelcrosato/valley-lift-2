@@ -139,7 +139,8 @@ Folds painted by hand always looked painted. A garment falls for a minute, so th
 `~/.cache/valley-lift/cloth` until its cut or the body under it changes.
 
 Built files are committed under `assets/built`, so nobody needs Blender to run the game. `npm run assets` rebuilds them,
-and fetches the right Blender by itself.
+and fetches the right Blender by itself. It stops at a model whose neighbouring faces look different ways: one of the two
+would not be drawn.
 
 Drawing everything with code at run time, as the first version did, limits the detail to what fits in the frame.
 Asset packs would not be original.
@@ -324,14 +325,18 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   (`push`, `hammer`, `works`, `climbs`, `rests`). What their hands and feet do is drawn and heard without that feature
   doing anything for it. The rest live on by themselves: to bed, out of the rain, out to look at you, and between that
   whatever an errand asks of them (`ERRANDS`): to the oven at half past five, into the line at the hatch. Nobody is engaged
-  for an errand, so everything else goes before it.
+  for an errand, so everything else goes before it. What they do there is up to the feature that sent them: it looks who has
+  arrived and gives them something to hold, to look at or to say (`lamps/round.ts`, `lamps/square.ts`). What people say to one
+  another is heard as a murmur, each at their own pitch (`chats`, `voice`).
 - **Somebody on a deck** (`deck`, `people/deck.ts`) stands, walks and works in the axes of whatever carries them: they go up
   and down with it, lean with it, and are saved with it. `climbOn` and `climbOff` take them there from the ground and back.
 - **Rooms** are few. Somebody who goes through a door is gone (`indoors`), unless the room has a hatch one can look in by
   (`seen` in `layout.json`). Then they are drawn in there, in the dark of the room, and a helicopter does not frighten them
   (`housed`).
 - **What a town has** (`stock`) is kilos of this and that. What arrives goes in, what is used goes out, and what is left shows:
-  Sorrel's bakery burns, smokes, sells and has a line before it as long as there is flour (`bakery`).
+  Sorrel's bakery burns, smokes, sells and has a line before it as long as there is flour (`bakery`). With lamp oil its street
+  lamps are lit one by one at dusk, people stand talking by the well, and most of the windows are bright (`lamps`). Without, the
+  town sits in the one kitchen that has a light.
 - **Somebody with a working day of their own** is a feature too. `src/features/lineside` is the one to read. The state says
   what he is at and since when, `work.ts` finds what comes next from what is still to be done, and `moves.ts` moves him in
   between. So a saved game goes on in the middle of a step, and hours that go by at once (`hours.ts`) are worked off by
@@ -339,6 +344,9 @@ It follows from the hour and the game's seed, so little of it is saved, and test
 - **Landing without a pad** is an entry in `LANDINGS` (`places/api.ts`): a spot in the axes of a place nearby, or wherever
   the entry says it is by now, when it counts, what marks it, who shows the way with a light, and what the rotor must not
   blow on. The landing aid shows all of that, and every wire nearby that somebody has put into `OVERHEAD`.
+- **A load can be hooked on without landing** (`rig`). Somebody stands under the helicopter with the ring of the load on a
+  pole, follows the hook for a step or two, says what they want (`rig:wants`), and runs once it is on. The entry in `LANDINGS`
+  says how high to be (`hover`). Who would rather not lands beside it, and they crawl under.
 - **When hours go by at once** (`clock:pass`, as when somebody rests), `clock:passed` says how many. Whoever would have done
   something meanwhile does it then: mending is finished and paid for, fuel is pumped, people are where they would be.
 - **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where

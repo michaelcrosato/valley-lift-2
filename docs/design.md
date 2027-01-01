@@ -33,7 +33,8 @@ see. They stay in the valley afterwards and come back as a voice on the net, as 
 **The valley remembers, and it finds out.** Whoever holds the ground asks what you carry. You can tell the truth, tell
 half of it, or say nothing. All three have a price, later.
 
-**What gets through changes the place.** Deliver a mast and there is a mast. Fail to deliver flour and the queue at the
+**What gets through changes the place.** Deliver a mast and there is a mast. Deliver lamp oil and the street is lit, and
+people stand talking in the light. Fail to deliver flour and the queue at the
 bakery is gone, and not in a good way. Moods, prices and what a town dares to do follow from its stores.
 
 **The outfit is people.** Crew fly with you and live at the camp. They have opinions about each other and about how you

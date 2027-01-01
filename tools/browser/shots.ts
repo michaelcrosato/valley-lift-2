@@ -22,6 +22,7 @@
  *                               in it. With --story and --hour the autopilot plays whatever job there is by then
  *            --still            nobody plays, so that --until waits for what others do while the helicopter stays where it is
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
+ *            --device pad|touch --lang en-XA   with --hud: what is in the player's hands, otherwise keys, and the test language
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
  *            --done bicycle,ferry-boat   these jobs are done too. Needs a --story of 5 or more
@@ -50,6 +51,7 @@ import {
   beginAt,
   folder,
   hireLookout,
+  holdPad,
   loadGame,
   makeWeather,
   momentsOf,
@@ -88,6 +90,8 @@ const { values: o, positionals } = parseArgs({
     fov: { type: 'string', default: '50' },
     out: { type: 'string', default: 'out/shots' },
     name: { type: 'string', default: 'shot' },
+    device: { type: 'string', default: 'keys' },
+    lang: { type: 'string', default: '' },
     hud: { type: 'boolean', default: false },
     wait: { type: 'string', default: '0' },
     job: { type: 'string', default: '0' },
@@ -153,11 +157,13 @@ const g = await open({
   width,
   height,
   built: o.built,
-  query: { quality: o.quality, held: '', play: '', debug: '' },
+  touch: o.device === 'touch',
+  query: { quality: o.quality, held: '', play: '', debug: '', ...(o.lang && { lang: o.lang }) },
 });
 const driver = await g.page.evaluate(() => (window as unknown as { lift: Game }).lift.stage.driver);
 say(`ready, drawn by ${driver}`);
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
+if (o.device === 'pad') await holdPad(g.page);
 await loadGame(g.page, o.load);
 await g.page.evaluate(
   (set) => {

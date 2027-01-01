@@ -211,7 +211,8 @@ export default defineSim({
       when: [waited('hook', TRIES), hooking, aloft, said('oil.lower', TRIES)],
       once: perJob,
     }),
-    remark('oil.hooked', { on: 'rig:on', who: 'dagny', ways: 3, when: [hers], urgency: 'now' }),
+    // Whoever was that quick need not hear any more how it is done.
+    remark('oil.hooked', { on: 'rig:on', who: 'dagny', ways: 3, when: [hers], urgency: 'now', hush: true }),
     remark('oil.lifted', { on: 'hook:lifted', who: 'dagny', when: [hers, flying], once: true, after: 1.5 }),
     remark('oil.near', {
       on: 'landmark:in',

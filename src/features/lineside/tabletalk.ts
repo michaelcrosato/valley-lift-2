@@ -69,6 +69,8 @@ const eating =
     const { does, eats, since } = world.state(Lineside);
     return eats !== null && does === 'rests' && world.time - since > seconds;
   };
+/** The pot stands in the cabin. */
+const packed = (_: World, e: GameEvents['jobs:stage']): boolean => e.before === 'load' && e.stage === 'fly';
 const sure = (): boolean => true;
 
 /** About soup, and who made too much of it, and why. Nobody here would admit to caring. */
@@ -109,12 +111,24 @@ export const tabletalk: readonly ContentEntry[] = [
     ways: 3,
     when: [about, after(4, Infinity), sure],
   }),
-  remark('lineside.supper.take', { on: 'jobs:accepted', who: 'dagny', ways: 3, when: [about] }),
+  remark('lineside.supper.take', { on: 'jobs:accepted', who: 'dagny', when: [about], once: true }),
+  remark('lineside.supper.take.again', {
+    on: 'jobs:accepted',
+    who: 'dagny',
+    ways: 5,
+    when: [about, said('lineside.supper.take')],
+  }),
   remark('lineside.supper.loaded', {
     on: 'jobs:stage',
     who: 'dagny',
-    ways: 3,
-    when: [about, (_, e) => e.before === 'load' && e.stage === 'fly', sure],
+    when: [about, packed, sure],
+    once: true,
+  }),
+  remark('lineside.supper.loaded.again', {
+    on: 'jobs:stage',
+    who: 'dagny',
+    ways: 5,
+    when: [about, packed, sure, said('lineside.supper.loaded')],
     once: perJob,
   }),
   remark('lineside.supper.up', {
@@ -187,8 +201,16 @@ export const tabletalk: readonly ContentEntry[] = [
   remark('lineside.supper.paid', {
     on: 'jobs:paid',
     who: 'dagny',
-    ways: 3,
     when: [(_, e) => e.slip.job.about === SUPPER, got(30), sure, sure],
+    once: true,
+    params: n,
+    after: 1,
+  }),
+  remark('lineside.supper.paid.again', {
+    on: 'jobs:paid',
+    who: 'dagny',
+    ways: 5,
+    when: [(_, e) => e.slip.job.about === SUPPER, got(30), sure, sure, said('lineside.supper.paid')],
     params: n,
     after: 1,
   }),

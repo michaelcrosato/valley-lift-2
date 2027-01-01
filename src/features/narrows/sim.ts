@@ -166,7 +166,7 @@ export default defineSim({
     remark('narrows.hello', {
       on: 'landmark:in',
       who: 'ylva',
-      ways: 6,
+      ways: 9,
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light],
       every: GREETS,
       urgency: 'chat',

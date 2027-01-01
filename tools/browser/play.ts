@@ -14,14 +14,14 @@ import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
 import type { Game } from '#app/game.ts';
 import type { Entity, GameEvent } from '#kernel/index.ts';
-import { folder, open } from './lib.ts';
+import { folder, holdPad, open, type Pad } from './lib.ts';
 
 interface Tool {
   lift: Game;
   autopilot(): Promise<Autopilot>;
   settle: (clouds?: boolean) => Promise<void>;
   pilot?: Autopilot;
-  pad?: { axes: number[]; buttons: { pressed: boolean; value: number }[] };
+  pad?: Pad;
   log: string[];
   seen: Record<string, number>;
   /** What one flies. */
@@ -83,36 +83,21 @@ const g = await open({
 });
 const { page } = g;
 
-await page.evaluate(
-  async ({ device, text }) => {
-    const w = window as unknown as Tool & { lift: { input: { device: string } } };
-    w.log = [];
-    w.seen = {};
-    localStorage.setItem('valley-lift.settings', JSON.stringify({ text: Number(text) }));
-    document.documentElement.style.setProperty('--text', text);
-    // Pretend the player is holding this. There is no controller plugged into this machine.
-    if (device === 'pad') {
-      const pad = {
-        id: 'Xbox Wireless Controller',
-        index: 0,
-        connected: true,
-        mapping: 'standard',
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
-      };
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-      w.pad = pad;
-      pad.axes[2] = 0.5;
-      w.lift.frame(16);
-      pad.axes[2] = 0;
-    }
-    await w.settle();
-    w.pilot = await w.autopilot();
-    // Long enough for a picture of the question.
-    w.pilot.patience = 4;
-  },
-  { device: o.device, text: o.text },
-);
+await page.evaluate((text) => {
+  const w = window as unknown as Tool;
+  w.log = [];
+  w.seen = {};
+  localStorage.setItem('valley-lift.settings', JSON.stringify({ text: Number(text) }));
+  document.documentElement.style.setProperty('--text', text);
+}, o.text);
+if (o.device === 'pad') await holdPad(page);
+await page.evaluate(async () => {
+  const w = window as unknown as Tool;
+  await w.settle();
+  w.pilot = await w.autopilot();
+  // Long enough for a picture of the question.
+  w.pilot.patience = 4;
+});
 print(`ready, drawn by ${await page.evaluate(() => (window as unknown as Tool).lift.stage.driver)}`);
 
 /** Draws the moment and keeps it. */

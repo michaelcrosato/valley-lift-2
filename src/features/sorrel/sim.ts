@@ -216,13 +216,13 @@ export default defineSim({
     remark('sorrel.stores.call', {
       on: 'jobs:offered',
       who: 'tilda',
-      ways: 3,
+      ways: 5,
       when: [about(STORES)],
     }),
     remark('sorrel.shelves.call', {
       on: 'jobs:offered',
       who: 'tilda',
-      ways: 3,
+      ways: 6,
       when: [about(SHELVES)],
     }),
     remark('sorrel.stores.gone', {
@@ -233,7 +233,7 @@ export default defineSim({
     remark('sorrel.near', {
       on: 'landmark:in',
       who: 'tilda',
-      ways: 3,
+      ways: 7,
       when: [here, working('fly'), bound, calls],
       once: perJob,
     }),
@@ -287,7 +287,7 @@ export default defineSim({
     remark('sorrel.goodnight', {
       on: 'clock:struck',
       who: 'tilda',
-      ways: 4,
+      ways: 6,
       when: [strikes(20), calls, said('narrows.goodnight')],
       urgency: 'chat',
     }),
@@ -380,13 +380,13 @@ export default defineSim({
     remark('sorrel.stores.thanks', {
       on: 'jobs:paid',
       who: 'tilda',
-      ways: 3,
+      ways: 4,
       when: [paidFor(STORES), calls],
     }),
     remark('sorrel.shelves.thanks', {
       on: 'jobs:paid',
       who: 'tilda',
-      ways: 3,
+      ways: 5,
       when: [paidFor(SHELVES), calls],
     }),
   ],

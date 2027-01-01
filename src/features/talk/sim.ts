@@ -1,6 +1,15 @@
 import { defineService, defineSim, type World } from '#kernel/index.ts';
 import { ask, hush, say } from '#features/radio/api.ts';
-import { REMARKS, SILENCES, Talk, type Later, type Moment, type Occasion, type Remark } from './api.ts';
+import {
+  REMARKS,
+  SILENCES,
+  Talk,
+  type Later,
+  type Moment,
+  type Occasion,
+  type Remark,
+  type Told,
+} from './api.ts';
 
 /** Every remark by what gives the occasion for it, so most events cost nothing. */
 const Remarks =
@@ -30,16 +39,16 @@ const fits = (world: World, id: string, r: Remark, m: Moment<Occasion>): boolean
   return r.topic === undefined || !justSaid(world, id, r.topic);
 };
 
-/** One of the ways to put it that it has not been put in lately, and those that are used up with it. */
-const choose = (world: World, id: string, ways: number): { way: number; used: number[] } => {
-  const { way: last, used = last === undefined ? [] : [last] } = world.state(Talk).told[id] ?? {};
-  const all = Array.from({ length: ways }, (_, i) => i + 1);
-  const fresh = all.filter((n) => !used.includes(n));
-  // All of them have been used, so they may come again, but not the same one twice running.
-  const again = fresh.length === 0;
-  const from = again && ways > 1 ? all.filter((n) => n !== last) : again ? all : fresh;
-  const way = world.rng('talk').pick(from);
-  return { way, used: again ? [way] : [...used, way] };
+/** One of the ways to put it. All of them have their turn before any has another, and none that was heard just now. */
+const choose = (world: World, id: string, ways: number): Pick<Told, 'way' | 'past' | 'left'> => {
+  const told = world.state(Talk).told[id];
+  const apart = Math.max(1, Math.floor(ways / 2));
+  const past = told?.past ?? (told?.way === undefined ? [] : [told.way]);
+  let left = (told?.left ?? []).filter((n) => n <= ways);
+  if (left.length === 0) left = Array.from({ length: ways }, (_, i) => i + 1);
+  const fresh = left.filter((n) => !past.includes(n));
+  const way = world.rng('talk').pick(fresh.length > 0 ? fresh : left);
+  return { way, past: [...past, way].slice(-apart), left: left.filter((n) => n !== way) };
 };
 
 /** The line that gave the occasion, if a line did. */
