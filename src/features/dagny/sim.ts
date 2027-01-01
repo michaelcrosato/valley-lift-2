@@ -4,6 +4,7 @@ import { between, dayOf, hoursAt, isDark, strikes } from '#features/clock/api.ts
 import '#features/countryside/api.ts';
 import { CALLERS } from '#features/earshot/api.ts';
 import { AIRFRAMES, Hanging, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
+import { blind } from '#features/fog/api.ts';
 import { idle, Jobs, nothingOn, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
 import { unlit } from '#features/lights/api.ts';
 import '#features/mend/api.ts';
@@ -13,7 +14,7 @@ import { goalOf, playerAt, PLACES } from '#features/places/api.ts';
 import { RECOVERY } from '#features/player/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import '#features/sheep/api.ts';
-import { remark, unsaid } from '#features/talk/api.ts';
+import { remark, said, unsaid } from '#features/talk/api.ts';
 import { wiresNear } from '#features/telegraph/api.ts';
 import { rain } from './rain.ts';
 
@@ -68,6 +69,12 @@ const near =
     const goal = goalOf(world, to);
     return Math.hypot(goal.x - at.x, goal.z - at.z) < metres;
   };
+/** Whoever flies without a light in the dark may be as high as they like. */
+const high = [
+  craft((c) => c.read.height > 130),
+  // Nobody sees you in there, and she sees nothing out of hers.
+  (world: World): boolean => !hidden(world) && !blind(world, HOME),
+];
 const atHome = (world: World): boolean => playerAt(world)?.place === HOME;
 /** Down at home for long enough to notice that nobody comes with anything. */
 const waiting = (world: World): boolean =>
@@ -126,11 +133,17 @@ export default defineSim({
     remark('dagny.warn.high', {
       on: 'watch',
       who: 'dagny',
-      ways: 3,
-      // Whoever flies without a light in the dark may be as high as they like.
-      when: [craft((c) => c.read.height > 130), (world) => !hidden(world)],
+      when: high,
+      once: true,
       urgency: 'chat',
-      every: 240,
+    }),
+    remark('dagny.warn.high.again', {
+      on: 'watch',
+      who: 'dagny',
+      ways: 4,
+      when: [...high, said('dagny.warn.high', 400)],
+      urgency: 'chat',
+      every: 600,
     }),
 
     // How she knows: she has the radio open, and hay is loud.
@@ -171,7 +184,7 @@ export default defineSim({
       on: 'sheep:bolt',
       who: 'dagny',
       ways: 3,
-      when: [mine, flying],
+      when: [mine, flying, said('dagny.sheep', 600)],
       after: 1.6,
       urgency: 'chat',
       every: 1500,
@@ -224,9 +237,10 @@ export default defineSim({
     remark('dagny.slow.again', {
       on: 'watch',
       who: 'dagny',
-      ways: 2,
+      ways: 5,
       when: [working('fly'), near(320), craft((c) => c.read.speed > 30), workedBefore],
       once: perJob,
+      every: 900,
       topic: 'slow down',
     }),
     remark('dagny.paid', {

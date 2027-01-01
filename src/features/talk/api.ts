@@ -26,7 +26,7 @@ export interface Remark<K extends Occasion = Occasion> {
   readonly on: K;
   /** Who says it. A list is an exchange: these say the lines <id>.1, <id>.2 and so on, one after another. */
   readonly who: string | readonly string[];
-  /** Different ways to say the same thing, <id>.1 to <id>.<ways>. Never the same one twice running. */
+  /** Different ways to say the same thing, <id>.1 to <id>.<ways>. None of them comes again before all have been said. */
   readonly ways?: number;
   /**
    * All of these must hold. When several remarks by the same person fit, the one with the most conditions is said, because
@@ -91,6 +91,8 @@ interface Told {
   readonly about?: string;
   /** Which way it was put. */
   readonly way?: number;
+  /** The ways it has been put since all of them had been used, this one too. */
+  readonly used?: readonly number[];
 }
 export interface Later {
   readonly at: number;

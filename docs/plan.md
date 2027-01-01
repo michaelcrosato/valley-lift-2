@@ -44,6 +44,7 @@ river, so that one can cross without you.
 |     | Item                 | What the player gets                                                                     | Done when                                                                                                                      | Size |
 | --- | -------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---- |
 | 9   | What the wire is for | Sorrel’s half is mended, the bell at Six Arch rings, and a mother talks to her daughter. | It can be heard from the ground at the bridge, and it comes of the player’s own work. Waits for the poles of the other branch. | L    |
+| 19  | Cows from the alp    | Five cows come down off a mountain on the line, one at a time, each with a temper.       | One flies each of them differently, she walks off on her own four legs, and grazes by Sorrel from then on.                     | L    |
 | 11  | Emil’s walk          | Before the job he comes to the camp on foot, and one meets him on the road.              | He walks it in real time, whether or not anybody looks.                                                                        | M    |
 
 ## 3. Further out

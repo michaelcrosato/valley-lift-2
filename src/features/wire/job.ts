@@ -80,6 +80,12 @@ const spent = (world: World, s: WireData, d: Drum): boolean => {
   return world.use(Ground).kind(x, z, y) === 'water';
 };
 
+/** It stood on her side, too near to the edge, and has gone over it before she had the end of the wire in her hand. */
+const slid = (s: WireData, d: Drum | undefined): boolean => {
+  if (s.hers.does !== 'waits' && s.hers.does !== 'goes') return false;
+  return !d || d.slung.condition <= 0 || (loose(d) && d.slung.stood > 1.5 && bankOf(d) !== 'hers');
+};
+
 const stageOf = (world: World, s: WireData, d: Drum, job: Job): string => {
   const you = playerAt(world);
   const p = findPerson(world, HE);
@@ -166,8 +172,13 @@ export const wireJob: JobType = {
 
   step(world, job) {
     const s = world.state(Wire);
-    if (job.stage === GIVEN) return back(world, s) ? 'done' : undefined;
     const d = drumOf(world);
+    if (job.stage === GIVEN) {
+      if (!slid(s, d)) return back(world, s) ? 'done' : undefined;
+      // So it was not across after all.
+      job.stage = 'cross';
+      return 'failed';
+    }
     if (!d) return 'failed';
     // Even if it is in pieces by now: the wire is across.
     if (s.strung?.tied && loose(d) && bankOf(d) === 'hers') {

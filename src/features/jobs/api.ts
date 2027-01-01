@@ -183,6 +183,21 @@ export const waited =
     return active?.stage === stage && world.time - active.since >= seconds;
   };
 export const idle = (world: World): boolean => world.state(Jobs).active === null;
+/** Nobody has asked yet, but somebody would have something for you now. */
+export const wanted = (world: World): boolean => {
+  const { active, offer, coming, aside } = world.state(Jobs);
+  if (active || offer) return false;
+  return (
+    coming !== null ||
+    aside !== null ||
+    [...world.content(JOB_TYPES).values()].some((t) => t.make(world) !== undefined)
+  );
+};
+/** Somebody has something for you, and says so within a minute. */
+export const soon = (world: World): boolean => {
+  const { coming, quietUntil } = world.state(Jobs);
+  return coming !== null && quietUntil - world.time < 60;
+};
 /** Nothing in hand, nothing on offer, nothing on its way, and the last slip has been read. */
 export const nothingOn = (world: World): boolean => {
   const { active, offer, coming, slip } = world.state(Jobs);

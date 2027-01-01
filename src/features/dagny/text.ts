@@ -31,6 +31,12 @@ const text = defineText({
   'dagny.slow': ['Start slowing now. You can’t brake a helicopter, you can only ask it.'],
   'dagny.slow.again.1': ['Lose your speed early. You know this part.'],
   'dagny.slow.again.2': ['You’re coming in as if you’re late. You’re not late. Slow down.'],
+  'dagny.slow.again.3': ['That’s where you’re landing, not where you’re going past.'],
+  'dagny.slow.again.4': [
+    'Nose up, and let her run out of hurry. She gets there.',
+    'She is the helicopter. Raising the nose slows it down.',
+  ],
+  'dagny.slow.again.5': ['I can hear the wind in your microphone. Slower.'],
   'dagny.paid.1': ['{total, number} in. We eat tonight.', 'Money.'],
   'dagny.paid.2': ['Paid in full. I counted twice, out of habit.'],
   'dagny.paid.3': ['Money’s here. {total, number}. I’d forgotten what it looks like.'],
@@ -86,9 +92,13 @@ const text = defineText({
     'Shouted. Coming straight down too fast, the rotor stirs its own air and stops holding you up.',
   ],
   'dagny.warn.torque': ['Easy on the lever. That gearbox is older than the war.'],
-  'dagny.warn.high.1': ['You’re high. There are guns on both ridges, and they’re bored. Come down a bit.'],
-  'dagny.warn.high.2': ['That’s a long way up. Anybody with a rifle and a grudge can see you. Come down.'],
-  'dagny.warn.high.3': ['If I can see you from here, so can they. Lower.'],
+  'dagny.warn.high': ['You’re high. There are guns on both ridges, and they’re bored. Come down a bit.'],
+  'dagny.warn.high.again.1': [
+    'That’s a long way up. Anybody with a rifle and a grudge can see you. Come down.',
+  ],
+  'dagny.warn.high.again.2': ['If I can see you from here, so can they. Lower.'],
+  'dagny.warn.high.again.3': ['I know it’s lovely up there. You’re also the only thing in the sky.'],
+  'dagny.warn.high.again.4': ['Down a bit. Nobody ever shot at a hedge.', 'Flying low hides the helicopter.'],
   'dagny.warn.fuel': ['You’re low on fuel. Land before she decides to.', 'She is the helicopter.'],
 
   'dagny.hay': [

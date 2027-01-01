@@ -109,10 +109,11 @@ export const tabletalk: readonly ContentEntry[] = [
     ways: 3,
     when: [about, after(4, Infinity), sure],
   }),
-  remark('lineside.supper.take', { on: 'jobs:accepted', who: 'dagny', when: [about] }),
+  remark('lineside.supper.take', { on: 'jobs:accepted', who: 'dagny', ways: 3, when: [about] }),
   remark('lineside.supper.loaded', {
     on: 'jobs:stage',
     who: 'dagny',
+    ways: 3,
     when: [about, (_, e) => e.before === 'load' && e.stage === 'fly', sure],
     once: perJob,
   }),
@@ -186,6 +187,7 @@ export const tabletalk: readonly ContentEntry[] = [
   remark('lineside.supper.paid', {
     on: 'jobs:paid',
     who: 'dagny',
+    ways: 3,
     when: [(_, e) => e.slip.job.about === SUPPER, got(30), sure, sure],
     params: n,
     after: 1,

@@ -53,6 +53,8 @@ describe('remarks', () => {
     const lines = Array.from({ length: 40 }, () => rain()[0]!);
     expect(new Set(lines)).toEqual(new Set(['ada: a.1', 'ada: a.2', 'ada: a.3']));
     lines.forEach((l, i) => i > 0 && expect(l).not.toBe(lines[i - 1]));
+    // None of them comes again before one has heard them all.
+    for (let i = 0; i + 3 <= lines.length; i += 3) expect(new Set(lines.slice(i, i + 3)).size).toBe(3);
   });
 
   it('says some things once ever, once for each place, or not again for a while', async () => {

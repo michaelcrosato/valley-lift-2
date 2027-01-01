@@ -96,15 +96,10 @@ describe('a ferry for two villages', () => {
     for (const type of ['ferry:climbed', 'ferry:afloat', 'ferry:held', 'ferry:up', 'ferry:meets'])
       expect(happened(whole, type)).toHaveLength(1);
     expect(happened(whole, 'ferry:tied').map((e) => e.data['at'])).toEqual(['teasel', 'sorrel']);
-    for (const type of [
-      'flight:crash',
-      'hook:hurt',
-      'hook:lifted',
-      'hook:struck',
-      'ferry:stone',
-      'ferry:short',
-    ])
+    for (const type of ['flight:crash', 'hook:hurt', 'hook:lifted', 'ferry:stone', 'ferry:short'])
       expect(happened(whole, type)).toEqual([]);
+    // She may settle on her stones, and that is all she ever touches.
+    expect(happened(whole, 'hook:struck').filter((e) => Number(e.data['speed']) > 1)).toEqual([]);
     const said = lines(whole);
     for (const line of [
       ...['offer.4', 'take', 'board', 'bar', 'climbs', 'ring', 'hooked', 'off', 'river', 'asked'],

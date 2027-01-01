@@ -202,13 +202,29 @@ const text = defineText({
     'I’ve put less salt in. He won’t say anything, so have a look at his face.',
     'Dagny, about the soup for Emil.',
   ],
-  'lineside.supper.take': [
+  'lineside.supper.take.1': [
     'It’s full to the top, and the lid’s off a different pot. So no clever turns.',
     'Dagny. You took the job: a pot of soup.',
   ],
-  'lineside.supper.loaded': [
+  'lineside.supper.take.2': [
+    'Same lid. Same floor. You know what I’m going to say.',
+    'Dagny. You took the job again: a pot of soup with a lid that does not fit.',
+  ],
+  'lineside.supper.take.3': [
+    'Gently, please. He counts them. He’ll say it’s fine, and then he’ll tell you the number.',
+    'Dagny. You took the job: a pot of soup. Emil counts the spoons that are left in it.',
+  ],
+  'lineside.supper.loaded.1': [
     'Pot’s in. I’ve packed it in hay. It’ll stay hot longer than you will.',
     'Dagny. A pot in a box full of hay stays hot for hours.',
+  ],
+  'lineside.supper.loaded.2': [
+    'It’s in the hay, and the box is tied down. The soup isn’t.',
+    'Dagny. The pot is in a box of hay, aboard the helicopter.',
+  ],
+  'lineside.supper.loaded.3': [
+    'Pot’s in. If you hear it rattle, that’s the lid. If you don’t, that was the lid.',
+    'Dagny. The lid of the pot does not fit. When it has fallen off, it no longer rattles.',
   ],
   'lineside.supper.up': [
     'Soup doesn’t mind leaning. It minds jerks. We’ve that in common.',
@@ -282,9 +298,17 @@ const text = defineText({
     'There is no soup in this. There is a pot, and it is warm. I will hold it for a while.',
     'All of the soup has slopped over on the way.',
   ],
-  'lineside.supper.paid': [
+  'lineside.supper.paid.1': [
     '{n, number} out of forty. I lose more than that between the stove and the table.',
     'Dagny. So many spoons of soup got there.',
+  ],
+  'lineside.supper.paid.2': [
+    '{n, number} spoons. Hedda’s satisfied, and she’d like it known that she isn’t.',
+    'Dagny. So many spoons of soup got there, and Hedda pays for each.',
+  ],
+  'lineside.supper.paid.3': [
+    '{n, number} hot spoons by the light of a lantern. I’ve been to worse weddings.',
+    'Dagny. So many spoons of soup got to Emil, who eats alone beside a road.',
   ],
   'lineside.supper.paid.poor': [
     '{n, number} out of forty. The rest is on our floor, and you know where the mop is.',

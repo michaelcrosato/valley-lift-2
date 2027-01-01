@@ -1,6 +1,6 @@
 /** The job in which a wire goes across the gap: from the yes in the camp to the pay, and what can go wrong on the way. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { dist3, type SaveData, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
+import { dist3, set3, type SaveData, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
 import { Autopilot, byCommand } from '#app/debug/autopilot.ts';
 import { hoverAt } from '#app/debug/hover.ts';
 import { storySoFar } from '#app/debug/story.ts';
@@ -272,6 +272,21 @@ describe('a wire for Six Arch', () => {
     fly(sim, { x: at.x, z: at.z, land: false, set: true }, () => world.state(Jobs).active === null, 200);
     wait(sim, 2);
     expect(said('wire.lost.hers')(world)).toBe(true);
+  });
+
+  it('is lost when it goes over the edge on her side before she has the end of it', async () => {
+    const sim = await from('given');
+    const { world } = sim;
+    const log = follow(sim);
+    const over = onRoad(-9, -28);
+    set3(drumOf(world)!.body.p, over.x, ROAD, over.z);
+    // Nobody waits for it to come up again.
+    play(sim, () => world.state(Jobs).active === null, 60);
+    expect(log.find((e) => e.type === 'jobs:failed')?.data['why']).toBe('lost');
+    expect([world.state(Wire).strung, world.state(Wire).lost]).toEqual([null, 1]);
+    wait(sim, 2);
+    expect(findPerson(world, 'ylva')!.busy).toBeNull();
+    play(sim, () => world.state(Jobs).offer?.about === WIRE, 400);
   });
 
   it('can be given up, and Emil gets home when nobody looks', async () => {

@@ -5,7 +5,7 @@ import '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import { footprint } from '#features/hook/api.ts';
-import { finished, GIVEN, idle, JOB_TYPES, perJob, workingOn } from '#features/jobs/api.ts';
+import { finished, GIVEN, hoursSince, idle, JOB_TYPES, perJob, workingOn } from '#features/jobs/api.ts';
 import '#features/net/api.ts';
 import '#features/outfit/api.ts';
 import { ROUND } from '#features/people/api.ts';
@@ -178,6 +178,8 @@ export default defineSim({
         idle,
         (world) => !finished(BOAT)(world),
         (world) => world.state(Ferry).up === null,
+        // Not before she has got over having a radio.
+        (world) => finished('emil.radio')(world) && hoursSince(world, 'emil.radio') > 2,
       ],
       once: true,
       urgency: 'chat',

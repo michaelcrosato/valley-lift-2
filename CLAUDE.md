@@ -27,6 +27,7 @@ anything structural.
 | `npm run check`                 | Types, lint, format, unit tests, build, side by side. `-- --quick` skips the build    |
 | `npx vitest run src/features/x` | One feature's tests                                                                   |
 | `node tests/support/play.ts`    | The autopilot plays the first job without a screen and prints what happens            |
+| `node tests/support/listen.ts`  | It plays a week and prints every radio line as it is heard, to read along             |
 | `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                         |
 | `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`    |
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                        |

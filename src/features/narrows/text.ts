@@ -19,6 +19,9 @@ const text = defineText({
   'narrows.hello.1': ['Six Arch to the helicopter. We know you. Go on through.'],
   'narrows.hello.2': ['You again. Mind the wind in the gap.'],
   'narrows.hello.3': ['Go on through. And slow down, you’re blowing the soup about.'],
+  'narrows.hello.4': ['That’s the whole queue, then. Go on through.', 'Nobody else comes by.'],
+  'narrows.hello.5': ['I heard you two bends ago. So did every duck on the river. Go on.'],
+  'narrows.hello.6': ['Six Arch. Nothing to report. That was you, and I’ve reported it.'],
 
   'narrows.hello.fog': [
     'The gorge is full of fog, right up to my boots. Go over me today, not under.',

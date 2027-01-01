@@ -30,11 +30,16 @@ const fits = (world: World, id: string, r: Remark, m: Moment<Occasion>): boolean
   return r.topic === undefined || !justSaid(world, id, r.topic);
 };
 
-/** One of the ways to put it, not the same as last time. */
-const choose = (world: World, id: string, ways: number): number => {
-  const last = world.state(Talk).told[id]?.way;
-  const n = world.rng('talk').int(1, ways);
-  return n === last ? (n % ways) + 1 : n;
+/** One of the ways to put it that it has not been put in lately, and those that are used up with it. */
+const choose = (world: World, id: string, ways: number): { way: number; used: number[] } => {
+  const { way: last, used = last === undefined ? [] : [last] } = world.state(Talk).told[id] ?? {};
+  const all = Array.from({ length: ways }, (_, i) => i + 1);
+  const fresh = all.filter((n) => !used.includes(n));
+  // All of them have been used, so they may come again, but not the same one twice running.
+  const again = fresh.length === 0;
+  const from = again && ways > 1 ? all.filter((n) => n !== last) : again ? all : fresh;
+  const way = world.rng('talk').pick(from);
+  return { way, used: again ? [way] : [...used, way] };
 };
 
 /** The line that gave the occasion, if a line did. */
@@ -65,12 +70,12 @@ const utter = (world: World, l: Later, behind?: string): void => {
 
 const speak = (world: World, id: string, r: Remark, m: Moment<Occasion>): void => {
   const s = world.state(Talk);
-  const way = typeof r.who === 'string' && r.ways !== undefined ? choose(world, id, r.ways) : undefined;
+  const put = typeof r.who === 'string' && r.ways !== undefined ? choose(world, id, r.ways) : undefined;
   const of = about(world, r, m);
   s.told[id] = {
     at: world.time,
     ...(of === undefined ? {} : { about: of }),
-    ...(way === undefined ? {} : { way }),
+    ...put,
   };
   if (r.hush) {
     s.later = [];
@@ -78,7 +83,7 @@ const speak = (world: World, id: string, r: Remark, m: Moment<Occasion>): void =
   }
   const lines =
     typeof r.who === 'string'
-      ? [[r.who, way === undefined ? id : `${id}.${way}`] as const]
+      ? [[r.who, put === undefined ? id : `${id}.${put.way}`] as const]
       : r.who.map((who, i) => [who, `${id}.${i + 1}`] as const);
   const line: Later = {
     at: world.time + (r.after ?? 0),

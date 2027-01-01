@@ -59,7 +59,7 @@ const STORES = 'sorrel.stores';
 /** And when there is flour enough, everything else. */
 const SHELVES = 'sorrel.shelves';
 const LISTS = [STORES, SHELVES];
-const [early, afternoon] = [between(6.8, 10.4), between(12.7, 16.3)];
+const [early, afternoon] = [between(6.2, 10.4), between(12.7, 16.3)];
 const hungry = (world: World): boolean =>
   calls(world) && (early(world) || afternoon(world)) && LISTS.every((list) => hoursSince(world, list) > 4);
 /** The baker needs that much in a day and a half, kg. With less than that he begins to look at the sky. */

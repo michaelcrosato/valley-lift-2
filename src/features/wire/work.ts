@@ -239,6 +239,12 @@ const hers = (world: World, s: WireData, d: Drum): void => {
   if (!p) return;
   switch (does) {
     case 'goes': {
+      // Nobody climbs down after it.
+      if (stands(d) && bankOf(d) !== 'hers') {
+        letGo(world, SHE, BY);
+        now('waits');
+        return;
+      }
       const at = besideEnd(world, d, p);
       if (!arrived(p, at)) {
         send(world, p, at, HURRY * 0.7);

@@ -3,6 +3,21 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027: a week by ear
+
+- **Somebody has listened to a whole week.** `tests/support/listen.ts` lets the autopilot play the game for seven days and prints
+  every line that gets through on the radio, with the day and the hour. Three things came of it.
+- **Lines are dealt like cards.** Whoever has four ways to say a thing says all four before any of them comes again, and never the
+  same one twice in a row. Ylva greets you in six ways, Dagny warns about the front in four more, and Emil has three suppers’ worth
+  of talk. In a week nobody says anything more than four times.
+- **Nobody sleeps through a job.** On an empty morning one lies down in the cabin and hours go by. Now somebody who has something
+  for you calls, and wakes you, whatever hour that is. You can also lie down while nobody has asked for anything yet.
+- **A job that stuck for good.** If a drum of wire rolled off the bridge on Ylva’s side before she had the end of it, the job went
+  on for ever with nothing left to do. Now it is lost like any other drum, and she goes back to her post.
+- Dagny no longer sees you over the ridge through fog in which she has just told you that she cannot see you. The ferry only
+  lies there once Emil has his radio. Sorrel’s first job of the day comes a little earlier and waits longer.
+- Checked: two weeks with different dice, read from end to end, and tests for the cards, the nap and the drum.
+
 ## 1 January 2027: small faults of the picture
 
 - **The glow of a lamp stays small up close.** It is in the eye and not around the lamp, so stepping up to one no longer turns it

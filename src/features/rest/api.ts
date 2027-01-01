@@ -1,6 +1,6 @@
 import { clamp, defineRegistry, defineState, smoothstep, type World } from '#kernel/index.ts';
 import { hourOf, rushing } from '#features/clock/api.ts';
-import { idle, workedBefore } from '#features/jobs/api.ts';
+import { idle, soon, workedBefore } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { Person } from '#features/people/api.ts';
 import { playerAt } from '#features/places/api.ts';
@@ -16,6 +16,8 @@ export interface Reason {
   /** The words on the button: a text with {rest} in it. */
   readonly hint: string;
   readonly when?: (world: World) => boolean;
+  /** No more than a nap: when somebody calls with work, Dagny wakes them. */
+  readonly nap?: true;
 }
 export const REASONS = defineRegistry<Reason>('rest.until');
 
@@ -35,13 +37,14 @@ export interface RestData {
   until: string;
   /** What the mending cost that was done meanwhile. */
   mended: number;
+  /** Somebody had work, so they were woken. */
+  called: boolean;
 }
-export const Rest = defineState<RestData>('rest', () => ({
-  stage: 'up',
-  since: 0,
-  until: 'evening',
-  mended: 0,
-}));
+export const Rest = defineState<RestData>(
+  'rest',
+  () => ({ stage: 'up', since: 0, until: 'evening', mended: 0, called: false }),
+  { version: 2, migrate: (old) => ({ ...(old as RestData), called: false }) },
+);
 
 export const resting = (world: World): boolean => world.state(Rest).stage !== 'up';
 
@@ -55,7 +58,7 @@ export const nextRest = (
     .filter((r) => r.hours >= LEAST)
     .reduce((a, b) => (b.hours < a.hours ? b : a));
 
-/** At home with the engine off, nobody aboard, and nothing left to do. */
+/** At home with the engine off, nobody aboard, nothing left to do, and nobody about to ask for something. */
 export const mayRest = (world: World): boolean => {
   const at = playerAt(world);
   if (at?.place !== HOME || resting(world) || rushing(world)) return false;
@@ -64,6 +67,7 @@ export const mayRest = (world: World): boolean => {
   return (
     quiet &&
     idle(world) &&
+    !soon(world) &&
     workedBefore(world) &&
     world.state(Radio).question === null &&
     ![...world.query(Person)].some(([, p]) => p.aboard?.craft === at.entity)
@@ -84,8 +88,8 @@ export const shut = (world: World): number => {
 
 declare module '#kernel/events.ts' {
   interface GameEvents {
-    /** They are up again. `mended` is what it cost to mend the helicopter meanwhile. */
-    'rest:over': { until: string; hour: number; mended: number };
+    /** They are up again. `mended` is what it cost to mend the helicopter meanwhile. `called` if somebody has work. */
+    'rest:over': { until: string; hour: number; mended: number; called: boolean };
   }
   interface GameCommands {
     /** Lies down for as long as `nextRest` says. */

@@ -29,6 +29,22 @@ const text = defineText({
   ],
   'rest.morning.3': ['Up already? The valley’s still there. I checked.'],
   'rest.morning.4': ['Morning. You talk in your sleep. It’s mostly numbers.'],
+  'rest.called.1': [
+    'Up you get. Somebody wants something, and they said please.',
+    'She wakes the pilot, who was having a nap by day, because there is work.',
+  ],
+  'rest.called.2': [
+    'Sorry. I told them you were asleep. They said they’d be quick.',
+    'She wakes the pilot, who was having a nap by day, because there is work.',
+  ],
+  'rest.called.3': [
+    'There’s a call. I let you lie until they’d asked twice.',
+    'She wakes the pilot, who was having a nap by day, because there is work.',
+  ],
+  'rest.called.4': [
+    'You can sleep when nobody needs anything. So never. Up.',
+    'She wakes the pilot, who was having a nap by day, because there is work.',
+  ],
   'rest.evening.1': ['Nothing happened while you slept. I wrote it down anyway.'],
   'rest.evening.2': [
     'There you are. The light’s good now. It won’t stay, so don’t stand there admiring it.',
