@@ -16,7 +16,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { smoothstep } from '#kernel/index.ts';
-import { RIVER_LINE } from '#world/river.ts';
+import { midstream, RIVER_LINE, SLOWS } from '#world/river.ts';
 import { Craft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
@@ -70,7 +70,7 @@ void main() {
   vec2 px = dFdx(vP.xz), py = dFdy(vP.xz);
   float det = px.x * py.y - px.y * py.x;
   vec2 flow = abs(det) > 1e-9 ? normalize(vec2(gx.x * py.y - gx.y * px.y, gx.y * px.x - gx.x * py.x) / det + 1e-6) : vec2(-1.0, 0.0);
-  float speed = vFlow.z * (1.0 - 0.6 * vFlow.y * vFlow.y);
+  float speed = vFlow.z * (1.0 - ${SLOWS.toFixed(2)} * min(vFlow.y * vFlow.y, 1.0));
 
   float rough = smoothstep(1.2, 3.4, speed);
   vec2 wave = ripples(vP.xz, flow, speed) * mix(0.16, 0.42, rough) * mix(1.0, 0.45, smoothstep(40.0, 600.0, dist));
@@ -230,8 +230,7 @@ export default defineView({
     const flow: number[] = [];
     const index: number[] = [];
     RIVER_LINE.forEach((p, i) => {
-      // Narrow water runs fast.
-      const speed = Math.min(4.2, 46 / p.half);
+      const speed = midstream(p.half);
       for (let k = 0; k < ACROSS; k++) {
         const c = (k / (ACROSS - 1)) * 2 - 1;
         const w = c * (p.half + SPILL);

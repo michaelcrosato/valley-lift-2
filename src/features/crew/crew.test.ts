@@ -43,7 +43,9 @@ const park = (sim: Simulation, place: string): void => {
   const { x, z, heading } = sim.world.define(PLACES, place);
   parkAt(sim, x, z, heading);
 };
-const engine = (sim: Simulation, on: boolean): void => void sim.send('flight:engine', { on });
+const engine = (sim: Simulation, on: boolean): void => {
+  sim.send('flight:engine', { on });
+};
 const he = ({ world }: Simulation): PersonData => findPerson(world, HE)!;
 const you = ({ world }: Simulation): NonNullable<ReturnType<typeof playerCraft>> => playerCraft(world)!;
 const crew = ({ world }: Simulation): CrewData => world.state(Crew);

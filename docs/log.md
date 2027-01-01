@@ -3,6 +3,19 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027, evening: the river runs through
+
+- **The Curlew had a gap.** Beside Sorrel it was dry for some 90 metres: the ground made level for the village had filled in its
+  bed, on the very first map, and everybody had flown over it since. Level ground now keeps away from the river, and a test
+  goes down all of it with a plumb line.
+- **Gravel banks** lie inside its bends, up to 30 metres wide, with bare stones on them and deep water across from them. One can
+  land there.
+- **Two old landings** are cut into the banks between Sorrel and Teasel, with a cart track down to the one on the near side.
+  Nothing crosses there yet.
+- Casper goes by where a swinging load comes to rest and not by where it is just now. He used to say one forward, two back, one
+  forward for as long as it swung.
+- The map is rebuilt. Checked by tests and in drawings of the map from above. Nobody has seen it in the game.
+
 ## 1 January 2027, later: somebody in the door
 
 - **The first crew** (`crew`). Casper kept a lookout from a granary door for two years, and nothing ever came. Once the bicycle

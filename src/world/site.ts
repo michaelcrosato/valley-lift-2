@@ -33,6 +33,8 @@ export interface Site {
     readonly long: number;
   }[];
   readonly roads?: readonly Road[];
+  /** Where carts go down to the river, in its own axes: from up on the bank to the water's edge, and half the width. */
+  readonly slips?: readonly { readonly points: readonly (readonly number[])[]; readonly wide: number }[];
   /** Walls, fences, hay and the like that stand around it. The fields further off fill up by themselves. */
   readonly farm?: readonly FarmWork[];
   /** The corners of land around it, in its own axes, from which the hay is in already. */

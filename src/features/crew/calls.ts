@@ -16,6 +16,9 @@ const REPEATS = 4.5;
 /** Somebody who talks is half a second behind what they see, and he knows it. */
 const AHEAD = 0.5;
 
+/** What swings comes back by itself. Of how far it is out just now he only counts so much: you fly the hook, not the load. */
+const SWINGS = 0.35;
+
 /** Only so low and so slow does it matter how far it is off to one side. */
 const LOW = 22;
 const SLOW = 9;
@@ -162,11 +165,12 @@ const steers = (
   if (!goal || height > 2 * LOW) Object.assign(eyes, { drift: '', holds: false });
   if (!goal || !eyes.comes || height > LOW || c.read.speed > SLOW || c.read.climb > 0.7) return undefined;
   if (hangs && height < TOUCHES) return undefined;
-  const move = { x: b.v.x + (hangs?.swing.x ?? 0), z: b.v.z + (hangs?.swing.z ?? 0) };
+  const still = (v: number | undefined): number => (v ?? 0) * SWINGS;
+  const move = { x: b.v.x + still(hangs?.swing.x), z: b.v.z + still(hangs?.swing.z) };
   const { right, ahead } = seenFrom(
     c.read.heading,
-    goal.x - down.x - move.x * AHEAD,
-    goal.z - down.z - move.z * AHEAD,
+    goal.x - down.x + (hangs?.off.x ?? 0) - still(hangs?.off.x) - move.x * AHEAD,
+    goal.z - down.z + (hangs?.off.z ?? 0) - still(hangs?.off.z) - move.z * AHEAD,
   );
   const off = Math.max(Math.abs(right), Math.abs(ahead));
   const fits = landing?.perch ? FITS.perch : hangs ? FITS.load : Math.min(FITS.pad, goal.radius * 0.3);

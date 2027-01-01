@@ -5,7 +5,7 @@ import { Item } from '#ui/menu.tsx';
 import { closeDialog } from '#ui/screens.ts';
 import { t } from '#text/text.ts';
 import { Crew } from './api.ts';
-import { written } from './words.ts';
+import { written } from './ui/words.ts';
 import './ui.css';
 
 /** Seconds a word stays up, if no other follows. */

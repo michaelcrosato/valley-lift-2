@@ -15,7 +15,7 @@ import { FRONT_LINE, HEIGHT_CELL, HEIGHT_GRID, RIVER, ROAD, WORLD_SIZE } from '#
 import { packGrid } from '#world/pack.ts';
 import { alongPath, deckAt, samplePath } from '#world/path.ts';
 import { plotAt, WOODLOT } from '#world/plots.ts';
-import { toSite, type Road, type Site } from '#world/site.ts';
+import { fromSite, toSite, type Road, type Site } from '#world/site.ts';
 import { ANY, beside, packWay, ROADS, TRACKS, WAY_STEPS, WAYS } from '#world/ways.ts';
 import { paintYard, YARD } from '#world/yard.ts';
 import { Drainage, rain, slump } from './erosion.ts';
@@ -47,8 +47,24 @@ const pos = (i: number, n: number): { x: number; z: number } => {
   return { x: ((i % n) + 0.5) * cell - HALF, z: (((i / n) | 0) + 0.5) * cell - HALF };
 };
 
+/** How the river bends at each of its samples: radians for each metre, to the right of whoever goes down it. */
+const bends = (() => {
+  const way = (i: number): number => {
+    const a = riverLine[Math.max(0, i - 1)]!;
+    const b = riverLine[Math.min(riverLine.length - 1, i + 1)]!;
+    return Math.atan2(b.x - a.x, a.z - b.z);
+  };
+  const SPAN = 7;
+  return riverLine.map((_, i) => {
+    const [a, b] = [Math.max(0, i - SPAN), Math.min(riverLine.length - 1, i + SPAN)];
+    const turned = way(b) - way(a);
+    return (turned - 2 * Math.PI * Math.round(turned / (2 * Math.PI))) / (riverLine[b]!.s - riverLine[a]!.s);
+  });
+})();
+
 // ---- 1. Mountains rise, rivers cut. Coarse first, then twice as fine.
 
+/** `inner` is how sharply it bends: more than nothing on the inside of the bend, and less than nothing outside. */
 const river = (n: number) => {
   const cell = WORLD_SIZE / n;
   const near = nearestOnPath(riverLine, n, cell);
@@ -56,14 +72,18 @@ const river = (n: number) => {
   const level = makeGrid(n);
   const floor = makeGrid(n);
   const half = makeGrid(n);
+  const inner = makeGrid(n);
   for (let i = 0; i < n * n; i++) {
-    const t = riverLine[near.index[i]!]!.t;
+    const at = near.index[i]!;
+    const t = riverLine[at]!.t;
     level[i] = alongPath(levels, t);
     floor[i] = alongPath(floors, t);
     half[i] = alongPath(halves, t);
     outlet[i] = near.distance[i]! < Math.max(cell, half[i]!) ? 1 : 0;
+    const { x, z } = pos(i, n);
+    inner[i] = bends[at]! * Math.sign(beside(riverLine, at, x, z).off);
   }
-  return { distance: near.distance, outlet, level, floor, half };
+  return { distance: near.distance, outlet, level, floor, half, inner };
 };
 
 /** How fast the ground rises, and how hard the rock is. */
@@ -220,6 +240,18 @@ for (let i = 0; i < n * n; i++) {
     const beside = 1 - smoothstep(edge + 8, edge + 90, d);
     h[i] = lerp(Math.max(h[i]!, lerp(h[i]!, bank, beside * 0.85)), bed, under);
     if (d > edge) h[i] = Math.max(h[i]!, level + 0.12 + (d - edge) * 0.02);
+    // On the inside of a bend the water is slow, and lays down the stones that it has taken from the outside.
+    const lies =
+      smoothstep(0.0009, 0.0036, R.inner[i]!) *
+      smoothstep(130, 240, R.floor[i]!) *
+      (0.75 + 0.45 * fbm2(x / 55, z / 55, 2, 68));
+    if (lies > 0.02) {
+      const out = d - edge;
+      const wide = 27 * lies;
+      const stones = level + 0.05 + out * (out > 0 ? 0.042 : 0.1) + fbm2(x / 13, z / 13, 2, 69) * 0.16;
+      if (out < 0) h[i] = Math.max(h[i]!, lerp(h[i]!, stones, Math.min(1, lies * 1.6)));
+      else h[i] = lerp(Math.min(h[i]!, stones), h[i]!, smoothstep(wide * 0.8, wide * 0.8 + 11, out));
+    }
   } else {
     h[i] = Math.max(h[i]!, R.level[i]! + 0.8);
   }
@@ -235,7 +267,9 @@ for (let i = 0; i < n * n; i++) {
     const d = Math.hypot(x - s.x, z - s.z);
     if (d > s.radius + s.blend) continue;
     const wobble = 1 + 0.18 * fbm2(x / 60, z / 60, 2, 63);
-    const k = 1 - smoothstep(s.radius * wobble, (s.radius + s.blend) * wobble, d);
+    // Nobody has filled in a river to build a village beside it.
+    const bank = smoothstep(R.half[i]! + 7, R.half[i]! + 62, R.distance[i]!);
+    const k = bank * (1 - smoothstep(s.radius * wobble, (s.radius + s.blend) * wobble, d));
     h[i] = lerp(h[i]!, s.ground + fbm2(x / 34, z / 34, 2, 64) * 0.22 * smoothstep(12, 40, d), k);
   }
 }
@@ -391,6 +425,36 @@ const layRoad = ({ what, points, width, shoulder }: Road): void => {
 };
 layRoad(ROAD);
 for (const s of places) for (const road of s.roads ?? []) layRoad(road);
+
+// Where carts go down to the water, somebody has cut a slope into the bank.
+for (const s of places)
+  for (const { points, wide } of s.slips ?? []) {
+    const [top, foot] = points.map(([x, z]) => fromSite(s, x!, z!));
+    const long = Math.hypot(foot!.x - top!.x, foot!.z - top!.z);
+    const cell = (p: { x: number; z: number }): number => {
+      const at = (v: number): number => Math.floor((v + HALF) / HEIGHT_CELL);
+      return at(p.z) * n + at(p.x);
+    };
+    const from = h[cell(top!)]!;
+    const to = R.level[cell(foot!)]! - 0.25;
+    for (let i = 0; i < n * n; i++) {
+      const p = pos(i, n);
+      const [dx, dz] = [p.x - top!.x, p.z - top!.z];
+      const along = (dx * (foot!.x - top!.x) + dz * (foot!.z - top!.z)) / long;
+      const aside = Math.abs(dx * (foot!.z - top!.z) - dz * (foot!.x - top!.x)) / long;
+      if (along < 0 || along > long + 9 || aside > wide + 7) continue;
+      const on = (1 - smoothstep(wide, wide + 7, aside)) * smoothstep(0, 4, along);
+      // Under water it goes on a little way, for whatever comes to rest there.
+      const slope = along < long ? lerp(from, to, along / long) : to - (along - long) * 0.14;
+      const was = h[i]!;
+      h[i] = lerp(was, Math.min(was, slope), on);
+      // They have thrown stones on it, or the first cart would have stayed down there.
+      const aims = 1 - smoothstep(wide - 1, wide + 2, aside);
+      strewn[i] = Math.max(strewn[i]!, aims * smoothstep(0, 12, along) * 0.85);
+      worn[i] = Math.max(worn[i]!, aims * 0.5);
+    }
+  }
+
 const ways = Uint8Array.from(beyond, (v, i) => (i % WAYS === ANY ? v * 255 : packWay(v)));
 
 const rng = new Rng(1971);

@@ -1,5 +1,5 @@
 import { say as words, t } from '#text/text.ts';
-import type { Call } from './api.ts';
+import type { Call } from '../api.ts';
 
 /** What he calls out, as it is written. */
 export const written = ({ say, n = 0, way = 'behind' }: Call): string => words(say, { n, way });

@@ -4,7 +4,7 @@ import { murmur } from '#audio/voice.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { talking } from '#ui/aside.ts';
 import { HE } from './api.ts';
-import { spoken } from './words.ts';
+import { spoken } from './ui/words.ts';
 
 /** How loud he is, and how loud while somebody else talks: one has to hear both. */
 const LOUD = { alone: 0.44, over: 0.3 } as const;

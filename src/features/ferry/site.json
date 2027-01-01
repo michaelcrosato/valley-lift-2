@@ -1,0 +1,23 @@
+{
+  "about": "Where one could cross the Curlew between Sorrel and Teasel, before the war and again. Its middle is the middle of the river. Ahead is the bank on the side of Teasel, upstream is on the right. The ferry itself has lain on a gravel bank ten minutes' walk down the river since somebody cut her loose. See src/world/site.ts.",
+  "x": 1002,
+  "z": -1026,
+  "heading": -0.628,
+  "clear": [
+    { "x": 0, "z": 34, "turn": 0, "wide": 5, "long": 19 },
+    { "x": 0, "z": -31, "turn": 0, "wide": 5, "long": 16 },
+    { "x": -512, "z": 245, "turn": 0, "wide": 24, "long": 12 }
+  ],
+  "slips": [
+    { "points": [[0, 46], [0, 15.5]], "wide": 2.6 },
+    { "points": [[0, -42], [0, -15.5]], "wide": 2.6 }
+  ],
+  "roads": [
+    {
+      "what": "track",
+      "width": 2.4,
+      "shoulder": 9,
+      "points": [[1131, -1016], [1108, -1012], [1078, -999], [1053, -986], [1038, -983], [1029, -989], [1022, -998]]
+    }
+  ]
+}
