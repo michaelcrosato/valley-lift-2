@@ -78,15 +78,21 @@ export type NewJob = Omit<Job, 'id' | 'type' | 'since'>;
  */
 export const GIVEN = 'given';
 
+/** Something that cannot wait for long: what it is about, and for how many hours it still can. 0 is now. */
+export interface Pressing {
+  readonly about: string;
+  readonly hours: number;
+}
+
 /** How a kind of job works. Add one with JOB_TYPES.entry in any feature. */
 export interface JobType {
   /** A new job of this kind that would make sense now, or nothing. */
   make(world: World): NewJob | undefined;
   /**
-   * Whether something of this kind has come up that cannot wait, other than the job given. What was on offer is put aside
-   * for it, and comes up again afterwards.
+   * What has come up of this kind that cannot wait. What was on offer is put aside for it if that can wait longer, and comes
+   * up again afterwards.
    */
-  presses?(world: World, but: Job | null): boolean;
+  presses?(world: World): readonly Pressing[];
   /** Nobody has said yes yet. Whether it still makes sense, or is taken back, because the hour for it has passed. */
   stands?(world: World, job: Job): boolean;
   /** It will be offered next time you are at home. Put things where you will find them, while nobody is looking. */

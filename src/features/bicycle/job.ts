@@ -1,8 +1,7 @@
 import { clamp01, vec3, type World } from '#kernel/index.ts';
 import { reached } from '#features/casper/api.ts';
-import { between } from '#features/clock/api.ts';
+import { between, hoursTo } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
-import { HAULS } from '#features/haul/api.ts';
 import {
   finished,
   GIVEN,
@@ -24,7 +23,8 @@ import { build, BY, HE, mark, perched, SHE, stopWork, strapped, TOWN } from './w
 /** Money, before anybody trusts you. */
 const [PAY, BONUS] = [180, 60];
 /** Early enough that she can still see what she gets. */
-const HOURS = between(7.3, 15.4);
+const [EARLY, LATE] = [7.3, 15.4];
+const HOURS = between(EARLY, LATE);
 /** Hours after he has come home before he has found enough parts. */
 const SETTLES = 20;
 /** Nobody leans a helicopter on a wall in more wind than this, m/s. */
@@ -84,10 +84,7 @@ export const bicycleJob: JobType = {
     };
   },
   // Flour goes to Sorrel every other day. This only once, and only when it is calm.
-  presses: (world, but) =>
-    (but === null || (but.type === 'haul' && world.content(HAULS).get(but.about)?.urgent !== true)) &&
-    open(world) &&
-    calm(world),
+  presses: (world) => (open(world) && calm(world) ? [{ about: BICYCLE, hours: hoursTo(world, LATE) }] : []),
   stands: (world) => HOURS(world),
 
   prepare(world) {

@@ -15,6 +15,7 @@ import {
   MOTHER,
   outWithPole,
   STREET,
+  veryFirst,
   type LampsData,
   type Round,
 } from './api.ts';
@@ -101,9 +102,7 @@ const spotFor = (world: World, r: Round): Errand | undefined => {
 /** His mother wants to see the first one burn. */
 const comes = (world: World, s: LampsData): boolean => {
   const first = s.lit[0];
-  return (
-    s.evenings === 1 && s.rounds[LIGHTER] !== undefined && !(first && world.time - first.since > LINGERS)
-  );
+  return lighted(world) && veryFirst(world) && !(first && world.time - first.since > LINGERS);
 };
 /** Where those would be, if nobody asks them for anything. Neither sleep nor rain keeps them from it. */
 export const sentTo = (world: World, p: PersonData): Errand | undefined => {

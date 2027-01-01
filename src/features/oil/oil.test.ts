@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { SaveData, SimFeature, Simulation, World } from '#kernel/index.ts';
 import { toSite } from '#world/site.ts';
 import { parkAt } from '#app/debug/hover.ts';
-import { storySoFar } from '#app/debug/story.ts';
+import { daysLater, storySoFar } from '#app/debug/story.ts';
 import { hoursAt } from '#features/clock/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
@@ -257,6 +257,22 @@ describe('the call for it', () => {
       expect(world.state(Oil).rack).toHaveLength(left);
       expect(offer(sim) === LIGHT).toBe(left === 0);
     }
+  });
+
+  it('comes before the supper, which can wait longer, when somebody has slept until the evening', async () => {
+    const sim = await begin(12, [...STORY, 'hay.hats']);
+    daysLater(sim, 1, 12);
+    const { world } = sim;
+    const log = follow(sim);
+    const offers = (): string[] =>
+      log
+        .filter((e) => e.type === 'jobs:offered')
+        .map((e) => (e.data as { job: { about: string } }).job.about);
+    sim.send('rest:begin', {});
+    sim.advance(40);
+    expect(offers()).toEqual([LIGHT]);
+    play(sim, () => world.state(Jobs).active?.about === 'lineside.supper');
+    expect(offers()).toEqual([LIGHT, 'lineside.supper']);
   });
 
   it('finds the rack as full as the cellars', async () => {

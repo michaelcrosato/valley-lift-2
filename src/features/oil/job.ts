@@ -1,5 +1,5 @@
 import type { World } from '#kernel/index.ts';
-import { between } from '#features/clock/api.ts';
+import { between, hoursTo } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -22,8 +22,8 @@ const REACH = 46;
 /** On a roof nobody gets at it. */
 const LEVEL = 1.2;
 /** Late enough to light lamps soon, and early enough to see a tablecloth. */
-const HOURS = between(15.8, 17.7);
-const LATE = between(15.8, 18.1);
+const [EARLY, LATE] = [15.8, 17.7];
+const HOURS = between(EARLY, LATE);
 /** So long it has to stand somewhere before it is lost there, seconds. */
 const SETTLES = 1.5;
 /** Within so many metres of the town the marker leads to its pad, and home from further away. */
@@ -69,8 +69,8 @@ export const oilJob: JobType = {
       data: {},
     };
   },
-  presses: (world, but) => but?.type !== 'oil' && open(world),
-  stands: LATE,
+  presses: (world) => (open(world) ? [{ about: LIGHT, hours: hoursTo(world, LATE) }] : []),
+  stands: between(EARLY, LATE + 0.4),
 
   prepare: restock,
   begin(world) {

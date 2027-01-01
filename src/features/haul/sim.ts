@@ -1,5 +1,5 @@
 import { defineSim, type World } from '#kernel/index.ts';
-import { isDark } from '#features/clock/api.ts';
+import { hoursTo, isDark } from '#features/clock/api.ts';
 import { addCrate, depot, Hold, leftIn, release, removeCrates, underway } from '#features/cargo/api.ts';
 import { standing } from '#features/factions/api.ts';
 import {
@@ -11,6 +11,7 @@ import {
   type Job,
   type JobType,
   type Objective,
+  type Pressing,
   type SlipLine,
 } from '#features/jobs/api.ts';
 import { isAt, LANDMARKS } from '#features/landmarks/api.ts';
@@ -82,13 +83,22 @@ const open = (world: World): Choice[] =>
       whole(world, h) && !watched(world, h) && !(h.once && times(world, id) > 0) && (h.when?.(world) ?? true),
   );
 
+/** What cannot wait, and first what can wait the least. */
+const pressing = (world: World): Pressing[] =>
+  open(world)
+    .flatMap(([about, { urgent }]) =>
+      urgent === undefined ? [] : [{ about, hours: urgent === true ? 0 : hoursTo(world, urgent) }],
+    )
+    .sort((a, b) => a.hours - b.hours);
+
 /** What cannot wait, or what went wrong, or something that has not been done, or not lately. */
 const choose = (world: World): Choice | undefined => {
   const { again, done } = world.state(Jobs);
   const last = (id: string): number => done.findLastIndex((d) => d.about === id);
   const all = open(world);
+  const first = pressing(world)[0]?.about;
   return (
-    all.find(([, h]) => h.urgent) ??
+    all.find(([id]) => id === first) ??
     all.find(([id]) => id === again?.about) ??
     all.sort(([a], [b]) => times(world, a) - times(world, b) || last(a) - last(b))[0]
   );
@@ -170,7 +180,7 @@ const haul: JobType = {
     const h = world.content(HAULS).get(job.about);
     return h !== undefined && whole(world, h);
   },
-  presses: (world, but) => open(world).some(([id, h]) => h.urgent === true && id !== but?.about),
+  presses: pressing,
   stands: (world, job) => world.content(HAULS).get(job.about)?.when?.(world) ?? true,
 
   prepare(world, job) {

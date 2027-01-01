@@ -14,7 +14,10 @@ import { play } from '../../../tests/support/journey.ts';
 import { HAULS } from './api.ts';
 
 /** What can be done at the moment, and whether whoever gets it is content. */
-const now = { is: false, guest: false, content: false, field: false, dry: 0, pears: false, fetch: false };
+const now = {
+  ...{ is: false, guest: false, content: false, field: false, dry: 0, pears: false },
+  ...{ fetch: false, later: false },
+};
 /** The empty mown field behind Sorrel. */
 const FIELD = 'errand-field';
 const nowhere = { client: 'sorrel', to: HOME, crates: [], bonus: 0, once: true } as const;
@@ -41,6 +44,8 @@ const errands = defineSim({
       when: () => now.is,
     }),
     HAULS.entry('errand.paid', { ...nowhere, pay: 200, urgent: true, when: () => now.is }),
+    HAULS.entry('errand.evening', { ...nowhere, pay: 10, urgent: 20, when: () => now.later }),
+    HAULS.entry('errand.noon', { ...nowhere, pay: 20, urgent: 13, when: () => now.later }),
     PEOPLE.entry('guest', {
       ...{ name: 'emil.name', figure: 'emil', mass: 70, voice: 110, lives: { place: HOME, home: 'tent' } },
     }),
@@ -79,7 +84,7 @@ beforeAll(async () => {
 /** At the camp at this hour, with the first job behind you and the next one offered. */
 const offered = async (hour: number): Promise<Simulation> => {
   Object.assign(now, { is: false, guest: false, content: false, field: false, dry: 0 });
-  Object.assign(now, { pears: false, fetch: false });
+  Object.assign(now, { pears: false, fetch: false, later: false });
   const sim = await startSim(features);
   const { world } = sim;
   const s = world.state(Jobs);
@@ -120,6 +125,27 @@ describe('a haul', () => {
     sim.advance(10);
     expect(s.offer).toMatchObject({ id, about: 'sorrel.flour' });
     expect(depot(world, HOME).map((c) => c.id)).toEqual(crates);
+  });
+
+  it('that can wait until the evening lets go first what can only wait until noon', async () => {
+    const sim = await offered(12);
+    const s = sim.world.state(Jobs);
+    const { id } = s.offer!;
+    now.later = true;
+    sim.advance(1);
+    expect(s.offer?.about).toBe('errand.noon');
+    // Nothing that can wait longer takes its place.
+    sim.advance(20);
+    expect(s.offer?.about).toBe('errand.noon');
+    now.is = true;
+    const then: (string | undefined)[] = [];
+    for (let n = 0; n < 4; n++) {
+      earn(sim);
+      sim.advance(10);
+      then.push(s.offer?.about);
+    }
+    expect(then).toEqual(['errand.urgent', 'errand.paid', 'errand.evening', 'sorrel.flour']);
+    expect(s.offer?.id).toBe(id);
   });
 
   it('is taken back when the time for it has passed, and nobody waits by the helicopter for it', async () => {

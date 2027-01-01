@@ -1,5 +1,5 @@
 import type { World } from '#kernel/index.ts';
-import { between, dayOf } from '#features/clock/api.ts';
+import { between, dayOf, hoursTo } from '#features/clock/api.ts';
 import { remember, standing } from '#features/factions/api.ts';
 import {
   finished,
@@ -27,7 +27,8 @@ const [PAY, DRY] = [320, 60];
 /** What lies in her from the rain, and a wave or two, in buckets. */
 const BUCKETS = 42;
 /** When the bread is out, and early enough to be done by the time people look at each other's smoke. */
-const HOURS = between(8.3, 14.6);
+const [EARLY, LATE] = [8.3, 14.6];
+const HOURS = between(EARLY, LATE);
 
 const free = (world: World, who: string): boolean => {
   const p = findPerson(world, who);
@@ -91,7 +92,7 @@ export const ferryJob: JobType = {
       data: {},
     };
   },
-  presses: (world, but) => but?.type !== 'ferry' && open(world),
+  presses: (world) => (open(world) ? [{ about: BOAT, hours: hoursTo(world, LATE) }] : []),
   stands: (world) => HOURS(world),
   begin,
 

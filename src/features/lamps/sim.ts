@@ -11,7 +11,7 @@ import { ERRANDS, findPerson, ROUND, STREETS, type Point } from '#features/peopl
 import { playerAt, WINDOWS } from '#features/places/api.ts';
 import '#features/stock/api.ts';
 import { SILENCES } from '#features/talk/api.ts';
-import { burning, HELPER, Lamps, LIGHTER, outWithPole, STREET } from './api.ts';
+import { burning, HELPER, Lamps, outWithPole, STREET, veryFirst } from './api.ts';
 import { burn, share } from './hours.ts';
 import { standing, walls } from './posts.ts';
 import { catchUp, goRound, sentTo } from './round.ts';
@@ -25,12 +25,6 @@ const UP = 0.5;
 const nearby = (world: World, at: Point): boolean => {
   const you = playerAt(world);
   return you !== undefined && Math.hypot(you.x - at.x, you.z - at.z) < WATCHES;
-};
-
-/** He is out with the pole for the very first time. */
-const first = (world: World): boolean => {
-  const { rounds, evenings } = world.state(Lamps);
-  return rounds[LIGHTER] !== undefined && evenings < 2;
 };
 
 /** The street lamps of Sorrel, which are lit one by one when there is oil, and the lanterns round its landing field. */
@@ -60,13 +54,13 @@ export default defineSim({
     WINDOWS.entry(TOWN, share),
     STREETS.entry(TOWN, (world) => burning(world) === STREET),
     // What has to be said about it is said now, and the rest can wait.
-    SILENCES.entry('lamps', { when: first, but: ['lamps.', 'oil.', 'loaf.', 'dagny.', 'crew.round'] }),
+    SILENCES.entry('lamps', { when: veryFirst, but: ['lamps.', 'oil.', 'loaf.', 'dagny.', 'crew.round'] }),
     // From the middle of the square one turns with him, and the lamps come on all around. She is seen from the machine.
     SIGHTS.entry('lamps', (world) => {
       const { rounds } = world.state(Lamps);
       const from = looksFrom(world);
       if (!nearby(world, from)) return undefined;
-      const how = first(world) ? { rare: true as const } : { idle: true as const };
+      const how = veryFirst(world) ? { rare: true as const } : { idle: true as const };
       const pole = outWithPole(world);
       const he = pole !== undefined && findPerson(world, pole);
       if (he) return { x: he.x, z: he.z, up: UP, from, ...how };

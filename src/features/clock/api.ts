@@ -37,6 +37,9 @@ export const dayOf = (world: World): number => Math.floor(hoursAt(world) / 24) +
 /** The first time after some other at which it is this hour of the day. Both are counted like `hoursAt`. */
 export const nextAt = (from: number, hour: number): number => from + ((((hour - from) % 24) + 24) % 24);
 
+/** In how many hours it is this hour of the day next. */
+export const hoursTo = (world: World, hour: number): number => nextAt(hoursAt(world), hour) - hoursAt(world);
+
 /** Condition: it is later than the one hour of the day and not yet the other. Through midnight too. */
 export const between =
   (from: number, to: number) =>

@@ -56,8 +56,11 @@ export interface Haul {
   readonly early?: true;
   /** Offered only once. */
   readonly once?: true;
-  /** It cannot wait: as soon as it can be done, it goes before everything else. */
-  readonly urgent?: true;
+  /**
+   * It cannot wait: as soon as it can be done, it goes before everything else. If it can wait a little, until which hour of the
+   * day, and then it only goes before what can wait longer.
+   */
+  readonly urgent?: true | number;
   /** Offered only while this holds, and taken back when it does not any more. */
   readonly when?: (world: World) => boolean;
   /**

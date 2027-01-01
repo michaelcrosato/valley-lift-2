@@ -37,7 +37,8 @@ const FROST = 9;
 const NEAR = 24;
 /** From so far off nobody sees who carries what into the hut. */
 const UNSEEN = 300;
-const START = between(6.4, 15.4);
+const [EARLY, LATE] = [6.4, 15.4];
+const START = between(EARLY, LATE);
 
 /** She needs somebody, and has nobody to tell it to but the mountain. */
 const needs = (world: World): boolean =>
@@ -175,7 +176,7 @@ export default defineSim({
       bonus: 60,
       risk: 'arnica.basket.risk',
       fee: 'arnica.basket.fee',
-      urgent: true,
+      urgent: LATE,
       once: true,
       when: (world) => said('arnica.horn')(world) && START(world),
     }),

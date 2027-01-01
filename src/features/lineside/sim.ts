@@ -125,7 +125,7 @@ export default defineSim({
       terms: { text: 'lineside.supper.terms', params: { each: EACH } },
       risk: 'lineside.supper.risk',
       early: true,
-      urgent: true,
+      urgent: EVENING[1],
       goal(world, stage) {
         if (stage === 'fly') return { text: 'lineside.supper.goal.land' };
         if (stage === 'unload') return { text: 'lineside.supper.goal.out' };
