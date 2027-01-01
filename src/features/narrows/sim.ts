@@ -85,6 +85,7 @@ export default defineSim({
       manner: 'folded',
       lives: POST,
       rain: { coat: 'ylva-coat', stays: true },
+      voice: 222,
     }),
     LANDMARKS.entry('six-arch', {
       name: 'narrows.bridge',

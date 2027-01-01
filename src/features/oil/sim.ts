@@ -56,6 +56,11 @@ const hers = (world: World, e: { readonly load: number }): boolean => e.load ===
 const aloft = (world: World): boolean => playerCraft(world)?.craft.read.landed === false;
 const off = (world: World): boolean => playerCraft(world)?.craft.engine === 'off';
 const paid = (_: World, e: GameEvents['jobs:paid']): boolean => e.slip.job.about === LIGHT;
+/** Not every drum is where it belongs yet. */
+const rolling = (world: World): boolean => {
+  const { unload: u, rolls } = world.state(Oil);
+  return rolls.length > 0 || (u !== null && !u.over && (!u.open || u.left.length > 0));
+};
 const spot =
   (from: number, to: number) =>
   (_: World, e: SetDown): boolean =>
@@ -161,10 +166,10 @@ export default defineSim({
       const { x, z } = r ? drumAt(world, r).p : at;
       return { x, z, from: looksFrom(world), up: -0.4, rare: true };
     }),
-    // Everybody has come out for it, and nobody stands under it.
+    // Everybody has come out for it, and nobody stands under it. Afterwards they want to see how it gets to the wall.
     ERRANDS.entry('oil', (world, p) => {
       const spot = WATCH[p.who];
-      if (!spot || !flying(world) || !nearTown(world, HEARS)) return undefined;
+      if (!spot || !(flying(world) || rolling(world)) || !nearTown(world, HEARS)) return undefined;
       const { x, z } = standAt(world.define(PLACES, TOWN), { ...spot, turn: 0 });
       return { x, z, heading: toward({ x, z }, squareAt(world)), stays: true };
     }),

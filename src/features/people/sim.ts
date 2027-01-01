@@ -130,7 +130,8 @@ const settle = (world: World): void => {
 const errand = (world: World, p: PersonData): Errand | undefined => {
   for (const find of world.content(ERRANDS).values()) {
     const at = find(world, p);
-    if (at) return at;
+    // Whoever lives somewhere else for now does not set out for it on foot.
+    if (at && between(p, at) <= FAR) return at;
   }
   return undefined;
 };
@@ -205,7 +206,7 @@ const think = (world: World): void => {
       own !== undefined &&
       (!late || own.wakes === true) &&
       (own.stays === true || !comes) &&
-      braves(world, p, own);
+      (own.soaks === true || braves(world, p, own));
     // Where they come to, unless they would rather not be seen.
     const goal = keeps
       ? own

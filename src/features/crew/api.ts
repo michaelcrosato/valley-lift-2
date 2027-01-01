@@ -85,6 +85,8 @@ export const restless = (world: World): boolean =>
 
 declare module '#kernel/events.ts' {
   interface GameEvents {
+    /** You could do with him, and he is out with the long pole and has lamps to light first. */
+    'crew:round': { craft: Entity };
     /** What he says over the intercom. It is no line for the radio: short, and gone at once. */
     'crew:call': Pick<Call, keyof Call>;
     /** You have left, and he was still on his way. */

@@ -7,7 +7,7 @@ import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { astir, passing } from '#features/people/api.ts';
-import { CLOTHS, PLACES, WINDOWS } from '#features/places/api.ts';
+import { CLOTHS, PLACES, townOf, WINDOWS } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { Doors } from '#view/doors.ts';
 import { defineView } from '#view/feature.ts';
@@ -100,16 +100,18 @@ export default defineView({
         for (const c of chimneys) c.plume.frame(dt, eye.distanceTo(c.at));
         // They have kept it going day and night, in case anybody comes. With a radio, they know when.
         const heard = onNet('sorrel')(world);
-        const due = !heard || world.state(Jobs).active?.to === 'sorrel';
+        const to = world.state(Jobs).active?.to;
+        const due = !heard || (to !== undefined && townOf(world, to) === 'sorrel');
         sign.plume.frame(dt, due ? eye.distanceTo(sign.at) : Infinity);
         aerial.visible = heard;
         const blue = world.content(CLOTHS).get('sorrel-awning')?.(world);
         awning.dye(blue);
         lengths.visible = blue !== undefined;
         wind(world);
-        // A town that has nobody to talk to keeps its shutters closed. The more it has to look forward to, the more
-        // windows are lit.
-        const lit = lightsOn(hourOf(world)) * (heard ? 1 : 0.5);
+        // A town that has nobody to talk to keeps its shutters closed. The more it has to look forward to, and to burn,
+        // the more windows are lit.
+        const share = world.content(WINDOWS).get('sorrel')?.(world) ?? 1;
+        const lit = lightsOn(hourOf(world)) * share * (heard ? 1 : 0.6);
         // Noise wakes most of them. For good news everybody gets up.
         const news = astir(world, 'sorrel') ? 1 : 0;
         const goal = Math.max(news, dinAt(world, place.x, place.z) > LOUD ? WOKEN : 0);

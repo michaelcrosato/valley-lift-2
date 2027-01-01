@@ -40,6 +40,7 @@ import { solidsFor, type Built } from '#view/solid.ts';
 import {
   BRUSH,
   findPerson,
+  handOf,
   housed,
   indoors,
   litUp,
@@ -82,6 +83,8 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
 };
 /** Whoever holds a pole up as high as this looks at its tip, and not about. */
 const REACHES = 2.3;
+/** A hand stretched out towards something as high as this points at it. In the axes of somebody 1.76 m tall. */
+const POINTS = 2.3;
 /** And whoever rolls something looks so far ahead, metres, or whoever bails out a boat. */
 const AHEAD = 3.4;
 const OVERBOARD = 0.95;
@@ -443,6 +446,7 @@ export default defineView({
               y: (other.y ?? ground.height(other.x, other.z)) + 1.62 * (other.size ?? 1),
               z: other.z,
             };
+          else if (who.hand && who.hand.y > POINTS) figure.look = handOf(who, y);
           else if (
             Math.max(doing.mend, doing.twist, doing.haul, doing.dip, doing.shove, doing.brush) > 0 ||
             (doing.lift > 0 && figure.job.high < 0.8) ||

@@ -77,6 +77,19 @@ const text = defineText({
     'Lamp oil for the street lamps.',
   ],
 
+  'crew.lamps': [
+    'That’s her. For two years it was one window. …Now it’s the whole street.',
+    'His mother had a light in her window for him every night. Tonight she has lit the street lamps.',
+  ],
+  'crew.round.1': [
+    'Two minutes. I can’t leave half a street dark.',
+    'You have started the engine, and he is lighting the street lamps of Sorrel.',
+  ],
+  'crew.round.2': [
+    'Let me finish these. My mother would do the rest in her slippers.',
+    'You have started the engine, and he is lighting the street lamps of Sorrel.',
+  ],
+
   'crew.left.1': ['…I’ll wait, then.', 'You have taken off without him.'],
   'crew.left.2': ['No, no. You go. I’ll watch the ground from here.', 'You have taken off without him.'],
   'crew.heavy': ['I’m sixty-one kilos, and you’re full. I’ll wait here. I’m trained.'],

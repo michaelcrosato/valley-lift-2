@@ -22,6 +22,9 @@ commits.
   come down where she lands.
 - **What one hears**: little waves under a flat bottom, the river along her boards, froth, stones under wet wood, the bucket,
   the ropes, the ramp and the stone.
+- **Two rounds joined.** Casper lights the street lamps, and he may be sitting in your door at dusk. Then his mother takes the
+  pole, and he says so when he sees them from the air. If he has the pole already, his street comes first. He no longer climbs
+  straight back in after you have switched off, and does not sit for hours beside a cold engine.
 - `browser:shots`, `browser:film` and `browser:sound` have `--done bicycle,ferry-boat` for jobs that are done besides the story.
 - Checked by tests: the whole job from the first call to the two of them on one bank; being put down too far off; a tow that is
   too fast, and one that is let go; a rope that is cut; an evening in rain; a saved game in the middle of each of these; how deep

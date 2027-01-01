@@ -2,6 +2,7 @@ import type { World } from '#kernel/index.ts';
 import { LIVES } from '#features/casper/api.ts';
 import { AIRFRAMES, Craft, Hanging, totalMass, type CraftData } from '#features/flight/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
+import { outWithPole } from '#features/lamps/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import {
   asleep,
@@ -31,10 +32,12 @@ const WAITS: Readonly<Record<string, Lodging>> = {
 const NEAR = 62;
 /** Seconds for which he leaves the helicopter alone after somebody else has asked for him. */
 const LATER = 30;
-/** Seconds after you said yes in which he comes at once. Later he waits until he hears the engine. */
+/** Seconds after you said yes in which he comes at once, one time. Later he waits until he hears the engine. */
 const EAGER = 40;
 /** Seconds the engine has been off before he believes that you stay. */
 const STAYS = 3;
+/** And seconds he sits in there beside a cold engine, if nobody starts it. */
+const SITS = 90;
 /** Seconds he thinks about a load that is too heavy. */
 const HEAVY = 240;
 
@@ -66,8 +69,9 @@ const rides = (world: World, s: CrewData, p: PersonData): void => {
   const at = playerAt(world);
   const place = at?.entity === craft ? at.place : undefined;
   if (place === undefined || !(place in WAITS) || !landed || p.order) return;
-  // Whoever has switched it off since he got in has no use for him now.
-  const rests = !turns(c) && c.since > STAYS && world.time - c.since > s.moved;
+  // Whoever has switched it off since he got in has no use for him now, and whoever never starts it has none either.
+  const rests =
+    !turns(c) && c.since > STAYS && (world.time - c.since > s.moved || world.time - s.moved > SITS);
   const full = c.read.landedFor > 3 && room(world, c) < 0;
   if (full && !rests) world.emit('crew:heavy', { craft });
   if (full) s.heavy = world.time;
@@ -85,7 +89,7 @@ const waits = (world: World, s: CrewData, p: PersonData): void => {
     world.emit('crew:left', { craft: at.entity });
     return;
   }
-  const eager = world.time - s.since < EAGER;
+  const eager = s.moved <= s.since && world.time - s.since < EAGER;
   const wanted =
     here &&
     at.craft.read.landed &&
@@ -97,6 +101,11 @@ const waits = (world: World, s: CrewData, p: PersonData): void => {
     (s.heavy === null || world.time - s.heavy > HEAVY);
   if (!wanted) {
     if (mine) letGo(world, HE, BY);
+    return;
+  }
+  // His street comes first.
+  if (outWithPole(world) === HE) {
+    world.emit('crew:round', { craft: at.entity });
     return;
   }
   if (room(world, at.craft) < p.mass) {

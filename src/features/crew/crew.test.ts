@@ -4,6 +4,7 @@ import type { SaveData, SimFeature, Simulation } from '#kernel/index.ts';
 import { Autopilot, byCommand } from '#app/debug/autopilot.ts';
 import { hoverAt, parkAt } from '#app/debug/hover.ts';
 import { daysLater, hireLookout, nextUp, storySoFar } from '#app/debug/story.ts';
+import { hoursAt } from '#features/clock/api.ts';
 import { carry, hurt, playerCraft } from '#features/flight/api.ts';
 import { Jobs, quiet } from '#features/jobs/api.ts';
 import { HOME, Outfit } from '#features/outfit/api.ts';
@@ -11,9 +12,11 @@ import { Ground } from '#features/ground/api.ts';
 import { engage, findPerson, letGo, type PersonData } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { aimOf, overhead, PLACES, type Place } from '#features/places/api.ts';
-import { LIGHT } from '#features/oil/api.ts';
+import { burning, STREET } from '#features/lamps/api.ts';
+import { DRUM, LIGHT, OIL } from '#features/oil/api.ts';
 import { Radio } from '#features/radio/api.ts';
 import { TABLE } from '#features/table/api.ts';
+import { putBy } from '#features/stock/api.ts';
 import { said } from '#features/talk/api.ts';
 import { mayRest } from '#features/rest/api.ts';
 import { fromSite } from '#world/site.ts';
@@ -74,6 +77,8 @@ const sees = (
   for (let i = 0; i < seconds * 10; i++) sim.advance(0.1);
   return calls(log);
 };
+const lines = (log: readonly Happened[]): string[] =>
+  log.flatMap((e) => (e.type === 'radio:say' ? [(e.data as { line: string }).line] : []));
 const says = (list: readonly Call[]): string[] =>
   list.map(({ say, way, n }) =>
     [say.replace('crew.call.', ''), way, n].filter((x) => x !== undefined).join(' '),
@@ -486,8 +491,6 @@ describe('a day with a lookout', () => {
     park(sim, HOME);
     hireLookout(sim);
     const { world } = sim;
-    const lines = (log: readonly Happened[]): string[] =>
-      log.flatMap((e) => (e.type === 'radio:say' ? [(e.data as { line: string }).line] : []));
     // The flour is older than that.
     world.state(Jobs).quietUntil = 0;
     const log = follow(sim);
@@ -497,6 +500,53 @@ describe('a day with a lookout', () => {
       [1, 2, 3, 4].map((n) => `crew.oil.${n}`),
     );
   });
+
+  it('has his mother light the street while he sits by your fire, and sees it from the air', async () => {
+    const sim = await from('home');
+    const { world } = sim;
+    engine(sim, false);
+    wait(sim, 20);
+    daysLater(sim, 1, 17.2);
+    putBy(world, TOWN, OIL, 2 * DRUM);
+    quiet(world, 1e6);
+    const log = follow(sim);
+    until(sim, 240, () => log.some((e) => e.type === 'lamps:home' && e.data.who === 'hedda'));
+    expect(log.flatMap((e) => (e.type === 'lamps:lit' ? [e.data.who] : []))).not.toContain(HE);
+    expect(burning(world)).toBe(STREET);
+    expect(lines(log)).toContain('lamps.hers.1');
+    expect(findPerson(world, 'hedda')).toMatchObject({ tool: null, works: null, busy: null });
+    // He does not walk over four hills to talk with them by the well.
+    expect(Math.hypot(he(sim).x - camp(sim).x, he(sim).z - camp(sim).z)).toBeLessThan(40);
+
+    engine(sim, true);
+    until(sim, 60, () => aboard(sim));
+    until(sim, 400, () => hoursAt(world) % 24 > 19.2);
+    const { x, z } = world.define(PLACES, TOWN);
+    for (const off of [900, 600, 300, 150]) {
+      hoverAt(sim, x + off, z + off / 2, 70);
+      wait(sim, 3);
+    }
+    until(sim, 20, () => said('crew.lamps')(world));
+  }, 120_000);
+
+  it('lights his street before he gets in', async () => {
+    const sim = await from('in');
+    const { world } = sim;
+    engine(sim, true);
+    until(sim, 40, () => you(sim).craft.engine === 'running');
+    engine(sim, false);
+    until(sim, 30, () => he(sim).aboard === null);
+    daysLater(sim, 1, 17.35);
+    putBy(world, TOWN, OIL, DRUM);
+    quiet(world, 1e6);
+    until(sim, 120, () => burning(world) === 2);
+    engine(sim, true);
+    wait(sim, 5);
+    expect(said('crew.round')(world)).toBe(true);
+    until(sim, 120, () => aboard(sim));
+    expect(burning(world)).toBe(STREET);
+    expect(he(sim).tool).toBe(null);
+  }, 120_000);
 
   it('comes out of a crash in one piece, and goes on living at the camp', async () => {
     const sim = await from('in');

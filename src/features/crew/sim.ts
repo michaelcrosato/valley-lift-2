@@ -5,6 +5,8 @@ import { dayOf } from '#features/clock/api.ts';
 import { Hanging, mine, playerCraft } from '#features/flight/api.ts';
 import '#features/ground/api.ts';
 import '#features/hook/api.ts';
+import '#features/lamps/api.ts';
+import '#features/landmarks/api.ts';
 import { book } from '#features/outfit/api.ts';
 import { Crew, HE, newEyes, WAGE } from './api.ts';
 import { calledOut, looksDown } from './calls.ts';
@@ -26,8 +28,9 @@ const eyes = (world: World): void => {
 export default defineSim({
   id: 'crew',
   requires: [
-    ...['bicycle', 'casper', 'clock', 'flight', 'ground', 'hook', 'jobs', 'larkspur', 'narrows', 'net'],
-    ...['oil', 'outfit', 'people', 'physics', 'places', 'radio', 'showers', 'sorrel', 'talk'],
+    ...['bicycle', 'casper', 'clock', 'flight', 'ground', 'hook', 'jobs', 'lamps', 'landmarks'],
+    ...['larkspur', 'narrows', 'net', 'oil', 'outfit', 'people', 'physics', 'places', 'radio'],
+    ...['showers', 'sorrel', 'talk'],
   ],
   states: [Crew],
   content: remarks,

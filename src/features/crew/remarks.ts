@@ -4,6 +4,7 @@ import { mine, playerCraft } from '#features/flight/api.ts';
 import { finished, Jobs } from '#features/jobs/api.ts';
 import { toBridge } from '#features/narrows/api.ts';
 import { onNet } from '#features/net/api.ts';
+import { hers, lighted } from '#features/lamps/api.ts';
 import { LIGHT } from '#features/oil/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { findPerson, livesAt } from '#features/people/api.ts';
@@ -232,6 +233,15 @@ export const remarks = [
     once: true,
     after: 2,
   }),
+  // His mother has lit the street, and he sees it from up there.
+  remark('crew.lamps', {
+    on: 'landmark:in',
+    who: HE,
+    when: [(_, e) => e.id === TOWN, isDark, lighted, hers, along, () => true],
+    once: true,
+    after: 1.5,
+  }),
+  remark('crew.round', { on: 'crew:round', who: HE, ways: 2, every: 120 }),
   remark('crew.paid', { on: 'crew:paid', who: HE, once: true, after: 2, urgency: 'chat' }),
 
   remark('crew.left', { on: 'crew:left', who: HE, ways: 2, every: 180, after: 1 }),

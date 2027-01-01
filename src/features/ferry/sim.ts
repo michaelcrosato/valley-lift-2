@@ -216,7 +216,7 @@ export default defineSim({
       remark(`ferry.${what}`, {
         on: 'rig:wants',
         who: OLEG,
-        ways,
+        ...(ways > 1 && { ways }),
         when: [hers, (_, e) => e.what === what],
         urgency: 'chat',
       }),

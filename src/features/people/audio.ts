@@ -16,11 +16,13 @@ import {
 import { defineAudio } from '#audio/feature.ts';
 import { dip } from '#audio/pot.ts';
 import { grains } from '#audio/stones.ts';
+import { chatter } from '#audio/voice.ts';
 import { Ground, type Tread } from '#features/ground/api.ts';
 import {
   atHand,
   BRUSH,
   indoors,
+  PEOPLE,
   Person,
   RUNG,
   SHOVE,
@@ -160,6 +162,23 @@ const haul = (): Samples => {
   return peak(x, 0.55);
 };
 
+/** What they say is nobody else's business. */
+const SHE = [
+  'e sona, le dari mo nela? ',
+  'mi ta lorane, so. ne dila ma ',
+  'ora! no le sami, te ro? ',
+] as const;
+const HE = ['da moro nal te so. ', 'nem a dero, lo mi ran? '] as const;
+const SAY = 3.4;
+/** The two voices that all others are made from, hertz. Whoever talks lower than `HE_IS` has his. */
+const HIGH = 192;
+const LOW = 114;
+const HE_IS = 150;
+/** Metres from which one hears talk, and beyond which one does not. */
+const TALK = { near: 1.5, reach: 40 } as const;
+/** Mouth of somebody 1.76 m tall. */
+const MOUTH = 1.55;
+
 /** Metres from which one hears what somebody's hands are doing, and their feet. */
 const HANDS = 7;
 const FEET = 3.2;
@@ -178,7 +197,14 @@ const BOOT: Partial<Record<Tread, 'grass' | 'plank'>> = { grass: 'grass', forest
 /** What people do with their hands and feet. Beside a running engine nobody hears any of it. */
 export default defineAudio({
   id: 'people',
-  sounds: { gravel, grass, plank, rung, wheels, twist, haul, dip, shove, brush },
+  sounds: {
+    ...{ gravel, grass, plank, rung, wheels, twist, haul, dip, shove, brush },
+    she0: () => chatter(SHE[0], { pitch: HIGH, pace: 0.95, seed: 1181 }, SAY),
+    she1: () => chatter(SHE[1], { pitch: HIGH - 4, pace: 0.9, seed: 1182 }, SAY),
+    she2: () => chatter(SHE[2], { pitch: HIGH + 4, pace: 1, seed: 1183 }, SAY),
+    he0: () => chatter(HE[0], { pitch: LOW + 2, pace: 0.85, seed: 1184 }, SAY),
+    he1: () => chatter(HE[1], { pitch: LOW - 2, pace: 0.85, seed: 1185 }, SAY),
+  },
   create(ctx) {
     const { mix, sound, stage } = ctx;
     const cart = mix.spot(5, 90);
@@ -219,6 +245,23 @@ export default defineAudio({
       due.set(p.who, left > 0 ? left : seconds * (0.92 + 0.16 * Math.random()));
       if (left > 0) return;
       mix.shot(sound(name), { at: atHand(world, p), near: HANDS, gain, speed: 0.9 + 0.22 * Math.random() });
+    };
+    /** Until when each of them is heard, and how much has been said. */
+    const until = new Map<string, number>();
+    let said = 0;
+    const talk = (world: World, p: PersonData): void => {
+      if ((p.chats ?? 0) <= world.time || (until.get(p.who) ?? 0) > world.time) return;
+      const { voice } = world.define(PEOPLE, p.who);
+      const k = said++;
+      const [name, pitch] =
+        voice < HE_IS
+          ? [(['he0', 'he1'] as const)[k % 2]!, LOW]
+          : [(['she0', 'she1', 'she2'] as const)[k % 3]!, HIGH];
+      const buffer = sound(name);
+      const speed = (voice / pitch) * (0.96 + 0.08 * Math.random());
+      until.set(p.who, world.time + buffer.duration / speed + 0.25);
+      const y = (p.y ?? world.use(Ground).height(p.x, p.z)) + MOUTH * (p.size ?? 1);
+      mix.shot(buffer, { at: { x: p.x, y, z: p.z }, ...TALK, gain: 0.34, speed });
     };
     const ladder = (p: PersonData): void => {
       if (p.climbs === null) {
@@ -264,6 +307,7 @@ export default defineAudio({
           }
           hands(world, p, dt);
           ladder(p);
+          if (away < TALK.reach) talk(world, p);
           if (!p.push || away >= least) continue;
           least = away;
           pace = Math.hypot(p.x - p.x0, p.z - p.z0) / TICK;
@@ -279,6 +323,7 @@ export default defineAudio({
       reset() {
         due.clear();
         rungs.clear();
+        until.clear();
         roll.set(0);
       },
     };

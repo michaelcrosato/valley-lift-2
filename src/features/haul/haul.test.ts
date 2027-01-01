@@ -42,7 +42,7 @@ const errands = defineSim({
     }),
     HAULS.entry('errand.paid', { ...nowhere, pay: 200, urgent: true, when: () => now.is }),
     PEOPLE.entry('guest', {
-      ...{ name: 'emil.name', figure: 'emil', mass: 70, lives: { place: HOME, home: 'tent' } },
+      ...{ name: 'emil.name', figure: 'emil', mass: 70, voice: 110, lives: { place: HOME, home: 'tent' } },
     }),
     HAULS.entry('errand.guest', {
       ...{ client: 'sorrel', to: 'sorrel', pay: 100, bonus: 0, urgent: true, once: true },

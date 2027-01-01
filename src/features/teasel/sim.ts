@@ -233,6 +233,7 @@ export default defineSim({
       manner: 'hips',
       lives: { place: TEASEL, home: 'vats', meet: 'green', dry: 'kettle' },
       rain: { coat: 'oleg-coat' },
+      voice: 107,
       // Yours is the only one there is, and he lets go of it again.
       handset: (world) => said('teasel.call')(world) && !said('teasel.call', SETTLES)(world),
     }),

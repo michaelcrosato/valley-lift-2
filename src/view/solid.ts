@@ -413,9 +413,10 @@ void main() {
   float sun = farLight(vP) * nearShadow(vP, n);
   vec3 h = normalize(v + uSun);
   float a2 = 0.0004, nh = sat(dot(n, h)), d = nh * nh * (a2 - 1.0) + 1.0;
-  vec3 c = sky * F * mix(0.55, 1.0, vTint.a) + min(uSunLight * sun * a2 / (d * d) * F * 0.25, vec3(26.0));
+  vec4 tint = clamp(vTint, 0.0, 1.5); // a pane seen from its edge is thinner than a pixel as well
+  vec3 c = sky * F * mix(0.55, 1.0, tint.a) + min(uSunLight * sun * a2 / (d * d) * F * 0.25, vec3(26.0));
   float alpha = mix(gl_FrontFacing ? 0.34 : 0.10, 1.0, F);
-  c += vTint.rgb * ambientAt(n) * alpha * 0.6;
+  c += tint.rgb * ambientAt(n) * alpha * 0.6;
   vec4 a = airBetween(gl_FragCoord.xy / uScreen, dist);
   o = vec4(c * a.a + a.rgb * alpha, alpha);
 }

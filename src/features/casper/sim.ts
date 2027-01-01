@@ -114,6 +114,7 @@ export default defineSim({
       mass: 61,
       lives: { place: HOME, home: 'tent' },
       holds: { kind: 'basket', mass: 5, fragile: 0 },
+      voice: 128,
     }),
     HAULS.entry(LIFT, {
       client: TOWN,

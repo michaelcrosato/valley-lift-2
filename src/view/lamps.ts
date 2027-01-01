@@ -12,6 +12,7 @@ import {
   type RawShaderMaterial,
 } from 'three';
 import { smoothstep } from '#kernel/index.ts';
+import { float } from '#world/glsl.ts';
 import type { WorldMaterialOptions } from './materials.ts';
 import { ORDER } from './order.ts';
 import type { Uniforms } from './pass.ts';
@@ -64,6 +65,8 @@ const flare = (time: number, seed: number): number =>
 /** Glows drawn at once. More lamps than this in one valley would be a city. */
 const GLOWS = 96;
 
+/** How much further than its own width one can still make out the glow. */
+const SPREADS = 1.9;
 const VERTEX = /* glsl */ `
 in vec3 position;
 in vec4 aAt;           // where, and how wide the glow is
@@ -76,24 +79,24 @@ void main() {
   float dist = length(c.xyz);
   // From afar it is a point, and a point of light does not get smaller than the eye can see. It gets weaker.
   float size = aAt.w * 0.5, least = 3.2 * dist / (projectionMatrix[1][1] * uScreen.y);
-  float wide = max(size, least);
+  float wide = max(size, least), span = wide * ${float(SPREADS)};
   vec4 clip = projectionMatrix * c;
   vec4 air = airBetween(clip.xy / max(clip.w, 0.1) * 0.5 + 0.5, dist);
   vC = position.xy;
   vShine = aShine * air.a * pow(size / wide, 1.2);
   // In rain and fog there is a ball of light around it, and that is seen for longer than the lamp itself.
-  vHalo = vec4(0.0, 0.0, 0.0, 1.0);
+  vHalo = vec4(0.0, 0.0, 0.0, ${float(SPREADS)});
   if (uVeils > 0) {
     float left = pastVeil(textureLod(uVeil, clip.xy / max(clip.w, 0.1) * 0.5 + 0.5, 0.0), dist);
     float ball = min(0.09 * dist, 7.0) * (1.0 - left);
-    if (ball > wide) {
+    if (ball > span) {
       vHalo = vec4(aShine * (0.5 * (1.0 - left) * pow(left, 0.4) * pow(size / ball, 0.7)), ball / wide);
-      wide = ball;
+      span = ball;
     }
   }
   // Comes a little toward the eye, out of whatever it hangs on.
   c.xyz *= 1.0 - min(0.3 / dist, 0.5);
-  c.xy += position.xy * wide;
+  c.xy += position.xy * span;
   gl_Position = projectionMatrix * c;
 }
 `;
@@ -102,8 +105,10 @@ in vec2 vC;
 flat in vec3 vShine;
 flat in vec4 vHalo;
 void main() {
-  float r = length(vC), q = r * vHalo.w, soft = sat(1.0 - r);
-  o = vec4(vShine * (pow(sat(1.0 - q), 3.0) * 0.5 + smoothstep(0.2, 0.05, q) * 1.5) + vHalo.rgb * (soft * soft * exp(-3.0 * r)), 0.0);
+  float r = length(vC), q = r * vHalo.w, soft = sat(1.0 - r), fades = sat(1.0 - q / ${float(SPREADS)});
+  // The eye sees no end to it: it falls off like light does, and is long next to nothing where it stops.
+  float glow = 0.5 * fades * fades / (1.0 + 24.0 * q * q) + smoothstep(0.2, 0.05, q) * 1.5;
+  o = vec4(vShine * glow + vHalo.rgb * (soft * soft * exp(-3.0 * r)), 0.0);
 }
 `;
 

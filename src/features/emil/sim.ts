@@ -74,6 +74,7 @@ export default defineSim({
       lives: { place: HOME, home: 'guest', dry: 'awning' },
       holds: { kind: 'radio', mass: 19, fragile: 0.8 },
       rain: { umbrella: true },
+      voice: 108,
     }),
     HAULS.entry(RADIO, {
       client: 'sorrel',
