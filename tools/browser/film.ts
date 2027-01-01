@@ -14,7 +14,8 @@
  *            --rate 60       frames a second the game runs at between the pictures
  *            --hour 17.6     what time it is: 6 is sunrise, 18 is sunset
  *            --story 3       after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
- *            --next heavy.flour --stock oil=712 --rain 0.9 --fog 40 --sling reel --load game.json   as in shots.ts
+ *            --done bicycle --next heavy.flour --stock oil=712 --rain 0.9 --fog 40 --sling reel
+ *            --load game.json   all of them as in shots.ts
  *            --crew          Casper sits in the open door, as in shots.ts
  *            --hud  --clear  --condition 0.4  --quality low  --size 640x360  --columns 4  --out out/film  --name film
  *
@@ -56,6 +57,7 @@ const { values: o } = parseArgs({
     rate: { type: 'string', default: '60' },
     hour: { type: 'string' },
     story: { type: 'string' },
+    done: { type: 'string' },
     next: { type: 'string' },
     stock: { type: 'string' },
     load: { type: 'string' },

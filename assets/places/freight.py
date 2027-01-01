@@ -825,6 +825,60 @@ def paint_pot(m):
         m.grid(run, both=True, **WET)
 
 
+# A bucket: across its rim and its bottom, and how deep it is. Who carries one has a hand on either ear, and nought is
+# between those. The same numbers are in src/view/figure.ts and src/features/ferry/view.ts.
+BUCKET = {"rim": 0.145, "foot": 0.112, "deep": 0.27}
+
+
+def bucket(m):
+    """Twelve staves, two hoops, two ears and a bit of rope between them that has slipped down on one side."""
+    rim, foot, deep = BUCKET["rim"], BUCKET["foot"], BUCKET["deep"]
+    rng = np.random.default_rng(750)
+    n, thick = 12, 0.014
+    lean = math.degrees(math.atan2(rim - foot, deep))
+    for i in range(n):
+        a = i * 360 / n
+        ear = i % 6 == 0
+        high = deep / math.cos(math.radians(lean)) + (0.050 if ear else rng.uniform(-0.003, 0.001))
+        with m.put(0, -deep, 0, r=rot(y=-a)):
+            r = (rim + foot) / 2 - thick / 2 + (0.025 * math.tan(math.radians(lean)) if ear else 0)
+            m.box((thick, high, 2 * rim * math.tan(math.pi / n) * 0.985), (r, high / 2, 0), rot(z=-lean), 0.003, colour=shades(rng, "#9a7f55", 0.12), surf=PLANKS, rough=0.82, along=1, tint=grime(-deep, -deep + 0.11, 0.5, 0.2, 751 + i))
+    m.lathe([(rim - thick - 0.001, -0.004), (foot - thick * 0.6, -deep + 0.030), (0, -deep + 0.030)], (0, 0, 0), None, 24, inside=True, smooth=40, colour="#6a5b43", surf=PLANKS, rough=0.5, least=0.3)
+    m.lathe([(0, -deep + 0.016), (foot - thick * 0.4, -deep + 0.016)], (0, 0, 0), rot(), 24, colour="#6a5b43", surf=PLANKS, rough=0.9)
+    for y, r in ((-deep + 0.045, foot + (rim - foot) * 0.045 / deep), (-0.060, rim - (rim - foot) * 0.060 / deep)):
+        m.lathe([(r * 1.03 - 0.001, y - 0.011), (r * 1.03 + 0.0032, y - 0.010), (r * 1.03 + 0.0042, y + 0.010), (r * 1.03 - 0.001, y + 0.011)], (0, 0, 0), None, 24, smooth=30, colour="#3d3a37", surf=IRON, metal=0.55, rough=0.6)
+    line = [(-0.136, 0.030, 0), (-0.156, 0.030, -0.006), (-0.160, 0.012, -0.050), (-0.128, -0.034, -0.110), (-0.060, -0.066, -0.150), (0.010, -0.074, -0.157), (0.075, -0.062, -0.145), (0.136, -0.030, -0.102), (0.162, 0.014, -0.046), (0.156, 0.030, -0.006), (0.136, 0.030, 0)]
+    m.tube(line, 0.0075, 7, colour="#b9a272", surf=SACK, rough=0.95)
+    for s in (-1, 1):
+        m.ball(0.013, (s * 0.131, 0.030, 0), None, 6, 8, colour="#ad9666", surf=SACK, rough=0.95)
+
+
+def rope(m):
+    """Forty-six metres of it, from the cellar of the bakery: over one shoulder, across the chest, and under the other arm.
+    The top of the shoulder is at nought."""
+    rng = np.random.default_rng(760)
+    way = np.array([(0, 0.004, 0), (0.055, -0.120, -0.128), (0.155, -0.300, -0.172), (0.265, -0.460, -0.150), (0.345, -0.560, -0.020), (0.285, -0.480, 0.128), (0.165, -0.310, 0.168), (0.060, -0.125, 0.132)])
+    # A ring through these, smooth.
+    k = np.linspace(0, 1, 32, endpoint=False) * len(way)
+    i, f = np.floor(k).astype(int), (k % 1)[:, None]
+    a, b, c, d = (way[(i + j) % len(way)] for j in (-1, 0, 1, 2))
+    ring = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+    out = unit(ring - ring.mean(0))
+    for turn in range(12):
+        # They lie beside each other on the shoulder, and hang a little apart below.
+        side, high = (turn % 4 - 1.5) * 0.020, (turn // 4) * 0.021
+        low = smooth(0, -0.5, ring[:, 1])[:, None]
+        p = ring + out * (high + low * rng.uniform(0.0, 0.055)) + vec(0.9, 0.44, 0) * side * (1 + 0.5 * low) + rng.uniform(-0.004, 0.004, ring.shape)
+        m.tube(np.concatenate([p, p[:2]]), 0.0115, 5, caps=False, colour=shades(rng, "#8f7850", 0.08), surf=SACK, rough=0.95, smooth=100)
+    # Its end is wound round all of them, where it lies on the chest.
+    q = ring[7] * 0.5 + ring[8] * 0.5
+    along = unit(ring[8] - ring[7])
+    u = unit(np.cross(along, vec(0, 0, 1)))
+    w = np.cross(along, u)
+    a = np.linspace(0, 2 * math.pi * 4, 49)
+    m.tube([q + out[7] * 0.03 + along * (s / a[-1] - 0.5) * 0.085 + u * 0.062 * math.cos(s) + w * 0.046 * math.sin(s) for s in a], 0.0105, 5, colour="#7f6a44", surf=SACK, rough=0.95, smooth=100)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -923,6 +977,10 @@ def build():
     splat(m)
     m.node("brush")
     brush(m)
+    m.node("bucket")
+    bucket(m)
+    m.node("rope")
+    rope(m)
     m.node("paint-pot")
     paint_pot(m)
     m.node("medicine")

@@ -84,10 +84,16 @@ const BY_NIGHT = ['casper.home'];
 /**
  * Puts a new game where the story has got to after so many jobs, at this hour. After three Sorrel has its radio, its pump
  * and its clock, after four a wire hangs across Six Arch. Each number above that is one more day on which Emil mends the
- * telegraph, and Casper is home. `next` is the delivery that comes next, by its name in HAULS. Not in the finished build:
- * that has no files to ask.
+ * telegraph, and Casper is home. `also` are more jobs that are done, such as `bicycle`, and `next` is the delivery that
+ * comes next, by its name in HAULS. Not in the finished build: that has no files to ask.
  */
-export const tellStory = (page: Page, hour: number, jobs: number, next?: string): Promise<void> =>
+export const tellStory = (
+  page: Page,
+  hour: number,
+  jobs: number,
+  also: readonly string[] = [],
+  next?: string,
+): Promise<void> =>
   page.evaluate(
     async ({ hour, done, days, next }) => {
       const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
@@ -104,18 +110,18 @@ export const tellStory = (page: Page, hour: number, jobs: number, next?: string)
     },
     {
       ...{ hour, days: jobs - TOLD.length, next },
-      done: [...TOLD.slice(0, jobs), ...(jobs > TOLD.length ? BY_NIGHT : [])],
+      done: [...TOLD.slice(0, jobs), ...(jobs > TOLD.length ? BY_NIGHT : []), ...also],
     },
   );
 
 /**
- * Where the pictures begin: at this hour, after so much of the story, and with this in the cellars of Sorrel, as in
- * `oil=712,flour=300`. That is there before any hours go by.
+ * Where the pictures begin: at this hour, after so much of the story and these jobs besides, as in `bicycle,ferry-boat`,
+ * and with this in the cellars of Sorrel, as in `oil=712,flour=300`. That is there before any hours go by.
  */
 export const beginAt = async (
   page: Page,
   hour: number | undefined,
-  { story, next, stock }: Readonly<Partial<Record<'story' | 'next' | 'stock', string>>>,
+  { story, done, next, stock }: Readonly<Partial<Record<'story' | 'done' | 'next' | 'stock', string>>>,
 ): Promise<void> => {
   if (stock !== undefined)
     await page.evaluate(
@@ -130,7 +136,8 @@ export const beginAt = async (
         return [kind, Number(kg)];
       }),
     );
-  if (hour !== undefined) await (story ? tellStory(page, hour, Number(story), next) : passTo(page, hour));
+  if (hour === undefined) return;
+  await (story ? tellStory(page, hour, Number(story), done?.split(',') ?? [], next) : passTo(page, hour));
 };
 
 /** Goes on from a saved game: a file with what `sim.save()` of a test or a script has given. */

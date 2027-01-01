@@ -24,6 +24,7 @@
  *            --quality high  --size 1920x1080  --fov 50  --out folder  --name shot  --hud
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
+ *            --done bicycle,ferry-boat   these jobs are done too. Needs a --story of 5 or more
  *            --next heavy.flour which delivery comes next, by its name in HAULS, or bicycle. Needs a --story
  *            --stock oil=712    so much is in the cellars of Sorrel before the hours go by. Several: oil=712,flour=300
  *            --load game.json   goes on from this saved game, as `sim.save()` of a test or a script gives it
@@ -104,6 +105,7 @@ const { values: o, positionals } = parseArgs({
     tub: { type: 'string' },
     hour: { type: 'string' },
     story: { type: 'string' },
+    done: { type: 'string' },
     next: { type: 'string' },
     stock: { type: 'string' },
     load: { type: 'string' },

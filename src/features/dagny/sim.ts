@@ -25,6 +25,8 @@ const craft =
     return c?.wrecked === false && is(c, world);
   };
 
+/** Not the rope of a ferry. */
+const wire = (_: World, e: GameEvents['telegraph:cut']): boolean => !e.rope;
 type Touchdown = GameEvents['flight:touchdown'];
 const grade =
   (g: Touchdown['grade']) =>
@@ -346,14 +348,14 @@ export default defineSim({
     remark('dagny.wires.cut', {
       on: 'telegraph:cut',
       who: 'dagny',
-      when: [mine, craft(() => true), (_, e) => !e.live],
+      when: [mine, craft(() => true), wire, (_, e) => !e.live],
       once: true,
       after: 2,
     }),
     remark('dagny.wires.cut.again', {
       on: 'telegraph:cut',
       who: 'dagny',
-      when: [mine, craft(() => true), (_, e) => !e.live, (_, e) => e.count > 4],
+      when: [mine, craft(() => true), wire, (_, e) => !e.live, (_, e) => e.count > 4],
       every: 60,
       after: 2,
       params: (_, e) => ({ count: e.count }),
@@ -361,14 +363,14 @@ export default defineSim({
     remark('dagny.wires.live', {
       on: 'telegraph:cut',
       who: 'dagny',
-      when: [mine, craft(() => true), (_, e) => e.live],
+      when: [mine, craft(() => true), wire, (_, e) => e.live],
       once: true,
       after: 2,
     }),
     remark('dagny.wires.live.again', {
       on: 'telegraph:cut',
       who: 'dagny',
-      when: [mine, craft(() => true), (_, e) => e.live],
+      when: [mine, craft(() => true), wire, (_, e) => e.live],
       every: 60,
       after: 2,
     }),

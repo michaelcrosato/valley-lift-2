@@ -111,8 +111,13 @@ export interface Doing {
   steady: number;
   /** Both hands up over something as tall as they are, and then down along its sides, pulling. `job` says how far. */
   drape: number;
-  /** Both hands on a line at eye level, which comes from the left: one pulls while the other goes back for more. */
+  /**
+   * Both hands on a line at eye level, which comes from the left: one pulls while the other goes back for more. With
+   * `job.right` it comes from the other side.
+   */
   haul: number;
+  /** A bucket between both hands: down into what they stand in, and thrown out ahead of them. `job.turned` counts them. */
+  bail: number;
   /** The left hand holds something against what is before them, and the right one turns it round that with pliers. */
   twist: number;
   /** Both hands under something, holding it up before them. */
@@ -161,6 +166,7 @@ const nothing = (): Doing => ({
   steady: 0,
   drape: 0,
   haul: 0,
+  bail: 0,
   twist: 0,
   lift: 0,
   shove: 0,
@@ -228,6 +234,7 @@ const UPRIGHT = held(UPWARDS.clone(), new Vector3(0, 0, -1));
 const BORNE = held(new Vector3(0.03, 0.68, 0.73), new Vector3(0, -1, 0));
 const AHEAD = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
+const ACROSS = new Vector3(1, 0, 0);
 /** How much of what an arm is turned about its own length is done by the elbow. */
 const WRINGS = 0.5;
 /** A radio before the mouth, seen from the head: its top leans away from it, and it is turned to the lips. */
@@ -256,6 +263,16 @@ const STAFF = { x: 0.05, z: -0.42, below: 0.95, most: 1.8, apart: 0.36 } as cons
  * is on it: towards them it takes hold, and just past the top it lets go. How far off it the hand goes back.
  */
 const BARREL = { radius: 0.298, ahead: 0.72, from: 1.05, to: -0.2, off: 0.07 } as const;
+/**
+ * A bucket held by its rim: where the middle between both hands is while it fills, while it comes up, and at the end of the
+ * throw, how far it is tipped ahead at each, and how far apart the hands are.
+ */
+const BUCKET = {
+  fills: [0.36, -0.64, 0.95],
+  rises: [0.84, -0.49, 0.1],
+  flies: [1, -0.68, 1.75],
+  apart: 0.152,
+} as const;
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
@@ -300,10 +317,11 @@ export class Figure {
    * `drape` how high the top of it is, and how far down their hands have come, and for `shove` how far in. For `reach` where the hand is, in their own
    * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are. For `hoist` how high the tip of
    * the pole is, how far that is from the 0 of its model, and whether it stood upright before their hands were on it. For
-   * `brush` how far to the right it is, and how far in the pot. For `roll` how far the drum has turned.
+   * `brush` how far to the right it is, and how far in the pot. For `roll` how far the drum has turned, and for `bail` how
+   * many buckets there have been. For `haul` whether the line comes from the right.
    */
   readonly job = {
-    ...{ high: 1.3, blow: 0, dips: 0, rung: 0, long: 1, stood: false, turned: 0 },
+    ...{ high: 1.3, blow: 0, dips: 0, rung: 0, long: 1, stood: false, turned: 0, right: false },
     at: { x: 0.26, y: 0.86, z: -0.24 },
   };
   /** What they look at, in the world. */
@@ -382,10 +400,20 @@ export class Figure {
     return Math.floor(2 * this.#step - FALLS);
   }
 
-  /** Puts them somewhere. How far that is from the last place decides how they walk. */
-  to(x: number, y: number, z: number, heading: number, dt: number): void {
-    const dx = x - this.#at.x;
-    const dz = z - this.#at.z;
+  /**
+   * Puts them somewhere. How far that is from the last place decides how they walk, or `own`, which is how far their own feet
+   * have brought them where the floor moves too.
+   */
+  to(
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    dt: number,
+    own?: { readonly x: number; readonly z: number },
+  ): void {
+    const dx = own ? own.x : x - this.#at.x;
+    const dz = own ? own.z : z - this.#at.z;
     const far = Math.hypot(dx, dz);
     if (!this.#placed || far > 3) {
       this.#placed = true;
@@ -439,12 +467,17 @@ export class Figure {
     const low = now.reach * smoothstep(0.8, 0.35, reached.y);
     const under = now.lift * clamp((1 - high) / 0.8, 0, 1);
     const knelt = now.mend * clamp((0.75 - high) / 0.3, 0, 1);
+    // A bucketful: under water, up before them, out over the side in the same swing, and back down.
+    const pail = ((this.job.turned % 1) + 1) % 1;
+    const fills = 1 - smoothstep(0.16, 0.42, pail) + smoothstep(0.76, 0.98, pail);
+    const flies = smoothstep(0.46, 0.64, pail) * (1 - smoothstep(0.7, 0.86, pail));
     const stoop = Math.max(
       now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow),
-      ...[low, under, knelt, 0.62 * now.dip],
+      ...[low, under, knelt, 0.62 * now.dip, 0.92 * now.bail * fills],
     );
     const bend = Math.max(
       ...[0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * Math.max(low, knelt), 1.22 * now.dip],
+      now.bail * (0.16 + 0.66 * fills),
       0.3 * now.roll,
     );
     // A spoonful: into it, out of it, up, and back again. Then they look about for a moment before the next.
@@ -664,7 +697,7 @@ export class Figure {
         0.8,
         down > 1.45,
       );
-    // Hand over hand. Each takes hold far out on the left, brings it in, and goes back a little lower.
+    // Hand over hand. Each takes hold far out on the side it comes from, brings it in, and goes back a little lower.
     if (now.haul > 0.01)
       for (const [side, s, late] of [
         ['l', -1, 0],
@@ -677,13 +710,18 @@ export class Figure {
         this.#hand(
           side,
           now.haul,
-          lerp(-0.46, -0.04, way) + s * 0.07,
+          lerp(-0.46, -0.04, way) * (this.job.right ? -1 : 1) + s * 0.07,
           high - 0.01 - 0.05 * (1 - way) - 0.09 * off,
           -0.4 + 0.07 * off,
           0.8,
           high > 1.45,
         );
       }
+    const pailAt = (i: 0 | 1 | 2): number =>
+      lerp(lerp(BUCKET.rises[i], BUCKET.fills[i], fills), BUCKET.flies[i], flies);
+    const [brim, off, tips] = [pailAt(0), pailAt(1), pailAt(2)];
+    this.#hand('l', now.bail, -BUCKET.apart, brim, off, 0.6);
+    this.#hand('r', now.bail, BUCKET.apart, brim, off, 0.6);
     const pole = lerp(POLE.out, POLE.in, blow);
     this.#hand('l', now.shove, POLE.x - 0.02, high - 0.01, pole + POLE.back, 0.55);
     this.#hand('r', now.shove, POLE.x + 0.02, high - 0.01, POLE.front, 0.5);
@@ -786,7 +824,14 @@ export class Figure {
     v1.set(STAFF.x, high, STAFF.z).addScaledVector(UPWARDS, -this.job.long);
     const stands = this.job.stood && this.doing.hoist === 1 ? 1 : now.hoist;
     this.tool.position.lerp(v1, smoothstep(0, 1, stands));
+    if (now.bail > 0.01) {
+      // Between both fists, wherever those have come to.
+      v1.set(0, -LOWER, 0).applyMatrix4(j['fore-l'].matrixWorld);
+      v1.add(v2.set(0, -LOWER, 0).applyMatrix4(fore)).multiplyScalar(0.5);
+      this.tool.position.lerp(v1, smoothstep(0, 1, now.bail));
+    }
     if (now.shove > 0.01) q2.identity();
+    else if (now.bail > 0.01) q2.setFromAxisAngle(ACROSS, -tips);
     else if (stands + now.bear > 0.01) q2.copy(BORNE).slerp(UPRIGHT, stands / (stands + now.bear));
     else if (now.brush > 0.01) q2.copy(DRAWS.r).slerp(DRAWS.l, blow).slerp(DRAWS.dips, this.job.dips);
     else if (now.dip > 0.01) q2.copy(DRAWN).slerp(DUNKED, dunk);
@@ -796,7 +841,7 @@ export class Figure {
     else if (knelt > 0.5) q2.copy(LIFTED).slerp(NAILS, blow);
     else if (now.mend > 0.01) q2.copy(RAISED).slerp(HITS, blow);
     else q2.setFromRotationMatrix(m1.extractRotation(j.head.matrixWorld)).multiply(SPEAKS);
-    const long = Math.max(now.shove, stands, now.bear);
+    const long = Math.max(now.shove, stands, now.bear, now.bail);
     const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.brush, now.speak, long);
     this.tool.quaternion.setFromRotationMatrix(m1.extractRotation(fore)).slerp(q2, smoothstep(0, 1, turned));
   }

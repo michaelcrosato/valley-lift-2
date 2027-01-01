@@ -1,8 +1,9 @@
 import type { Simulation, World } from '#kernel/index.ts';
 import { Bicycle, BICYCLE } from '#features/bicycle/api.ts';
 import { Casper, LIVES } from '#features/casper/api.ts';
-import { rushing } from '#features/clock/api.ts';
+import { dayOf, rushing } from '#features/clock/api.ts';
 import { Crew, HE } from '#features/crew/api.ts';
+import { BOAT, Ferry, put } from '#features/ferry/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
@@ -40,8 +41,13 @@ const HEARD_WIRE = [
   ...['offer', 'take', 'board', 'up', 'rags', 'quick', 'near', 'out', 'tying', 'sings', 'here'],
 ].map((w) => `wire.${w}`);
 
+/** And about the ferry. */
+const HEARD_FERRY = ['offer', 'take', 'up', 'meets', 'paid'].map((w) => `ferry.${w}`);
+
 /** Jobs that are more than a delivery have a kind of their own. */
-const TYPES: Readonly<Record<string, string>> = { [WIRE]: 'wire', [BICYCLE]: 'bicycle', [LIGHT]: 'oil' };
+const TYPES: Readonly<Record<string, string>> = {
+  ...{ [WIRE]: 'wire', [BICYCLE]: 'bicycle', [LIGHT]: 'oil', [BOAT]: 'ferry' },
+};
 
 /** Whatever has been got ready to be offered is taken back. */
 const clearTable = (world: World): void => {
@@ -56,8 +62,8 @@ const clearTable = (world: World): void => {
 /**
  * Puts a new game where the story has got to when Sorrel has its radio and a few jobs are done, at this hour of the day, so
  * that tests and pictures need not play that far. With `wire-gap` among them the wire hangs over Six Arch too, and Emil is
- * at work on the far bank. With `casper.home` Casper is back with his mother, and with `bicycle` what he has built stands on
- * his sister's bridge. `said` are remarks that have been heard by then.
+ * at work on the far bank. With `casper.home` Casper is back with his mother, with `bicycle` what he has built stands on his
+ * sister's bridge, and with `ferry-boat` somebody goes over every evening. `said` are remarks that have been heard by then.
  */
 export const storySoFar = (
   sim: Simulation,
@@ -123,6 +129,16 @@ export const storySoFar = (
       for (const id of HEARD_WIRE) talk.told[id] = { at: world.time };
     }
   }
+  if (world.hasState(Ferry) && done.includes(BOAT)) {
+    put(world, 'sorrel');
+    const now = world.time;
+    Object.assign(world.state(Ferry), {
+      ...{ ends: { teasel: now, sorrel: now }, up: now, heard: dayOf(world) },
+      ...{ his: { does: 'holds', since: now }, theirs: { does: 'stands', since: now } },
+      ...{ last: { day: dayOf(world), who: 'oleg' }, crossings: 1 },
+    });
+    for (const id of HEARD_FERRY) talk.told[id] = { at: now };
+  }
   sim.send('clock:pass', { until: hour });
 };
 
@@ -132,6 +148,8 @@ export const nextUp = ({ world }: Simulation, about: string): void => {
   const jobs = world.state(Jobs);
   // Hedda has heard what Dagny eats off.
   if (about === TABLE) world.state(Talk).told['wire.table'] = { at: world.time };
+  // And Luka has heard the valley for the first time.
+  if (about === BOAT) world.state(Ferry).heard = dayOf(world) - 1;
   for (const id of [...world.content(HAULS).keys(), BICYCLE])
     if (id !== about && !jobs.done.some((d) => d.about === id))
       jobs.done.push({

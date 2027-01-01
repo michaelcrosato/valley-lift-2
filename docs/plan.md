@@ -32,7 +32,8 @@ water that runs off the roofs of Sorrel. 7, three saved games side by side. 12, 
 and a second radio there that one turns by hand. 14, a map that the pilot draws, and that
 loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one skid on the wall of her bridge. 16, the first
 thing that money buys: a round table for Dagny, on a line. 17, the second: paint for the Heron out of Luka’s vats. 18, the
-first crew: Casper looks down for you from the open door, for a wage.
+first crew: Casper looks down for you from the open door, for a wage. 13, a second silent place, and a ferry towed up the
+river, so that one can cross without you.
 
 |     | Item                        | What the player gets                                                   | Done when                      | Size |
 | --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
@@ -47,10 +48,9 @@ first crew: Casper looks down for you from the open door, for a wage.
 
 ## 3. Further out
 
-|     | Item                    | What the player gets                                                                                                               | Done when                                                     | Size |
-| --- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---- |
-| 13  | The second silent place | Teasel is there, found by its smoke, its cloth and a mirror. It has half a radio, and Sorrel wears its blue. Next comes the ferry. | One can cross the river without a helicopter.                 | M    |
-| 15  | Trade on the net        | Places ask each other for things, and one hears it.                                                                                | Two places live better when one carries between them unasked. | L    |
+|     | Item             | What the player gets                                | Done when                                                     | Size |
+| --- | ---------------- | --------------------------------------------------- | ------------------------------------------------------------- | ---- |
+| 15  | Trade on the net | Places ask each other for things, and one hears it. | Two places live better when one carries between them unasked. | L    |
 
 After that the roadmap’s _Later_ line, and the ideas of the first Valley Lift that the owner picks. None of those are built
 before that.
@@ -59,6 +59,11 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- The ferry: on the stones and in tow, from the chase camera and from beside her, in sun, in low light and in rain. Whether the
+  river ends where she begins, the water in her and how it leaves the bucket, both ropes as they fly, hang and run through her
+  forks, the ramps, and who stands where (`--story 5 --next ferry-boat --hour 9`). An evening on which Luka goes over:
+  `--story 6 --done bicycle,ferry-boat --hour 17`. And the tow by hand: whether one can tell in time that one is too fast.
+- To listen to: the same, beside her with the engine off.
 - Casper in the door: from the chase camera, from beside the pad and from the seat; how he climbs in and sits down, how he leans
   and turns his head, and the big letters over the landing aid, on a screen and on a phone (`--story 5 --hour 10 --crew`).
   How much of it is help and how much is chatter can only be said by somebody who flies with him for an evening.

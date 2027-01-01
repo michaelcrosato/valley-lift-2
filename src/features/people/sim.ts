@@ -42,6 +42,7 @@ import {
   type PersonData,
   type Someone,
 } from './api.ts';
+import { goAlong } from './deck.ts';
 import type { Point } from './route.ts';
 
 /** How far off people hear a helicopter and come to meet it, metres. In bed, some hear it sooner than others. */
@@ -176,7 +177,7 @@ const think = (world: World): void => {
     // The peg is at the back, not on the door.
     if (p.coated !== dressed && (away > UNSEEN || (p.way.length === 0 && indoors(world, p))))
       p.coated = dressed;
-    if (p.busy !== null) continue;
+    if (p.busy !== null || p.deck) continue;
     if (p.aboard) {
       if (p.order === null) leave(p);
       continue;
@@ -379,6 +380,10 @@ const walk = (world: World, dt: number): void => {
   for (const [, p] of world.query(Person)) {
     p.x0 = p.x;
     p.z0 = p.z;
+    if (p.deck) {
+      goAlong(world, p, p.deck);
+      continue;
+    }
     if (p.aboard) {
       ride(world, p, p.aboard, dt);
       continue;

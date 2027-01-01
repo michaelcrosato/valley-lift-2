@@ -1,4 +1,5 @@
 import {
+  add3,
   addScaled3,
   clamp01,
   cross3,
@@ -22,6 +23,7 @@ import { Ground } from '#features/ground/api.ts';
 import { Body, centreOf, push, speedAt, turn, type BodyData } from '#features/physics/api.ts';
 import { airDensity, windAt } from '#features/weather/api.ts';
 import {
+  Afloat,
   dropRing,
   eyeOf,
   free,
@@ -34,6 +36,7 @@ import {
   type Sail,
   type SlungData,
 } from './api.ts';
+import { float } from './hull.ts';
 
 /**
  * The line is a stiff spring that only pulls. So stiff for every kilogram on it, N/m, and so much of its bounce is lost.
@@ -174,7 +177,7 @@ const pull = (world: World, e: Entity, l: Load, s: SlungData, b: BodyData): void
   const apart = -(swing.x * line.x + swing.y * line.y + swing.z * line.z) / long;
   let force = 0;
   if (slack < 0) {
-    const k = STIFF * b.mass;
+    const k = (l.stiff ?? STIFF) * b.mass;
     const stretch = -slack;
     // A line has no slack to give at first, so its damping comes in with the first centimetres.
     force = k * stretch + 2 * DAMPS * Math.sqrt(k * b.mass) * apart * Math.min(1, stretch / 0.04);
@@ -194,10 +197,14 @@ const pull = (world: World, e: Entity, l: Load, s: SlungData, b: BodyData): void
   world.add(craft, Hanging, { pull: { ...f }, off, swing, low: s.low, slack: Math.max(0, slack) });
 };
 
+/** What floats, or lies somewhere with water around it, is not in the air. */
+const floats = (l: Load, s: SlungData): boolean => l.hull !== undefined && s.low <= 0;
+
 const hang = (world: World): void => {
   for (const [e, s, b] of world.query(Slung, Body)) {
     const l = world.define(LOADS, s.kind);
-    if (s.up || s.pull > 0 || s.low > STANDS.low) resist(world, e, l, s, b);
+    if (l.hull) float(world, e, l.hull, b);
+    if (!floats(l, s) && (s.up || s.pull > 0 || s.low > STANDS.low)) resist(world, e, l, s, b);
     if (s.craft !== null) pull(world, e, l, s, b);
   }
 };
@@ -212,10 +219,13 @@ const look = (world: World): void => {
       lowOf(l, b, (x, z) => ground.top(x, z, b.p.y)),
     );
     const down = lowOf(l, b, (x, z) => ground.height(x, z, b.p.y)) < STANDS.low;
-    s.aloft = down ? 0 : s.aloft + TICK;
+    s.aloft = down || floats(l, s) ? 0 : s.aloft + TICK;
     s.stood = down && len3(b.v) < STANDS.speed ? s.stood + TICK : 0;
-    // The line of whatever falls comes down beside it.
-    if (s.aloft > 0 && s.craft === null && !s.held && world.tick % 12 === 0) dropRing(world, e, b.p);
+    if (s.craft === null && !s.held) {
+      // The line of whatever falls comes down beside it, and the line of a boat stays in the boat.
+      if (l.hull) add3(s.ring, rotate3(s.ring, b.q, set3(s.ring, 0, l.hull.deck, l.eye.z + 1.3)), b.p);
+      else if (s.aloft > 0 && world.tick % 12 === 0) dropRing(world, e, b.p);
+    }
     if (!s.up && s.aloft > LIFTED) {
       s.up = true;
       if (s.craft !== null) world.emit('hook:lifted', { craft: s.craft, load: e });
@@ -233,7 +243,7 @@ const blows = new WeakMap<World, Map<Entity, { at: number; speed: number }>>();
 export default defineSim({
   id: 'hook',
   requires: ['physics', 'flight', 'ground', 'weather'],
-  components: [Slung],
+  components: [Slung, Afloat],
   systems: [
     { id: 'hook.hang', phase: 'push', run: hang },
     { id: 'hook.look', phase: 'react', run: look },

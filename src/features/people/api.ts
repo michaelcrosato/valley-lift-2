@@ -26,9 +26,11 @@ import {
 import { Ground } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, underRoof, type Place, type Spot } from '#features/places/api.ts';
+import type { Deck } from './deck.ts';
 import { climbed, doorways, goesThrough, hides, holds, wayIn, wayOut, type Doorway } from './doors.ts';
 import { gapTo, route, type Point, type Wall } from './route.ts';
 
+export { climbOff, climbOn, paceTo, standsOn, type Deck, type DeckSpot } from './deck.ts';
 export { gapTo, type Point, type Wall } from './route.ts';
 
 /** Where somebody lives. The spots are the ones the place has in its layout.json. */
@@ -117,7 +119,8 @@ export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | 
  * Or they bend over a drum that lies across their way, `ROLLS` ahead of their feet, and roll it along hand over hand.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove' | 'hoist' | 'brush' | 'roll';
+  readonly does:
+    ('drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip') | ('shove' | 'hoist' | 'brush' | 'roll' | 'bail');
   /**
    * How far above their feet it is, metres. Whoever holds something up may move it. A brush at 0 is in its pot: they are on
    * their way with both.
@@ -129,6 +132,8 @@ export interface Handiwork {
   readonly until: number;
   /** What is on the brush. */
   readonly colour?: string;
+  /** What they haul in comes from their right, and not from their left. */
+  readonly right?: true;
 }
 
 /** Long poles among their tools, and how far the tip is from where a fist holds it. On the way they go over a shoulder. */
@@ -213,6 +218,8 @@ export interface PersonData extends Omit<
   coated: boolean;
   /** Who they look at. Without anybody it is the helicopter. */
   looks: string | null;
+  /** They stand on something that floats. */
+  deck?: Deck;
   /** What they were asked to do with a craft. */
   order:
     | { readonly to: 'board'; readonly craft: Entity; readonly watch?: true }
@@ -556,6 +563,7 @@ export const sendHome = (
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });
   Object.assign(p, { busy: null, spare: false, push: false, wide: false, order: null, aboard: null });
   Object.assign(p, nothingInHand());
+  delete p.deck;
 };
 
 /** Tells a craft how much the people in it weigh, and where they sit. */

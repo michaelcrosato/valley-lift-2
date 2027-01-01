@@ -50,15 +50,16 @@ those seconds. `--clear` leaves out the clouds and is twice as fast, but colder 
 is the pad in Sorrel. `--hour 6,18,22` takes each at those hours, and `film` and `chips` know `--hour` too. Look at anything
 new by day, in low light and at night.
 
-`--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and `--fog 40`
-lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs (4: Emil is mending the line,
-5, 6, …: one, two, … days later; `storySoFar` and `daysLater` in `src/app/debug/story.ts` do the same for a test).
-`--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of
-these events, and `--who hedda` counts `--at` from that person. With `--still` nobody flies, so `--until` waits for what
-others do: `--hover=1120,-930,0,200 --still --hour 7.7 --until "bakery:sold/tilda+0.3"`. `--next heavy.flour` says which
-delivery is asked for next. `--load game.json` goes on from what `sim.save()` gave in a script or a test. `film` starts at such
-an event with `--job wire:taken/far`, and `sound` with `--from`. The same recording once more with `--without wire` says what a
-feature adds to it. A tool says at once why if the game does not start.
+`--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and
+`--fog 40` lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs (4: Emil is
+mending the line, 5, 6, …: one, two, … days later; `storySoFar` and `daysLater` in `src/app/debug/story.ts` do the same
+for a test). `--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many
+seconds after each of these events, and `--who hedda` counts `--at` from that person. With `--still` nobody flies, so
+`--until` waits for what others do: `--hover=1120,-930,0,200 --still --hour 7.7 --until "bakery:sold/tilda+0.3"`.
+`--next heavy.flour` says which delivery is asked for next, and `--done bicycle,ferry-boat` which others are done, with
+a `--story` of 5 or more. `--load game.json` goes on from what `sim.save()` gave in a script or a test. `film` starts at
+such an event with `--job wire:taken/far`, and `sound` with `--from`. The same recording once more with `--without wire`
+says what a feature adds to it. A tool says at once why if the game does not start.
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
 quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was found so

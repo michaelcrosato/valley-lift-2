@@ -279,7 +279,8 @@ right light and the right distance without knowing how.
 - **Only what is near is solid.** Walls and barns become bodies in the physics when a helicopter comes close and go again
   when it leaves (`STANDING` in `ground/api.ts`). Hay is not a body: it slows you and is gone, and that is remembered.
   Wires are lines that a helicopter's parts are tested against, and broken ones are remembered too. So is what somebody has
-  mended. A feature can hang up a wire of its own that is flown into like the rest (`STRANDS` in `telegraph/api.ts`).
+  mended. A feature can hang up a wire of its own that is flown into like the rest (`STRANDS` in `telegraph/api.ts`), or a
+  rope that moves, since it is asked at every tick.
 
 ### The weather
 
@@ -324,6 +325,8 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   doing anything for it. The rest live on by themselves: to bed, out of the rain, out to look at you, and between that
   whatever an errand asks of them (`ERRANDS`): to the oven at half past five, into the line at the hatch. Nobody is engaged
   for an errand, so everything else goes before it.
+- **Somebody on a deck** (`deck`, `people/deck.ts`) stands, walks and works in the axes of whatever carries them: they go up
+  and down with it, lean with it, and are saved with it. `climbOn` and `climbOff` take them there from the ground and back.
 - **Rooms** are few. Somebody who goes through a door is gone (`indoors`), unless the room has a hatch one can look in by
   (`seen` in `layout.json`). Then they are drawn in there, in the dark of the room, and a helicopter does not frighten them
   (`housed`).
@@ -348,6 +351,9 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   swings like a pendulum as long as it is wide, driven by the pull one would feel in the cabin, and what stands above the
   rim goes over it. A helicopter leans into its turns, so what is flown clean stays in: quick rolls, sliding and hard
   landings cost. Paid by the piece (`pieces` in `HAULS`), that is a job.
+- **What hangs on the line** is an entry in `LOADS` (`hook/api.ts`): how heavy, where the ring is, what it stands on, and which
+  parts of its model move or come and go (`look`). With a `hull` it is a boat (`hook/hull.ts`): water bears it, pushes it,
+  comes in over the rim and runs to its low end. `slung` and `Afloat` say how it is doing.
 - **A job with work of its own** is a feature that adds such an entry and runs its people itself. `src/features/hay` is the
   one to read: a landing in a field, four people who share fifty hats among fifty-one haycocks, and rain that sets out
   when you do.

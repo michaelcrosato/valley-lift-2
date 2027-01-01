@@ -35,9 +35,8 @@ in `plan.md`.
    - _One skid on the bridge_ is there: Casper has sent his sister a bicycle. Next: somewhere else that wants one skid and
      somebody who gets in or out over it.
 3. **Camp life.** There are a dog and a radio to turn now. Next, things to do between flights on foot.
-4. **Teasel**, the second silent place, is there, with half a radio and a girl who can spell by now (see the log). Next: a rope
-   across the Curlew for the ferry, and the day on which Tilda sees who has been answering her.
-
+4. **Teasel**, the second silent place, is there, with half a radio, a girl who can spell by now, and a ferry on which its
+   people and Sorrel's visit each other (see the log). Next: the day on which Tilda sees who has been answering her.
 5. **Things that money can buy.** A table for Dagny, paint for the Heron and Casper in the open door are there (see the log).
    Next: what makes the camp a place one likes to come back to.
 

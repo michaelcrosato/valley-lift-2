@@ -22,3 +22,15 @@ export const bubbles = (seconds: number, many: number, low: number, high: number
   }
   return x;
 };
+
+/** Air that is caught under something and gets away again. Its note rises as the bubble closes. */
+export const blub = (hertz: number, dies: number): Samples => {
+  const x = samples(dies * 7);
+  let turn = 0;
+  for (let i = 0; i < x.length; i++) {
+    const t = i / RATE;
+    turn += (hertz * (1 + (1.1 * t) / dies / 7)) / RATE;
+    x[i] = Math.sin(TAU * turn) * Math.exp(-t / dies) * Math.min(1, t / 0.004);
+  }
+  return x;
+};

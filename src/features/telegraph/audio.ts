@@ -144,13 +144,13 @@ export default defineAudio({
             speed: 0.9 + 0.36 * own(e.data.id),
           });
         } else if (e.type === 'telegraph:cut') {
-          const { x, y, z, id, by, craft } = e.data;
+          const { x, y, z, id, by, craft, rope } = e.data;
           const at = { x, y, z };
-          // Each wire has its own length and its own note.
-          const speed = 0.87 + 0.26 * own(id);
+          // Each wire has its own length and its own note. Hemp is a dull one.
+          const speed = rope ? 0.52 : 0.87 + 0.26 * own(id);
           mix.shot(sound('snap'), { at, near: 18, gain: by === 'rotor' ? 0.95 : 0.8, speed, echo: 0.7 });
           const b = ctx.sim.world.get(craft, Body);
-          if (b)
+          if (b && !rope)
             mix.shot(sound('lash'), { at: b.p, near: 10, gain: 0.4, speed, after: 0.08 + 0.15 * own(id) });
         }
       },

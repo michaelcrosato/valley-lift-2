@@ -7,9 +7,9 @@ import {
   OneMinusSrcAlphaFactor,
   Vector3,
 } from 'three';
-import { clamp01, lerp, smoothstep, type Vec3 } from '#kernel/index.ts';
-import { ORDER } from '#view/order.ts';
-import type { Stage } from '#view/stage.ts';
+import { clamp01, lerp, smoothstep, vec3, type Vec3 } from '#kernel/index.ts';
+import { ORDER } from './order.ts';
+import type { Stage } from './stage.ts';
 
 /** How high it is under a spot that is this high itself. */
 export type Floor = (x: number, z: number, y: number) => number;
@@ -105,7 +105,8 @@ export class Rope {
   readonly mesh: Mesh;
   readonly #was = Array.from({ length: POINTS }, () => new Vector3());
   readonly #real = Array.from({ length: POINTS }, () => new Vector3());
-  readonly #long: number;
+  #long: number;
+  readonly #piece: { value: number };
   #owed = 0;
   /** It was plucked: how hard, and how long ago. */
   #pluck = 0;
@@ -123,7 +124,8 @@ export class Rope {
     }
     g.setAttribute('position', new BufferAttribute(new Float32Array(spots), 3));
     g.setIndex(faces);
-    const uniforms = { uRope: { value: this.points }, uLong: { value: long / (POINTS - 1) } };
+    this.#piece = { value: long / (POINTS - 1) };
+    const uniforms = { uRope: { value: this.points }, uLong: this.#piece };
     const material = stage.material({
       name: 'rope',
       vertex: VERTEX,
@@ -142,6 +144,15 @@ export class Rope {
     const shade = stage.shadowMaterial({ name: 'rope', vertex: VERTEX, uniforms, defines: { CASTS: 1 } });
     const twin = stage.cast(new Mesh(g, shade), this.mesh, { near: true });
     twin.frustumCulled = false;
+  }
+
+  /** Metres between its ends. Somebody may pay it out or pull it in. */
+  get long(): number {
+    return this.#long;
+  }
+  set long(metres) {
+    this.#long = metres;
+    this.#piece.value = metres / (POINTS - 1);
   }
 
   /** Lays it down somewhere, from its lower end to its upper one. `way` gives a point for each share of its length. */
@@ -249,11 +260,16 @@ export class Rope {
   }
 }
 
-/** And how it hangs in a game that begins with the load in the air. */
+/** How it hangs between two places, and how far its middle is off the straight line between them. */
 export const hung =
-  (from: Vec3, to: Vec3) =>
+  (from: Vec3, to: Vec3, off: Vec3 = vec3()) =>
   (share: number, out: Vector3): void => {
-    out.set(lerp(from.x, to.x, share), lerp(from.y, to.y, share), lerp(from.z, to.z, share));
+    const k = 4 * share * (1 - share);
+    out.set(
+      lerp(from.x, to.x, share) + off.x * k,
+      lerp(from.y, to.y, share) + off.y * k,
+      lerp(from.z, to.z, share) + off.z * k,
+    );
   };
 
 /** How the rope of a load lies that nobody has touched yet: down from its eye, and in rings beside it. */

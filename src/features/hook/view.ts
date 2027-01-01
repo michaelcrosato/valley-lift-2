@@ -1,13 +1,13 @@
 import { Box3, Matrix4, Quaternion, Vector3, type Group } from 'three';
-import { lerp, quat, rotate3, smoothstep, vec3, type Entity } from '#kernel/index.ts';
+import { lerp, quat, rotate3, smoothstep, unrotate3, vec3, type Entity } from '#kernel/index.ts';
 import { AIRFRAMES, Craft, Pilot } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
-import { between, Body } from '#features/physics/api.ts';
+import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
+import { coil, hung, Rope, type Floor } from '#view/rope.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
-import { hookOf, LOADS, Slung } from './api.ts';
-import { coil, hung, Rope } from './view/rope.ts';
+import { hookOf, LOADS, Slung, type Hull } from './api.ts';
 
 /** How fast a ring gets into a hand, and from the hand into the hook, m/s. */
 const PASSES = 3.4;
@@ -37,6 +37,18 @@ const z = new Vector3();
 const turn = new Matrix4();
 const held = new Quaternion();
 
+/** In a boat a rope lies on her boards, and goes over her bow. */
+const aboard =
+  (hull: Hull, { p, q }: Pick<BodyData, 'p' | 'q'>, land: Floor): Floor =>
+  (x, z, y) => {
+    const at = unrotate3(vec3(), q, vec3(x - p.x, 0, z - p.z));
+    const bow = -at.z > hull.long / 2;
+    if (Math.abs(at.x) > hull.wide / 2 || Math.abs(at.z) > hull.long / 2 + (bow ? 0.4 : 0))
+      return land(x, z, y);
+    at.y = bow ? hull.bow : hull.deck;
+    return Math.max(land(x, z, y), p.y + rotate3(at, q, at).y);
+  };
+
 /** Loads, and the ropes they hang on. A load is the part of places/slung.glb that has its name. */
 export default defineView({
   id: 'hook',
@@ -61,7 +73,7 @@ export default defineView({
       },
       frame({ dt, alpha, world }) {
         const ground = world.use(Ground);
-        const floor = (x: number, z: number, y: number): number => ground.height(x, z, y);
+        const land: Floor = (x, z, y) => ground.height(x, z, y);
         for (const [e, s] of shown) if (!world.exists(e)) drop(e, s);
         const pilots = world.state(Pilot).craft;
         stage.towed = undefined;
@@ -70,6 +82,7 @@ export default defineView({
           const look = load.look?.(world, e) ?? {};
           const name = look.model ?? slung.kind;
           between(body, alpha, p, q);
+          const floor = load.hull ? aboard(load.hull, { p: { ...p }, q: { ...q } }, land) : land;
           rotate3(eye, q, look.eye ?? load.eye);
           eye.x += p.x;
           eye.y += p.y;
@@ -100,6 +113,8 @@ export default defineView({
             if (part && there !== undefined) part.visible = there;
           }
 
+          s.rope.mesh.visible = s.ring.visible = look.line !== false;
+          if (look.line === false) continue;
           windAt(wind, world, eye);
           air.x = wind.x - body.v.x;
           air.z = wind.z - body.v.z;

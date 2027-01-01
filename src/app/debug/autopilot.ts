@@ -11,6 +11,7 @@ import {
 import { Hanging, perchedOn, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { heavy } from '#features/heavy/api.ts';
+import { loadOf, LOADS } from '#features/hook/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
 import { Loaf } from '#features/loaf/api.ts';
 import { HOME } from '#features/outfit/api.ts';
@@ -19,6 +20,7 @@ import '#features/player/api.ts';
 import { closest, landingAt, LANDINGS, overhead, PLACES } from '#features/places/api.ts';
 import { Radio } from '#features/radio/api.ts';
 import type { Input } from '#input/input.ts';
+import { towTo } from './tug.ts';
 
 /** What a player can do, however they do it. */
 export interface Hands {
@@ -115,6 +117,7 @@ export class Autopilot {
   #asked: number | undefined;
   #waits: number | undefined;
   #rests = false;
+  #lean = 0;
   readonly #hands: Hands;
   readonly #v = vec3();
 
@@ -253,7 +256,16 @@ export class Autopilot {
     } else this.#asked = undefined;
     if (!p || p.craft.wrecked) return;
     if (p.craft.engine === 'off' && (active || this.goal)) this.#hands.startEngine();
-    const target = active ? objective(world)?.target : undefined;
+    const wanted = active ? objective(world) : undefined;
+    const target = wanted?.target;
+    const load = loadOf(world, p.entity);
+    if (load && world.define(LOADS, load.slung.kind).hull) {
+      // A boat. Up the river with it, and nobody has to lift anything.
+      this.#lean = towTo(this.#hands.sim, load.entity, target, this.#lean);
+      if (wanted?.text === 'ferry.goal.let') this.#hands.drop();
+      return;
+    }
+    this.#lean = 0;
     if (active)
       this.goal = target && {
         ...{ x: target.x, z: target.z, heading: target.heading },

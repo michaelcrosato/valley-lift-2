@@ -37,6 +37,8 @@ export interface Strand {
   readonly sag: number;
   /** Whoever has put it up draws it too. */
   readonly drawn?: true;
+  /** It is made of hemp. Nobody talks over it, and it does not spark. */
+  readonly rope?: true;
 }
 /**
  * Wires that are no part of the row along the road. A helicopter can run into them like into the others. Who has put one
@@ -261,11 +263,12 @@ declare module '#kernel/events.ts' {
     /** A wire has got hold of a helicopter, or slipped off it again. */
     'telegraph:caught': { craft: Entity; id: string; x: number; y: number; z: number };
     'telegraph:slipped': { craft: Entity; id: string };
-    /** It broke. `live` if words went through it, `by` what broke it, `count` how many that makes. */
+    /** It broke. `live` if words went through it, `by` what broke it, `count` how many wires that makes. */
     'telegraph:cut': {
       craft: Entity;
       id: string;
       live: boolean;
+      rope: boolean;
       x: number;
       y: number;
       z: number;

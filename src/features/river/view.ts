@@ -6,20 +6,23 @@ import {
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
+  Matrix4,
   Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
+  Quaternion,
   RepeatWrapping,
   RGFormat,
   Vector3,
   Vector4,
   WebGLRenderTarget,
 } from 'three';
-import { smoothstep } from '#kernel/index.ts';
+import { quat, smoothstep, vec3 } from '#kernel/index.ts';
 import { midstream, RIVER_LINE, SLOWS } from '#world/river.ts';
 import { Craft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
-import { Body } from '#features/physics/api.ts';
+import { Afloat, LOADS, Slung } from '#features/hook/api.ts';
+import { between, Body } from '#features/physics/api.ts';
 import { defineView } from '#view/feature.ts';
 import { ORDER } from '#view/order.ts';
 import { Pass } from '#view/pass.ts';
@@ -46,6 +49,8 @@ uniform sampler2D uRipple;
 uniform sampler2D uTops; // how high the land is with what grows on it, here and at the highest close by
 uniform vec4 uFell;  // where something fell in, seconds ago, how hard
 uniform vec3 uLies;  // where something lies in the stream, and how much froth it makes
+uniform mat4 uBoat;  // from the world to the axes of a boat, with its keel at 0
+uniform vec4 uInside; // half as wide as it is inside, half as long, how high its boards are, and its sides. All 0: no boat
 in vec3 vP;
 in vec4 vFlow;   // along the river, across it (-1 to 1), speed, half its width
 
@@ -63,6 +68,12 @@ vec2 ripples(vec2 p, vec2 flow, float speed) {
 void main() {
   float ground = landHeight(vP.xz), depth = vP.y - ground;
   if (depth < -0.02) discard;
+  if (uInside.w > 0.0) {
+    // There is no river in a boat, as long as it does not come in over its sides. Its ends lean out.
+    vec3 q = (uBoat * vec4(vP, 1.0)).xyz;
+    float up = q.y - uInside.z;
+    if (q.y > 0.0 && q.y < uInside.w && abs(q.x) < uInside.x && abs(q.z) < uInside.y + up * (up < 0.0 ? 3.5 : 1.3)) discard;
+  }
   float dist = distance(vP, uEye);
   vec3 v = (uEye - vP) / dist;
   // vFlow.y tells the shader which way is downstream, from how it changes across the screen.
@@ -194,6 +205,11 @@ void main() {
 }
 `;
 
+/** How thick the side of a boat is, metres. */
+const SKIN = 0.06;
+/** So fast through the water, m/s, a boat begins to throw it up in front of it, and so fast there is nothing but froth. */
+const BOW = { starts: 1.1, most: 6 } as const;
+
 /** How much of a ring is left. The shader fades it the same way. */
 const left = (fell: Vector4): number => fell.w * Math.exp(-fell.z / 4);
 
@@ -205,6 +221,10 @@ export default defineView({
     const { renderer, quality } = stage;
     const fell = new Vector4(0, 0, 0, 0);
     const lies = new Vector3();
+    const boat = new Matrix4();
+    const inside = new Vector4();
+    const [hull, turned] = [vec3(), quat()];
+    const [at3, q3, one] = [new Vector3(), new Quaternion(), new Vector3(1, 1, 1)];
     const ripple = new WebGLRenderTarget(256, 256, {
       type: HalfFloatType,
       format: RGFormat,
@@ -251,7 +271,13 @@ export default defineView({
       vertex: VERTEX,
       fragment: FRAGMENT,
       transparent: true,
-      uniforms: { uRipple: { value: ripple.texture }, uFell: { value: fell }, uLies: { value: lies } },
+      uniforms: {
+        uRipple: { value: ripple.texture },
+        uFell: { value: fell },
+        uLies: { value: lies },
+        uBoat: { value: boat },
+        uInside: { value: inside },
+      },
       defines: {
         STEPS: quality.waterSteps,
         GROW: (quality.waterSteps > 0 ? (900 / 6) ** (1 / quality.waterSteps) : 2).toFixed(4),
@@ -266,7 +292,7 @@ export default defineView({
     mesh.renderOrder = ORDER.water;
     stage.scene.add(mesh);
     return {
-      frame: ({ dt, world }) => {
+      frame: ({ dt, alpha, world }) => {
         fell.z += dt;
         if (left(fell) < 0.01) fell.w = 0;
         lies.z = 0;
@@ -278,6 +304,23 @@ export default defineView({
           const much =
             (0.36 + 0.46 * smoothstep(10, 3, craft.since)) * smoothstep(2.6, 1, Math.abs(p.y - level));
           if (much > lies.z) lies.set(p.x, p.z, much);
+        }
+        inside.w = 0;
+        for (const [, { deep, ahead, aside }, { kind }, body] of world.query(Afloat, Slung, Body)) {
+          const shape = world.define(LOADS, kind).hull;
+          if (!shape || deep <= 0) continue;
+          between(body, alpha, hull, turned);
+          boat.compose(at3.copy(hull), q3.copy(turned), one).invert();
+          inside.set(shape.wide / 2 - SKIN, shape.long / 2 - SKIN, shape.deck, shape.sides - SKIN / 2);
+          // What she pushes in front of her, wherever that is.
+          const fast = Math.hypot(ahead, aside);
+          const much = 0.8 * smoothstep(BOW.starts, BOW.most, fast);
+          if (much <= lies.z) continue;
+          const front = at3
+            .set(aside, 0, -ahead)
+            .multiplyScalar((shape.long * 0.45) / fast)
+            .applyQuaternion(q3);
+          lies.set(hull.x + front.x, hull.z + front.z, much);
         }
       },
       event: (e) => {

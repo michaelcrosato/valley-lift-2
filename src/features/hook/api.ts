@@ -33,6 +33,10 @@ export interface Load {
   readonly drag: number;
   /** Something wide and thin lies across it, such as a board, and the wind gets hold of that as it does of a kite. */
   readonly sail?: Sail;
+  /** It floats. */
+  readonly hull?: Hull;
+  /** How stiff its line is, N/m for each of its kilograms. Left out, it is a line that one can lift something with. */
+  readonly stiff?: number;
   /** How it looks just now, if that changes. */
   readonly look?: (world: World, load: Entity) => Look;
 }
@@ -42,12 +46,23 @@ export interface Sail {
   readonly wide: number;
   readonly area: number;
 }
+/** A box without a lid, its bottom at 0 and its bow ahead. Metres. The ring of its line lies on its deck. */
+export interface Hull {
+  readonly wide: number;
+  readonly long: number;
+  readonly deck: number;
+  /** How high its sides are, and how high its bow is. */
+  readonly sides: number;
+  readonly bow: number;
+}
 /** Everything is as it was built, unless it is said here. */
 export interface Look {
   /** Another part of places/slung.glb than the one that has the name of the load. */
   readonly model?: string;
   /** Where the line is made fast on that one. */
   readonly eye?: Vec3;
+  /** False once somebody has taken its line off, because nobody will lift it any more. */
+  readonly line?: boolean;
   /** What moves on it, or comes and goes: parts of its model by their names. */
   readonly parts?: Readonly<Record<string, Part>>;
 }
@@ -87,6 +102,18 @@ export interface SlungData {
   held: boolean;
 }
 export const Slung = defineComponent<SlungData>('hook.slung', { needs: (s) => [LOADS, s.kind] });
+
+/** What the river has to do with a load that has a hull. */
+export interface AfloatData {
+  /** Kilograms of water in it. Whoever bails it out takes them off. */
+  aboard: number;
+  /** How deep it lies in the water, metres, and 0 on dry land. */
+  deep: number;
+  /** How fast it goes through the water, ahead and to its right, m/s. */
+  ahead: number;
+  aside: number;
+}
+export const Afloat = defineComponent<AfloatData>('hook.afloat', {});
 
 /** Where the ring lies beside a load that nobody has touched yet, in its own axes, and where else it could. */
 const BESIDE = [

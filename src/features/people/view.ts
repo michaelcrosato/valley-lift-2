@@ -78,11 +78,13 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
   shove: ['peel'],
   hoist: ['pole'],
   brush: ['brush', 'paint-pot'],
+  bail: ['bucket'],
 };
 /** Whoever holds a pole up as high as this looks at its tip, and not about. */
 const REACHES = 2.3;
-/** And whoever rolls something looks so far ahead, metres. */
+/** And whoever rolls something looks so far ahead, metres, or whoever bails out a boat. */
 const AHEAD = 3.4;
+const OVERBOARD = 0.95;
 /** What somebody without a headset speaks into. It comes out of a pocket, and is back there after so many seconds. */
 const HANDSET = 'handset';
 const POCKETS = 0.6;
@@ -150,6 +152,9 @@ interface Shown {
 
 const p = vec3();
 const q = quat();
+const deck = vec3();
+const lean = quat();
+const boards = vec3();
 const at = vec3();
 const gaze = vec3();
 const box = new Box3();
@@ -261,11 +266,13 @@ export default defineView({
       doing.hoist = works?.does === 'hoist' ? 1 : 0;
       doing.brush = works?.does === 'brush' ? 1 : 0;
       doing.roll = works?.does === 'roll' ? 1 : 0;
+      doing.bail = works?.does === 'bail' ? 1 : 0;
       doing.reach = 0;
       if (!works) return;
       const carried = works.does === 'brush' && works.high === 0;
       if (!carried) job.high = works.high;
       job.turned = works.turned ?? 0;
+      job.right = works.right === true;
       if (doing.brush) {
         const { dips, side } = painted(time);
         job.dips = damp(job.dips, carried ? 1 : dips, 18, dt);
@@ -359,10 +366,17 @@ export default defineView({
             continue;
           }
 
-          const x = lerp(who.x0, who.x, alpha);
-          const z = lerp(who.z0, who.z, alpha);
-          const y = who.y ?? ground.height(x, z) + upSteps(world, who, { x, z });
-          figure.to(x, y, z, who.heading, dt);
+          let x = lerp(who.x0, who.x, alpha);
+          let z = lerp(who.z0, who.z, alpha);
+          let y = who.y ?? ground.height(x, z) + upSteps(world, who, { x, z });
+          const floats = who.deck && world.get(who.deck.on, Body);
+          if (who.deck && floats) {
+            between(floats, alpha, deck, lean);
+            rotate3(boards, lean, who.deck);
+            [x, y, z] = [deck.x + boards.x, deck.y + boards.y, deck.z + boards.z];
+            const k = dt / TICK;
+            figure.to(x, y, z, who.heading, dt, { x: (who.x - who.x0) * k, z: (who.z - who.z0) * k });
+          } else figure.to(x, y, z, who.heading, dt);
           if (figure.footfalls !== s.footfalls) {
             s.footfalls = figure.footfalls;
             const pace = Math.hypot(who.x - who.x0, who.z - who.z0) / TICK;
@@ -433,10 +447,18 @@ export default defineView({
             Math.max(doing.mend, doing.twist, doing.haul, doing.dip, doing.shove, doing.brush) > 0 ||
             (doing.lift > 0 && figure.job.high < 0.8) ||
             (doing.hoist > 0 && figure.job.high > REACHES) ||
-            doing.roll > 0
+            Math.max(doing.roll, doing.bail) > 0
           ) {
             // Into the oven, up along a pole, to where a drum is going to roll, or at what their hands are on.
-            const off = doing.shove ? 1.3 : doing.hoist ? -TIP.z : doing.roll ? AHEAD : 0.52;
+            const off = doing.shove
+              ? 1.3
+              : doing.hoist
+                ? -TIP.z
+                : doing.roll
+                  ? AHEAD
+                  : doing.bail
+                    ? OVERBOARD
+                    : 0.52;
             figure.look = {
               x: x + Math.sin(who.heading) * off,
               y: y + (doing.roll ? 0 : figure.job.high),

@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, defineState, type SimFeature, type Simulation } from '#kernel/index.ts';
 import { daysLater, storySoFar } from '#app/debug/story.ts';
+import { Ferry } from '#features/ferry/api.ts';
 import { Craft, playerCraft } from '#features/flight/api.ts';
 import { Jobs, working, workingOn } from '#features/jobs/api.ts';
 import { Lineside } from '#features/lineside/api.ts';
@@ -81,6 +82,15 @@ describe('the features', () => {
       sim.advance(0.1);
       daysLater(sim, 1, 17.3);
       play(sim, () => sim.world.state(Lineside).does === 'counts');
+    },
+    // On a load that floats, his hands on a rope that hangs over a river.
+    'somebody who takes himself over to his brother on a ferry': (sim) => {
+      storySoFar(sim, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'casper.home', 'ferry-boat']);
+      sim.advance(0.1);
+      daysLater(sim, 1, 17.2);
+      const { world } = sim;
+      for (let i = 0; i < 900 && world.state(Ferry).visit?.does !== 'crosses'; i++) sim.advance(0.5);
+      expect(world.state(Ferry).visit).toMatchObject({ does: 'crosses', who: 'luka' });
     },
   };
   it.each(Object.keys(under))('can each go out of a game with %s, and come back into it', async (name) => {

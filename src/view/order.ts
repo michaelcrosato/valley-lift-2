@@ -11,6 +11,8 @@ export const ORDER = {
   sky: 900,
 
   water: 1,
+  // In a boat, which lies on it.
+  bilge: 2,
   wires: 4,
   panes: 5,
   tailRotor: 6,

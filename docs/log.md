@@ -3,6 +3,31 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027, night: a ferry for two brothers
+
+- **One can cross the Curlew without a helicopter** (`ferry`). Four years ago Oleg cut the ferry loose, so that nobody would be
+  asked who goes over, and told his brother nothing. Now Luka has half a radio and has heard him. Oleg fetches a rope from his
+  cellar and wants her back.
+- **A tow.** She is two tonnes of wet larch on a gravel bank, and nobody lifts her. Oleg climbs in, and you hover low over the
+  bow while he hooks the line on. Then up the river with him bailing behind you. Pull too fast and she takes water over the
+  bow, faster than he gets it out. Let go of her and he throws a stone on a line.
+- **Two ropes.** At the old landing he throws an end to Luka, who ties it to a post. Then you pull her over, he throws to his
+  own side, and hauls her in. Sixty more in the tin if he had little to bail.
+- **Then you are not needed.** He goes over at once, hand over hand, and Luka has something to say about it. From then on one of
+  them crosses on every dry evening. The rope can be flown into like any wire, and then nobody goes until it is spliced.
+- **Things that float** are loads with a `hull`: water bears them strip by strip, carries them along, piles up before the bow
+  and comes in over the rim. What is in them runs to the low end. People can stand, walk and work on them (`people/deck.ts`).
+- **What one sees of it**: the river does not run through her, and breaks at her bow. Water lies in her and slops. The rope is
+  coiled, thrown, tied, hauled at, comes up out of the river, runs through her forks and falls in two when it is cut. Her ramps
+  come down where she lands.
+- **What one hears**: little waves under a flat bottom, the river along her boards, froth, stones under wet wood, the bucket,
+  the ropes, the ramp and the stone.
+- `browser:shots`, `browser:film` and `browser:sound` have `--done bicycle,ferry-boat` for jobs that are done besides the story.
+- Checked by tests: the whole job from the first call to the two of them on one bank; being put down too far off; a tow that is
+  too fast, and one that is let go; a rope that is cut; an evening in rain; a saved game in the middle of each of these; how deep
+  she lies, and that she fills when she is pulled too hard. The view was run without a browser and drawn by our own program.
+- Not checked: nobody has seen or heard her in the game, and how hard the tow is by hand is a guess.
+
 ## 1 January 2027: lamp oil for Sorrel (the round goes on: next come the street lamps themselves)
 
 - **Hooked on in the hover.** Dagny will not have lamp oil in the cabin. She stands in the grass with the ring of a net on a
