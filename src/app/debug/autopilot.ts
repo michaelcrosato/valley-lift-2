@@ -112,6 +112,11 @@ export class Autopilot {
   /** Metres above the highest ground ahead. */
   height = 34;
   cruise = 44;
+  /**
+   * With something aboard that must not be shaken: keeps the engine out of the red, goes straight up first and does not climb
+   * while it gets through the shudder between hovering and flying, and brakes later and harder on the way down.
+   */
+  gentle = false;
   /** Seconds it lets a question stand before it answers, as someone reading it would. */
   patience = 0;
   #asked: number | undefined;
@@ -159,7 +164,7 @@ export class Autopilot {
       const landing = comes && away < 260;
       const full = heavy(world);
       const want =
-        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * 1.35)) *
+        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * (this.gentle ? 1.9 : 1.35))) *
         Math.max(full && !landing ? 0.55 : 0, Math.cos(turn));
       if (away > 25) {
         stick.pitch = clamp((want - ahead) * 0.11 + (want / 60) * 0.55, -0.75, 1);
@@ -200,7 +205,9 @@ export class Autopilot {
       const over = b.p.y - 1.75 - hangs - top;
       const runs = full && !landing && craft.read.height < 28;
       // Straight up until it is clear of the trees, then away.
-      if (!landing && !full) stick.pitch *= smoothstep(8, 26, craft.read.height);
+      if (!landing && !full)
+        stick.pitch *=
+          this.gentle && ahead < 5 ? smoothstep(26, 30, over) : smoothstep(8, 26, craft.read.height);
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
       if (over < 24 && ahead > (full ? CARRIED + 8 : 18))
         stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
@@ -239,7 +246,10 @@ export class Autopilot {
           : clamp((h - Math.min(over, low)) * 0.16, -0.75, 1);
         if (sets && tows.low < 0.05 && still && tows.slack > 0.1) this.#hands.drop();
       } else if (runs && ahead < CARRIED) stick.climb = clamp((SKIMS - craft.read.height) * 0.3, -0.4, 1);
-      else stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, 1);
+      else {
+        const most = !this.gentle || over < 9 ? 1 : ahead > 4 && ahead < 24 ? 0.1 : 0.55;
+        stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, most);
+      }
     }
     this.#hands.stick(stick);
   }
