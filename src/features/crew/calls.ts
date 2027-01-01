@@ -32,6 +32,9 @@ const TOUCHES = 0.3;
 /** Room he wants to see between the blades and anything that stands there, and a wire, metres. */
 const SPARE = { blades: 1.5, tail: 1.2, ground: 1, wire: 5 } as const;
 
+/** You are right above it. */
+const HOLD = 'crew.call.hold';
+
 const at = vec3();
 const arm = vec3();
 const WAYS: readonly (readonly [Way, number, number])[] = [
@@ -181,8 +184,7 @@ const steers = (
     if (band && height < band[0]) return { say: 'crew.call.higher' };
     // He says it once, and only to somebody whom he has told something else before.
     if (eyes.holds || (eyes.drift === '' && !band) || Math.hypot(move.x, move.z) > 1.5) return undefined;
-    eyes.holds = true;
-    return { say: 'crew.call.hold' };
+    return { say: HOLD };
   }
   const way = wayTo(right, ahead);
   if (off < 0.8) return { say: 'crew.call.bit', way };
@@ -232,6 +234,7 @@ export const looksDown = (world: World, e: Entity): void => {
     if (quiet < PAUSE) return;
     eyes.since = world.time;
     eyes.drift = same(steer);
+    if (steer.say === HOLD) eyes.holds = true;
     calls(world, eyes, steer, 'drift');
   } else if (number) {
     eyes.height = number.n!;

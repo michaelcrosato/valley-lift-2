@@ -194,6 +194,14 @@ describe('what he sees from the door', () => {
     expect(says(sees(sim, off(0, 5), 14, Math.PI / 2))).toEqual(['drift left 5']);
     // And right above it he has nothing to say.
     expect(says(sees(sim, pad, 14, 0))).toEqual([]);
+    // Unless he had to bring you there. Then he says so once.
+    expect(says(sees(sim, off(5, 0), 14, 0))).toEqual(['drift left 5']);
+    const log = follow(sim);
+    for (let i = 0; i < 40; i++) {
+      hoverAt(sim, pad.x, pad.z, 14, 0);
+      sim.advance(0.1);
+    }
+    expect(says(calls(log))).toEqual(['hold']);
   }, 60_000);
 
   it('warns you of what the blades are about to touch, and never at a place where you may land', async () => {
@@ -463,7 +471,9 @@ describe('a day with a lookout', () => {
     until(sim, 6, () => heard(log, 'hook:set') > 0);
     const all = says(calls(log));
     expect(all[0]).toBe('up');
-    expect(all).toContain('hold');
+    // Whoever needs no steering hears nothing of it.
+    const holds = all.indexOf('hold');
+    if (holds >= 0) expect(all.slice(0, holds).some((c) => /^(drift|bit)/.test(c))).toBe(true);
     // The table is down to the last metre, and the helicopter is not.
     expect(all.filter((c) => c.startsWith('height')).at(-1)).toBe('height 1');
     expect(you(sim).craft.read.height).toBeGreaterThan(4);
