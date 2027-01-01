@@ -201,7 +201,7 @@ class Model:
                         return ids[(*k3, axis)]
 
                     q = [key2(-1, u), key2(1, u), key2(1, w), key2(-1, w)]
-                    f.append(q if su * sw > 0 else q[::-1])
+                    f.append(q if su * sw < 0 else q[::-1])
         for sx in (-1, 1):
             for sy in (-1, 1):
                 for sz in (-1, 1):
@@ -421,6 +421,25 @@ class Model:
                 ch["ao"] = np.maximum(open_, ch["least"]) * ch["shade"]
 
     @staticmethod
+    def _torn(ch):
+        """Faces that look inwards are not drawn, so one would see right through the piece there. Two neighbours that look
+        the same way walk along the edge between them in opposite directions."""
+        if ch.get("both") or ch["n"] is not None:
+            return 0
+        v = ch["v"]
+        keys = [tuple(p) for p in np.round(v, 5)]
+        walked, twice = set(), 0
+        for q in ch["f"]:
+            p = v[list(q)]
+            if np.linalg.norm(np.cross(p, np.roll(p, -1, axis=0)).sum(0)) < 1e-9:
+                continue
+            for a, b in zip(q, (*q[1:], q[0])):
+                step = (keys[a], keys[b])
+                twice += step in walked and step[0] != step[1]
+                walked.add(step)
+        return twice
+
+    @staticmethod
     def _face_out(family):
         """Turns round every sheet that has more open sky behind it than in front, so nobody has to think about it."""
         from mathutils import Vector
@@ -462,6 +481,11 @@ class Model:
 
     def smooth(self):
         """Splits corners at sharp edges and works out the rest of the normals."""
+        for name, node in self.nodes.items():
+            for ch in node["chunks"]:
+                torn = self._torn(ch)
+                if torn:
+                    raise ValueError(f"{name}: a piece with {len(ch['f'])} faces near {ch['v'].mean(0).round(2)} has {torn} edges where one face looks out and the next one in")
         for family in self.families():
             self._face_out(family)
         for node in self.nodes.values():
