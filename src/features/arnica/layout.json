@@ -1,0 +1,19 @@
+{
+  "about": "Arnica, in the axes of its hut's own yard, in the same format as Camp Larkspur: ahead is the rim, x is to the right and toward the cliff, z back and up the slope. Read by layout.ts for collisions and by assets/places/arnica.py for the model.",
+  "freight": { "x": -6.9, "z": 1.8, "turn": 90, "raise": 0, "hands": ["runa"] },
+  "spots": {
+    "bench": { "x": -12.4, "z": 9, "turn": 50 },
+    "yard": { "x": -6.2, "z": 7, "turn": 42 },
+    "horn": { "x": 9.5, "z": 10.6, "turn": 0 },
+    "trough": { "x": -4.9, "z": 17, "turn": 140 },
+    "rim": { "x": 6.4, "z": -62, "turn": 0 },
+    "hut-in": { "x": -12.22, "z": 12.43, "turn": 50, "door": { "x": -10.68, "z": 11.14, "up": 0.46 } }
+  },
+  "beds": { "runa": "hut-in" },
+  "things": [
+    { "what": "hut", "x": -15, "z": 13, "turn": 50, "size": [6, 4.9, 7] },
+    { "what": "horn", "x": 9.5, "z": 10.6, "turn": 0, "size": [0.5, 0.7, 3.4], "solid": false },
+    { "what": "cans", "x": -8.4, "z": 14.4, "turn": 30, "size": [1.5, 0.7, 0.6] },
+    { "what": "drystone", "x": -18.5, "z": 5.6, "turn": 50, "size": [5.2, 1.15, 0.6] }
+  ]
+}

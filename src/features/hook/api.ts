@@ -37,6 +37,10 @@ export interface Load {
   readonly hull?: Hull;
   /** How stiff its line is, N/m for each of its kilograms. Left out, it is a line that one can lift something with. */
   readonly stiff?: number;
+  /** It is alive. No knock breaks it, and its line does not snap. */
+  readonly alive?: true;
+  /** Why nobody can let go of it just now, as the id of a message. */
+  readonly keeps?: (world: World, load: Entity) => string | undefined;
   /** How it looks just now, if that changes. */
   readonly look?: (world: World, load: Entity) => Look;
 }
@@ -63,6 +67,8 @@ export interface Look {
   readonly eye?: Vec3;
   /** False once somebody has taken its line off, because nobody will lift it any more. */
   readonly line?: boolean;
+  /** So many times as big as it was built. */
+  readonly size?: number;
   /** What moves on it, or comes and goes: parts of its model by their names. */
   readonly parts?: Readonly<Record<string, Part>>;
 }
@@ -239,6 +245,8 @@ declare module '#kernel/events.ts' {
     /** The ring of a load went into the hook of a craft, and out of it again, so many metres above the ground. */
     'hook:hooked': { craft: Entity; load: Entity };
     'hook:freed': { craft: Entity; load: Entity; how: Freed; high: number };
+    /** The pilot has tried to let go of something that nobody lets go of there. */
+    'hook:kept': { craft: Entity; load: Entity; why: string };
     /** The line went taut, with how hard a jerk, m/s. */
     'hook:taut': { craft: Entity; load: Entity; speed: number };
     /** A load came off the ground, and stood again. */

@@ -1,0 +1,21 @@
+{
+  "about": "The common, in the fields north of Sorrel: a fence, a trough, and room for five cows who have come down in the world. Ahead is north, and the town is behind on the left. See src/world/site.ts.",
+  "x": 1184,
+  "z": -1018,
+  "heading": 0,
+  "level": { "ground": 86.9, "radius": 27, "blend": 32 },
+  "farm": [
+    { "what": "fence", "points": [[-23, 5], [-24, 21], [-6, 24], [13, 22], [25, 15], [27, -4], [22, -20], [4, -24], [-14, -22], [-23, -14], [-23, 1]], "worn": 0.06 },
+    { "what": "gate", "points": [[-23, 3]], "turn": 90 },
+    { "what": "trough", "points": [[-16, 16]], "turn": 52 },
+    { "what": "shelter", "points": [[17, -14]], "turn": 222 },
+    { "what": "haycock", "points": [[17, 12]] }
+  ],
+  "marks": [
+    { "what": "short", "width": 23, "points": [[0, 0]], "much": 0.75 },
+    { "what": "earth", "width": 1.9, "points": [[-14.6, 14.2], [-12.8, 16]], "much": 0.9 },
+    { "what": "earth", "width": 1.4, "points": [[-23, 3]] },
+    { "what": "path", "width": 0.5, "points": [[-22, 3], [-34, 6], [-48, 14], [-62, 26], [-74, 37], [-84, 46]] },
+    { "what": "path", "width": 0.3, "points": [[-20, 4], [-16, 9], [-14, 14]] }
+  ]
+}

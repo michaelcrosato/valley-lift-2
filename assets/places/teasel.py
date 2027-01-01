@@ -178,8 +178,8 @@ def skein(m, at, colour, seed):
 SHUTTERS = {2: "#4f6f8f", 3: "#96483a", 4: "#b08f3e"}
 
 
-def cot(m, w, h, l, seed):
-    """A log house of one floor. The yarn is spun in there, and its shutters show what was left in the pots."""
+def cot(m, w, h, l, seed, name=None):
+    """A log house of one floor. The yarn is spun in there, and its shutters show what was left in the pots. Its door opens if it has a `name`."""
     rng = np.random.default_rng(seed * 7 + 3)
     base, n = 0.46, 10
     eave = base + n * D
@@ -199,7 +199,7 @@ def cot(m, w, h, l, seed):
                 glazed(m, q, "#d6cfbd", paint, home(), rng)
             if turn == 0:
                 with m.put(0, base, 0):
-                    door(m, entry[0], entry[2], entry[3] - base, shades(rng, paint, 0.1), rng, deep=0.2, sill=base)
+                    door(m, entry[0], entry[2], entry[3] - base, shades(rng, paint, 0.1), rng, deep=0.2, sill=base, name=name)
                 for x in (entry[0] - 0.05, entry[2] + 0.05):
                     m.box((0.13, entry[3] - base, 0.18), (x, (entry[3] + base) / 2, -0.04), None, 0.01, colour=DARKWOOD, surf=TIMBER, rough=0.9)
             if turn in (0, 180):

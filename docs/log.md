@@ -3,6 +3,29 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027, evening: cows from the mountain
+
+- **A horn on the mountain.** Above Sorrel, on a shelf under a cliff, somebody has lived since spring whom nobody has counted:
+  Runa, with five cows (`arnica`). The track down is gone and there is frost in the mornings. She has no radio, only a wooden
+  horn as long as the door is high, and Tilda hears it. You bring up flour, blankets and a small set to talk into.
+- **Five cows, one a day, on the long line** (`cows`). Runa puts the sling on, stands beside her with the ring on a pole and talks
+  you over them. Each of the five is another way of flying: Duchess minds nothing much; Feather weighs 790 kilos; Tuesday cannot
+  stand hanging about and begins to turn; Skylark does not like to look down; Pardon kicks as soon as her feet are off the ground.
+- **How she takes it.** A swing, a spin, the wind, a jerk of the line: all of it fills her up, and when it is too much she kicks, and
+  the helicopter feels it. What one sees is her head, her ears and her legs. What one hears is her bell, and Runa, who listens to
+  that bell over your radio and knows what it means. Every fit costs milk, and milk is paid by the litre.
+- **She walks off on her own four legs.** On the common beside Sorrel the sling goes slack, Yara takes it off, and she walks over to
+  the others, through the gate if she stands outside. From then on she grazes there, lies down at noon and looks at you as you fly over. When the last one
+  is down Runa shuts her door and comes after them, and lives by the well.
+- **Cows are drawn and heard like the sheep**: shape, five coats, gait, chewing, ears and tail in a shader; a voice, a hum, a bell with
+  its own pitch for each of them, chains, hooves and a mouth full of grass, all made from nothing.
+- **A hook that stays shut.** A load can say that it must not be let go here, and why (`Load.keeps`): nobody drops a cow. A line
+  that tears is another matter. Then she walks home by herself, and is on the mountain again the next morning.
+- The pasture, its path and the common with its fence are on the map, so the terrain was made again.
+- Checked by tests: the first cow from the call to the slip; a game saved with her on the line; a line that tears; the day after
+  the last one; what each of them minds, and a fit in the air. Her shape, her coats and her sling were drawn by our own program.
+- Not checked: nobody has seen or heard them in the game, and whether one can read a cow from the cockpit is a guess.
+
 ## 1 January 2027: a week by ear
 
 - **Somebody has listened to a whole week.** `tests/support/listen.ts` lets the autopilot play the game for seven days and prints

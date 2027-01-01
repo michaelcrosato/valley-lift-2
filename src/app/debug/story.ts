@@ -2,6 +2,7 @@ import type { Simulation, World } from '#kernel/index.ts';
 import { Bicycle, BICYCLE } from '#features/bicycle/api.ts';
 import { Casper, LIVES } from '#features/casper/api.ts';
 import { dayOf, rushing } from '#features/clock/api.ts';
+import { DOWN } from '#features/cows/api.ts';
 import { Crew, HE } from '#features/crew/api.ts';
 import { BOAT, Ferry, put } from '#features/ferry/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
@@ -46,7 +47,7 @@ const HEARD_FERRY = ['offer', 'take', 'up', 'meets', 'paid'].map((w) => `ferry.$
 
 /** Jobs that are more than a delivery have a kind of their own. */
 const TYPES: Readonly<Record<string, string>> = {
-  ...{ [WIRE]: 'wire', [BICYCLE]: 'bicycle', [LIGHT]: 'oil', [BOAT]: 'ferry' },
+  ...{ [WIRE]: 'wire', [BICYCLE]: 'bicycle', [LIGHT]: 'oil', [BOAT]: 'ferry', [DOWN]: 'cow' },
 };
 
 /** Whatever has been got ready to be offered is taken back. */

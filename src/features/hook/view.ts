@@ -106,6 +106,7 @@ export default defineView({
           }
           s.model.root.position.set(p.x, p.y, p.z);
           s.model.root.quaternion.set(q.x, q.y, q.z, q.w);
+          s.model.root.scale.setScalar(look.size ?? 1);
           for (const [part_, { turn, tall, shown: there }] of Object.entries(look.parts ?? {})) {
             const part = s.model.find(part_);
             if (part && turn !== undefined) part.rotation.x = turn;

@@ -33,7 +33,8 @@ and a second radio there that one turns by hand. 14, a map that the pilot draws,
 loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one skid on the wall of her bridge. 16, the first
 thing that money buys: a round table for Dagny, on a line. 17, the second: paint for the Heron out of Luka’s vats. 18, the
 first crew: Casper looks down for you from the open door, for a wage. 13, a second silent place, and a ferry towed up the
-river, so that one can cross without you.
+river, so that one can cross without you. 19, five cows that come down off a mountain on the line, each with a temper of her
+own, and the woman who blew a horn because nobody knew that she was there.
 
 |     | Item                        | What the player gets                                                   | Done when                      | Size |
 | --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
@@ -44,7 +45,6 @@ river, so that one can cross without you.
 |     | Item                 | What the player gets                                                                     | Done when                                                                                                                      | Size |
 | --- | -------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---- |
 | 9   | What the wire is for | Sorrel’s half is mended, the bell at Six Arch rings, and a mother talks to her daughter. | It can be heard from the ground at the bridge, and it comes of the player’s own work. Waits for the poles of the other branch. | L    |
-| 19  | Cows from the alp    | Five cows come down off a mountain on the line, one at a time, each with a temper.       | One flies each of them differently, she walks off on her own four legs, and grazes by Sorrel from then on.                     | L    |
 | 11  | Emil’s walk          | Before the job he comes to the camp on foot, and one meets him on the road.              | He walks it in real time, whether or not anybody looks.                                                                        | M    |
 
 ## 3. Further out
@@ -60,6 +60,12 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- Arnica: the shelf under the cliff from below and from the air, the hut, its path, the horn and how she holds it, and the pad.
+  `--story 7 --done bicycle --next arnica.basket --hour 8`.
+- The cows, up there and on the common: how they stand, walk, lie, chew and look up, their five coats from close by and from 300
+  metres. In the sling: on the ground with it slack, in the air with her legs hanging, as she kicks, and as she is set down.
+  `--next cow-down --hour 9`. And by hand: whether one sees in time that she has had enough, and whether Pardon is hard or unfair.
+- To listen to: a call and its echo, the bells on the common with the engine off, and the one on the line with it on.
 - The glow of lamps from close by, by day and at night, above all the two that flash on the Heron. Ruts that fade out between
   the last furrow and the road, near (−1560, 600) and elsewhere. Puddles in ruts from 100 metres on. The Curlew in a shower and
   an hour after it.

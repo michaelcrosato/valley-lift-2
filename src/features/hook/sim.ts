@@ -183,7 +183,7 @@ const pull = (world: World, e: Entity, l: Load, s: SlungData, b: BodyData): void
     force = k * stretch + 2 * DAMPS * Math.sqrt(k * b.mass) * apart * Math.min(1, stretch / 0.04);
     force = Math.max(0, force);
     if (was && was.slack > 0) world.emit('hook:taut', { craft, load: e, speed: Math.max(0, apart) });
-    if (force > STRONG) {
+    if (force > STRONG && !l.alive) {
       free(world, e, 'snapped');
       return;
     }
@@ -252,7 +252,10 @@ export default defineSim({
     'hook:free'(_, world) {
       const p = playerCraft(world);
       const load = p && loadOf(world, p.entity);
-      if (load) free(world, load.entity, 'hand');
+      if (!load) return;
+      const why = world.define(LOADS, load.slung.kind).keeps?.(world, load.entity);
+      if (why === undefined) free(world, load.entity, 'hand');
+      else world.emit('hook:kept', { craft: p.entity, load: load.entity, why });
     },
   },
   on: {
@@ -261,14 +264,15 @@ export default defineSim({
       if (load) free(world, load.entity, 'wreck');
     },
     'physics:hit'({ entity, against, speed }, world) {
-      if (!world.has(entity, Slung)) return;
+      const slung = world.get(entity, Slung);
+      if (!slung) return;
       let mine = blows.get(world);
       if (!mine) blows.set(world, (mine = new Map<Entity, { at: number; speed: number }>()));
       const last = mine.get(entity);
       if (last && world.time - last.at < 0.25 && speed < last.speed * 1.4) return;
       mine.set(entity, { at: world.time, speed });
       world.emit('hook:struck', { load: entity, against, speed });
-      hurtLoad(world, entity, (speed - TOUGH) * HARM);
+      if (!world.define(LOADS, slung.kind).alive) hurtLoad(world, entity, (speed - TOUGH) * HARM);
     },
   },
 });

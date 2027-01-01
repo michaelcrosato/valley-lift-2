@@ -1,6 +1,6 @@
 import { mine, playerCraft } from '#features/flight/api.ts';
 import { defineControls } from '#input/feature.ts';
-import { loadOf } from './api.ts';
+import { loadOf, LOADS } from './api.ts';
 import { letting } from './ui/shared.ts';
 
 /** With no more air than this under a load, letting go breaks nothing, and one press is enough. Metres. */
@@ -36,6 +36,18 @@ export default defineControls({
           sim.send('hook:free', {});
           forget();
         };
+        const why = world.define(LOADS, load.slung.kind).keeps?.(world, load.entity);
+        if (why !== undefined) {
+          // Pressing does nothing but ask, and the answer stands there for a while.
+          if (input.take('drop')) {
+            sim.send('hook:free', {});
+            says = SAYS;
+          }
+          says = Math.max(0, says - dt);
+          held = undefined;
+          letting.value = says > 0 ? { how: 'kept', share: 0, why } : undefined;
+          return;
+        }
         const safe = load.slung.low < LOW;
         if (input.take('drop')) {
           if (safe) {

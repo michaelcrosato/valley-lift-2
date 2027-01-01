@@ -8,6 +8,11 @@ export interface Tube {
   readonly sides: number;
   /** How lumpy it is, metres. */
   readonly lumps?: number;
+  /**
+   * How much further out than on an ellipse its skin lies, 1 for none: in this direction, 0 to one side and a quarter
+   * turn to the other, and so far along it.
+   */
+  readonly swells?: (at: number, t: number) => number;
 }
 /** One point of the skin: which ring it is on, and how far along the tube that is, 0 to 1. */
 export interface Stitch {
@@ -58,7 +63,7 @@ export const smooth = (
 export const knit = (tubes: readonly Tube[], seed: number, each: (p: Stitch, tube: number) => void): Skin => {
   const position: number[] = [];
   const index: number[] = [];
-  for (const [l, { rings, sides, lumps = 0 }] of tubes.entries()) {
+  for (const [l, { rings, sides, lumps = 0, swells }] of tubes.entries()) {
     const first = position.length / 3;
     for (const [i, ring] of rings.entries()) {
       const [x, y, z, wide, high] = ring;
@@ -74,7 +79,8 @@ export const knit = (tubes: readonly Tube[], seed: number, each: (p: Stitch, tub
       const t = i / (rings.length - 1);
       for (let k = 0; k < sides; k++) {
         const at = ((k + (i % 2) * 0.5) / sides) * Math.PI * 2;
-        const lump = 1 + (lumps * (hash2(k, i, seed + l) - 0.5) * 2) / Math.max(wide, 0.05);
+        const lump =
+          (swells?.(at, t) ?? 1) + (lumps * (hash2(k, i, seed + l) - 0.5) * 2) / Math.max(wide, 0.05);
         const [c, s] = [Math.cos(at) * wide * lump, Math.sin(at) * high * lump];
         const p = {
           x: x + u[0]! * c + v[0]! * s,
