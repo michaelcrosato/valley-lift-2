@@ -105,7 +105,8 @@ void main() {
   }
   wave += texture(uRipple, vP.xz / 0.7 + uTime * 0.5).rg * froth * 0.7;
   // Rain breaks up the surface. From close by every ring can be seen, from further away it turns dull.
-  float rain = wetAt(vP.xz).y;
+  vec2 rained = wetAt(vP.xz);
+  float rain = rained.y;
   if (rain > 0.0) {
     wave += texture(uRipple, vP.xz / 0.55 - uTime * 0.9).rg * rain * 0.5;
     if (dist < 50.0) wave += pelt(vP.xz * 0.6, rain).xy * smoothstep(50.0, 25.0, dist);
@@ -175,7 +176,9 @@ void main() {
     lamps += light * sat(way.y);
     L += light * min(a2 / (qd * qd * 4.0), 60.0) * (0.02 + 0.98 * pow(1.0 - sat(dot(v, q)), 5.0));
   }
-  vec3 body = vec3(0.020, 0.072, 0.062) * (uSunLight * sun * 1.5 * max(uSun.y, 0.0) + ambientAt(vec3(0, 1, 0)) + lamps);
+  // Rain washes earth into it. It turns grey and dull, and stays so until the land has dried.
+  vec3 deep = mix(vec3(0.020, 0.072, 0.062), vec3(0.049, 0.060, 0.046), 0.75 * smoothstep(0.1, 0.8, rained.x));
+  vec3 body = deep * (uSunLight * sun * 1.5 * max(uSun.y, 0.0) + ambientAt(vec3(0, 1, 0)) + lamps);
   L += body * (1.0 - clear) * (1.0 - F);
   float alpha = 1.0 - clear * (1.0 - F);
 

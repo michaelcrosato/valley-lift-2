@@ -59,6 +59,9 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- The glow of lamps from close by, by day and at night, above all the two that flash on the Heron. Ruts that fade out between
+  the last furrow and the road, near (−1560, 600) and elsewhere. Puddles in ruts from 100 metres on. The Curlew in a shower and
+  an hour after it.
 - The ferry: on the stones and in tow, from the chase camera and from beside her, in sun, in low light and in rain. Whether the
   river ends where she begins, the water in her and how it leaves the bucket, both ropes as they fly, hang and run through her
   forks, the ramps, and who stands where (`--story 5 --next ferry-boat --hour 9`). An evening on which Luka goes over:

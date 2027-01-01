@@ -3,6 +3,16 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027: small faults of the picture
+
+- **The glow of a lamp stays small up close.** It is in the eye and not around the lamp, so stepping up to one no longer turns it
+  into a flat disc. In the middle sits whatever burns, nearly white. Seen best on the red flashing lights of the Heron.
+- **The Curlew turns grey in rain**, from the earth that washes into it, and stays so until the land has dried.
+- **Cart ruts fade out** toward the road, over some twenty metres, where the field lane they belong to ends. They began as if
+  cut with a knife. Water in ruts far away fades too, and is no longer cut off at one distance, which gave it stepped edges.
+- Checked: the glow in drawings by our own program, before and after, at six distances. Not checked: the rest in pictures. That
+  it compiles is seen in the browser check.
+
 ## 1 January 2027, night: a ferry for two brothers
 
 - **One can cross the Curlew without a helicopter** (`ferry`). Four years ago Oleg cut the ferry loose, so that nobody would be

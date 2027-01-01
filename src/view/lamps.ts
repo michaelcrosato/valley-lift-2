@@ -65,6 +65,8 @@ const flare = (time: number, seed: number): number =>
 /** Glows drawn at once. More lamps than this in one valley would be a city. */
 const GLOWS = 96;
 
+/** Half as wide as a glow is at most: so much at the lamp itself, metres, and so much more for every metre away from it. */
+const CLOSE = { least: 0.03, grows: 0.024 } as const;
 /** How much further than its own width one can still make out the glow. */
 const SPREADS = 1.9;
 const VERTEX = /* glsl */ `
@@ -77,8 +79,9 @@ flat out vec4 vHalo;   // its light, and how much wider it is than the lamp
 void main() {
   vec4 c = viewMatrix * vec4(aAt.xyz, 1.0);
   float dist = length(c.xyz);
-  // From afar it is a point, and a point of light does not get smaller than the eye can see. It gets weaker.
-  float size = aAt.w * 0.5, least = 3.2 * dist / (projectionMatrix[1][1] * uScreen.y);
+  // The glow is in the eye and not around the lamp, so it does not grow in the picture for whoever steps up to it. From
+  // afar it is a point, and a point of light does not get smaller than the eye can see. It gets weaker.
+  float size = min(aAt.w * 0.5, ${float(CLOSE.least)} + ${float(CLOSE.grows)} * dist), least = 3.2 * dist / (projectionMatrix[1][1] * uScreen.y);
   float wide = max(size, least), span = wide * ${float(SPREADS)};
   vec4 clip = projectionMatrix * c;
   vec4 air = airBetween(clip.xy / max(clip.w, 0.1) * 0.5 + 0.5, dist);
@@ -108,7 +111,9 @@ void main() {
   float r = length(vC), q = r * vHalo.w, soft = sat(1.0 - r), fades = sat(1.0 - q / ${float(SPREADS)});
   // The eye sees no end to it: it falls off like light does, and is long next to nothing where it stops.
   float glow = 0.5 * fades * fades / (1.0 + 24.0 * q * q) + smoothstep(0.2, 0.05, q) * 1.5;
-  o = vec4(vShine * glow + vHalo.rgb * (soft * soft * exp(-3.0 * r)), 0.0);
+  // In the middle sits whatever burns, too bright to have a colour.
+  vec3 burns = mix(vShine, vec3(max(vShine.r, max(vShine.g, vShine.b))), 0.6 * smoothstep(0.17, 0.03, q));
+  o = vec4(burns * glow + vHalo.rgb * (soft * soft * exp(-3.0 * r)), 0.0);
 }
 `;
 
