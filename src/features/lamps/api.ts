@@ -65,6 +65,11 @@ export const lighted = (world: World): boolean => {
   const { evening, evenings } = world.state(Lamps);
   return evenings > 0 && evening === eveningOf(hoursAt(world));
 };
+/** Condition: he is out with his pole on the very first evening there is light. */
+export const veryFirst = (world: World): boolean => {
+  const { rounds, evenings } = world.state(Lamps);
+  return rounds[LIGHTER] !== undefined && evenings === (lighted(world) ? 1 : 0);
+};
 /** How many of those in the street burn. */
 export const burning = (world: World): number =>
   world

@@ -51,11 +51,13 @@ const watch = (sim: Simulation): Game => {
   const { world } = sim;
   return { sim, s: world.state(Lineside), jobs: jobsOf(sim), he: findPerson(world, HE)!, said, suppers };
 };
+/** What has been done by then. Oil is there too, or Casper would ask for it first. */
+const STORY = ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap', 'casper.home', 'oil-sorrel'];
 /** Emil has mended the telegraph for so many days, and you stand on your pad at this hour. */
 const after = async (days: number, hour: number): Promise<Game> => {
   const sim = await startSim(features);
   sim.advance(1);
-  storySoFar(sim, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap', 'casper.home']);
+  storySoFar(sim, 8.8, STORY);
   sim.advance(0.1);
   daysLater(sim, days, hour);
   return watch(sim);

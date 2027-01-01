@@ -1,5 +1,5 @@
 import type { Vec3, World } from '#kernel/index.ts';
-import { between, dayOf } from '#features/clock/api.ts';
+import { between, dayOf, hoursTo } from '#features/clock/api.ts';
 import { standing } from '#features/factions/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { HATS } from '#features/hay/api.ts';
@@ -42,7 +42,8 @@ const [PAY, BONUS] = [540, 90];
 /** What a table is worth. */
 const TABLE = 15;
 /** When one can see the far side of the bridge from the near one, and early enough to be done with it by daylight. */
-const HOURS = between(8.4, 15.2);
+const [EARLY, LATE] = [8.4, 15.2];
+const HOURS = between(EARLY, LATE);
 /** Metres from which nobody sees who gets up and leaves. */
 const UNSEEN = 500;
 /** Seconds after it hangs there that Ylva waits for an answer. */
@@ -145,7 +146,7 @@ export const wireJob: JobType = {
       data: {},
     };
   },
-  presses: (world, but) => but?.type !== 'wire' && open(world),
+  presses: (world) => (open(world) ? [{ about: WIRE, hours: hoursTo(world, LATE) }] : []),
   stands: (world) => HOURS(world),
 
   prepare(world) {

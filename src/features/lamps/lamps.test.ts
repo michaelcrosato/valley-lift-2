@@ -14,8 +14,9 @@ import { letRain } from '#features/showers/api.ts';
 import { inStock, putBy } from '#features/stock/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { follow, type Happened } from '../../../tests/support/journey.ts';
-import { burning, FIELD, Lamps, STREET } from './api.ts';
+import { burning, FIELD, Lamps, STREET, veryFirst } from './api.ts';
 import { isAt, lampAt, watchAt } from './posts.ts';
+import { sentTo } from './round.ts';
 
 const STORY = ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap', 'casper.home', 'heavy.flour'];
 const FULL = DRUMS * DRUM;
@@ -181,10 +182,18 @@ describe('the oil', () => {
     pass(sim, 17.2);
     sim.advance(10);
     expect([oil(world), world.state(Lamps).rounds]).toEqual([FULL - DRUM, {}]);
-    until(sim, () => burning(world) === STREET, 200);
+    // Nobody has to be there for it any more, nor to be quiet, not even while he fills his can.
+    let fuss = false;
+    until(
+      sim,
+      () => {
+        fuss ||= veryFirst(world) || sentTo(world, person(world, 'hedda')) !== undefined;
+        return burning(world) === STREET;
+      },
+      200,
+    );
     expect(world.state(Lamps).evenings).toBe(2);
-    // And nobody has to be there for it any more.
-    expect(isAt(person(world, 'hedda'), watchAt(world))).toBe(false);
+    expect(fuss).toBe(false);
   });
 });
 

@@ -5,7 +5,7 @@ import { playerCraft } from '#features/flight/api.ts';
 import { book, HOME } from '#features/outfit/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { placeAt } from '#features/places/api.ts';
-import { GIVEN, JOB_TYPES, Jobs, type Job, type JobsData, type JobType } from './api.ts';
+import { GIVEN, JOB_TYPES, Jobs, type Job, type JobsData, type JobType, type Pressing } from './api.ts';
 
 /** Seconds on the ground at home before anybody comes to you with something new. */
 const BREATHER = 6;
@@ -87,20 +87,30 @@ const run = (world: World): void => {
   world.emit('jobs:offered', { job: s.offer });
 };
 
-const presses = (world: World, but: Job | null): boolean =>
-  [...world.content(JOB_TYPES).values()].some((t) => t.presses?.(world, but) === true);
+/** Everything that cannot wait, and first what can wait the least. */
+const pressing = (world: World): (Pressing & { readonly type: string })[] =>
+  [...world.content(JOB_TYPES)]
+    .flatMap(([type, t]) => (t.presses?.(world) ?? []).map((p) => ({ ...p, type })))
+    .sort((a, b) => a.hours - b.hours);
+
+/** Whether something has come up that can wait even less than this job. */
+const presses = (world: World, but: Job): boolean => {
+  const all = pressing(world);
+  const own = all.find((p) => p.type === but.type && p.about === but.about);
+  return (all[0]?.hours ?? Infinity) < (own?.hours ?? Infinity);
+};
 
 /** Every type of job: those with something that cannot wait, the one that went wrong last, and then the others. */
 const inOrder = (world: World, s: JobsData): (readonly [type: string, t: JobType])[] => {
   const all = [...world.content(JOB_TYPES)];
-  const presses = all.filter(([, t]) => t.presses?.(world, null));
-  const again = all.filter((e) => !presses.includes(e) && e[0] === s.again?.type);
-  return [...presses, ...again, ...all.filter((e) => !presses.includes(e) && !again.includes(e))];
+  const first = [...pressing(world).map((p) => p.type), ...(s.again ? [s.again.type] : [])];
+  const at = (type: string): number => (first.includes(type) ? first.indexOf(type) : first.length);
+  return all.sort(([a], [b]) => at(a) - at(b));
 };
 
 /** The next job there is, with everything it needs in its place. */
 const makeNext = (world: World, s: JobsData): Job | null => {
-  if (s.aside && !presses(world, null)) {
+  if (s.aside && !presses(world, s.aside)) {
     const job = s.aside;
     s.aside = null;
     return job;

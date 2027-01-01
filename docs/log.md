@@ -26,6 +26,10 @@ What the oil is for, and what five days of listening turned up.
 - **Tools**: `--stock`, `--device` and `--lang` for `shots`, `--load` for `chips`, `--hide` for `models`.
 - Cost by `browser:chips` (estimates, `frame-time.md`): Sorrel with all its lamps lit 7.7 ms on an Iris Xe and 30.6 on a
   UHD 620, if every lamp there reached every pixel. They do not.
+- **Who can wait.** Casper's call for oil and Emil's supper both said they could not wait, and the supper always won: whoever
+  slept until the evening never got to light the street again. Now each says for how long it can (`presses`, and a number for
+  `urgent`), so the oil goes first and the supper after it. And the second evening with lamps is no longer taken for the
+  first one until Casper's can is full, which had kept Tilda quiet and sent his mother out to watch once more.
 - Checked: 13 tests of the lamps, three of what people say, and two games saved by this version in `tests/saves`. I read every
   word of five days on the radio, and looked at the street at dusk, at night, in rain, in fog and with a helicopter over it,
   and at the net coming down after dark. Menus and cards in 125 pictures. Nobody has listened to the sounds, only measured
