@@ -17,7 +17,18 @@ import { defineAudio } from '#audio/feature.ts';
 import { dip } from '#audio/pot.ts';
 import { grains } from '#audio/stones.ts';
 import { Ground, type Tread } from '#features/ground/api.ts';
-import { atHand, indoors, Person, RUNG, SHOVE, shoves, type Handiwork, type PersonData } from './api.ts';
+import {
+  atHand,
+  BRUSH,
+  indoors,
+  Person,
+  RUNG,
+  SHOVE,
+  shoves,
+  strokeAt,
+  type Handiwork,
+  type PersonData,
+} from './api.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
 
@@ -107,6 +118,19 @@ const shove = (): Samples => {
   return peak(x, 0.6);
 };
 
+/** Wet bristles across sheet metal, once: louder in the middle, where the hand is fastest. */
+const brush = (): Samples => {
+  const seconds = 0.92 * BRUSH.stroke;
+  const x = filter(filter(whiteNoise(seconds, 1183), 'band', 2350, 0.8, false), 'high', 700, 0.7, false);
+  const next = hiss(1184);
+  let rough = 0;
+  shape(x, (t) => {
+    rough += (next() - rough) * 0.02;
+    return Math.sin((Math.PI * t) / seconds) ** 1.4 * (0.55 + 3 * Math.abs(rough));
+  });
+  return peak(x, 0.5);
+};
+
 /** Pliers, half a turn: copper gives, in many small steps. */
 const twist = (): Samples => {
   const x = samples(0.36);
@@ -154,7 +178,7 @@ const BOOT: Partial<Record<Tread, 'grass' | 'plank'>> = { grass: 'grass', forest
 /** What people do with their hands and feet. Beside a running engine nobody hears any of it. */
 export default defineAudio({
   id: 'people',
-  sounds: { gravel, grass, plank, rung, wheels, twist, haul, dip, shove },
+  sounds: { gravel, grass, plank, rung, wheels, twist, haul, dip, shove, brush },
   create(ctx) {
     const { mix, sound, stage } = ctx;
     const cart = mix.spot(5, 90);
@@ -171,6 +195,18 @@ export default defineAudio({
         due.set(p.who, turn);
         if (was === undefined || was === turn || !shoves(world.time)) return;
         mix.shot(sound('shove'), { at: atHand(world, p), near: HANDS, gain: 0.5 });
+        return;
+      }
+      if (p.works?.does === 'brush' && p.works.high > 0) {
+        const stroke = strokeAt(world.time);
+        // The brush is in the pot before the first of them.
+        const turn = Math.floor(world.time / BRUSH.round) * 100 + (stroke ?? -1);
+        const was = due.get(p.who);
+        due.set(p.who, turn);
+        if (was === undefined || was === turn) return;
+        const [name, gain] = stroke === undefined ? (['dip', 0.3] as const) : (['brush', 0.34] as const);
+        const speed = 0.94 + 0.06 * ((stroke ?? 0) % 2) + 0.08 * Math.random();
+        mix.shot(sound(name), { at: atHand(world, p), near: HANDS, gain, speed });
         return;
       }
       const goes = p.works && GOES[p.works.does];

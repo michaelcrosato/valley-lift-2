@@ -28,11 +28,13 @@ export default defineUi({
     const drops = createRef<SVGGElement>();
     const left = signal(0);
     const of = signal<MessageId | undefined>(undefined);
+    /** Of what one looks into from above. Without one it is soup. */
+    const colour = signal<string | undefined>(undefined);
     let spills = 0;
 
     const Pot = () =>
       of.value ? (
-        <div class="pot" ref={pot} aria-hidden="true">
+        <div class="pot" ref={pot} style={colour.value ? { '--pour': colour.value } : {}} aria-hidden="true">
           <svg viewBox="-52 -48 104 92">
             <path
               class="body"
@@ -63,6 +65,7 @@ export default defineUi({
         const c = p && world.get(p.entity, Hold)?.crates.find((q) => kinds.has(q.kind));
         const o = c && kinds.get(c.kind);
         of.value = o?.of as MessageId | undefined;
+        colour.value = o?.bare?.colour;
         if (!c || !o || !pot.current) return;
         left.value = leftIn(world, c);
         const { x, z } = c.wave ?? { x: 0, z: 0 };

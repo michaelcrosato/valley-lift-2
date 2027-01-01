@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
+import { Color, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
 import { clamp01, headingToQuat, lerp, quat, vec3, type World } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
@@ -8,7 +8,7 @@ import { PLACES, standAt, type Place } from '#features/places/api.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
-import { cartAt, Depot, freeSlot, freeSpot, Hold, type CartData, type Crate } from './api.ts';
+import { cartAt, Depot, freeSlot, freeSpot, Hold, OPEN, type CartData, type Crate } from './api.ts';
 import { along, type Stop } from './cart.ts';
 import { across, byPile, lifted, slid } from './lift.ts';
 import { Dust } from './view/dust.ts';
@@ -16,6 +16,8 @@ import { Dust } from './view/dust.ts';
 /** What is in the freight model and is not freight. */
 const CART = 'cart';
 const LANTERN = 'lantern';
+/** And what one sees in something that is open: white, as if it lay at 0. */
+const LIQUID = 'paint';
 const TOOLS: readonly string[] = [
   CART,
   LANTERN,
@@ -36,6 +38,9 @@ const TOOLS: readonly string[] = [
   'sack',
   'loaf',
   'loaf-cut',
+  'splat',
+  'brush',
+  'paint-pot',
 ];
 /** Where the lantern hangs on the cart after dark: at its front, out of the way of what is on it. */
 const HOOK = [0.34, 0.75, -0.72] as const;
@@ -69,11 +74,15 @@ interface Berth {
 const p = vec3();
 const q = quat();
 const m = new Matrix4();
+const lies = new Matrix4();
 const one = new Vector3(1, 1, 1);
+const tint = new Color();
 const berth = (): Berth => ({ at: new Vector3(), turn: new Quaternion() });
 const rest = berth();
 const deck = berth();
 const half = new Quaternion();
+/** How much redder, greener and bluer a copy is. */
+const own = [0, 0, 0];
 const HALF = new Quaternion(0, 1, 0, 0);
 
 export default defineView({
@@ -90,12 +99,27 @@ export default defineView({
       stage.scene.add(mesh);
       piles.set(kind, mesh);
     }
-    const put = (kind: string, b: Berth): void => {
+    const add = (kind: string): void => {
       const mesh = piles.get(kind);
       if (!mesh) throw new Error(`There is no "${kind}" in freight.glb`);
       if (mesh.count >= MANY) return;
-      mesh.setMatrixAt(mesh.count++, m.compose(b.at, b.turn, one));
+      mesh.setMatrixAt(mesh.count++, m);
       mesh.instanceMatrix.needsUpdate = true;
+    };
+    const vessels = sim.world.content(OPEN);
+    const put = (crate: Crate, b: Berth): void => {
+      m.compose(b.at, b.turn, one);
+      add(crate.look ?? crate.kind);
+      const of = vessels.get(crate.kind);
+      if (!of?.bare || crate.condition < 0.01) return;
+      // What is in there leans without getting any wider: every point of it goes up or down, and only it looks elsewhere.
+      const { x, z } = ('slot' in crate.at && crate.wave) || { x: 0, z: 0 };
+      const n = Math.hypot(x, 1, z);
+      const high = of.bare.bottom + crate.condition * of.deep;
+      m.multiply(lies.set(1, -x / n, 0, 0, x, 1 / n, z, high, 0, -z / n, 1, 0, 0, 0, 0, 1));
+      tint.set(of.bare.colour).toArray(own);
+      own.forEach((c, i) => (m.elements[i * 4 + 3] = c - 1));
+      add(LIQUID);
     };
 
     const yards = new Map<string, Yard>();
@@ -131,7 +155,7 @@ export default defineView({
           // In somebody's arms.
           rest.at.set(lift.crate.x, lifted(rest.at.y, deck.at.y, on), lift.crate.z);
           rest.turn.copy(headingToQuat(lift.crate.heading));
-          put(crate.look ?? crate.kind, rest);
+          put(crate, rest);
           return;
         }
       }
@@ -144,7 +168,7 @@ export default defineView({
       rest.at.lerp(deck.at, far);
       rest.at.y = lerp(rest.at.y, high, Math.sin(Math.PI * clamp01(far)) * 0.8);
       rest.turn.slerp(deck.turn, far);
-      put(crate.look ?? crate.kind, rest);
+      put(crate, rest);
     };
 
     const dust = new Dust(stage, puffsFor(stage));
@@ -195,14 +219,14 @@ export default defineView({
           for (const crate of depot) {
             if (moving.has(crate.id) || !('x' in crate.at)) continue;
             onGround(y, world, crate.at, rest);
-            put(crate.look ?? crate.kind, rest);
+            put(crate, rest);
           }
         }
         for (const [, craft, hold, body] of world.query(Craft, Hold, Body))
           for (const crate of hold.crates) {
             if (moving.has(crate.id) || !('slot' in crate.at)) continue;
             inCabin(f, craft, body, crate.at.slot, rest);
-            put(crate.look ?? crate.kind, rest);
+            put(crate, rest);
           }
         for (const mesh of piles.values()) mesh.visible = mesh.count > 0;
       },

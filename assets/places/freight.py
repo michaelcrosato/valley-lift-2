@@ -650,6 +650,130 @@ def bolts(m):
         m.box((0.05, 0.06, 0.74), (s * (3 * r + e + 0.028), 0.163, 0), None, 0.004, colour=OLDWOOD, surf=PLANKS, rough=0.9)
 
 
+# A tub of paint: across the inside of its staves, from the sack it stands on to the boards of its bottom, how deep it is
+# filled and how far that is below its rim. The same numbers are in src/features/paint/dyes.ts.
+TUB = {"half": 0.2135, "floor": 0.080, "deep": 0.24, "rim": 0.045}
+STAVES = 16
+
+
+def tub(m):
+    """Out of the dye house. Sixteen staves, two hoops, a loop of rope on either side, and no lid. It stands on a folded
+    sack, so that it does not slide, and every vat they have has run down its outside."""
+    half, floor, thick = TUB["half"], TUB["floor"], 0.021
+    top = floor + TUB["deep"] + TUB["rim"]
+    rng = np.random.default_rng(710)
+    for k, (w, turn) in enumerate(((0.60, 3), (0.565, -5))):
+        t = np.linspace(0, 2 * math.pi, 65)
+        # Square, with round corners and edges that are not quite straight.
+        out = w / 2 * (np.abs(np.cos(t)) ** 7 + np.abs(np.sin(t)) ** 7) ** (-1 / 7) * (1 + 0.014 * np.sin(5 * t + k) + 0.010 * np.sin(11 * t + 2 * k))
+        out[-1] = out[0]
+        with m.put(0.008 - 0.01 * k, 0.018 * k, 0.01 * k - 0.006, turn):
+            rows = [[(d + out[i] * q) * np.array([math.cos(e), 0, -math.sin(e)]) + np.array([0, y + 0.0022 * math.sin(4 * e + 9 * q), 0]) for i, e in enumerate(t)] for d, q, y in ((-0.006, 1, 0.003), (0, 1, 0.009), (-0.003, 1, 0.016), (-0.010, 1, 0.0195), (0, 0.8, 0.0195), (0, 0.35, 0.0195))]
+            m.grid(np.array(rows), colour=("#a08a5e", "#ab9568")[k], surf=SACK, rough=0.95, tint=grime(0, 0.05, 0.25, 0.25, 711 + k))
+    foot = 0.036
+    step = 2 * math.pi / STAVES
+    wide = 2 * (half + thick) * math.tan(step / 2)
+    for i in range(STAVES):
+        a = (i + 0.5) * step
+        ear = i in (3, 11)
+        high = top - foot + (0.082 if ear else rng.uniform(-0.004, 0.0))
+        r = half + thick / 2
+        m.box((thick, high, wide * 0.996), (r * math.cos(a), foot + high / 2, r * math.sin(a)), rot(y=-math.degrees(a)), 0.004, colour=shades(rng, "#8d6f49", 0.14), surf=PLANKS, rough=0.78, along=1, tint=grime(foot, 0.24, 0.30, 0.22, 720 + i))
+        if not ear:
+            continue
+        # Through two holes, and a knot on the inside.
+        out = np.array([math.cos(a), 0, math.sin(a)])
+        side = np.array([-math.sin(a), 0, math.cos(a)])
+        hang = [(-0.012, 0.030, 0.048), (0.030, 0.030, 0.049), (0.050, 0.026, 0.030), (0.058, 0.024, 0.0), (0.050, 0.026, -0.030), (0.030, 0.030, -0.049), (-0.012, 0.030, -0.048)]
+        line = [tuple(out * (half + thick * 0.5 + o * 0.9) + side * (e * 0.56) + np.array([0, top + 0.006 + u, 0])) for o, u, e in hang]
+        m.tube(line, 0.0085, 7, colour="#b9a272", surf=SACK, rough=0.95)
+        for e in (-0.027, 0.027):
+            m.ball(0.0155, tuple(out * (half - 0.012) + side * e + np.array([0, top + 0.036, 0])), None, 6, 9, colour="#ad9666", surf=SACK, rough=0.95)
+    # Years of every colour have dried on the inside.
+    crust = [(half - 0.0012, top - 0.010), (half - 0.0012, top - 0.05), (half - 0.0012, floor), (0, floor)]
+    m.lathe(crust, (0, 0, 0), None, STAVES, inside=True, smooth=10, colour="#57544f", surf=PAINT, rough=0.55, least=0.35, tint=lambda q: 0.7 + 0.6 * noise3(q * 16, 712))
+    for y in (foot + 0.045, top - 0.085):
+        out = (half + thick) / math.cos(step / 2)
+        m.lathe([(out - 0.002, y - 0.015), (out + 0.0022, y - 0.014), (out + 0.0026, y + 0.013), (out - 0.002, y + 0.014)], (0, 0, 0), None, STAVES, smooth=20, colour="#3d3a37", surf=IRON, metal=0.55, rough=0.6)
+    # What ran down it, and stayed there.
+    for i, u, w, long, c in ((0, 0.2, 0.011, 0.16, "#2f4f7e"), (1, -0.5, 0.007, 0.09, "#2f4f7e"), (1, 0.4, 0.014, 0.23, "#96382a"), (5, 0.1, 0.012, 0.12, "#c79a33"), (6, -0.3, 0.008, 0.21, "#c79a33"), (6, 0.5, 0.006, 0.08, "#2f4f7e"), (8, 0.0, 0.016, 0.19, "#96382a"), (9, -0.4, 0.008, 0.10, "#5f7236"), (12, 0.3, 0.013, 0.22, "#2f4f7e"), (13, -0.2, 0.009, 0.13, "#c79a33"), (14, 0.35, 0.011, 0.17, "#96382a"), (15, -0.45, 0.007, 0.07, "#5f7236")):
+        a = (i + 0.5) * step
+        run = [[(back * math.cos(a) - (u * wide * 0.5 + k * w * 1.5) * math.sin(a), top + 0.0012, back * math.sin(a) + (u * wide * 0.5 + k * w * 1.5) * math.cos(a)) for k in (-1, 0, 1)] for back in (half + 0.003, half + thick - 0.002)]
+        for q in np.linspace(0, 1, 10):
+            e = w * (0.5 + 0.9 * (1 - q) ** 5 + 0.36 * math.exp(-(((q - 0.87) / 0.09) ** 2)) + 0.1 * math.sin(q * 15 + i * 7)) * (1 if q < 0.97 else 0.4)
+            y = top - 0.0035 - q * long
+            near = min(abs(y - foot - 0.045), abs(y - top + 0.085))
+            r = half + thick + 0.0012 + 0.0052 * smooth(0.024, 0.014, near)
+            run.append([(r * math.cos(a) - (u * wide * 0.5 + k * e) * math.sin(a), y, r * math.sin(a) + (u * wide * 0.5 + k * e) * math.cos(a)) for k in (-1, 0, 1)])
+        m.grid(run, both=True, colour=c, surf=PAINT, rough=0.35, least=0.5)
+
+
+def paint(m):
+    """What is in it, white to be tinted. Its top is at 0, so that it can go down and lean over. It climbs a little at the
+    wood, and there are threads in it where it has been stirred."""
+    r = TUB["half"] / math.cos(math.pi / STAVES) - 0.0022
+    rings = [(r, -0.008), (r, 0.0014), (r - 0.006, 0.0002), *((r * q, 0.0) for q in (0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0))]
+
+    def threads(q):
+        far = np.hypot(q[:, 0], q[:, 2])
+        turn = np.arctan2(q[:, 2], q[:, 0]) + 26 * far
+        return np.clip(0.93 + 0.07 * np.sin(turn * 2 + 3 * noise3(q * 14, 731)) - 0.10 * smooth(r - 0.012, r, far), 0.6, 1)
+
+    m.lathe(rings, (0, 0, 0), None, STAVES * 3, colour="#ffffff", surf=PAINT, rough=0.13, tint=threads, least=0.75)
+
+
+def splat(m):
+    """A puddle of it that has dried on the floor, a metre from its middle to its edge and a metre high, to be made small
+    and flat. White, like the paint."""
+    a = np.linspace(0, 2 * math.pi, 49)
+    edge = 1 + 0.13 * np.sin(3 * a + 0.6) + 0.10 * np.sin(5 * a + 2.1) + 0.07 * np.sin(8 * a + 4) + 0.05 * np.sin(13 * a + 1)
+    edge[-1] = edge[0]
+    white = {"colour": "#ffffff", "surf": PAINT, "rough": 0.3, "least": 0.6}
+    rows = [[(edge[i] * q * math.cos(t), y, -edge[i] * q * math.sin(t)) for i, t in enumerate(a)] for q, y in ((1, 0.0), (0.985, 0.7), (0.95, 1.0), (0.7, 0.9), (0.4, 0.86), (0, 0.85))]
+    m.grid(np.array(rows), tint=lambda q: 0.86 + 0.14 * noise3(q * 3.1, 740), **white)
+    # And what flew further.
+    for t, far, big in ((0.35, 1.42, 0.085), (0.62, 1.30, 0.05), (1.9, 1.36, 0.10), (2.15, 1.62, 0.045), (3.7, 1.33, 0.06), (4.4, 1.50, 0.095), (4.6, 1.78, 0.04), (5.5, 1.40, 0.055)):
+        with m.put(far * math.cos(t), 0, -far * math.sin(t), r=rot(y=math.degrees(t))):
+            m.lathe([(big, 0), (big * 0.93, 0.7), (big * 0.7, 1.0), (0, 1.0)], (0, 0, 0), None, 9, **white)
+
+
+# What is wet on a brush and in a pot. It takes on the colour of what they paint with, see src/view/dye.ts.
+WET = {"colour": "#e6ddca", "surf": OILSKIN, "rough": 0.25, "least": 0.45}
+
+
+def brush(m):
+    """Dagny's, a hand wide, held like the hammer: the handle along -z. It is broad along x and thin along y."""
+    wood = {"colour": "#a8402f", "surf": PAINT, "rough": 0.4}
+    outline = [(0.0085, 0.062), (0.0125, 0.050), (0.0150, 0.020), (0.0118, -0.015), (0.0125, -0.050), (0.0180, -0.078), (0.0220, -0.098)]
+    m.tube([(0, 0, z) for _, z in outline], [r for r, _ in outline], 10, squash=0.5, **wood)
+    m.box((0.104, 0.023, 0.044), (0, 0, -0.118), None, 0.003, colour="#a9aaa4", surf=METAL, metal=0.85, rough=0.32)
+    for x in (-0.034, 0.0, 0.034):
+        for s in (-1, 1):
+            m.ball((0.003, 0.0018, 0.003), (x, s * 0.0118, -0.118), None, 4, 7, colour="#6f6f6a", surf=METAL, metal=0.8, rough=0.4)
+    m.box((0.100, 0.019, 0.036), (0, 0, -0.155), None, 0.002, colour="#2b241d", surf=HAIR, rough=0.8, along=2)
+    m.box((0.102, 0.022, 0.050), (0, 0, -0.193), None, 0.006, tint=lambda q: 0.85 + 0.25 * noise3(q * np.array([160, 60, 12]), 751), **WET)
+
+
+def paint_pot(m):
+    """For the left hand: an old tin with a wire to carry it by. It hangs down from the fist, and has run over."""
+    tin = {"surf": METAL, "metal": 0.8, "rough": 0.42}
+    r, low, high = 0.078, -0.325, -0.165
+    m.lathe([(0, low), (r, low), (r + 0.002, low + 0.004), (r, low + 0.008), (r, high - 0.008), (r + 0.003, high - 0.003), (r + 0.001, high), (r - 0.006, high - 0.002)], (0, 0, 0), None, 26, smooth=35, colour="#9ea19c", tint=grime(low, high, 0.25, 0.2, 760), **tin)
+    m.lathe([(r - 0.006, high - 0.002), (r - 0.0065, low + 0.03), (0, low + 0.03)], (0, 0, 0), None, 26, inside=True, **WET)
+    m.lathe([(r - 0.0062, high - 0.052), (r * 0.5, high - 0.053), (0, high - 0.053)], (0, 0, 0), None, 26, **{**WET, "rough": 0.14})
+    bow = [(0, -0.006 + (1 - math.sin(t)) * (high - 0.022), (r + 0.004) * math.cos(t)) for t in np.linspace(0, math.pi, 15)]
+    m.tube(bow, 0.0021, 6, colour="#6f716c", **tin)
+    for s in (-1, 1):
+        m.ball((0.008, 0.008, 0.004), (0, high - 0.028, s * (r + 0.003)), None, 5, 8, colour="#8a8c87", **tin)
+    for a, w, long in ((0.5, 0.012, 0.13), (1.0, 0.007, 0.07), (2.3, 0.010, 0.15), (3.6, 0.014, 0.12), (4.1, 0.007, 0.16), (5.4, 0.009, 0.06)):
+        run = []
+        for q in np.linspace(0, 1, 8):
+            e = w * (0.5 + 0.9 * (1 - q) ** 5 + 0.34 * math.exp(-(((q - 0.86) / 0.10) ** 2))) * (1 if q < 0.97 else 0.4) / r
+            out = r + 0.0016 + 0.0026 * smooth(0.10, 0.0, q)
+            run.append([(out * math.cos(a + k * e), high + 0.001 - q * long, out * math.sin(a + k * e)) for k in (-1, 0, 1)])
+        m.grid(run, both=True, **WET)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -738,6 +862,16 @@ def build():
     receiver(m)
     m.node("cloth")
     bolts(m)
+    m.node("tub")
+    tub(m)
+    m.node("paint")
+    paint(m)
+    m.node("splat")
+    splat(m)
+    m.node("brush")
+    brush(m)
+    m.node("paint-pot")
+    paint_pot(m)
     m.node("medicine")
     crate(m, (0.86, 0.62, 0.72), "#d8cfb8", 11, mark=hand)
     straps(m, 0.86, 0.62, 0.72)

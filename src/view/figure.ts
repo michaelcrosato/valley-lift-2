@@ -125,6 +125,8 @@ export interface Doing {
   hoist: number;
   /** The same pole over their right shoulder, on the way somewhere. */
   bear: number;
+  /** A pot of paint in the left hand, and a brush that goes from side to side. `job.blow` is how far to the right. */
+  brush: number;
   /** On a ladder that leans away from them. `job.rung` says how far up. */
   climb: number;
   /** The right hand is at `job.at`, however low that is. */
@@ -161,6 +163,7 @@ const nothing = (): Doing => ({
   dip: 0,
   hoist: 0,
   bear: 0,
+  brush: 0,
   climb: 0,
   reach: 0,
   talk: 0,
@@ -205,6 +208,14 @@ const SPOON = 0.142;
 const LIPS = [0, 0.0765, -0.121] as const;
 const DUNKED = held(new Vector3(-0.28, -0.92, -0.26), new Vector3(0.1, -0.3, -0.9));
 const DRAWN = held(new Vector3(-0.72, -0.1, -0.68), new Vector3(0, -1, 0));
+/** A flat brush: across what is before them, with its broad side upright, drawn to the left and to the right, and in the pot. */
+const DRAWS = {
+  l: held(new Vector3(0.3, 0.36, -0.88), new Vector3(1, 0, 0)),
+  r: held(new Vector3(-0.3, 0.36, -0.88), new Vector3(1, 0, 0)),
+  dips: held(new Vector3(-0.4, -0.9, -0.12), new Vector3(0, 0, -1)),
+} as const;
+/** Where the left hand holds the pot by its handle, and the right one dips into it. */
+const POT = { l: [-0.17, 1.08, -0.31], r: [-0.082, 1.0, -0.312] } as const;
 /** A pole held up leans away from them a little. On the shoulder its tip is behind them. */
 const UPWARDS = new Vector3(0.03, 1, -0.1).normalize();
 const UPRIGHT = held(UPWARDS.clone(), new Vector3(0, 0, -1));
@@ -277,10 +288,11 @@ export class Figure {
    * For `mend` and `bang`: how high above their feet, and how near the hammer is to it, from 0 raised to 1 down. For
    * `drape` how high the top of it is, and how far down their hands have come, and for `shove` how far in. For `reach` where the hand is, in their own
    * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are. For `hoist` how high the tip of
-   * the pole is, how far that is from the 0 of its model, and whether it stood upright before their hands were on it.
+   * the pole is, how far that is from the 0 of its model, and whether it stood upright before their hands were on it. For
+   * `brush` how far to the right it is, and how far in the pot.
    */
   readonly job = {
-    ...{ high: 1.3, blow: 0, rung: 0, long: 1, stood: false },
+    ...{ high: 1.3, blow: 0, dips: 0, rung: 0, long: 1, stood: false },
     at: { x: 0.26, y: 0.86, z: -0.24 },
   };
   /** What they look at, in the world. */
@@ -694,6 +706,21 @@ export class Figure {
     const dunk = smoothstep(0, 0.32, dips) * (1 - smoothstep(0.45, 0.78, dips));
     this.#hand('l', now.dip, -0.15, 0.385, -0.49, 0.7);
     this.#hand('r', now.dip, lerp(0.13, 0.05, dunk), lerp(0.55, 0.415, dunk), lerp(-0.44, -0.52, dunk), 0.75);
+    if (now.brush > 0.01) {
+      const { dips: wet } = this.job;
+      const [x, y, z] = POT.r;
+      this.#hand('l', now.brush, ...POT.l, 0.45);
+      this.#hand(
+        'r',
+        now.brush,
+        lerp(lerp(-0.07, 0.29, blow), x, wet),
+        // On the way to the pot it stays clear of its rim.
+        lerp(high - 0.07, y, wet) + 0.1 * Math.sin(Math.PI * wet),
+        lerp(-0.36, z, wet),
+        0.7,
+        lerp(high, y, wet) > 1.5,
+      );
+    }
     // The pan gives way a little under every blow.
     this.#hand('l', now.bang, -0.15 - 0.02 * blow, high - 0.27, -0.37, 0.75);
     this.#hand(
@@ -733,6 +760,7 @@ export class Figure {
     this.tool.position.lerp(v1, smoothstep(0, 1, stands));
     if (now.shove > 0.01) q2.identity();
     else if (stands + now.bear > 0.01) q2.copy(BORNE).slerp(UPRIGHT, stands / (stands + now.bear));
+    else if (now.brush > 0.01) q2.copy(DRAWS.r).slerp(DRAWS.l, blow).slerp(DRAWS.dips, this.job.dips);
     else if (now.dip > 0.01) q2.copy(DRAWN).slerp(DUNKED, dunk);
     else if (now.sup > 0.01) q2.copy(SCOOPS).slerp(SIPS, mouth);
     else if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
@@ -741,7 +769,7 @@ export class Figure {
     else if (now.mend > 0.01) q2.copy(RAISED).slerp(HITS, blow);
     else q2.setFromRotationMatrix(m1.extractRotation(j.head.matrixWorld)).multiply(SPEAKS);
     const long = Math.max(now.shove, stands, now.bear);
-    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.speak, long);
+    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.brush, now.speak, long);
     this.tool.quaternion.setFromRotationMatrix(m1.extractRotation(fore)).slerp(q2, smoothstep(0, 1, turned));
   }
 

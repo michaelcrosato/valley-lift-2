@@ -3,6 +3,29 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027: paint for the Heron
+
+- **The helicopter takes on another colour** (`paint`). At Teasel, once they have their radio or have at least asked for it,
+  Luka offers you a tub of what he makes of his vats and linseed oil: blue, red, yellow or green, a hundred and ten, one a day,
+  and never the colour you have. He has not had any money in his hands for years.
+- **The tub has no lid.** It stands behind your seat and obeys the same laws as the soup, only slower and heavier. What goes over
+  the rim lies on the floor of the cabin and stays there for good. Flown home gently by the autopilot it loses 4 %, in a hurry
+  13 %. Nobody offers you a job while it stands there, because every crate would stand in it.
+- **Dagny paints**, from the nose back, one side and then the other, with a pot in one hand and a brush in the other, and what is
+  left in the tub decides how far it goes. It takes her two and a half hours of the clock: you can watch, sleep through it, or
+  fly off with one side done and come back. She stops when it rains. With the next tub she goes on where the last one ended,
+  or over it in another colour.
+- The paint goes on below the yellow stripe and around the heron and the letters. Its end is frayed, where the brush ran dry,
+  and the strokes show. Seams, rivets and dirt stay, and in the weeks after it wears off where the old paint had done so too.
+  Three coats can lie on each other. The cockpit and the wreck have it as well.
+- People have their say, once for each new look: Tilda from her tower, Ylva on her bridge, Casper, who has touched it, and the
+  man who fell into that vat when he was six.
+- `browser:shots` has `--paint` and `--tub` for looking at all this.
+- Checked: bought, flown, spilt, unloaded, painted while one watches, while one sleeps and with a flight in between, topped up
+  and painted over, by tests. Helicopter, tub, brush and the figure at work beside the hull in drawings by our own program, with
+  the same sums as the shader.
+- Not checked: nobody has seen or heard it in the game, and the model of the freight was put together here without Blender.
+
 ## 31 December 2026: a table for Dagny
 
 - **Money buys something** (`table`). Since you flew Dagny’s table away with 60 metres of wire on it, she has eaten off two

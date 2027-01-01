@@ -31,7 +31,7 @@ buttons of one’s own. 4, sheets of the pad that come loose after a hard landin
 water that runs off the roofs of Sorrel. 7, three saved games side by side. 12, a stray dog at the camp,
 and a second radio there that one turns by hand. 14, a map that the pilot draws, and that
 loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one skid on the wall of her bridge. 16, the first
-thing that money buys: a round table for Dagny, on a line.
+thing that money buys: a round table for Dagny, on a line. 17, the second: paint for the Heron out of Luka’s vats.
 
 |     | Item                        | What the player gets                                                   | Done when                      | Size |
 | --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
@@ -42,7 +42,6 @@ thing that money buys: a round table for Dagny, on a line.
 |     | Item                 | What the player gets                                                                     | Done when                                                                                                                      | Size |
 | --- | -------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---- |
 | 9   | What the wire is for | Sorrel’s half is mended, the bell at Six Arch rings, and a mother talks to her daughter. | It can be heard from the ground at the bridge, and it comes of the player’s own work. Waits for the poles of the other branch. | L    |
-| 17  | What money buys      | Paint for the Heron, out of Luka’s vats.                                                 | It flies in the colour that one chose, cockpit and wreck too, and people say something about it.                               | M    |
 | 11  | Emil’s walk          | Before the job he comes to the camp on foot, and one meets him on the road.              | He walks it in real time, whether or not anybody looks.                                                                        | M    |
 
 ## 3. Further out
@@ -59,6 +58,8 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- Paint for the Heron: its four colours, where they end and how they wear (`--paint madder,0.6` with
+  `browser:shots`), the tub and its puddles on the floor of the cabin, and Dagny with the brush (`--tub woad --wait 60`).
 - The table for Dagny: beside the stall in Sorrel, on its rim beside Casper, under the ropes, on the line below and above 70
   km/h, and the leg as it goes. In the camp: the crates as they fall over, the bench, the seven tins, and Dagny at her supper.
   `browser:shots` gets there with `--story 5 --next table --hour 10`.
@@ -86,6 +87,7 @@ Built and tested, but nobody has seen it in a real browser yet:
   heels with the hammer. `torn`, `hammer` and `flat` at the end of `browser:play`.
 - The map: `map-whole`, `map`, `question-map` and `map-lost` among the pictures of `browser:screens`, and `map` in
   `browser:play`. In the hand: how it reads with a stick in the other one, and whether it finds the way home in fog.
+- To listen to: paint that slops in an open tub and over its rim, and a brush that is dipped, wiped and drawn over steel.
 - To listen to: a table that is rolled over gravel and set on its legs, one that beats the air below you while its bolt creaks,
   and a crate that falls over and is shoved away.
 - To listen to: the map as it is unfolded and put away.

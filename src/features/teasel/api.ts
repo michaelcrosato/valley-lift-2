@@ -1,6 +1,8 @@
 import { defineState, type World } from '#kernel/index.ts';
 import type { Sign } from './mirror.ts';
 
+export { DYES } from './layout.ts';
+
 /** A place by the ferry that has not gone for four years, and that nobody ever mentions. */
 export const TEASEL = 'teasel';
 

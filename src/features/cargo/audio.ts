@@ -65,10 +65,11 @@ export default defineAudio({
       for (const [, hold, b] of world.query(Hold, Body)) {
         const c = hold.crates.find((q) => kinds.has(q.kind) && q.wave && q.condition > 0.02);
         if (!c?.wave) continue;
-        const gap = -above(kinds.get(c.kind)!, c.wave, c.condition);
+        const of = kinds.get(c.kind)!;
+        const gap = -above(of, c.wave, c.condition);
         pot.place(b.p.x, b.p.y, b.p.z);
         soup.set(1.15 * smoothstep(0.2, 2.4, Math.hypot(c.wave.vx, c.wave.vz)), 0.94, 0.12);
-        if (gap < LIFTS && hop <= 0) {
+        if (!of.bare && gap < LIFTS && hop <= 0) {
           hop = HOPS;
           const gain = 0.5 + 0.6 * smoothstep(LIFTS, -0.012, gap);
           mix.shot(sound('lid'), { at: b.p, near: 15, gain, speed: 0.94 + 0.12 * Math.random() });

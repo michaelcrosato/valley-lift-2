@@ -13,6 +13,9 @@
  *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long. Height 0 is parked
  *            --sling reel       this hangs on a line under the helicopter, or stands ahead of it hooked on: a name in LOADS
  *            --condition 0.4    this much of the helicopter is in order, the rest is broken
+ *            --paint madder,1,0.6   somebody has painted it: how far back on its left and on its right, 0 to 1. Several, each
+ *                               over the one before, with ; between them: woad, madder, weld, green
+ *            --tub woad,0.8     a tub with so much paint in it stands in the camp, and Dagny goes to work with it
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --until hay:begun+9,landmark:in/gorge   the same, up to so many seconds after an event, perhaps one with this word
  *                               in it. With --story and --hour the autopilot plays whatever job there is by then
@@ -33,6 +36,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type * as Hover from '#app/debug/hover.ts';
+import type * as Paint from '#app/debug/paint.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as GroundApi from '#features/ground/api.ts';
 import type * as PeopleApi from '#features/people/api.ts';
@@ -92,6 +96,8 @@ const { values: o, positionals } = parseArgs({
     who: { type: 'string' },
     hover: { type: 'string' },
     condition: { type: 'string' },
+    paint: { type: 'string' },
+    tub: { type: 'string' },
     hour: { type: 'string' },
     story: { type: 'string' },
     next: { type: 'string' },
@@ -203,6 +209,19 @@ if (o.hover)
     putAt((window as unknown as Tool).lift.sim, where);
   }, o.hover.split(',').map(Number));
 await slingOn(g.page, o.sling);
+for (const [what, where] of [
+  [o.paint, 'hull'],
+  [o.tub, 'tub'],
+] as const)
+  if (what)
+    await g.page.evaluate(
+      async ({ what, where }) => {
+        const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+        const { paintAsTold } = (await load('/src/app/debug/paint.ts')) as typeof Paint;
+        paintAsTold((window as unknown as Tool).lift.sim, what, where);
+      },
+      { what, where },
+    );
 
 const waits = o.wait.split(',').map(Number);
 let made = 0;

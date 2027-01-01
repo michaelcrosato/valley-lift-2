@@ -113,14 +113,19 @@ export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | 
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
  * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat with a spoon out of a bowl, or squat
  * down and fish with it in a pot on the ground. Or they shove something into an oven, on a board with a long handle. Or they
- * hold a pole up before them, whose tip is that `high`: which one is in their `tool`.
+ * hold a pole up before them, whose tip is that `high`: which one is in their `tool`. Or they paint it, out of a small pot.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove' | 'hoist';
-  /** How far above their feet it is, metres. Whoever holds something up may move it. */
+  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove' | 'hoist' | 'brush';
+  /**
+   * How far above their feet it is, metres. Whoever holds something up may move it. A brush at 0 is in its pot: they are on
+   * their way with both.
+   */
   high: number;
   /** When they are done with it. */
   readonly until: number;
+  /** What is on the brush. */
+  readonly colour?: string;
 }
 
 /** Long poles among their tools, and how far the tip is from where a fist holds it. On the way they go over a shoulder. */
@@ -131,6 +136,14 @@ export const TIP = { x: 0.05, z: -0.42 } as const;
 /** Seconds for one loaf into an oven or out of it. Now and then they only look how it is getting on. */
 export const SHOVE = 4.2;
 export const shoves = (time: number): boolean => hash2(Math.floor(time / SHOVE), 5, 0) > 0.22;
+
+/** Seconds for one dip into the paint and what is painted with it, for the dip alone, and for a stroke to one side. */
+export const BRUSH = { round: 8.4, dips: 1.8, stroke: 0.55 } as const;
+/** Which stroke of the brush it is at that time. Undefined while the brush is in the pot. */
+export const strokeAt = (time: number): number | undefined => {
+  const t = (time % BRUSH.round) - BRUSH.dips;
+  return t < 0 ? undefined : Math.floor(t / BRUSH.stroke);
+};
 
 export interface PersonData extends Omit<
   Someone,

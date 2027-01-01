@@ -26,8 +26,10 @@ import { speaker } from '#ui/aside.ts';
 import { defineView } from '#view/feature.ts';
 import type { Figure } from '#view/figure.ts';
 import { peopleFor } from '#view/people.ts';
+import { Cloth } from '#view/recolour.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
 import {
+  BRUSH,
   findPerson,
   housed,
   indoors,
@@ -66,6 +68,7 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
   dip: ['little-spoon'],
   shove: ['peel'],
   hoist: ['pole'],
+  brush: ['brush', 'paint-pot'],
 };
 /** Whoever holds a pole up as high as this looks at its tip, and not about. */
 const REACHES = 2.3;
@@ -80,6 +83,22 @@ const shoved = (time: number): number => {
   if (!shoves(time)) return 0.2 * smoothstep(0, 0.2, u) * smoothstep(1, 0.8, u);
   return smoothstep(0.03, 0.36, u) - 0.35 * smoothstep(0.43, 0.48, u) - 0.65 * smoothstep(0.56, 0.86, u);
 };
+/** How far a brush is in its pot, and on which side it is on what they paint, from 0 on the left to 1 on the right. */
+const painted = (time: number): { dips: number; side: number } => {
+  const u = time % BRUSH.round;
+  const dips = smoothstep(0, 0.45, u) * (1 - smoothstep(BRUSH.dips - 0.5, BRUSH.dips, u));
+  return { dips, side: 0.5 + 0.5 * Math.cos((Math.PI * Math.max(0, u - BRUSH.dips)) / BRUSH.stroke) };
+};
+/** What is on a brush is that, in the model, and in the pot too. */
+const WET = '#e6ddca';
+const wet = new Map<string, Colours>();
+const inPaint = (colour: string): Colours => {
+  const old = wet.get(colour);
+  if (old) return old;
+  const now = { [WET]: colour };
+  wet.set(colour, now);
+  return now;
+};
 /** So close, they hold it up for whoever comes. Whoever shows the way does so much sooner, and swings it until then. */
 const ALOFT = 110;
 const CALLS = 900;
@@ -89,6 +108,13 @@ const STILL = [45, 80] as const;
 const clothes = (world: World, who: string): Colours | undefined =>
   world.content(CLOTHS).get(who)?.(world) ?? world.content(PEOPLE).get(who)?.dyed;
 
+/** A small thing in a hand, and which it is. */
+interface Gripped {
+  readonly kind: string;
+  readonly model: Group;
+  /** What is on it that could be another colour. */
+  readonly cloth: Cloth;
+}
 interface Shown {
   readonly name: string;
   readonly dyed: Colours | undefined;
@@ -96,10 +122,10 @@ interface Shown {
   /** What they were last seen holding, and how, and the picture of it. */
   holds: string | undefined;
   load: Group | undefined;
-  /** What is in their right hand, and which it is. */
-  tool: { readonly kind: string; readonly model: Group } | undefined;
+  /** What is in their right hand. */
+  tool: Gripped | undefined;
   /** What goes with it in the left. */
-  pair: { readonly kind: string; readonly model: Group } | undefined;
+  pair: Gripped | undefined;
   lantern: Built | undefined;
   umbrella: Group | undefined;
   /** How often they had put a foot down by the last picture. */
@@ -174,12 +200,12 @@ export default defineView({
     };
 
     /** Puts a small thing into a hand, unless it is there already. */
-    const grip = (was: Shown['tool'], kind: string, into: Object3D): Shown['tool'] => {
+    const grip = (was: Gripped | undefined, kind: string, into: Object3D): Gripped => {
       if (was?.kind === kind) return was;
       if (was) stage.drop(was.model);
       const model = solids.build(freight, { reach: { near: true }, only: [kind] }).root;
       into.add(model);
-      return { kind, model };
+      return { kind, model, cloth: new Cloth(model) };
     };
 
     /** A hammer comes down in the last moment before the blow, and goes up again slower. */
@@ -196,6 +222,8 @@ export default defineView({
       if (s.tool) s.tool.model.visible = has;
       if (other !== undefined) s.pair = grip(s.pair, other, left);
       if (s.pair) s.pair.model.visible = other !== undefined;
+      if (both?.colour !== undefined)
+        for (const held of [s.tool, s.pair]) held?.cloth.dye(inPaint(both.colour));
       const works = typeof hammer === 'object' ? hammer : null;
       doing.mend = works && other === undefined ? 1 : 0;
       doing.bang = works && other !== undefined ? 1 : 0;
@@ -210,7 +238,7 @@ export default defineView({
     };
 
     /** Both hands at it. Those that pull a cloth over something come down in the last moments. */
-    const both = (s: Shown, { works }: PersonData, time: number): void => {
+    const both = (s: Shown, { works }: PersonData, time: number, dt: number): void => {
       const { doing, job } = s.figure;
       doing.drape = works?.does === 'drape' ? 1 : 0;
       doing.haul = works?.does === 'haul' ? 1 : 0;
@@ -220,10 +248,16 @@ export default defineView({
       doing.dip = works?.does === 'dip' ? 1 : 0;
       doing.shove = works?.does === 'shove' ? 1 : 0;
       doing.hoist = works?.does === 'hoist' ? 1 : 0;
+      doing.brush = works?.does === 'brush' ? 1 : 0;
       doing.reach = 0;
       if (!works) return;
-      job.high = works.high;
-      job.blow = doing.shove ? shoved(time) : 1 - smoothstep(0.1, PULLS, works.until - time);
+      const carried = works.does === 'brush' && works.high === 0;
+      if (!carried) job.high = works.high;
+      if (doing.brush) {
+        const { dips, side } = painted(time);
+        job.dips = damp(job.dips, carried ? 1 : dips, 18, dt);
+        job.blow = side;
+      } else job.blow = doing.shove ? shoved(time) : 1 - smoothstep(0.1, PULLS, works.until - time);
     };
 
     /** Gives them a lantern, puts it down beside them, or takes it away. */
@@ -289,7 +323,7 @@ export default defineView({
           doing.hold = full ? 1 : 0;
           s.quiet = doing.speak > 0 ? 0 : s.quiet + dt;
           work(s, who, world.time, dt);
-          both(s, who, world.time);
+          both(s, who, world.time, dt);
           if (who.hand) {
             doing.reach = 1;
             Object.assign(figure.job.at, who.hand);
@@ -380,7 +414,7 @@ export default defineView({
               z: other.z,
             };
           else if (
-            Math.max(doing.mend, doing.twist, doing.haul, doing.dip, doing.shove) > 0 ||
+            Math.max(doing.mend, doing.twist, doing.haul, doing.dip, doing.shove, doing.brush) > 0 ||
             (doing.lift > 0 && figure.job.high < 0.8) ||
             (doing.hoist > 0 && figure.job.high > REACHES)
           ) {
