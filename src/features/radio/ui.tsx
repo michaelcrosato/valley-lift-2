@@ -43,7 +43,7 @@ export default defineUi({
       const spoken = air.now.value;
       const line = spoken ?? air.open.value;
       if (!line) return null;
-      const who = ctx.sim.world.define(SPEAKERS, line.who);
+      const { name, role } = ctx.sim.world.define(SPEAKERS, line.who);
       return (
         <div class={spoken ? 'radio-line' : 'radio-line quiet'} key={line.key} role="status">
           <div class="wave" aria-hidden="true">
@@ -54,8 +54,8 @@ export default defineUi({
             <i />
           </div>
           <header>
-            <b>{say(who.name)}</b>
-            {say(who.role)}
+            <b>{say(name)}</b>
+            {say(typeof role === 'string' ? role : role(ctx.sim.world))}
           </header>
           <p>{line.text}</p>
           {question.value && <Answers of={question.value} />}

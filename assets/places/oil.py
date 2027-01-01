@@ -14,7 +14,7 @@ GROUND = 0.0
 SPREAD, CHECK = (1.0, 1.4), 0.2
 RED, WHITE, PINK = "#a3281f", "#ddd5c3", "#c2776a"
 # The rack: how high the lying drums' middles are, how far they are apart, where the first of them lies, and its rails. Also
-# in src/features/oil/rack.ts.
+# in src/features/oil/town.ts.
 HIGH, APART, FIRST = 0.448, 0.625, 0.94
 RAIL = (-1.62, 1.36)
 

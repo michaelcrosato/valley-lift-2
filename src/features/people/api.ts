@@ -109,20 +109,26 @@ export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | 
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
  * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat with a spoon out of a bowl, or squat
  * down and fish with it in a pot on the ground. Or they shove something into an oven, on a board with a long handle. Or they
- * hold a pole up before them, whose tip is that `high`: which one is in their `tool`.
+ * hold a pole up before them, whose tip is that `high`: which one is in their `tool`. Or they bend over a drum that lies
+ * across their way, `ROLLS` ahead of their feet, and roll it along hand over hand.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove' | 'hoist';
+  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove' | 'hoist' | 'roll';
   /** How far above their feet it is, metres. Whoever holds something up may move it. */
   high: number;
+  /** What they roll has turned so far, radians. */
+  turned?: number;
   /** When they are done with it. */
   readonly until: number;
 }
 
 /** Long poles among their tools, and how far the tip is from where a fist holds it. On the way they go over a shoulder. */
-export const POLES: Readonly<Record<string, number>> = { pole: 1.35 };
+export const POLES: Readonly<Record<string, number>> = { pole: 1.35, lighter: 1.75 };
 /** Where the tip of one is that is held up: so far ahead of their feet and to their right, for somebody 1.76 m tall. */
 export const TIP = { x: 0.05, z: -0.42 } as const;
+
+/** From their feet to the middle of a drum they roll, metres, for somebody 1.76 m tall. */
+export const ROLLS = 0.72;
 
 /** Seconds for one loaf into an oven or out of it. Now and then they only look how it is getting on. */
 export const SHOVE = 4.2;
@@ -311,6 +317,22 @@ export const walkTo = (
   p.way = wayTo(world, p, to);
   p.face = to.heading ?? null;
   p.pace = pace;
+};
+
+/** Sends them there, unless they are on their way already. True once they stand there and look where they should. */
+export const goTo = (
+  world: World,
+  p: PersonData,
+  to: Point & { readonly heading?: number },
+  pace = WALK,
+): boolean => {
+  if (p.way.length === 0 && Math.hypot(to.x - p.x, to.z - p.z) < 0.2) {
+    halt(p, to.heading ?? null);
+    return to.heading === undefined || Math.abs(wrapAngle(to.heading - p.heading)) < 0.15;
+  }
+  const end = p.way.at(-1) ?? p;
+  if (Math.hypot(to.x - end.x, to.z - end.z) > 0.12) walkTo(world, p, to, pace);
+  return false;
 };
 
 /** Tells somebody to get into a craft. They wait for it to stand still. */

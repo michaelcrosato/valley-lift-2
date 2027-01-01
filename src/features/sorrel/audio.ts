@@ -3,7 +3,7 @@ import { level, ring } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import '#features/earshot/api.ts';
 import { Ground } from '#features/ground/api.ts';
-import { PLACES } from '#features/places/api.ts';
+import { PLACES, townOf } from '#features/places/api.ts';
 import { things } from './layout.ts';
 
 const BELL = 392;
@@ -39,7 +39,7 @@ export default defineAudio({
         // It is heard further off than it would be, because somebody is listening for it.
         if (e.type === 'earshot:blow' && e.data.strikes === 'bell' && e.data.place === 'sorrel')
           mix.shot(sound('bell'), { at, near: 130, reach: 1800, gain: 0.5, echo: 0.25 });
-        if (e.type !== 'jobs:paid' || e.data.slip.job.to !== 'sorrel') return;
+        if (e.type !== 'jobs:paid' || townOf(world, e.data.slip.job.to) !== 'sorrel') return;
         for (let k = 0; k < 5; k++)
           mix.shot(sound('bell'), {
             at,

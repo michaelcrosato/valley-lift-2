@@ -21,6 +21,7 @@
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
  *            --next heavy.flour which delivery comes next, by its name in HAULS. Needs a --story
+ *            --stock oil=712    so much is in the cellars of Sorrel before the hours go by. Several: oil=712,flour=300
  *            --load game.json   goes on from this saved game, as `sim.save()` of a test or a script gives it
  *            --rain 0.9         a shower where the camera looks, and how hard it rains, 0 to 1. --rain=0.9,x,z puts it there,
  *                               and --rain none is a dry day
@@ -40,6 +41,7 @@ import type * as PhysicsApi from '#features/physics/api.ts';
 import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
 import {
+  beginAt,
   folder,
   loadGame,
   makeWeather,
@@ -49,7 +51,6 @@ import {
   playTo,
   remember,
   slingOn,
-  tellStory,
 } from './lib.ts';
 
 interface Tool {
@@ -95,6 +96,7 @@ const { values: o, positionals } = parseArgs({
     hour: { type: 'string' },
     story: { type: 'string' },
     next: { type: 'string' },
+    stock: { type: 'string' },
     load: { type: 'string' },
     rain: { type: 'string' },
     fog: { type: 'string' },
@@ -188,8 +190,7 @@ for (let n = ['chase', 'close', 'nose'].indexOf(o.view); n > 0; n--)
 const hours = o.hour?.split(',').map(Number) ?? [];
 /** The hour it was last. Before the helicopter hangs in the air, so that people have gone to bed or to work by then. */
 let was = hours[0];
-if (was !== undefined)
-  await (o.story ? tellStory(g.page, was, Number(o.story), o.next) : passTo(g.page, was));
+await beginAt(g.page, was, o);
 
 /** Rain falls where the pictures are taken, unless it says where. */
 const view0 = wanted[0]?.[1];

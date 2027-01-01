@@ -357,6 +357,57 @@ def sheetful(m):
     folded(m, 3, 0.98, 0.27, 0.026, 44, lies=shouldered, flat=False, lines=lines, colour="#efece3", surf=CLOTH, tint=stripe)
 
 
+def tablecloth(m):
+    """Hedda's checked tablecloth, as one folds it who has been waiting to have it back. Held in both arms."""
+    rng = np.random.default_rng(575)
+    red, pink, white = (np.asarray(hexc(c), float) for c in ("#a3281f", "#c2776a", "#ddd5c3"))
+    check, e, y = 0.2, 0.003, 0.0
+    edged = lambda lo, hi, off: sorted(
+        {lo, hi} | {float(q) for q in np.arange(lo, hi, 0.05)} | {k * check - off + s * e for k in range(-5, 12) for s in (-1, 1) if lo < k * check - off + s * e < hi}
+    )
+    for layer in range(3):
+        t, a, b = 0.046 * rng.uniform(0.85, 1.15), 0.50 * rng.uniform(0.94, 1.05), 0.34 * rng.uniform(0.94, 1.05)
+        off, along = rng.uniform(0, check, 2)
+        turn, dx, dz = rot(y=rng.uniform(-5, 5)), *rng.uniform(-0.016, 0.016, 2)
+        r, flat = t / 2, b - t
+
+        def round_it(s):
+            """Along its underside, up over the fold in front, back over its top, and down at the back."""
+            bow = math.pi * r
+            if s < flat:
+                return flat / 2 - s, -r
+            if s < flat + bow:
+                q = (s - flat) / r
+                return -flat / 2 - r * math.sin(q), -r * math.cos(q)
+            if s < 2 * flat + bow:
+                return -flat / 2 + (s - flat - bow), r
+            q = (s - 2 * flat - bow) / r
+            return flat / 2 + r * math.sin(q), r * math.cos(q)
+
+        xs = edged(-a / 2, a / 2, off)
+        ss = edged(0.0, 2 * flat + 2 * math.pi * r, along)
+        rows, colour = [], []
+        for s in ss:
+            z, up = round_it(s)
+            row = []
+            for x in xs:
+                soft = float(noise3(np.array([[x * 5 + layer * 7, up * 9, z * 5]]), 576)[0]) - 0.5
+                sag = 0.05 * max(0.0, abs(x) - 0.17) / 0.08
+                row.append(turn @ vec(x + dx, 0, z + dz) + vec(0, y + r + up * (1 + 0.5 * soft) + 0.012 * soft - sag * 0.35, 0))
+                i, j = math.floor((x + off) / check), math.floor((s + along) / check)
+                colour.append(red if i % 2 and j % 2 else pink if i % 2 or j % 2 else white)
+            rows.append(row)
+        look = {"surf": CLOTH, "rough": 0.95, "smooth": 80, "least": 0.45}
+        m.grid(rows, flip=True, colour=np.array(colour), **look)
+        # Its open ends, eight layers one on the other.
+        for k, sign in ((0, -1), (len(xs) - 1, 1)):
+            ring = [row[k] for row in rows]
+            mid = sum(ring) / len(ring)
+            faces = [(0, 1 + i, 1 + (i + 1) % len(ring))[::sign] for i in range(len(ring))]
+            m.add([mid, *ring], faces, colour="#b9a79a", tint=lambda p: 0.72 + 0.5 * (np.sin(p[:, 1] * 700) > 0), **{**look, "smooth": 1})
+        y += t * 0.93
+
+
 def drooping(p, r=0.33):
     """Over a shoulder, but too full to fold: it only bends. What is along x goes from the front to the back."""
     q = p[0] / r
@@ -674,6 +725,8 @@ def build():
     netting(m)
     m.node("sheetful")
     sheetful(m)
+    m.node("tablecloth")
+    tablecloth(m)
     m.node("radio")
     radio(m)
     m.node("batteries")

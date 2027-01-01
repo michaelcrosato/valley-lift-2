@@ -138,6 +138,12 @@ export const goalOf = (world: World, id: string): Goal => {
   return l ? landingAt(world, l) : world.define(PLACES, id);
 };
 
+/** The place by that id, or the one to which that field, square or roof belongs. */
+export const townOf = (world: World, id: string): string => {
+  const l = world.content(LANDINGS).get(id);
+  return l && 'by' in l ? l.by : id;
+};
+
 /** Something that is strung through the air from here to there, and hangs through a little on the way. */
 export interface Strung {
   readonly from: Readonly<Vec3>;

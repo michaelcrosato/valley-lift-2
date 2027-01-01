@@ -94,7 +94,12 @@ export default defineSim({
     },
   },
   content: [
-    SPEAKERS.entry('casper', { name: 'casper.name', role: 'casper.role', pitch: 1.04, pace: 1.06 }),
+    SPEAKERS.entry('casper', {
+      name: 'casper.name',
+      role: (world) => (reached('in')(world) ? 'casper.role.home' : 'casper.role'),
+      pitch: 1.04,
+      pace: 1.06,
+    }),
     PEOPLE.entry('casper', {
       name: 'casper.name',
       figure: 'casper',

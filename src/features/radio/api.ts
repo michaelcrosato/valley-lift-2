@@ -3,8 +3,8 @@ import { defineRegistry, defineState, type World } from '#kernel/index.ts';
 /** Somebody you hear on the radio. */
 export interface Speaker {
   readonly name: string;
-  /** What they are, for the small line under the name. */
-  readonly role: string;
+  /** What they are, for the small line under the name. That may change as the story goes on. */
+  readonly role: string | ((world: World) => string);
   readonly faction?: string;
   /** Pitch and pace of the voice sound, 1 is ordinary. */
   readonly pitch: number;

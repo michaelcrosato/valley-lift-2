@@ -43,9 +43,13 @@ export interface Look {
   /** What moves on it, or comes and goes: parts of its model by their names. */
   readonly parts?: Readonly<Record<string, Part>>;
 }
-/** A part of the model of a load: turned about its own x axis by so many radians, or not there at all. */
+/**
+ * A part of the model of a load: turned about its own x axis by so many radians, so many times as tall as it was built, or
+ * not there at all.
+ */
 export interface Part {
   readonly turn?: number;
+  readonly tall?: number;
   readonly shown?: boolean;
 }
 export const LOADS = defineRegistry<Load>('hook.loads');

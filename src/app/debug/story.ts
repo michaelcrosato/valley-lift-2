@@ -5,6 +5,7 @@ import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
 import { onRoad } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
+import { DRUM, DRUMS, LIGHT, OIL } from '#features/oil/api.ts';
 import { findPerson, sendHome } from '#features/people/api.ts';
 import { putBy, Stock } from '#features/stock/api.ts';
 import { Talk } from '#features/talk/api.ts';
@@ -64,7 +65,7 @@ export const storySoFar = (
   for (const about of done)
     jobs.done.push({
       id: jobs.next++,
-      type: about === WIRE ? 'wire' : 'haul',
+      type: about === WIRE ? 'wire' : about === LIGHT ? 'oil' : 'haul',
       about,
       client: 'sorrel',
       to: 'sorrel',
@@ -74,6 +75,7 @@ export const storySoFar = (
   // What they brought is in the cellars.
   for (const { to, crates = [] } of done.flatMap((id) => world.content(HAULS).get(id) ?? []))
     if (world.hasState(Stock)) for (const { kind, mass } of crates) putBy(world, to, kind, mass);
+  if (world.hasState(Stock) && done.includes(LIGHT)) putBy(world, 'sorrel', OIL, DRUMS * DRUM);
   const emil = findPerson(world, 'emil');
   if (emil && done.includes('emil.radio')) {
     emil.lives = { place: 'sorrel', home: 'shop', meet: 'pad-left' };

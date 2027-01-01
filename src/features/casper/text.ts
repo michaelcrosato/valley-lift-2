@@ -16,6 +16,10 @@ const text = defineText({
     'Not here',
     'Small line under his name when he speaks. He is in hiding, so officially he is not here.',
   ],
+  'casper.role.home': [
+    'Home',
+    'Small line under his name when he speaks, once he is. It used to say “Not here”.',
+  ],
 
   'casper.home.title': ['A passenger, after dark'],
   'casper.home.brief': [

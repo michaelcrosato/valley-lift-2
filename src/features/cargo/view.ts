@@ -31,6 +31,7 @@ const TOOLS: readonly string[] = [
   'pole',
   'lighter',
   'netting',
+  'tablecloth',
   'handset',
   'sack',
   'loaf',

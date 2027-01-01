@@ -14,7 +14,7 @@
  *            --rate 60       frames a second the game runs at between the pictures
  *            --hour 17.6     what time it is: 6 is sunrise, 18 is sunset
  *            --story 3       after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
- *            --next heavy.flour --rain 0.9 --fog 40 --sling reel --load game.json   as in shots.ts
+ *            --next heavy.flour --stock oil=712 --rain 0.9 --fog 40 --sling reel --load game.json   as in shots.ts
  *            --hud  --clear  --condition 0.4  --quality low  --size 640x360  --columns 4  --out out/film  --name film
  *
  * Beside the sheet it writes a .json with where the helicopter was in the picture at every single frame.
@@ -27,18 +27,7 @@ import type * as Hover from '#app/debug/hover.ts';
 import type { Game } from '#app/game.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
-import {
-  folder,
-  loadGame,
-  makeWeather,
-  momentsOf,
-  open,
-  passTo,
-  planOf,
-  playTo,
-  remember,
-  tellStory,
-} from './lib.ts';
+import { beginAt, folder, loadGame, makeWeather, momentsOf, open, planOf, playTo, remember } from './lib.ts';
 
 /** One frame: seconds, across and up in the picture from -1 to 1, metres from the eye, knots, feet, shake. */
 type Seen = readonly [number, number, number, number, number, number, number];
@@ -56,6 +45,7 @@ const { values: o } = parseArgs({
     hour: { type: 'string' },
     story: { type: 'string' },
     next: { type: 'string' },
+    stock: { type: 'string' },
     load: { type: 'string' },
     rain: { type: 'string' },
     fog: { type: 'string' },
@@ -80,10 +70,7 @@ const out = await folder(o.out);
 const g = await open({ width, height, query: { quality: o.quality, held: '', play: '', debug: '' } });
 if (!o.hud) await g.page.addStyleTag({ content: '#ui { visibility: hidden }' });
 await loadGame(g.page, o.load);
-if (o.hour)
-  await (o.story
-    ? tellStory(g.page, Number(o.hour), Number(o.story), o.next)
-    : passTo(g.page, Number(o.hour)));
+await beginAt(g.page, o.hour ? Number(o.hour) : undefined, o);
 await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
 if (o.job !== '0') {
   await remember(g.page);

@@ -15,7 +15,7 @@
  *                                 gets mended
  *            --break 1.5,tree     when its blades hit something, and what, as in film.ts
  *            --sling reel --free 6   hangs this under it, and after so many seconds the hook opens
- *            --hour 6.5  --story 3  --next heavy.flour  --rain 0.9  --fog 40  --load game.json   as in shots.ts
+ *            --hour 6.5  --story 3  --next heavy.flour  --stock oil=712  --rain 0.9  --fog 40  --load game.json   as in shots.ts
  *            --every 1            seconds in each line of the table
  *
  * Writes flight.wav to listen to, and flight.png to look at: time runs right, pitch runs up from 20 Hz to 20 kHz.
@@ -31,17 +31,16 @@ import type * as FlightApi from '#features/flight/api.ts';
 import type * as Settings from '#ui/settings.ts';
 import type { Sound } from '#audio/host.ts';
 import {
+  beginAt,
   folder,
   loadGame,
   makeWeather,
   momentsOf,
   open,
-  passTo,
   planOf,
   playTo,
   remember,
   slingOn,
-  tellStory,
 } from './lib.ts';
 
 interface Tool {
@@ -70,6 +69,7 @@ const { values: o } = parseArgs({
     hour: { type: 'string' },
     story: { type: 'string' },
     next: { type: 'string' },
+    stock: { type: 'string' },
     load: { type: 'string' },
     rain: { type: 'string' },
     fog: { type: 'string' },
@@ -89,8 +89,7 @@ const g = await open({
 const { page } = g;
 print('ready');
 await loadGame(page, o.load);
-if (o.hour)
-  await (o.story ? tellStory(page, Number(o.hour), Number(o.story), o.next) : passTo(page, Number(o.hour)));
+await beginAt(page, o.hour ? Number(o.hour) : undefined, o);
 await makeWeather(page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
 
 if (o.hover)

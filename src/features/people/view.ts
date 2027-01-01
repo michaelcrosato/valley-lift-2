@@ -67,6 +67,8 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
 };
 /** Whoever holds a pole up as high as this looks at its tip, and not about. */
 const REACHES = 2.3;
+/** And whoever rolls something looks so far ahead, metres. */
+const AHEAD = 3.4;
 /** What somebody without a headset speaks into. It comes out of a pocket, and is back there after so many seconds. */
 const HANDSET = 'handset';
 const POCKETS = 0.6;
@@ -211,9 +213,11 @@ export default defineView({
       doing.dip = works?.does === 'dip' ? 1 : 0;
       doing.shove = works?.does === 'shove' ? 1 : 0;
       doing.hoist = works?.does === 'hoist' ? 1 : 0;
+      doing.roll = works?.does === 'roll' ? 1 : 0;
       doing.reach = 0;
       if (!works) return;
       job.high = works.high;
+      job.turned = works.turned ?? 0;
       job.blow = doing.shove ? shoved(time) : 1 - smoothstep(0.1, PULLS, works.until - time);
     };
 
@@ -372,13 +376,14 @@ export default defineView({
           else if (
             Math.max(doing.mend, doing.twist, doing.haul, doing.dip, doing.shove) > 0 ||
             (doing.lift > 0 && figure.job.high < 0.8) ||
-            (doing.hoist > 0 && figure.job.high > REACHES)
+            (doing.hoist > 0 && figure.job.high > REACHES) ||
+            doing.roll > 0
           ) {
-            // Into the oven, up along a pole, or at what their hands are on.
-            const off = doing.shove ? 1.3 : doing.hoist ? -TIP.z : 0.52;
+            // Into the oven, up along a pole, to where a drum is going to roll, or at what their hands are on.
+            const off = doing.shove ? 1.3 : doing.hoist ? -TIP.z : doing.roll ? AHEAD : 0.52;
             figure.look = {
               x: x + Math.sin(who.heading) * off,
-              y: y + figure.job.high,
+              y: y + (doing.roll ? 0 : figure.job.high),
               z: z - Math.cos(who.heading) * off,
             };
           } else if (near && away < 400 && !who.push && !walks && !climbs && !doing.sup)
