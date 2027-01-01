@@ -2,8 +2,10 @@ import { defineComponent, defineRegistry, defineState, type Entity, type World }
 import { carry, Craft } from '#features/flight/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
 import type { Round } from './cart.ts';
+import type { Brittle } from './brittle.ts';
 import type { Open, Wave } from './slop.ts';
 
+export { BEARS, broken, trembles, type Brittle } from './brittle.ts';
 export { above, type Open, type Wave } from './slop.ts';
 
 /** One thing to carry. */
@@ -26,6 +28,8 @@ export interface Crate {
   at: { readonly x: number; readonly z: number; readonly heading: number } | { readonly slot: number };
   /** In the air, what is in something OPEN does not lie still. */
   wave?: Wave;
+  /** What something BRITTLE has been through so far. Each piece in it stands so much, and then it breaks. */
+  worn?: number;
 }
 
 /**
@@ -33,9 +37,14 @@ export interface Crate {
  * so many of something, `of` which is a message id with `n`.
  */
 export const OPEN = defineRegistry<Open & { readonly holds: number; readonly of: string }>('cargo.open');
+/**
+ * Which kinds of crate are full of something that breaks piece by piece when it is shaken. People count those too. Such a
+ * crate is not `fragile`: a hard landing breaks some of them, and not a little of all of them.
+ */
+export const BRITTLE = defineRegistry<Brittle>('cargo.brittle');
 /** How many of them are left in there. */
 export const leftIn = (world: World, { kind, condition }: Pick<Crate, 'kind' | 'condition'>): number =>
-  Math.round(condition * (world.content(OPEN).get(kind)?.holds ?? 0));
+  Math.round(condition * ((world.content(OPEN).get(kind) ?? world.content(BRITTLE).get(kind))?.holds ?? 0));
 
 /** What is inside a craft. */
 export interface HoldData {
@@ -188,5 +197,7 @@ declare module '#kernel/events.ts' {
     'cargo:hurt': { craft: Entity; by: number };
     /** A wave has gone over the rim of something open: that much of it, and so much is left now. Both 0 to 1. */
     'cargo:spilt': { craft: Entity; crate: number; lost: number; left: number };
+    /** One piece of something brittle has gone, and so many are left in that crate. */
+    'cargo:broken': { craft: Entity; crate: number; kind: string; left: number };
   }
 }

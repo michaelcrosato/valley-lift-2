@@ -43,28 +43,29 @@ anything structural.
 | `npm run page`                  | The finished build in `out/page/`, for the page the owner plays (see the end)         |
 
 Each file in `tools/browser` starts with its options. `shots` is the one to know: `--site larkspur --at=x,y,z,tx,ty,tz`
-puts the camera in a place's own axes, and `player --job 20,45` lets the autopilot play and shows what the player sees at
-those seconds. `--clear` leaves out the clouds and is twice as fast, but colder in the shade than the real thing. `player
---hover=x,z,height,heading,speed --condition 0.4 --wait 3,8` starts in the air, damaged, and takes a picture at each time
-(write `=` before a value that begins with a minus). With height 0 it is parked with the engine off: `--hover=1120,-930,0,200`
-is the pad in Sorrel. `--hour 6,18,22` takes each at those hours, and `film` and `chips` know `--hour` too. Look at anything
-new by day, in low light and at night.
+puts the camera in a place's own axes, and `player --job 20,45` lets the autopilot play and shows what the player sees
+at those seconds. `--clear` leaves out the clouds and is twice as fast, but colder in the shade than the real thing.
+`player --hover=x,z,height,heading,speed --condition 0.4 --wait 3,8` starts in the air, damaged, and takes a picture at
+each time (write `=` before a value that begins with a minus). With height 0 it is parked with the engine off:
+`--hover=1120,-930,0,200` is the pad in Sorrel. `--hour 6,18,22` takes each at those hours, and `film` and `chips` know
+`--hour` too. Look at anything new by day, in low light and at night.
 
-`--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and `--fog 40`
-lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs (4: Emil is mending the line,
-5, 6, …: one, two, … days later; `storySoFar` and `daysLater` in `src/app/debug/story.ts` do the same for a test).
-`--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of
-these events, and `--who hedda` counts `--at` from that person. With `--still` nobody flies, so `--until` waits for what
-others do: `--hover=1120,-930,0,200 --still --hour 7.7 --until "bakery:sold/tilda+0.3"`. `--next heavy.flour` says which
-delivery is asked for next. `--stock oil=712,flour=300` puts that into Sorrel's cellars. `--load game.json` goes on from what
-`sim.save()` gave in a script or a test, in `chips` too. With `--hud` the screen is there as well, and `--device pad` or
-`touch`, `--lang en-XA` and `--size 390x844` say which. `film` starts at such
-an event with `--job wire:taken/far`, and `sound` with `--from`. The same recording once more with `--without wire` says what a
-feature adds to it. A tool says at once why if the game does not start.
+`--rain 0.9` puts a shower where the camera looks (`--rain=0.9,x,z` where you say, `--rain none` a dry day) and
+`--fog 40` lays so many metres of fog over the river. `--story 2` begins after so many of the first jobs (4: Emil is
+mending the line, 5, 6, …: one, two, … days later; `storySoFar` and `daysLater` in `src/app/debug/story.ts` do the same
+for a test). `--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many
+seconds after each of these events, and `--who hedda` counts `--at` from that person. With `--still` nobody flies, so
+`--until` waits for what others do: `--hover=1120,-930,0,200 --still --hour 7.7 --until "bakery:sold/tilda+0.3"`.
+`--next heavy.flour` says which delivery is asked for next. `--stock oil=712,flour=300` puts that into Sorrel's cellars.
+`--load game.json` goes on from what `sim.save()` gave in a script or a test, in `chips` too. With `--hud` the screen is
+there as well, and `--device pad` or `touch`, `--lang en-XA` and `--size 390x844` say which. `film` starts at such an
+event with `--job wire:taken/far`, and `sound` with `--from`. The same recording once more with `--without wire` says
+what a feature adds to it. A tool says at once why if the game does not start.
 
-Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when you
-quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was found so
-far is in `docs/frame-time.md`. GitHub runs `npm run check` and the whole first job in a browser on every pull request.
+Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when
+you quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was
+found so far is in `docs/frame-time.md`. GitHub runs `npm run check` and the whole first job in a browser on every pull
+request.
 
 ## How the code is laid out
 
@@ -94,72 +95,77 @@ A feature is a folder in `src/features`. Its files are found by name, so there i
 | `site.json`        | For a place: where it is and what it does to the land, the paths and the trees   |
 | `layout.json`      | For a place: what stands there. Read by the collisions and by the Blender script |
 
-Never wrap or patch another feature to change it. If you cannot add what you want from your own folder, the other feature
-is missing a registry, an event or a condition: add that to its `api.ts`. ESLint enforces the layers
+Never wrap or patch another feature to change it. If you cannot add what you want from your own folder, the other
+feature is missing a registry, an event or a condition: add that to its `api.ts`. ESLint enforces the layers
 (`eslint.layers.js`), and `tests/features.test.ts` switches every feature off in turn and checks the rest still runs.
 
 ### Things you will want to add
 
-- **Something somebody says**: `remark(id, { on, who, when, … })` from `talk/api.ts`, and the line in `text.ts` under the
-  same id. The remark with the most conditions wins. What is heard on every flight needs `ways`, five at least. What changes the
-  matter says `hush`, and whatever still waited to be said is dropped. A question has `ask`. Two that say the same in other words share a
-  `topic`. A line about this very moment is `chat`: it is dropped if it comes too late, `next` waits. See `src/features/dagny`.
-- **Somebody**: an entry in `PEOPLE` (where they live, how they stand, how high they talk) and, if they speak, in `SPEAKERS`. Their figure is
-  a file in `assets/people/cast`: a face, a build, and what they wear. Clothes are cut there and draped by Blender's cloth
-  solver, so change the cut, not the folds. Judge people only in the game's own light.
-- **A delivery or a passenger**: an entry in `HAULS`, paid by the piece with `pieces`. Something open that slops: an entry
-  in `OPEN` (`cargo/api.ts`); the gauge, the noise and the loss come by themselves. **Another kind of job**: an entry in
-  `JOB_TYPES`. A delivery whose people do something with it, against the clock and in a field: read `src/features/hay`.
-- **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must spare.
-  `load` makes it a place for what hangs on the line, `ring` shows how far off it may be, and `light` who shows the way.
-  Wires nearby are drawn by themselves (`OVERHEAD`).
-- **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). Both
-  hands at work on what is before them, a pole held up, a drum that is rolled: `works`. Pointing: `hand` above their head, and
-  `looks` is who they look at. Talking to whoever is there, which is heard too: `chats`. Up a ladder: `climbs`. On a stool or
-  in a blanket: `rests`.
-  Showing a helicopter the way with a lantern: `beacon`. At the door of one that stands close by: `doorIn`. Hands, feet,
-  rungs and wheels sound by themselves (`people/audio.ts`). What they have to walk round goes into `ROUND`, and with `drop`
-  it is an edge. Whether there is room to stand somewhere: `footing` (`ground/api.ts`).
+- **Something somebody says**: `remark(id, { on, who, when, … })` from `talk/api.ts`, and the line in `text.ts` under
+  the same id. The remark with the most conditions wins. What is heard on every flight needs `ways`, five at least. What
+  changes the matter says `hush`, and whatever still waited to be said is dropped. A question has `ask`. Two that say
+  the same in other words share a `topic`. A line about this very moment is `chat`: it is dropped if it comes too late,
+  `next` waits. See `src/features/dagny`.
+- **Somebody**: an entry in `PEOPLE` (where they live, how they stand, how high they talk) and, if they speak, in
+  `SPEAKERS`. Their figure is a file in `assets/people/cast`: a face, a build, and what they wear. Clothes are cut there
+  and draped by Blender's cloth solver, so change the cut, not the folds. Judge people only in the game's own light.
+- **A delivery or a passenger**: an entry in `HAULS`, paid by the piece with `pieces`. Something open that slops: an
+  entry in `OPEN` (`cargo/api.ts`), and something that breaks piece by piece when the floor shakes: one in `BRITTLE`.
+  The gauge, the noise and the loss come by themselves. **Another kind of job**: an entry in `JOB_TYPES`. A delivery
+  whose people do something with it, against the clock and in a field: read `src/features/hay`.
+- **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must
+  spare. `load` makes it a place for what hangs on the line, `ring` shows how far off it may be, and `light` who shows
+  the way. Wires nearby are drawn by themselves (`OVERHEAD`).
+- **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`).
+  Both hands at work on what is before them, a pole held up, a drum that is rolled: `works`. Pointing: `hand` above
+  their head, and `looks` is who they look at. Talking to whoever is there, which is heard too: `chats`. Up a ladder:
+  `climbs`. On a stool or in a blanket: `rests`. Showing a helicopter the way with a lantern: `beacon`. At the door of
+  one that stands close by: `doorIn`. Hands, feet, rungs and wheels sound by themselves (`people/audio.ts`). What they
+  have to walk round goes into `ROUND`, and with `drop` it is an edge. Whether there is room to stand somewhere:
+  `footing` (`ground/api.ts`).
 - **Somebody with a working day of their own**: read `src/features/lineside`. `work.ts` finds the next step from what is
   still to be done, `steps.ts` says how long each takes, `hours.ts` catches up when hours go by at once.
-- **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`. A bigger pile of the same: `look`. If a
-  hard landing should fill the cabin with it, as flour does: `FINE` (`cargo/view/dust.ts`).
-- **A delivery whose way matters**: a `goal` in `HAULS` may give a `target` of its own for any stage. `src/features/heavy` is too
-  heavy to go straight up and is sent off over the meadow.
+- **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`. A bigger pile of the same: `look`.
+  If a hard landing should fill the cabin with it, as flour does: `FINE` (`cargo/view/dust.ts`).
+- **A delivery whose way matters**: a `goal` in `HAULS` may give a `target` of its own for any stage.
+  `src/features/heavy` is too heavy to go straight up and is sent off over the meadow.
 - **A place**: a folder with `site.json`, `layout.json`, `sim.ts` (an entry in `PLACES`), `view.ts`, and a script in
   `assets/places`. See `src/features/larkspur`.
 - **A spot worth a remark on the way**: an entry in `LANDMARKS`.
 - **Something solid that is not part of a place**: an entry in `STANDING`. It exists only while a helicopter is near.
-- **Something to look at beside a parked helicopter**: an entry in `SIGHTS`. With `from`, the camera walks up to it, and `up`
-  is how high above the ground it is. `rare` goes before everything else, `idle` after. Begin it some five seconds before what
-  one should see, and keep `from` where it is. For a composed picture while nobody flies: `SHOTS`.
-- **Something that depends on the hour**: `between(from, to)`, `isDark` and `strikes(hour)` from `clock/api.ts`. Whatever goes
-  on by itself must also listen to `clock:passed`, which says that hours went by at once because somebody rested.
+- **Something to look at beside a parked helicopter**: an entry in `SIGHTS`. With `from`, the camera walks up to it, and
+  `up` is how high above the ground it is. `rare` goes before everything else, `idle` after. Begin it some five seconds
+  before what one should see, and keep `from` where it is. For a composed picture while nobody flies: `SHOTS`.
+- **Something that depends on the hour**: `between(from, to)`, `isDark` and `strikes(hour)` from `clock/api.ts`.
+  Whatever goes on by itself must also listen to `clock:passed`, which says that hours went by at once because somebody
+  rested.
 - **Something that depends on the weather**: `rainAt`, `rainy(place, least)`, `staysDry(places, hours)` from
   `showers/api.ts`, `foggy` and `blind(world, place)` from `fog/api.ts`, `sightAt` and `windAt` from `weather/api.ts`. A
   shower for a story: `letRain`, with a `name` and `waits` if it should not set off before the player does.
 - **Something that moves the air or takes the view**: entries in `AIR` and `HAZE` (`weather/api.ts`).
-- **A roof over open ground**: `roofs` in `layout.json`. It keeps the ground dry, drips, sounds, and people shelter there
-  (`dry` in `lives`). What somebody wears in rain: `rain` in `PEOPLE`.
+- **A roof over open ground**: `roofs` in `layout.json`. It keeps the ground dry, drips, sounds, and people shelter
+  there (`dry` in `lives`). What somebody wears in rain: `rain` in `PEOPLE`.
 - **A voice for a place in fog**: an entry in `CALLERS` (`earshot/api.ts`). **A reason to lie down**: one in `REASONS`
   (`rest/api.ts`).
 - **Something that hangs on a line**: an entry in `LOADS` (`hook/api.ts`) and a shape of that name in
-  `assets/places/slung.py`. What turns on it, or what it looks like once it has been dropped: `look`. `--sling reel` hangs it
-  under the helicopter in `shots`, `film` and `sound`. Somebody who walks up and hangs it into the hook: `rigOn`
-  (`rig/api.ts`), once they are engaged. With a `pole` they reach it up to one who hovers, and the landing says how high to be
-  (`hover`). See `src/features/oil`.
-- **What a town lives on**: `inStock`, `putBy` and `useUp` (`stock/api.ts`). Whatever is unloaded goes into its cellars by
-  itself. How that shows from the air, and in who stands in line: `src/features/bakery`. Windows that are dark because there is
-  nothing to burn: an entry in `WINDOWS` by the name of the place. Streets so bright that nobody takes a lantern: `STREETS`.
-- **What somebody does of their own accord**: an entry in `ERRANDS` (`people/api.ts`). It gives way to a job, to a helicopter
-  unless it says `stays`, to the rain unless it says `soaks` or they have a coat, and to sleep unless it says `wakes`. To work at
-  it, or to be somewhere in a story without being engaged: `isAt` and `goRound` in `src/features/lamps`. A room one can look into from outside: `seen` at the
-  `door` of a spot in `layout.json`, and `via` for corners on the way in.
-- **A job with steps of its own**: read `src/features/wire`. `job.ts` says what comes next, `work.ts` is what each person is
-  at, `sim.ts` what they say about it.
-- **A wire**: `WireMesh` (`src/view/wires.ts`), and what the wind does to it `Hum` (`src/audio/wire.ts`). One that can be
-  flown into: an entry in `STRANDS` (`telegraph/api.ts`). The telegraph itself: `join` a wire, `raise` a pole, `seeTo` it,
-  and `legs` for the way from pole to pole.
+  `assets/places/slung.py`. What turns on it, or what it looks like once it has been dropped: `look`. `--sling reel`
+  hangs it under the helicopter in `shots`, `film` and `sound`. Somebody who walks up and hangs it into the hook:
+  `rigOn` (`rig/api.ts`), once they are engaged. With a `pole` they reach it up to one who hovers, and the landing says
+  how high to be (`hover`). See `src/features/oil`.
+- **What a town lives on**: `inStock`, `putBy` and `useUp` (`stock/api.ts`). Whatever is unloaded goes into its cellars
+  by itself. How that shows from the air, and in who stands in line: `src/features/bakery`. Windows that are dark
+  because there is nothing to burn: an entry in `WINDOWS` by the name of the place. Streets so bright that nobody takes
+  a lantern: `STREETS`.
+- **What somebody does of their own accord**: an entry in `ERRANDS` (`people/api.ts`). It gives way to a job, to a
+  helicopter unless it says `stays`, to the rain unless it says `soaks` or they have a coat, and to sleep unless it says
+  `wakes`. To work at it, or to be somewhere in a story without being engaged: `isAt` and `goRound` in
+  `src/features/lamps`. A room one can look into from outside: `seen` at the `door` of a spot in `layout.json`, and
+  `via` for corners on the way in.
+- **A job with steps of its own**: read `src/features/wire`. `job.ts` says what comes next, `work.ts` is what each
+  person is at, `sim.ts` what they say about it.
+- **A wire**: `WireMesh` (`src/view/wires.ts`), and what the wind does to it `Hum` (`src/audio/wire.ts`). One that can
+  be flown into: an entry in `STRANDS` (`telegraph/api.ts`). The telegraph itself: `join` a wire, `raise` a pole,
+  `seeTo` it, and `legs` for the way from pole to pole.
 - **Somewhere in the air to land and stand on**: entries in `FLOORS` (`ground/api.ts`), something solid under them, and
   its edges in `ROUND`. Whoever asks the ground for a height near one says from how high: `top(x, z, from)`. See
   `src/features/narrows/bridge.ts`. A road over a bridge has the height of the deck as a third number on its points.
@@ -168,21 +174,21 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **A lamp**: `m.lamp(…)` in the script of a place, or `stage.lamps.hang(part, …)` in a view. A window that lights up:
   `WINDOWS` in `places/api.ts`. Somebody's bed and front door: `beds` and `door` in `layout.json`.
 - **A fire**: `Plume` with `flame` and `smoke` (`src/view/puffs.ts`), and `crackle` (`src/audio/fire.ts`).
-- **Silence on the radio** while something else matters: an entry in `SILENCES`. To hear what is really said, in which order
-  and what is cut off, use `Ear` in `tests/support/heard.ts`.
+- **Silence on the radio** while something else matters: an entry in `SILENCES`. To hear what is really said, in which
+  order and what is cut off, use `Ear` in `tests/support/heard.ts`.
 - **Harm to a helicopter**: `hurt(world, craft, amount, cause)`. Never set its condition yourself.
 - **Something tall to draw**: let it give way by `inTheWay(p)`, as trees do, so that it never hides the helicopter.
 - **Weight in a helicopter or an open door**: `carry(craft, 'your feature', kg, z)` and `craft.doors['your feature']`.
 
 ### The land
 
-Nothing that grows is stored. Fields, crops, hedges, bushes and trees follow from where they are, by the same sums for the
-picture, the collisions and the tests, so no two can disagree:
+Nothing that grows is stored. Fields, crops, hedges, bushes and trees follow from where they are, by the same sums for
+the picture, the collisions and the tests, so no two can disagree:
 
 - `src/world/plots.ts`: fields and what is sown. Also written as GLSL, because the ground shader draws them.
 - `src/world/drifts.ts`: where the wild flower of a place grows. Also written as GLSL.
-- `src/world/scatter.ts`: every tree and bush. The kinds are numbered like `KINDS` in `assets/trees/leaves.py`, where their
-  branches are modelled. `grow.py` beside it grows them, `light.py` works out how much sun gets to every leaf.
+- `src/world/scatter.ts`: every tree and bush. The kinds are numbered like `KINDS` in `assets/trees/leaves.py`, where
+  their branches are modelled. `grow.py` beside it grows them, `light.py` works out how much sun gets to every leaf.
 - `src/world/farm.ts`: walls, fences, barns, hay, boulders. The kinds are numbered like the models in
   `assets/places/countryside.py`. A place adds its own under `farm` in its `site.json`, and needs no rebuilt map for it.
 - `src/world/line.ts`: the telegraph along the road. `line` in a `site.json` brings a branch to a place.
@@ -195,18 +201,19 @@ Ground is ten scanned layers from `assets/ground/ground.py`, chosen in `src/view
 - Metres, seconds, kilograms, radians. +x is east, +y up, +z south. Headings run clockwise from north. In a craft and in
   a place's own axes, −z is ahead.
 - The simulation steps 120 times a second and must give the same answer every time: use `world.rng(name)` and
-  `world.time`. State is plain JSON, because it is saved. Change the shape of a saved state only with a new `version` and
-  a `migrate`. A component that names a definition of some other feature says so with `needs`, so that a saved game
+  `world.time`. State is plain JSON, because it is saved. Change the shape of a saved state only with a new `version`
+  and a `migrate`. A component that names a definition of some other feature says so with `needs`, so that a saved game
   outlives that feature.
 - Views never change the world. `ctx.sim` changes when a game is loaded, so read it each time and never keep it.
-- Imports use `#kernel/`, `#world/`, `#features/`, `#view/`, `#ui/`, `#input/`, `#audio/`, `#text/`, with the file ending.
+- Imports use `#kernel/`, `#world/`, `#features/`, `#view/`, `#ui/`, `#input/`, `#audio/`, `#text/`, with the file
+  ending.
 - World shaders end in `finish(colour, distance)`, and get light, shadow, wind and rotor wash from
   `src/view/glsl/common.ts`.
-- Choose what to draw in `stage.choose` with `stage.sight`, not in `frame()`: there the camera has not moved yet. For the
-  same reason, whatever hangs around the camera is placed in `stage.before`.
+- Choose what to draw in `stage.choose` with `stage.sight`, not in `frame()`: there the camera has not moved yet. For
+  the same reason, whatever hangs around the camera is placed in `stage.before`.
 - What is drawn after what is in `src/view/order.ts`. Never write a `renderOrder` of your own.
-- A value that a corner hands to its pixels can overshoot on anything thinner than a pixel. Clamp it to what is possible, or
-  hand it over with `centroid`.
+- A value that a corner hands to its pixels can overshoot on anything thinner than a pixel. Clamp it to what is
+  possible, or hand it over with `centroid`.
 - What lies flat on the grass needs `stage.land.press`, or blades stick through it.
 - A test that lets hours go by starts only what it needs: `only(all, 'showers')` in `tests/support/headless.ts`.
 - Text uses curly quotes, no contractions of names, no straight quotes. Radio lines stay under 150 characters: the
@@ -243,4 +250,5 @@ Never skip or loosen a test to get it green. Say plainly what was not checked.
   commit in the corner of its title screen. Do not share it, and do not put its link in the repository. The page called
   “Valley Lift” is the first version of the game: leave it alone.
 - Rebuilding art fetches Blender once (370 MB, into `~/.cache/valley-lift`). One place takes under two minutes, somebody
-  (`npm run assets -- hedda`) half a minute, or two to three when their clothes have to fall anew. Everything: half an hour.
+  (`npm run assets -- hedda`) half a minute, or two to three when their clothes have to fall anew. Everything: half an
+  hour.

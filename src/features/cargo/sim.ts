@@ -29,6 +29,8 @@ import {
 import { Body, speedAt, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES, standAt, type Place } from '#features/places/api.ts';
 import {
+  BRITTLE,
+  broken,
   cartAt,
   Carts,
   Depot,
@@ -37,11 +39,13 @@ import {
   freeSpot,
   Hold,
   OPEN,
+  trembles,
   weighHold,
   type CartData,
   type Crate,
   type HoldData,
 } from './api.ts';
+import { knocks, wears } from './brittle.ts';
 import { along, drive, fits, roundTo, type Stop } from './cart.ts';
 import { slop } from './slop.ts';
 
@@ -250,6 +254,28 @@ const swill = (world: World, dt: number): void => {
     }
 };
 
+/** Every pane of glass in a craft has been through so much more, and some of them have had enough. */
+const wear = (world: World, e: Entity, by: number): void => {
+  const kinds = world.content(BRITTLE);
+  for (const c of world.get(e, Hold)?.crates ?? []) {
+    const holds = kinds.get(c.kind)?.holds;
+    if (holds === undefined || by <= 0) continue;
+    const before = Math.round(c.condition * holds);
+    c.worn = (c.worn ?? 0) + by;
+    const left = broken(c, holds).filter((b) => !b).length;
+    if (left >= before) continue;
+    c.condition = left / holds;
+    for (let n = before - 1; n >= left; n--)
+      world.emit('cargo:broken', { craft: e, crate: c.id, kind: c.kind, left: n });
+  }
+};
+
+/** What is brittle goes by how the floor shakes. */
+const rattle = (world: World, dt: number): void => {
+  if (world.content(BRITTLE).size === 0) return;
+  for (const [e, , craft] of world.query(Hold, Craft)) wear(world, e, wears(trembles(craft.read)) * dt);
+};
+
 const jolt = (world: World, e: Entity, force: number): void => {
   if (force <= 0) return;
   const things: { readonly fragile: number; condition: number }[] = [...(world.get(e, Hold)?.crates ?? [])];
@@ -291,14 +317,17 @@ export default defineSim({
   systems: [
     { id: 'cargo.hands', phase: 'react', after: ['flight.readings', 'people.walk'], run: hands },
     { id: 'cargo.swill', phase: 'react', after: ['cargo.hands'], run: swill },
+    { id: 'cargo.rattle', phase: 'react', after: ['cargo.hands'], run: rattle },
   ],
   on: {
     'flight:touchdown'({ craft, speed, drift }, world) {
       // A firm landing rattles glass. A hard one breaks it.
       jolt(world, craft, smoothstep(1.7, 6, speed) * 0.9 + smoothstep(4, 12, drift) * 0.4);
+      wear(world, craft, knocks(speed + 0.3 * drift));
     },
     'flight:crash'({ craft }, world) {
       jolt(world, craft, 1);
+      wear(world, craft, 1000);
     },
   },
 });

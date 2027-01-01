@@ -291,7 +291,7 @@ const haul: JobType = {
         ? { text: 'haul.slip.care', amount: job.bonus }
         : { text: 'haul.slip.broken', amount: state < 0.8 ? -Math.round(job.pay * (0.85 - state) * 0.5) : 0 };
     const counted = ({ of, each, text }: NonNullable<Haul['pieces']>): SlipLine => {
-      const n = leftIn(world, { kind: of, condition: state });
+      const n = handed.reduce((sum, condition) => sum + leftIn(world, { kind: of, condition }), 0);
       return { text, params: { n }, amount: n * each };
     };
     const lines: SlipLine[] = [

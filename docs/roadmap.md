@@ -20,6 +20,11 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
    and the chimney of the bakery shows whether there is any. Light is there too: lamp oil in a net under the hook, down
    between the houses, and street lamps lit one by one. Next, in this order:
    - _Glass_: panes that rattle, crack one by one, and are paid by the pane. Boards come off the windows, house by house.
+     Begun: the panes, their noise and their gauge are there (`BRITTLE` in `cargo/api.ts`), and nothing uses them yet. What
+     one learns: slow is not gentle. She shakes most between hovering and flying, so get through it quickly. Twelve crates of
+     six panes have stood at the camp for four years (“They were going to build me a tower here. The windows came. The rest
+     didn’t.”); three deliveries in the mornings, each told differently. In Sorrel eighty windows are boarded at first.
+     Casper prises the boards off, Hedda does the putty, Tilda's own window comes first, what breaks stays wood.
    - More than one job on the table, so that one can choose.
    - _Poles_ for Sorrel's half of the telegraph, set into their holes with the line.
    - _Health_: one evening the child who always answers does not answer.
