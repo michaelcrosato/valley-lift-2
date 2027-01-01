@@ -79,7 +79,8 @@ export const PLACES = defineRegistry<Place>('places');
 
 /**
  * Windows that keep their own hours, by the name of their part in the model of a place, which begins with "window-". 1
- * while a light burns behind it, 0 while it is dark. One that is not in here goes by the hour like all the others.
+ * while a light burns behind it, 0 while it is dark. One that is not in here goes by the hour like all the others. And by
+ * the name of a place: how many of its rooms have something to burn, as a share of those with a light on at this hour.
  */
 export const WINDOWS = defineRegistry<(world: World) => number>('windows');
 

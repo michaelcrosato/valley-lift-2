@@ -77,6 +77,8 @@ export interface Someone {
   readonly holds?: Omit<Held, 'condition'>;
   /** What they have against rain. Whoever has nothing keeps under a roof until it is over. */
   readonly rain?: Rainwear;
+  /** How high they talk, hertz. One hears it whenever they `chat` with somebody near by, and never what they say. */
+  readonly voice: number;
 }
 export interface Rainwear {
   /** Which model they are in a coat. They put it on indoors, or where nobody sees them do it. */
@@ -98,6 +100,8 @@ export interface Errand extends Point {
   readonly stays?: true;
   /** It gets them out of bed, however late it is. */
   readonly wakes?: true;
+  /** They go on with it in the rain, even if they have nothing to wear in it. */
+  readonly soaks?: true;
 }
 /**
  * What takes people away from home when nobody has asked them for anything. The first answer counts. Rain they have
@@ -134,7 +138,7 @@ export const ROLLS = 0.72;
 export const SHOVE = 4.2;
 export const shoves = (time: number): boolean => hash2(Math.floor(time / SHOVE), 5, 0) > 0.22;
 
-export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain'> {
+export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain' | 'voice'> {
   readonly who: string;
   /** Another model puts them in other clothes. */
   figure: string;
@@ -237,8 +241,8 @@ export const engage = (world: World, who: string, by: string): PersonData | unde
   if (p.busy === null) {
     p.busy = by;
     halt(p);
-    // What they were about to do for themselves can wait.
-    p.works = null;
+    // What they were about to do for themselves can wait, and so can whoever they were talking to.
+    p.works = p.hand = p.looks = null;
     if (p.holds?.own) p.holds = null;
   }
   return p;
@@ -457,9 +461,12 @@ export const passing = (world: World, place: Place, spot: Spot): boolean => {
 export const upSteps = (world: World, p: PersonData, at: Point = p): number =>
   doors(world, p, at).reduce((most, d) => Math.max(most, climbed(d, at)), 0);
 
+/** Whether the streets of a place are lit, by its name. As long as they are, nobody there takes a lantern along. */
+export const STREETS = defineRegistry<(world: World) => boolean>('people.streets');
+
 /** They stand under a lamp, or have their own where they keep watch. */
 export const litUp = (world: World, p: PersonData): boolean => {
-  if ('y' in p.lives) return true;
+  if ('y' in p.lives || world.content(STREETS).get(p.lives.place)?.(world) === true) return true;
   const place = world.content(PLACES).get(p.lives.place);
   return Object.values(place?.spots ?? {}).some((s) => {
     if (!s.lit || !place) return false;

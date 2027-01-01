@@ -91,6 +91,7 @@ export default defineSim({
       mass: 34,
       lives: { place: 'sorrel', home: 'shop-side', meet: 'pad-back' },
       rain: { coat: 'tilda-coat', stays: true },
+      voice: 272,
     }),
     PEOPLE.entry('hedda', {
       name: 'sorrel.hedda.name',
@@ -99,6 +100,7 @@ export default defineSim({
       mass: 68,
       manner: 'folded',
       lives: { place: 'sorrel', home: 'stall', meet: 'stall-front', dry: 'stall-in' },
+      voice: 192,
     }),
     PEOPLE.entry('oleg', {
       name: 'sorrel.oleg.name',
@@ -108,6 +110,7 @@ export default defineSim({
       manner: 'hips',
       lives: { place: 'sorrel', home: 'well', meet: 'pad-near' },
       rain: { coat: 'oleg-coat' },
+      voice: 101,
     }),
     PEOPLE.entry('yara', {
       name: 'sorrel.yara.name',
@@ -117,6 +120,7 @@ export default defineSim({
       manner: 'folded',
       lives: { place: 'sorrel', home: 'well-side', meet: 'pad-far' },
       rain: { coat: 'yara-coat' },
+      voice: 211,
     }),
 
     // Until somebody can ring the bell again.

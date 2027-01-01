@@ -95,6 +95,7 @@ export default defineSim({
       mass: 70,
       manner: 'hips',
       lives: { place: 'larkspur', home: 'radio' },
+      voice: 172,
     }),
     CALLERS.entry('dagny', { place: 'larkspur', who: 'dagny', spot: 'radio', strikes: 'pan' }),
 

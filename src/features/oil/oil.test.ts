@@ -160,7 +160,8 @@ describe('lamp oil for Sorrel', () => {
     const s = world.state(Oil);
     expect(s).toMatchObject({ net: null, unload: null, rolls: [], crew: {}, cloth: false });
     expect(s.rack).toHaveLength(DRUMS);
-    expect(inStock(world, TOWN, OIL)).toBe(DRUMS * DRUM);
+    // And the lamps have been lit with one of them.
+    expect(inStock(world, TOWN, OIL)).toBe((DRUMS - 1) * DRUM);
     for (const who of ['oleg', 'yara', 'hedda'])
       expect(findPerson(world, who)).toMatchObject({ busy: null, holds: null });
   });
@@ -226,14 +227,17 @@ describe('the call for it', () => {
     const { world } = sim;
     sim.advance(3);
     expect(world.state(Oil)).toMatchObject({ built: true, rack: [{}, {}, {}, {}] });
-    useUp(world, TOWN, OIL, DRUM * 1.5);
+    useUp(world, TOWN, OIL, DRUM / 2);
     sim.advance(3);
-    expect(world.state(Oil).rack).toHaveLength(3);
-    useUp(world, TOWN, OIL, Infinity);
-    sim.send('clock:pass', { until: 15.9 });
-    sim.advance(18);
-    expect(world.state(Oil).rack).toHaveLength(0);
-    expect(offer(sim)).toBe(LIGHT);
+    expect(world.state(Oil).rack).toHaveLength(4);
+    for (let left = DRUMS - 1; left >= 0; left--) {
+      for (const until of [6.2, 15.9]) {
+        sim.send('clock:pass', { until });
+        sim.advance(18);
+      }
+      expect(world.state(Oil).rack).toHaveLength(left);
+      expect(offer(sim) === LIGHT).toBe(left === 0);
+    }
   });
 
   it('finds the rack as full as the cellars', async () => {

@@ -76,7 +76,8 @@ void main() {
 const PLANT = /* glsl */ `
 ${PACK}
 uniform highp usampler2D uPlants;
-out vec3 vColour;
+// Blades are thinner than a pixel. In the middle of one this could be far outside the blade, and darker than black.
+centroid out vec3 vColour;
 
 /** What reaches the eye from a corner. 'up' is how far up the plant it is. */
 void show(vec3 p, vec3 n, vec3 colour, float ao, float through, float open_, float up) {
@@ -185,4 +186,4 @@ void main() {
 }
 `;
 
-export const PLANT_FRAGMENT = 'in vec3 vColour; void main() { o = vec4(vColour, 1.0); }';
+export const PLANT_FRAGMENT = 'centroid in vec3 vColour; void main() { o = vec4(vColour, 1.0); }';

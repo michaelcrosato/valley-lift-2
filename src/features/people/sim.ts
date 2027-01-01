@@ -190,7 +190,7 @@ const think = (world: World): void => {
       own !== undefined &&
       (!late || own.wakes === true) &&
       (own.stays === true || !comes) &&
-      braves(world, p, own);
+      (own.soaks === true || braves(world, p, own));
     // Where they come to, unless they would rather not be seen.
     const goal = keeps
       ? own

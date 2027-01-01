@@ -100,7 +100,7 @@ describe('people with a reason of their own', () => {
     expect(away(person(world, 'yara'), queue)).toBeGreaterThan(5);
   });
 
-  it('leave it for a shower, unless they have something to put on', async () => {
+  it('leave it for a shower, unless they have something to put on or do not care', async () => {
     const sim = await start(13.5);
     const { world } = sim;
     sim.send('showers:none', { none: true });
@@ -112,6 +112,10 @@ describe('people with a reason of their own', () => {
     sim.advance(90);
     expect(away(person(world, 'tilda'), queue)).toBeLessThan(0.2);
     expect(away(person(world, 'hedda'), homeOf(world, person(world, 'hedda'), 'dry'))).toBeLessThan(0.5);
+    // What cannot wait is done in the rain.
+    wants.hedda = { ...queue, soaks: true };
+    sim.advance(60);
+    expect(away(person(world, 'hedda'), queue)).toBeLessThan(0.2);
   });
 
   it('are up in the middle of the night if it has to be', async () => {
