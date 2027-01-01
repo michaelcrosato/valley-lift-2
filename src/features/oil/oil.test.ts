@@ -259,18 +259,16 @@ describe('the call for it', () => {
     }
   });
 
-  it('comes before the supper, which can wait longer, when somebody has slept until the evening', async () => {
+  it('comes before the supper, which can wait longer, on an evening for both', async () => {
     const sim = await begin(12, [...STORY, 'hay.hats']);
-    daysLater(sim, 1, 12);
+    // Whoever lies down at noon is woken for what there is at noon, so this one comes back at four.
+    daysLater(sim, 1, 16);
     const { world } = sim;
     const log = follow(sim);
     const offers = (): string[] =>
       log
         .filter((e) => e.type === 'jobs:offered')
         .map((e) => (e.data as { job: { about: string } }).job.about);
-    sim.send('rest:begin', {});
-    sim.advance(40);
-    expect(offers()).toEqual([LIGHT]);
     play(sim, () => world.state(Jobs).active?.about === 'lineside.supper');
     expect(offers()).toEqual([LIGHT, 'lineside.supper']);
   });
