@@ -10,7 +10,7 @@ import { unlit } from '#features/lights/api.ts';
 import '#features/narrows/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { HOME } from '#features/outfit/api.ts';
-import { beside, findPerson, locals, PEOPLE, rouse } from '#features/people/api.ts';
+import { beside, findPerson, livesAt, locals, PEOPLE, rouse } from '#features/people/api.ts';
 import { playerAt, PLACES, WINDOWS } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { answered, remark, said, SILENCES, unsaid } from '#features/talk/api.ts';
@@ -52,6 +52,8 @@ const line =
   (...ids: readonly string[]) =>
   (_: World, e: GameEvents['radio:say']): boolean =>
     ids.includes(e.line);
+/** He has his hands free, and is not up there with you. */
+const stands = (world: World): boolean => livesAt('casper', TOWN)(world) && !along(world);
 const wasAnswered = (how: 'truth' | 'half' | 'silence') => said(`casper.answer.${how}`);
 const light = between(6.2, 17.9);
 /** Seconds you watch them walk off. */
@@ -197,7 +199,7 @@ export default defineSim({
     remark('casper.cat', {
       on: 'people:boarded',
       who: 'casper',
-      when: [isHe],
+      when: [isHe, workingOn(LIFT)],
       once: true,
       after: 1.2,
     }),
@@ -319,14 +321,14 @@ export default defineSim({
     remark('casper.seen', {
       on: 'people:left',
       who: 'tilda',
-      when: [isHe, (_, e) => e.place === TOWN],
+      when: [isHe, workingOn(LIFT), (_, e) => e.place === TOWN],
       once: true,
       urgency: 'now',
     }),
     remark('casper.seen.cat', {
       on: 'people:left',
       who: 'tilda',
-      when: [isHe, (_, e) => e.place === TOWN, wasAnswered('truth')],
+      when: [isHe, workingOn(LIFT), (_, e) => e.place === TOWN, wasAnswered('truth')],
       once: true,
       urgency: 'now',
     }),
@@ -391,7 +393,7 @@ export default defineSim({
     remark('casper.stores', {
       on: 'jobs:paid',
       who: 'tilda',
-      when: [(_, e) => e.slip.job.about === 'sorrel.stores', reached('home'), onNet(TOWN)],
+      when: [(_, e) => e.slip.job.about === 'sorrel.stores', reached('home'), onNet(TOWN), stands],
       once: true,
     }),
   ],

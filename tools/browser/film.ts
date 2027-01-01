@@ -15,6 +15,7 @@
  *            --hour 17.6     what time it is: 6 is sunrise, 18 is sunset
  *            --story 3       after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
  *            --next heavy.flour --rain 0.9 --fog 40 --sling reel --load game.json   as in shots.ts
+ *            --crew          Casper sits in the open door, as in shots.ts
  *            --hud  --clear  --condition 0.4  --quality low  --size 640x360  --columns 4  --out out/film  --name film
  *
  * Beside the sheet it writes a .json with where the helicopter was in the picture at every single frame.
@@ -29,6 +30,7 @@ import type * as FlightApi from '#features/flight/api.ts';
 import type * as PhysicsApi from '#features/physics/api.ts';
 import {
   folder,
+  hireLookout,
   loadGame,
   makeWeather,
   momentsOf,
@@ -62,6 +64,7 @@ const { values: o } = parseArgs({
     view: { type: 'string', default: 'chase' },
     condition: { type: 'string', default: '1' },
     sling: { type: 'string' },
+    crew: { type: 'boolean', default: false },
     hud: { type: 'boolean', default: false },
     clear: { type: 'boolean', default: false },
     quality: { type: 'string', default: 'low' },
@@ -85,6 +88,7 @@ if (o.hour)
     ? tellStory(g.page, Number(o.hour), Number(o.story), o.next)
     : passTo(g.page, Number(o.hour)));
 await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: o.hover?.split(',').slice(0, 2) });
+if (o.crew) await hireLookout(g.page);
 if (o.job !== '0') {
   await remember(g.page);
   await playTo(g.page, momentsOf(o.job)[0]!);

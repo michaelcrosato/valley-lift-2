@@ -15,6 +15,7 @@
  *                                 gets mended
  *            --break 1.5,tree     when its blades hit something, and what, as in film.ts
  *            --sling reel --free 6   hangs this under it, and after so many seconds the hook opens
+ *            --crew               Casper sits in the open door and calls out the metres, as in shots.ts
  *            --hour 6.5  --story 3  --next heavy.flour  --rain 0.9  --fog 40  --load game.json   as in shots.ts
  *            --every 1            seconds in each line of the table
  *
@@ -32,6 +33,7 @@ import type * as Settings from '#ui/settings.ts';
 import type { Sound } from '#audio/host.ts';
 import {
   folder,
+  hireLookout,
   loadGame,
   makeWeather,
   momentsOf,
@@ -65,6 +67,7 @@ const { values: o } = parseArgs({
     still: { type: 'boolean', default: false },
     break: { type: 'string', default: '' },
     sling: { type: 'string' },
+    crew: { type: 'boolean', default: false },
     free: { type: 'string', default: '-1' },
     every: { type: 'string', default: '4' },
     hour: { type: 'string' },
@@ -104,6 +107,7 @@ if (o.hover)
     { hover: o.hover.split(',').map(Number), still: o.still },
   );
 await slingOn(page, o.sling);
+if (o.crew) await hireLookout(page);
 /** Nobody plays: somebody else's hands, or nobody's. */
 const alone = o.hover !== undefined || o.still;
 if (o.from !== '0' && !alone) {

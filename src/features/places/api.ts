@@ -8,7 +8,7 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { fromSite, toSite, type Site } from '#world/site.ts';
-import { playerCraft, type CraftData } from '#features/flight/api.ts';
+import { Craft, Hanging, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { Body, type SolidKind } from '#features/physics/api.ts';
 
 /** Somewhere with a name where a helicopter can land and be loaded. */
@@ -231,6 +231,55 @@ export const playerAt = (
   const { x, y, z } = world.need(p.entity, Body).p;
   return { ...p, x, y, z, place: placeAt(world, x, z) };
 };
+
+/** This near a pad, metres, it is the one that is meant. */
+const NEAR = 75;
+/** Somebody waits for you at a landing without a pad, so it goes before a pad that is so many metres closer. */
+const WANTED = 12;
+/** Under a helicopter that is to stay in the air they have their arms up already, whatever pad is right below. */
+const RAISED = 40;
+/** From the skids up to the middle of the body, metres. */
+export const SKIDS = 1.75;
+
+/** Where a craft is about to come down, as far as anybody can tell from where it is. */
+export interface Aim {
+  /** What has to come down in the right spot: the craft, or what hangs under it. */
+  readonly down: { readonly x: number; readonly z: number };
+  /** The pad or the landing it is at, and how far off that still is. */
+  readonly goal: Goal | undefined;
+  readonly landing: Landing | undefined;
+  readonly far: number;
+  /** One skid goes on top of something there, and this high is that. */
+  readonly rests: (Goal & { readonly y: number }) | undefined;
+  /** Metres of air under what comes down. */
+  readonly height: number;
+}
+
+export const aimOf = (world: World, entity: Entity): Aim => {
+  const { p } = world.need(entity, Body);
+  const hangs = world.get(entity, Hanging);
+  const down = { x: p.x + (hangs?.off.x ?? 0), z: p.z + (hangs?.off.z ?? 0) };
+  let goal: Goal | undefined;
+  let landing: Landing | undefined;
+  let far = NEAR;
+  let least = NEAR;
+  const nearer = (q: Goal, l?: Landing): void => {
+    const d = Math.hypot(q.x - down.x, q.z - down.z);
+    const cost = d - (l?.hover ? RAISED : l ? WANTED : 0);
+    if (d < NEAR && cost < least && p.y > (q.y ?? -Infinity)) [goal, landing, far, least] = [q, l, d, cost];
+  };
+  for (const [, q] of world.content(PLACES)) nearer(q);
+  for (const [, l] of world.content(LANDINGS))
+    if (l.when(world) && (l.load === true) === (hangs !== undefined)) nearer(landingAt(world, l), l);
+  // What is under its middle does not matter when only one skid is to come down.
+  const rests = restsOn(goal, landing);
+  const height =
+    hangs?.low ??
+    (rests ? Math.max(0, p.y - SKIDS - rests.y) : world.need(entity, Craft).read.height);
+  return { down, goal, landing, far, rests, height };
+};
+const restsOn = (goal: Goal | undefined, landing: Landing | undefined): Aim['rests'] =>
+  landing?.perch && goal?.y !== undefined ? { ...goal, y: goal.y } : undefined;
 
 /** One thing in a layout.json file. See the "about" line in src/features/larkspur/layout.json. */
 export interface Thing {

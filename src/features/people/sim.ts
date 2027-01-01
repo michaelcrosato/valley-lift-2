@@ -1,7 +1,7 @@
-import { clamp, dampAngle, defineSim, lerp, wrapAngle, type Entity, type World } from '#kernel/index.ts';
+import { approach, clamp, dampAngle, defineSim, lerp, wrapAngle, type Entity, type World } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
 import '#features/clock/api.ts';
-import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
+import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
 import { Ground, type GroundService } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES } from '#features/places/api.ts';
@@ -18,6 +18,7 @@ import {
   HURRY,
   indoors,
   leave,
+  lookout,
   nearSide,
   PEOPLE,
   Person,
@@ -51,8 +52,10 @@ const TRUSTS = 14;
 const LANDS = [45, 150] as const;
 /** Further off than this nobody sees how somebody puts a coat on. */
 const UNSEEN = 170;
-/** Seconds to climb in or out. */
+/** Seconds to climb in or out. Onto the edge of the floor it is a hop, and from there back to the seat one slides. */
 const CLIMB = 2.4;
+const HOP = 1.5;
+const SLIDES = 1.4;
 /** Nobody steps down further than that, metres. */
 const FALLS = 0.8;
 /** How fast somebody turns with something wide at their side, radians a second. */
@@ -232,31 +235,51 @@ const think = (world: World): void => {
   }
 };
 
+/** Whoever keeps a lookout sits in the left-hand door, and everybody else uses the other one then. */
+const sideFor = (
+  world: World,
+  e: Entity,
+  p: PersonData,
+  body: BodyData,
+  to: Point,
+  open?: -1 | 0 | 1,
+): -1 | 1 => {
+  const keeps = lookout(world, e);
+  if (keeps) return keeps === p ? -1 : 1;
+  return open === -1 || open === 1 ? open : nearSide(body, to);
+};
+
 /** Somebody who was told to get in: over to the door, and up. */
-const goAboard = (world: World, p: PersonData, e: Entity): void => {
+const goAboard = (world: World, p: PersonData, e: Entity, watch: boolean): void => {
   const craft = world.get(e, Craft);
   const body = world.get(e, Body);
   const cabin = craft && world.define(AIRFRAMES, craft.airframe).cabin;
-  if (!craft || !body || !cabin) return;
+  if (!craft || !body || !cabin || (watch && !cabin.watch)) return;
   if (!settled(craft)) {
     halt(p, toward(p, body.p));
     return;
   }
   // The door that is open already, or the one on their side.
-  const open = Object.entries(craft.doors).find(([what, side]) => what !== 'people' && side !== 0)?.[1];
-  const side = open === -1 || open === 1 ? open : nearSide(body, p);
+  const open = Object.entries(craft.doors).find(([what, by]) => what !== 'people' && by !== 0)?.[1];
+  const side = sideFor(world, e, p, body, p, open);
   const step = stepOf(body, cabin, side);
   if (between(p, step) > 0.3) {
     if (between(p.way.at(-1) ?? p, step) > 0.25) walkTo(world, p, step, HURRY * 0.75);
     return;
   }
+  const seat = watch ? NO_SEAT : freeSeat(world, e, cabin);
+  if (seat === undefined) return;
+  halt(p);
+  p.aboard = { craft: e, seat, side, inside: 0, ...(watch && { watch: { out: true, at: 1 } }) };
+  weigh(world, e);
+};
+/** What a lookout sits on is none of the seats for passengers. */
+const NO_SEAT = -1;
+const freeSeat = (world: World, e: Entity, { seats }: Cabin): number | undefined => {
   const taken = new Set<number>();
   for (const [, q] of world.query(Person)) if (q.aboard?.craft === e) taken.add(q.aboard.seat);
-  const seat = cabin.seats.findIndex((_, i) => !taken.has(i));
-  if (seat < 0) return;
-  halt(p);
-  p.aboard = { craft: e, seat, side, inside: 0 };
-  weigh(world, e);
+  const seat = seats.findIndex((_, i) => !taken.has(i));
+  return seat < 0 ? undefined : seat;
 };
 
 /** Whoever has come to meet a craft and stands nearest to it. People get out on their side. */
@@ -285,21 +308,26 @@ const ride = (world: World, p: PersonData, a: NonNullable<PersonData['aboard']>,
   p.x = body.p.x;
   p.z = body.p.z;
   p.y = null;
+  const { watch } = a;
+  const climb = watch ? HOP : CLIMB;
+  if (watch && a.inside >= 1) {
+    const out = watch.out || (p.order?.to === 'leave' && settled(craft));
+    watch.at = approach(watch.at, out ? 1 : 0, dt / SLIDES);
+  }
   if (p.order?.to !== 'leave') {
     if (a.inside >= 1) return;
-    a.inside = clamp(a.inside + dt / CLIMB, 0, 1);
+    a.inside = clamp(a.inside + dt / climb, 0, 1);
     if (a.inside < 1) return;
     p.order = null;
     world.emit('people:boarded', { who: p.who, craft: a.craft });
     return;
   }
   if (a.inside >= 1) {
-    if (!settled(craft)) return;
-    const open = craft.doors.cargo;
+    if (!settled(craft) || (watch && watch.at < 1)) return;
     const out = p.order.toward ?? waiting(world, body.p) ?? homeOf(world, p) ?? body.p;
-    a.side = open === -1 || open === 1 ? open : nearSide(body, out);
+    a.side = sideFor(world, a.craft, p, body, out, craft.doors.cargo);
   }
-  a.inside = clamp(a.inside - dt / CLIMB, 0, 1);
+  a.inside = clamp(a.inside - dt / climb, 0, 1);
   if (a.inside > 0) return;
   const step = stepOf(body, cabin, a.side);
   const ground = world.use(Ground);
@@ -370,20 +398,31 @@ const walk = (world: World, dt: number): void => {
   }
 };
 
-/** A door stands open for whoever is about to use it. */
+/** A door stands open for whoever is about to use it, and for as long as somebody sits in it. */
 const doors = (world: World): void => {
   const wanted = new Map<CraftData, -1 | 1>();
+  const kept = new Set<CraftData>();
   const crafts: [Entity, CraftData, BodyData][] = [...world.query(Craft, Body)];
   for (const [, p] of world.query(Person)) {
-    if (p.order?.to === 'board' && !p.aboard) goAboard(world, p, p.order.craft);
+    if (p.order?.to === 'board' && !p.aboard) goAboard(world, p, p.order.craft, p.order.watch === true);
     const e = p.aboard?.craft ?? (p.order?.to === 'board' ? p.order.craft : undefined);
     const c = crafts.find(([id]) => id === e);
     if (!c) continue;
-    if (p.aboard) {
-      if (p.aboard.inside < 1) wanted.set(c[1], p.aboard.side);
-    } else if (settled(c[1]) && between(p, c[2].p) < 5) wanted.set(c[1], nearSide(c[2], p));
+    const [craft, body] = [c[1], c[2]];
+    if (p.aboard?.watch) {
+      const { out, at } = p.aboard.watch;
+      if (p.aboard.inside < 1 || out || at > 0) kept.add(craft);
+    } else if (p.aboard) {
+      if (p.aboard.inside < 1) wanted.set(craft, p.aboard.side);
+    } else if (settled(craft) && between(p, body.p) < 5) {
+      if (p.order?.to === 'board' && p.order.watch) kept.add(craft);
+      else wanted.set(craft, sideFor(world, c[0], p, body, p));
+    }
   }
-  for (const [, craft] of crafts) craft.doors.people = wanted.get(craft) ?? 0;
+  for (const [, craft] of crafts) {
+    craft.doors.people = wanted.get(craft) ?? 0;
+    craft.doors.lookout = kept.has(craft) ? -1 : 0;
+  }
 };
 
 /** Somebody on their way into a craft, or halfway through its door. */

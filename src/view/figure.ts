@@ -90,6 +90,8 @@ export interface Doing {
   folded: number;
   /** In a seat, with their hands on their knees. */
   sit: number;
+  /** While they sit in an open door: bent over their knees, to see what is under it. The left hand holds on to the sill. */
+  peer: number;
   /** Both arms round something: before the chest, or on their knees. What it is goes into `arms`. */
   hold: number;
   /** One hand flat on what is being mended, the other with a hammer. Where, and the blows, are in `job`. */
@@ -145,6 +147,7 @@ const nothing = (): Doing => ({
   hips: 0,
   folded: 0,
   sit: 0,
+  peer: 0,
   hold: 0,
   mend: 0,
   bang: 0,
@@ -506,6 +509,7 @@ export class Figure {
       0.24 * now.push +
       0.012 * breath * still -
       0.13 * now.sit +
+      0.5 * now.peer +
       0.1 * now.hug +
       0.1 * now.climb +
       0.95 * stoop +
@@ -522,7 +526,7 @@ export class Figure {
     // Whoever has something on their left shoulder leans away from it, and keeps their head out of its way.
     j.chest.rotation.set(bends - lean, -twist + this.#turn * 0.3 + askew, -1.5 * tilt - 0.05 * now.steady);
     j.head.rotation.set(
-      lean * 0.72 +
+      lean * 0.72 * (1 - now.peer) +
         this.#nod -
         bends -
         0.3 * now.brace -
@@ -561,6 +565,7 @@ export class Figure {
     const knee = (SEAT + 0.13) / this.#size;
     this.#hand('l', now.sit, -0.13, knee, -0.3, 0.5);
     this.#hand('r', now.sit, 0.14, knee, -0.27, 0.5);
+    this.#hand('l', now.peer, -0.29, (SEAT + 0.02) / this.#size, -0.03, 0.9);
     const down = lerp(Math.min(high + 0.05, 2.06), 1.02, blow);
     // A box is pulled in over an edge, and what one hands to somebody lies on both hands.
     if (now.lift > now.drape) this.#hold(now.hold, now.sit, lean, now.lift, high + 0.03, 0.27);

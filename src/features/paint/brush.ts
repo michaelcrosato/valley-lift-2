@@ -233,7 +233,7 @@ export const paints = (world: World): void => {
   job.there = true;
   let much = hours / SIDE;
   if (!fast) much = Math.min(much, stand.to - coat[job.side]);
-  for (const _ of sides) much = lay(job, coat, tub, much);
+  for (let side = 0; side < sides.length; side++) much = lay(job, coat, tub, much);
   coat.since = now;
   if (finished(job, coat)) done(world, job, coat, tub);
 };

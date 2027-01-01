@@ -2,6 +2,8 @@ import type { Simulation, World } from '#kernel/index.ts';
 import { Bicycle, BICYCLE } from '#features/bicycle/api.ts';
 import { Casper, LIVES } from '#features/casper/api.ts';
 import { rushing } from '#features/clock/api.ts';
+import { Crew, HE } from '#features/crew/api.ts';
+import { playerCraft } from '#features/flight/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
 import { onRoad, ROAD } from '#features/narrows/api.ts';
@@ -150,4 +152,16 @@ export const daysLater = (sim: Simulation, days: number, hour: number): void => 
     sim.advance(0.1);
     while (rushing(sim.world)) sim.advance(0.5);
   }
+};
+
+/** Casper has been hired, and sits in your open door with his boots outside. He has to have come home by then. */
+export const hireLookout = ({ world }: Simulation): void => {
+  const he = findPerson(world, HE);
+  const craft = playerCraft(world)?.entity;
+  if (!he || craft === undefined) throw new Error('There is nobody to hire, or nothing to sit in.');
+  Object.assign(world.state(Crew), { hired: true, since: world.time, moved: world.time });
+  Object.assign(he, {
+    ...{ busy: 'crew', spare: true, order: null, way: [] },
+    aboard: { craft, seat: -1, side: -1, inside: 1, watch: { out: true, at: 1 } },
+  });
 };

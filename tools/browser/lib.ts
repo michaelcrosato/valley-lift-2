@@ -143,6 +143,14 @@ export const slingOn = async (page: Page, kind: string | undefined): Promise<voi
   }, kind);
 };
 
+/** Puts Casper into the open door, where he looks down and says how many metres there are. Needs a story in which he is home. */
+export const hireLookout = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    const path = '/src/app/debug/story.ts';
+    const { hireLookout } = (await import(/* @vite-ignore */ path)) as typeof Story;
+    hireLookout((window as unknown as { lift: Game }).lift.sim);
+  });
+
 /** Makes that weather, at the hour it is now. The land is as wet as it would be by then. */
 export const makeWeather = async (page: Page, { rain, fog, spot }: Weather): Promise<void> => {
   if ((rain ?? fog) === undefined) return;

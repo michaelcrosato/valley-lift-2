@@ -3,6 +3,32 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027, later: somebody in the door
+
+- **The first crew** (`crew`). Casper kept a lookout from a granary door for two years, and nothing ever came. Once the bicycle
+  is where it belongs and he has nothing left to put off, he asks for yours: thirty for each job that is paid. He comes running
+  when he hears the engine, gets out when you switch it off, and lives by the fire at the camp or with his mother, wherever
+  you both got out last. If he is not in yet, you can leave without him, and if you carry too much, he says so and waits.
+- **He sits in the open door with his boots over the skid** and looks down. Low and slow they are outside, on the way they are
+  inside. Over the intercom he says what one cannot see from the seat: how many metres are left, and that it is four of them
+  forward and two to the left. With something on the hook he goes by that and not by the skids. He sees what the blades, the
+  tail and the way are about to touch, walls, trees, wires and a hillside, and on which side.
+- **He keeps his mouth shut.** Each height once, never two things at the same time, nothing on the ground, nothing while all is
+  well, and the same word always sounds the same. What he calls stands in large letters over the picture of the ground below,
+  so that it works without sound. In the pause menu one can have him stay behind.
+- Everybody has something to say about it: Tilda, who wants to do that too, Dagny, whose biscuits are going again, and Ylva, who
+  sees her brother hang out of a helicopter under her bridge.
+- **The floor of the cabin was missing.** It faced down, so one looked through it from above. Nobody had noticed as long as the
+  doors were shut. It is there now, and so are a strap to hold on to and a second seat that faces the door.
+- Tilda's price for the table had three answers on the screen and only two buttons. Now it is taking it or finding it a lot, and
+  the no comes after the second price. A question with three answers does not compile any more.
+- `browser:shots`, `browser:film` and `browser:sound` have `--crew`.
+- Checked by tests: how he asks and what a no does; a flight to the camp in which he counts every metre; which way is left from
+  every side; that he warns of nothing at any place where one may land, and does so before the blades touch a wall, a tree or a
+  wire; the table set down by his word; his wage; a crash; a saved game with him in the door. Him and the cabin in drawings by
+  our own program.
+- Not checked: nobody has seen or heard him in the game. The Heron was put together here without Blender.
+
 ## 1 January 2027: paint for the Heron
 
 - **The helicopter takes on another colour** (`paint`). At Teasel, once they have their radio or have at least asked for it,

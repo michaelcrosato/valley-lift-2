@@ -12,6 +12,7 @@
  *            --hover=x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
  *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long. Height 0 is parked
  *            --sling reel       this hangs on a line under the helicopter, or stands ahead of it hooked on: a name in LOADS
+ *            --crew             Casper sits in the open door and looks down. Needs a --story of 5 or more
  *            --condition 0.4    this much of the helicopter is in order, the rest is broken
  *            --paint madder,1,0.6   somebody has painted it: how far back on its left and on its right, 0 to 1. Several, each
  *                               over the one before, with ; between them: woad, madder, weld, green
@@ -45,6 +46,7 @@ import { fromSite, type Site } from '#world/site.ts';
 import type { Game } from '#app/game.ts';
 import {
   folder,
+  hireLookout,
   loadGame,
   makeWeather,
   momentsOf,
@@ -95,6 +97,7 @@ const { values: o, positionals } = parseArgs({
     craft: { type: 'boolean', default: false },
     who: { type: 'string' },
     hover: { type: 'string' },
+    crew: { type: 'boolean', default: false },
     condition: { type: 'string' },
     paint: { type: 'string' },
     tub: { type: 'string' },
@@ -209,6 +212,7 @@ if (o.hover)
     putAt((window as unknown as Tool).lift.sim, where);
   }, o.hover.split(',').map(Number));
 await slingOn(g.page, o.sling);
+if (o.crew) await hireLookout(g.page);
 for (const [what, where] of [
   [o.paint, 'hull'],
   [o.tub, 'tub'],

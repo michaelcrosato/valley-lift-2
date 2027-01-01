@@ -301,6 +301,9 @@ It follows from the hour and the game's seed, so little of it is saved, and test
 - **People** (`people`) live somewhere, walk round what is in the way, climb aboard, weigh something and get out. Views
   draw them, and nothing else about them is visual. At night they go in by a real door and to bed (`doors` and `beds` in
   `layout.json`), their window goes dark, and a helicopter wakes them: they come out with a lantern.
+- **Somebody in the door** (`crew`) sits on its sill instead of on a seat (`watch` in `aboard`), and looks down with the same
+  eyes as the landing aid: `aimOf` in `places/api.ts` says what the helicopter, its load or one skid is over, and how high.
+  What he calls out (`crew:call`) is no remark. It has to be short, at once, and gone.
 - **What people say** is data: `remark(id, { on, who, when })`. When several fit, the one that knows the most about the
   moment is said. That is how the game gets wordy without a tree of dialogue. A remark can be a question.
 - **What belongs together on the radio stays together.** An answer comes right after its question, whatever else waits. A

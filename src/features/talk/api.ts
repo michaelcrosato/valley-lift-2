@@ -47,8 +47,14 @@ export interface Remark<K extends Occasion = Occasion> {
   readonly every?: number;
   /** What it is about, where others say the same in other words. For a minute after one of them the rest keep quiet. */
   readonly topic?: string;
-  /** It is a question. What you can say back are the lines <id>.<answer>. The answer comes as `radio:answered`. */
-  readonly ask?: { readonly answers: readonly string[]; readonly seconds: number };
+  /**
+   * It is a question. What you can say back are the lines <id>.<answer>. The answer comes as `radio:answered`. There are two
+   * buttons for it, and to say nothing is an answer as well.
+   */
+  readonly ask?: {
+    readonly answers: readonly [first: string] | readonly [first: string, second: string];
+    readonly seconds: number;
+  };
   /** Drops whatever was waiting to be said. */
   readonly hush?: true;
 }

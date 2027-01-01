@@ -47,7 +47,6 @@ const text = defineText({
   ],
   'table.offer.take': ['I’ll take it', 'An answer on the radio. Under 24 characters.'],
   'table.offer.much': ['That’s a lot', 'An answer on the radio, about a price. Under 24 characters.'],
-  'table.offer.no': ['Not today', 'An answer on the radio. Under 24 characters.'],
   'table.offer.next': [
     'Hedda’s found another one. Same size. She says don’t ask where from. A hundred and seventy. Over.',
     'Another table, because the first one was lost on the way.',

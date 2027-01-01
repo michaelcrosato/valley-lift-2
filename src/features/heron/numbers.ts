@@ -61,6 +61,7 @@ export const HERON: Airframe = {
     ],
     // The left-hand seat up front, with the best view in the valley.
     seats: [vec3(-0.5, -0.5, -2.12)],
+    watch: { seat: vec3(-0.36, -0.5, -1.47), sill: vec3(-0.9, -0.93, -1.34) },
     pilot: vec3(0.5, 0.3, -2.1),
   },
   keepOff: [

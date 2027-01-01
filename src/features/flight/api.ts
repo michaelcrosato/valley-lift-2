@@ -30,6 +30,11 @@ export interface Cabin {
   readonly slots: readonly Vec3[];
   /** Middle of each cushion, in the order they are taken. */
   readonly seats: readonly Vec3[];
+  /**
+   * A place for somebody who looks down for whoever flies it: the cushion of a seat that looks out of the left-hand door, and
+   * the edge of the floor in that door, where they sit with their boots outside.
+   */
+  readonly watch?: { readonly seat: Vec3; readonly sill: Vec3 };
   /** The face of whoever flies it. That is what people look at who talk to them. */
   readonly pilot: Vec3;
 }

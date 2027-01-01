@@ -5,7 +5,9 @@ import {
   clamp01,
   damp,
   hashString,
+  headingToQuat,
   lerp,
+  mulQ,
   noise1,
   quat,
   quatToHeading,
@@ -18,7 +20,7 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
-import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
+import { AIRFRAMES, Craft, Hanging, type Cabin, type CraftData, type HangingData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { CLOTHS, underRoof, type Colours } from '#features/places/api.ts';
@@ -338,7 +340,10 @@ export default defineView({
             carry(s, undefined);
             cover(s, false);
             const stands = ground.height(who.x, who.z, near.body.p.y);
-            sit(figure, who, near.craft, near.cabin, stands, dt, time, talking);
+            const c = near.cabin;
+            if (who.aboard.watch && c.watch)
+              keepWatch(figure, who, near.craft, c, c.watch, stands, world.get(near.e, Hanging), dt, time);
+            else sit(figure, who, near.craft, c, stands, dt, time, talking);
             figure.frame(dt, time);
             continue;
           }
@@ -501,6 +506,79 @@ const sit = (
   gaze.x = at.x + Math.sin(to) * 30;
   gaze.y = at.y + 1.2 - 6 * (1 + noise1(slow * 1.7, 22)) * smoothstep(5, 40, craft.read.height);
   gaze.z = at.z - Math.cos(to) * 30;
+  figure.look = gaze;
+};
+
+/** From the cushion somebody sits on down to the floor under their feet, metres. */
+const CUSHION = 0.44;
+/** What the right hand holds on to in the open door: the post in front of it. In their own axes. */
+const POST: Vec3 = { x: 0.3, y: 1.24, z: -0.16 };
+/** The way somebody faces who sits in the left-hand door, seen from the pilot. */
+const LEFT = headingToQuat(-Math.PI / 2);
+
+/** In a craft to look down for its pilot: a hop up onto the edge of the floor, there in the door, or back on their seat. */
+const keepWatch = (
+  figure: Figure,
+  who: PersonData,
+  craft: Readonly<CraftData>,
+  cabin: Cabin,
+  { seat, sill }: NonNullable<Cabin['watch']>,
+  ground: number,
+  hangs: Readonly<HangingData> | undefined,
+  dt: number,
+  time: number,
+): void => {
+  const { inside } = who.aboard!;
+  const out = who.aboard!.watch!.at;
+  const { doing } = figure;
+  const heading = quatToHeading(q);
+  Object.assign(doing, { push: 0, wave: 0, hips: 0, folded: 0, listen: 0, speak: 0, brace: 0 });
+  if (inside < 1) {
+    // They turn their back to it, and sit down on the edge.
+    const up = smoothstep(0.3, 0.85, inside);
+    at.x = lerp(-cabin.step.x, sill.x, smoothstep(0.1, 0.8, inside));
+    at.z = lerp(cabin.step.z, sill.z, inside);
+    rotate3(at, q, at);
+    const turn = lerp(0.5, -0.5, smoothstep(0, 0.6, inside)) * Math.PI;
+    const y = lerp(ground, p.y + sill.y - CUSHION, up);
+    figure.to(p.x + at.x, y, p.z + at.z, heading + turn, dt);
+    doing.sit = smoothstep(0.4, 0.9, inside);
+    doing.peer = 0;
+    figure.look = null;
+    return;
+  }
+  // Across the floor first, and then the legs go over the edge.
+  const over = smoothstep(0, 0.75, out);
+  const drops = smoothstep(0.45, 1, out);
+  at.x = lerp(seat.x, sill.x, over);
+  at.y = lerp(seat.y, sill.y, drops) - CUSHION;
+  at.z = lerp(seat.z, sill.z, over);
+  add3(at, rotate3(at, q, at), p);
+  figure.carry(at, mulQ(q, LEFT), heading - Math.PI / 2);
+  const { read } = craft;
+  const low = read.landed ? 0 : smoothstep(0.7, 1, out);
+  doing.sit = 1;
+  doing.peer = low;
+  doing.reach = low;
+  Object.assign(figure.job.at, POST);
+  const slow = time * 0.13 + 4;
+  if (low > 0.5 && hangs) {
+    // At what hangs there.
+    gaze.x = p.x + hangs.off.x;
+    gaze.y = p.y + hangs.off.y;
+    gaze.z = p.z + hangs.off.z;
+  } else if (low > 0.5) {
+    // At the skid, at what is under it, and at the tail.
+    gaze.x = -1.9;
+    gaze.y = -2 - read.height;
+    gaze.z = -1 + 1.5 * noise1(slow * 2.3, 22) + 7 * Math.max(0, noise1(slow * 1.6, 23) - 0.35);
+    add3(gaze, rotate3(gaze, q, gaze), p);
+  } else {
+    const to = heading - Math.PI / 2 + noise1(slow, 21) * 1.1;
+    gaze.x = at.x + Math.sin(to) * 30;
+    gaze.y = at.y + 1.2 - 8 * (1 + noise1(slow * 1.7, 22)) * smoothstep(5, 40, read.height);
+    gaze.z = at.z - Math.cos(to) * 30;
+  }
   figure.look = gaze;
 };
 

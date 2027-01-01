@@ -6,21 +6,11 @@ import { AIRFRAMES, Hanging, playerCraft, washReaches } from '#features/flight/a
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { defineUi } from '#ui/feature.ts';
-import {
-  closest,
-  landingAt,
-  LANDINGS,
-  overhead,
-  PLACES,
-  type Goal,
-  type Landing,
-  type Strung,
-} from './api.ts';
+import { aimOf, closest, overhead, SKIDS, type Goal, type Landing, type Strung } from './api.ts';
 import './ui.css';
 
-/** Shown below this height, this near a pad, and this slow. */
+/** Shown below this height, and this slow. */
 const LOW = 45;
-const NEAR = 75;
 const SLOW = 22;
 /** Away from the pad this fast it is leaving, m/s. Any faster, and the aid would show red first. */
 const AWAY = 2.4;
@@ -31,14 +21,9 @@ const REACH = [46, 15] as const;
 const REACH_WIND = [46, 31] as const;
 /** Onto a wall it goes by the width of a hand. */
 const REACH_WALL = [46, 5.5] as const;
-/** Somebody waits for you at a landing without a pad, so it goes before a pad that is so many metres closer. */
-const WANTED = 12;
-/** Under a helicopter that is to stay in the air they have their arms up already, whatever pad is right below. */
-const RAISED = 40;
 /** The bar for the height is so many metres long then, and otherwise, and with something on a line. */
 const TALL = { hover: 7, perch: 7, land: 30 } as const;
-/** From the skids up to the middle of the body, metres, and how far to each side they are, and how long. */
-const SKIDS = 1.75;
+/** How far to each side the skids are, metres, and how long. */
 const SKID = { out: 1.15, wide: 0.24, long: 3.6 } as const;
 /**
  * Wires so close by are drawn, and so many of them at most. Where there is no pad this is shown because of them too: to a
@@ -163,25 +148,8 @@ export default defineUi({
         if (!p || !box.current || !pad.current || !field.current) return;
         const b = world.need(p.entity, Body);
         const { read, wrecked } = p.craft;
-        let best: Goal | undefined;
-        let open: Landing | undefined;
-        let far = NEAR;
-        let least = NEAR;
         const hangs = world.get(p.entity, Hanging);
-        /** What has to come down in the right spot. */
-        const down = { x: b.p.x + (hangs?.off.x ?? 0), z: b.p.z + (hangs?.off.z ?? 0) };
-        const nearer = (q: Goal, l?: Landing): void => {
-          const d = Math.hypot(q.x - down.x, q.z - down.z);
-          const cost = d - (l?.hover ? RAISED : l ? WANTED : 0);
-          if (d < NEAR && cost < least && b.p.y > (q.y ?? -Infinity))
-            [best, open, far, least] = [q, l, d, cost];
-        };
-        for (const [, q] of world.content(PLACES)) nearer(q);
-        for (const [, l] of world.content(LANDINGS))
-          if (l.when(world) && (l.load === true) === (hangs !== undefined)) nearer(landingAt(world, l), l);
-        // What is under its middle does not matter when only one skid is to come down.
-        const rests = open?.perch && best?.y !== undefined ? { ...best, y: best.y } : undefined;
-        const height = hangs?.low ?? (rests ? Math.max(0, b.p.y - SKIDS - rests.y) : read.height);
+        const { down, goal: best, landing: open, far, rests, height } = aimOf(world, p.entity);
         // Up on a bridge it matters most where that ends.
         const ground = world.use(Ground);
         const wall = rests && fromSite(rests, (open?.perch ?? 0) * SKID.out, 0);

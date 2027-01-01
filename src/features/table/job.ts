@@ -13,7 +13,7 @@ import {
   type Objective,
 } from '#features/jobs/api.ts';
 import { book, HOME, Outfit } from '#features/outfit/api.ts';
-import { findPerson } from '#features/people/api.ts';
+import { findPerson, spared } from '#features/people/api.ts';
 import { PLACES, playerAt, standAt } from '#features/places/api.ts';
 import { TABLE, Table, type Post } from './api.ts';
 import { inCamp } from './camp.ts';
@@ -28,10 +28,12 @@ const FEE = 40;
 const LEG = 5;
 /** When a stall is open. */
 const HOURS = between(7.6, 17);
+/** Metres across which somebody at a stall calls out to a helicopter, or from its door to the stall. */
+const CALLS = 80;
 /** Seconds you have to have been standing there before anybody sells you anything. */
 const LOOKS = 6;
 
-/** She can see that you have the money, and Casper has his hands free. */
+/** She can see that you have the money, and Casper has his hands free, or only his feet outside your door. */
 export const sells = (world: World): boolean => {
   const s = world.state(Table);
   if (s.owner !== 'hedda' || s.at !== 'stands' || !HOURS(world)) return false;
@@ -40,7 +42,7 @@ export const sells = (world: World): boolean => {
   const you = playerAt(world);
   if (you?.place !== TOWN || !you.craft.read.landed || you.craft.read.landedFor < LOOKS) return false;
   const he = findPerson(world, HE);
-  return he?.busy === null && !he.aboard;
+  return he !== undefined && spared(he) && Math.hypot(he.x - you.x, he.z - you.z) < CALLS;
 };
 /** What it is now, whatever you have heard about its legs. */
 export const price = (world: World): number => (world.state(Table).told ? LESS : PRICE);

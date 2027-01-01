@@ -239,7 +239,7 @@ export default defineSim({
       who: 'tilda',
       when: [sells, onNet(TOWN), (world) => !lost(1)(world)],
       once: true,
-      ask: { answers: ['take', 'much', 'no'], seconds: 24 },
+      ask: { answers: ['take', 'much'], seconds: 24 },
     }),
     remark('table.offer.next', {
       on: 'watch',

@@ -123,7 +123,7 @@ describe('Hedda has a table', () => {
     expect(table(sim).at).toBe('stands');
     toTown(sim);
     wait(sim, 20);
-    expect(asked(sim)).toBeUndefined();
+    expect(asked(sim) ?? '').not.toMatch(/^table/);
     sim.world.state(Outfit).money = PRICE;
     until(sim, 8, () => asked(sim) === 'table.offer');
   });
@@ -152,10 +152,12 @@ describe('Hedda has a table', () => {
 
   it('takes a no, and asks again some other time', async () => {
     const sim = await from('offer');
+    answer(sim, 'much');
+    until(sim, 12, () => asked(sim) === 'table.bolt');
     answer(sim, 'no');
     wait(sim, 60);
     expect(said('table.no')(sim.world)).toBe(true);
-    expect(asked(sim)).toBeUndefined();
+    expect(asked(sim) ?? '').not.toMatch(/^table/);
     expect(sim.world.state(Jobs).active).toBeNull();
   });
 });
@@ -200,7 +202,7 @@ describe('Casper brings it', () => {
     wait(sim, 8);
     expect(said('table.dropped')(world)).toBe(true);
     // It is yours, so nobody sells it to you again. But there is a job in it.
-    expect(asked(sim)).toBeUndefined();
+    expect(asked(sim) ?? '').not.toMatch(/^table/);
     toCamp(sim);
     // Whatever somebody had already thought of comes first.
     world.state(Jobs).coming = null;

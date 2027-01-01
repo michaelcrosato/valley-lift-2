@@ -31,7 +31,8 @@ buttons of one’s own. 4, sheets of the pad that come loose after a hard landin
 water that runs off the roofs of Sorrel. 7, three saved games side by side. 12, a stray dog at the camp,
 and a second radio there that one turns by hand. 14, a map that the pilot draws, and that
 loses its way in fog when you do. 10, a bicycle for Ylva, handed over with one skid on the wall of her bridge. 16, the first
-thing that money buys: a round table for Dagny, on a line. 17, the second: paint for the Heron out of Luka’s vats.
+thing that money buys: a round table for Dagny, on a line. 17, the second: paint for the Heron out of Luka’s vats. 18, the
+first crew: Casper looks down for you from the open door, for a wage.
 
 |     | Item                        | What the player gets                                                   | Done when                      | Size |
 | --- | --------------------------- | ---------------------------------------------------------------------- | ------------------------------ | ---- |
@@ -58,6 +59,10 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- Casper in the door: from the chase camera, from beside the pad and from the seat; how he climbs in and sits down, how he leans
+  and turns his head, and the big letters over the landing aid, on a screen and on a phone (`--story 5 --hour 10 --crew`).
+  How much of it is help and how much is chatter can only be said by somebody who flies with him for an evening.
+- To listen to: the same landing with him and without him, and whether one learns to tell his three from his two.
 - Paint for the Heron: its four colours, where they end and how they wear (`--paint madder,0.6` with
   `browser:shots`), the tub and its puddles on the floor of the cabin, and Dagny with the brush (`--tub woad --wait 60`).
 - The table for Dagny: beside the stall in Sorrel, on its rim beside Casper, under the ropes, on the line below and above 70

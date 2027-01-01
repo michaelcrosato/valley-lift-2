@@ -38,8 +38,8 @@ in `plan.md`.
 4. **Teasel**, the second silent place, is there, with half a radio and a girl who can spell by now (see the log). Next: a rope
    across the Curlew for the ferry, and the day on which Tilda sees who has been answering her.
 
-5. **Things that money can buy.** A table for Dagny and paint for the Heron are there (see the log). Next: what makes the camp a
-   place one likes to come back to.
+5. **Things that money can buy.** A table for Dagny, paint for the Heron and Casper in the open door are there (see the log).
+   Next: what makes the camp a place one likes to come back to.
 
 Whenever somebody can: measure on a real graphics chip. By estimate the picture now fits (`frame-time.md`).
 
@@ -49,5 +49,5 @@ the river is a little too coloured in rain · fences and walls far away sparkle 
 
 ## Later, one line each
 
-Crew with traits and moods · stores and prices per town · factions that hold ground and move · trade heard on the net ·
+More crew, with traits and moods · stores and prices per town · factions that hold ground and move · trade heard on the net ·
 more craft · weapons, planes, vehicles · recorded voices

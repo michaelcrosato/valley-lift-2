@@ -91,7 +91,7 @@ another way to fly, or for you to be somewhere before it is.
    bread: a child runs out with a loaf for Dagny, and whether it is still warm is up to you.
 8. **Somebody answers from further away.** The next silent place, seen before it is heard.
 
-Later, in no fixed order: hire the first crew; a patient who must not be shaken; one skid on a ledge; weather that closes a
+Later, in no fixed order: a patient who must not be shaken; weather that closes a
 valley; the first time two factions want the same thing from you.
 
 ## Not now

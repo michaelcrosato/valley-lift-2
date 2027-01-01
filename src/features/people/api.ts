@@ -171,6 +171,9 @@ export interface PersonData extends Omit<
   pace: number;
   /** Who has asked them to do something. Nobody else gets them until they are let go. */
   busy: string | null;
+  /** Whoever that is can spare them. Somebody else who wants them has asked, at this time, and gets them soon. */
+  spare?: boolean;
+  asked?: number;
   /** Hands on a bar in front of them. */
   push: boolean;
   /** They have something at their side that is wider than they are, so they turn slowly, and mind where it goes. */
@@ -206,11 +209,23 @@ export interface PersonData extends Omit<
   looks: string | null;
   /** What they were asked to do with a craft. */
   order:
-    | { readonly to: 'board'; readonly craft: Entity }
+    | { readonly to: 'board'; readonly craft: Entity; readonly watch?: true }
     | { readonly to: 'leave'; readonly toward?: Point }
     | null;
   /** The craft they are in. `inside` is 0 at the door and 1 in the seat, `side` the door they use: -1 left, 1 right. */
-  aboard: { readonly craft: Entity; readonly seat: number; side: -1 | 1; inside: number } | null;
+  aboard: {
+    readonly craft: Entity;
+    readonly seat: number;
+    side: -1 | 1;
+    inside: number;
+    /** They look down for the pilot, and have a seat of their own for it. */
+    watch?: Watch;
+  } | null;
+}
+/** Somebody who keeps a lookout: whether they are to sit in the door, and how far out they have got, from 0 to 1. */
+export interface Watch {
+  out: boolean;
+  at: number;
 }
 export const Person = defineComponent<PersonData>('people.person', {
   version: 5,
@@ -249,7 +264,11 @@ export const findPerson = (world: World, who: string): PersonData | undefined =>
 /** Asks for somebody's time. Nobody else gets them until they are let go. Undefined if they are busy or not there. */
 export const engage = (world: World, who: string, by: string): PersonData | undefined => {
   const p = findPerson(world, who);
-  if (!p || (p.busy !== null && p.busy !== by)) return undefined;
+  if (!p) return undefined;
+  if (p.busy !== null && p.busy !== by) {
+    if (p.spare) p.asked = world.time;
+    return undefined;
+  }
   if (p.busy === null) {
     p.busy = by;
     halt(p);
@@ -260,11 +279,15 @@ export const engage = (world: World, who: string, by: string): PersonData | unde
   return p;
 };
 
+/** Nobody needs them for anything that cannot wait. */
+export const spared = (p: PersonData): boolean => p.busy === null || p.spare === true;
+
 /** They go back to their own business. Somebody in a craft gets out when it lands. */
 export const letGo = (world: World, who: string, by: string): void => {
   const p = findPerson(world, who);
   if (p?.busy !== by) return;
   p.busy = null;
+  p.spare = false;
   p.push = false;
   p.wide = false;
   p.order = null;
@@ -345,6 +368,21 @@ export const walkTo = (
 /** Tells somebody to get into a craft. They wait for it to stand still. */
 export const board = (p: PersonData, craft: Entity): void => {
   p.order = { to: 'board', craft };
+};
+/** The same, to keep a lookout from its left-hand door. */
+export const boardToWatch = (p: PersonData, craft: Entity): void => {
+  p.order = { to: 'board', craft, watch: true };
+};
+/** Whoever keeps a lookout in a craft, or is about to climb in for it. */
+export const lookout = (world: World, craft: Entity): PersonData | undefined => {
+  for (const [, p] of world.query(Person)) {
+    const { aboard, order } = p;
+    const keeps = aboard
+      ? aboard.watch !== undefined && aboard.craft === craft
+      : order?.to === 'board' && order.watch === true && order.craft === craft;
+    if (keeps) return p;
+  }
+  return undefined;
 };
 /**
  * Tells somebody to get out as soon as the craft stands still, by the door on the side `toward` which they want to go.
@@ -494,7 +532,8 @@ export const sendHome = (
   if (!at) return;
   const { x, y, z, heading } = at;
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });
-  Object.assign(p, { busy: null, push: false, wide: false, order: null, aboard: null, ...nothingInHand() });
+  Object.assign(p, { busy: null, spare: false, push: false, wide: false, order: null, aboard: null });
+  Object.assign(p, nothingInHand());
 };
 
 /** Tells a craft how much the people in it weigh, and where they sit. */
@@ -508,7 +547,7 @@ export const weigh = (world: World, craft: Entity): void => {
     if (p.aboard?.craft !== craft) continue;
     const mass = p.mass + (p.holds?.mass ?? 0);
     kg += mass;
-    turn += mass * cabin.seats[p.aboard.seat]!.z;
+    turn += mass * (p.aboard.watch && cabin.watch ? cabin.watch.seat : cabin.seats[p.aboard.seat]!).z;
   }
   carry(c, 'people', kg, kg > 0 ? turn / kg : 0);
 };
@@ -539,7 +578,10 @@ export interface Door {
   readonly side: -1 | 1;
   readonly step: ReturnType<typeof stepOf>;
 }
-/** The door of your helicopter on the side of a spot, if it stands within a circle and is not about to leave. */
+/**
+ * The door of your helicopter on the side of a spot, or the one that nobody sits in, if it stands within a circle and is not
+ * about to leave.
+ */
 export const doorIn = (
   world: World,
   circle: Point & { readonly radius: number },
@@ -550,7 +592,7 @@ export const doorIn = (
   const body = world.need(p.entity, Body);
   if (Math.hypot(body.p.x - circle.x, body.p.z - circle.z) > circle.radius) return undefined;
   const { cabin } = world.define(AIRFRAMES, p.craft.airframe);
-  const side = nearSide(body, toward);
+  const side = lookout(world, p.entity) ? 1 : nearSide(body, toward);
   return cabin && { ...p, side, step: stepOf(body, cabin, side) };
 };
 
