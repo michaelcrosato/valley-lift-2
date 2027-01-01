@@ -27,6 +27,7 @@ import {
   inCamp,
   inStock,
   loose,
+  missing,
   restock,
   stands,
   type Drum,
@@ -216,7 +217,11 @@ export const wireJob: JobType = {
           const more = does === 'ties' ? Math.min(1, (world.time - since) / 8) * 0.55 : 0;
           return { text: 'wire.goal.tie', progress: SHARE[does] + more };
         }
-        return busy ?? landing(world, 'wire.goal.land');
+        if (busy) return busy;
+        // He knows that you are there, and he is on his way to your hook.
+        if (you.craft.read.landed && missing(world, d, you.entity) <= 0)
+          return { text: 'wire.goal.hooks', params: { who: `${HE}.name` } };
+        return landing(world, 'wire.goal.land');
       }
       case 'cross':
         return setting(stands(d) && bankOf(d) === 'hers' ? 'wire.goal.let' : 'wire.goal.cross', DOWN.hers);

@@ -139,3 +139,7 @@
   gap: 0.5rem;
   padding: 0.7rem 1.2rem;
 }
+/* A paper beside it, and a phone has no room left for the round buttons. They come back when either is put away. */
+[data-device='touch'][data-room='wide'] #ui:has(.paper):has(.tuner) .rounds {
+  visibility: hidden;
+}

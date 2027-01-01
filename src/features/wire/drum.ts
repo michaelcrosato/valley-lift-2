@@ -112,8 +112,11 @@ const BETWEEN = 1.55;
 const TAIL = 9.8;
 const NOSE = 4.4;
 
+/** He pulls at the drum as he unwinds it, and it turns. One does not fly round to the other side for a few hand's breadths. */
+const STAYS = { within: 1, room: 0.5 } as const;
+
 /** On the bridge there is not much room. The best spot is the one where you can be off by the most. */
-const onBank = (world: World, { body }: Drum, bank: Bank): Stand => {
+const onBank = (world: World, { body }: Drum, bank: Bank, last?: Stand): Stand => {
   const own = toBridge(body.p.x, body.p.z);
   const l = world.define(LOADS, REEL);
   const eye = eyeOf(vec3(), l, body);
@@ -136,7 +139,8 @@ const onBank = (world: World, { body }: Drum, bank: Bank): Stand => {
             gapTo({ ...fromSite(at, 0, k.z), heading: at.heading, wide: k.wide, long: k.long }, body.p),
           ),
         );
-        const room = Math.min(line, hull - BETWEEN, ROOM - HULL - Math.abs(x) + 0.5, stone);
+        const stays = last?.heading === at.heading && far(at, last) < STAYS.within ? STAYS.room : 0;
+        const room = Math.min(line, hull - BETWEEN, ROOM - HULL - Math.abs(x) + 0.5, stone) + stays;
         if (room > most) [best, most] = [at, room];
       }
   return best;
@@ -171,7 +175,11 @@ export const besideDrum = (world: World): Stand | undefined => {
   const pad = world.define(PLACES, HOME);
   const table = standAt(pad, TABLE);
   const bank = bankOf(d);
-  const stand = bank ? onBank(world, d, bank) : far(table, d.body.p) < 1 ? hop(world) : onLand(world, d);
+  const stand = bank
+    ? onBank(world, d, bank, last?.stand)
+    : far(table, d.body.p) < 1
+      ? hop(world)
+      : onLand(world, d);
   found.set(world, { x, z, stand });
   return stand;
 };

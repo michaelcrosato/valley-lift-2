@@ -18,7 +18,7 @@ import { said } from '#features/talk/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { follow, play } from '../../../tests/support/journey.ts';
 import { Wire, WIRE } from './api.ts';
-import { bankOf, drumOf, far, inCamp, loose } from './drum.ts';
+import { bankOf, besideDrum, drumOf, far, inCamp, loose } from './drum.ts';
 import { GAP } from './gap.ts';
 import { DOWN } from './job.ts';
 import { STAYS } from './work.ts';
@@ -172,6 +172,22 @@ describe('a wire for Six Arch', () => {
     expect(total(sim)).toBe(total(whole.sim));
     expect(least()).toBeGreaterThan(ROAD - 0.1);
   });
+
+  it('marks the same spot beside the drum while he turns it', async () => {
+    const sim = await from('tie');
+    const { world } = sim;
+    const { p } = drumOf(world)!.body;
+    const before = { ...p };
+    let last = besideDrum(world)!;
+    for (let i = 1; i < 60; i++) {
+      p.x = before.x + 0.9 * Math.sin(i / 9);
+      p.z = before.z + 0.9 * Math.sin(i / 7);
+      const now = besideDrum(world)!;
+      expect(far(now, last)).toBeLessThan(1);
+      expect(now.heading).toBe(last.heading);
+      last = now;
+    }
+  }, 60_000);
 
   it('waits until somebody is near enough to the drum', async () => {
     const sim = await from('fly');
