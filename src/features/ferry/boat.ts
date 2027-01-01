@@ -1,12 +1,17 @@
 import {
   clamp,
   headingToQuat,
+  mulQ,
+  normQ,
+  quat,
   quatToHeading,
+  rotate3,
   set3,
   TICK,
   vec3,
   wrapAngle,
   type Entity,
+  type Quat,
   type Vec3,
   type World,
 } from '#kernel/index.ts';
@@ -16,7 +21,7 @@ import { addLoad, Afloat, eyeOf, free, LOADS, Slung, type SlungData } from '#fea
 import { Person } from '#features/people/api.ts';
 import { Body, centreOf, placeBody, push, turn, type BodyData } from '#features/physics/api.ts';
 import { Ferry, type FerryData } from './api.ts';
-import { FERRY } from './hull.ts';
+import { FERRY, HULL } from './hull.ts';
 import { ACROSS, beside, LEVEL, moored, own, ROPE, side, STONES, topOf, type Bank } from './water.ts';
 
 /** The ferry herself: where she lies, and what holds her there or takes her over, other than water and a helicopter. */
@@ -38,19 +43,61 @@ const RAIN = 260;
 /** How deep she lies with nobody in her. */
 const DRAUGHT = 0.126;
 
+/**
+ * How she lies on uneven ground. Her flat bottom rests on the highest stones under it, tipped so that her middle is as low
+ * as they let it. Set down like that, she does not drop into her place with a thud.
+ */
+const lying = (
+  world: World,
+  x: number,
+  z: number,
+  heading: number,
+): { readonly y: number; readonly q: Quat } => {
+  const ground = world.use(Ground);
+  const level = headingToQuat(heading);
+  const steps = [-1, -0.5, 0, 0.5, 1];
+  const spots = steps.flatMap((i) =>
+    steps.map((k) => {
+      const [aside, along] = [(i * 0.96 * HULL.wide) / 2, k * HULL.flat];
+      const on = rotate3(vec3(), level, vec3(aside, 0, along));
+      return { aside, along, high: ground.height(x + on.x, z + on.z) };
+    }),
+  );
+  /** How high her middle is if she is tipped by that much, in metres for each metre aside and along. */
+  const over = (aside: number, along: number): number =>
+    Math.max(...spots.map((on) => on.high - aside * on.aside - along * on.along));
+  let best = { aside: 0, along: 0, y: over(0, 0) };
+  for (let step = 0.08; step > 0.0005;) {
+    const tries = [-step, 0, step].flatMap((i) =>
+      [-step, 0, step].map((k) => {
+        const [aside, along] = [best.aside + i, best.along + k];
+        return { aside, along, y: over(aside, along) };
+      }),
+    );
+    const next = tries.reduce((a, b) => (b.y < a.y ? b : a));
+    if (next.y < best.y) best = next;
+    else step /= 2;
+  }
+  return {
+    y: best.y + 0.003,
+    q: mulQ(level, normQ(quat(-best.along / 2, 0, best.aside / 2, 1))),
+  };
+};
+
 /** Puts her back where she was: on the stones, or at a bank. Makes her first if there is none. */
 export const put = (world: World, at: 'stones' | Bank): Boat => {
   const s = world.state(Ferry);
   const { x, z } = at === 'stones' ? STONES : moored(at);
   const heading = at === 'stones' ? STONES.heading : ACROSS;
-  const y = at === 'stones' ? world.use(Ground).height(x, z) + 0.04 : LEVEL - DRAUGHT;
+  const { y, q } =
+    at === 'stones' ? lying(world, x, z, heading) : { y: LEVEL - DRAUGHT, q: headingToQuat(heading) };
   const old = boatOf(world);
   if (old) {
     free(world, old.entity, 'hand');
-    placeBody(old.body, vec3(x, y, z), headingToQuat(heading));
     old.slung.held = false;
   } else s.hull = addLoad(world, FERRY, vec3(x, y, z), heading);
   const e = s.hull!;
+  placeBody(world.need(e, Body), vec3(x, y, z), q);
   const wet = world.get(e, Afloat) ?? world.add(e, Afloat, { aboard: 0, deep: 0, ahead: 0, aside: 0 });
   Object.assign(wet, { aboard: at === 'stones' ? RAIN : 0, deep: 0, ahead: 0, aside: 0 });
   Object.assign(s, { at, stone: null, loose: 0, still: 0, on: 0, calls: {}, thrown: null });

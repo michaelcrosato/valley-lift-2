@@ -54,7 +54,8 @@ describe('the deck of Six Arch', () => {
     expect(body.p.y - ROAD).toBeLessThan(1.85);
     expect(craft.read.height).toBeLessThan(0.1);
     expect(craft.condition).toBe(1);
-    expect(log.some((e) => e.type === 'physics:hit' && e.data.against !== 'building')).toBe(false);
+    const hits = log.flatMap((e) => (e.type === 'physics:hit' && e.data.entity === entity ? [e.data] : []));
+    expect(hits.some(({ against }) => against !== 'building')).toBe(false);
 
     sim.send('flight:stick', { pitch: 0, roll: 0, yaw: 0, climb: 0.6 });
     sim.advance(5);

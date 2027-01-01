@@ -166,7 +166,7 @@ const cut = (
     s.cut[name] = (s.cut[name] ?? 0) | bit;
     look(world, w.span);
   }
-  const rope = 'rope' in w && w.rope === true;
+  const rope = 'rope' in w;
   if (!rope) s.count++;
   world.emit('telegraph:cut', {
     ...{ craft: e, id: w.id, live, rope, x: at.x, y: at.y, z: at.z },

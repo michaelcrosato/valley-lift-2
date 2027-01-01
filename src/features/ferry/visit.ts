@@ -123,14 +123,18 @@ const visit = (world: World, s: FerryData, v: Visit, b: Boat, p: PersonData, h: 
   switch (v.does) {
     case 'comes':
       if (s.at === from) {
-        if (comeDown(world, p, shore(from))) now('boards');
+        if (comeDown(world, p, shore(from))) {
+          now('boards');
+          return;
+        }
       } else if (comeDown(world, p, catcher(from))) {
         pull(p, to);
         s.pulled = { to: from, how: 'moored' };
         now('fetches');
+        return;
       }
       // Somebody has kept him, and it gets dark.
-      if (v.does === 'comes' && hourOf(world) > LATE) now('parts');
+      if (hourOf(world) > LATE) now('parts');
       return;
     case 'fetches':
       if (!isThere(world, b)) return;
@@ -209,7 +213,7 @@ export const over = (world: World): void => {
   const s = world.state(Ferry);
   const v = s.visit;
   if (!v) return;
-  put(world, v.does === 'comes' ? (s.at === 'river' ? other(v.from) : (s.at as Bank)) : v.from);
+  put(world, v.does === 'comes' ? (s.at === 'river' ? other(v.from) : s.at) : v.from);
   for (const who of [v.who, v.host]) {
     const p = findPerson(world, who);
     if (p?.busy !== BY) continue;
