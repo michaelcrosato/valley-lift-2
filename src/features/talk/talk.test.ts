@@ -48,11 +48,19 @@ describe('remarks', () => {
     expect(rain(true)).toEqual(['ada: a.rain.hard', 'bo: b.rain']);
   });
 
-  it('puts it another way each time', async () => {
+  it('puts it another way each time, and has used all of them before one comes again', async () => {
     const { rain } = await start(remark('a', { on, who: 'ada', ways: 3 }));
-    const lines = Array.from({ length: 40 }, () => rain()[0]!);
-    expect(new Set(lines)).toEqual(new Set(['ada: a.1', 'ada: a.2', 'ada: a.3']));
+    const lines = Array.from({ length: 39 }, () => rain()[0]!);
+    for (let i = 0; i < lines.length; i += 3)
+      expect(new Set(lines.slice(i, i + 3))).toEqual(new Set(['ada: a.1', 'ada: a.2', 'ada: a.3']));
     lines.forEach((l, i) => i > 0 && expect(l).not.toBe(lines[i - 1]));
+  });
+
+  it('does not begin anew with what was heard just now', async () => {
+    const { rain } = await start(remark('a', { on, who: 'ada', ways: 7 }));
+    const lines = Array.from({ length: 70 }, () => rain()[0]!);
+    const apart = lines.map((l, i) => i - lines.lastIndexOf(l, i - 1)).slice(7);
+    expect(Math.min(...apart)).toBeGreaterThan(3);
   });
 
   it('says some things once ever, once for each place, or not again for a while', async () => {

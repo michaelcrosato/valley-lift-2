@@ -38,6 +38,18 @@ const text = defineText({
 
   'lamps.again.1': ['All lit. Nobody fell over anything. Over.', 'Casper, on another evening.'],
   'lamps.again.2': ['Six lamps, one burnt thumb. Over.', 'Casper, on another evening.'],
+  'lamps.again.3': [
+    'All lit. Corporal came along, and approved of four of them. Over.',
+    'Casper, on another evening. Corporal is his cat, a she.',
+  ],
+  'lamps.again.4': [
+    'All six. Mother counted them from the window. I could see her lips move. Over.',
+    'Casper, on another evening.',
+  ],
+  'lamps.again.5': [
+    'All lit. It goes faster if one doesn’t stop to look. I always stop to look. Over.',
+    'Casper, on another evening.',
+  ],
   'lamps.counted.1': ['Six. I counted them. I count them every night. Over.', 'Tilda. The street lamps.'],
   'lamps.counted.2': [
     'Casper did all six without stopping. Hedda timed him with the big clock. Over.',
@@ -46,6 +58,11 @@ const text = defineText({
   'lamps.counted.3': [
     'There’s a moth as big as my hand. It likes number four. Over.',
     'Tilda. Lamp number four.',
+  ],
+  'lamps.counted.4': ['I counted them backwards today. It’s still six. Over.', 'Tilda. The street lamps.'],
+  'lamps.counted.5': [
+    'Six, and another one down in the well. Oleg says that one’s free. Over.',
+    'Tilda. She has counted the street lamps, and one of them is mirrored in the water.',
   ],
   'lamps.dark': [
     'We’re all in Hedda’s kitchen, because that’s where the light is. It’s quite loud. Over.',

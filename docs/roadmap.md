@@ -17,8 +17,8 @@ graphics card yet, so whatever the owner says about it goes to the top of the li
 
 1. **Everyday work that is worth doing.** Calls that come out of what a town needs, each a flying problem of its own, and a
    town on which one can see from the air what it has run out of. Flour is there (see the log): too heavy to go straight up,
-   and the chimney of the bakery shows whether there is any. Next, in this order:
-   - _Light_: lamp oil in a net under the hook. With it the windows are lit in the evening, without it the town goes dark.
+   and the chimney of the bakery shows whether there is any. Light is there too: lamp oil in a net under the hook, down
+   between the houses, and street lamps lit one by one. Next, in this order:
    - _Glass_: panes that rattle, crack one by one, and are paid by the pane. Boards come off the windows, house by house.
    - More than one job on the table, so that one can choose.
    - _Poles_ for Sorrel's half of the telegraph, set into their holes with the line.

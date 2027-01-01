@@ -1,5 +1,4 @@
 import type { ContentEntry, GameEvents, World } from '#kernel/index.ts';
-import { reached } from '#features/casper/api.ts';
 import { dayOf, hourOf, isDark, strikes } from '#features/clock/api.ts';
 import { mine } from '#features/flight/api.ts';
 import { onNet } from '#features/net/api.ts';
@@ -7,6 +6,7 @@ import { TOWN } from '#features/oil/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { remark } from '#features/talk/api.ts';
 import { HELPER, Lamps, lighted, LIGHTER, STREET } from './api.ts';
+import { inKitchen } from './square.ts';
 
 /** What is said about the lamps of Sorrel: a good deal on the first evening, and hardly anything after that. */
 
@@ -26,8 +26,8 @@ const field = (world: World): boolean =>
     .state(Lamps)
     .lit.slice(STREET)
     .some((f) => f !== null);
-/** No oil, and it is long dark. */
-const without = (world: World): boolean => calls(world) && reached('home')(world) && !lighted(world);
+/** No oil, and all of them, or all but one, really are where there is some. */
+const without = (world: World): boolean => calls(world) && inKitchen(world) > 3;
 const before = (world: World): boolean => world.state(Lamps).evenings === 0;
 
 export const words: readonly ContentEntry[] = [
@@ -52,14 +52,14 @@ export const words: readonly ContentEntry[] = [
   remark('lamps.again', {
     on: 'lamps:home',
     who: LIGHTER,
-    ways: 2,
+    ways: 5,
     when: [later, calls, his],
     urgency: 'chat',
   }),
   remark('lamps.counted', {
     on: 'lamps:counted',
     who: 'tilda',
-    ways: 3,
+    ways: 5,
     when: [later, calls],
     urgency: 'chat',
     after: 2,

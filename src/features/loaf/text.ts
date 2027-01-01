@@ -15,6 +15,11 @@ const text = defineText({
     'Helicopter! Stay! …I mean, please! Over!',
     'She speaks to it as if it were a dog, and notices.',
   ],
+  'loaf.comes.again.4': [
+    'Don’t start the noise yet! I’m carrying bread! Over!',
+    'The noise of the helicopter.',
+  ],
+  'loaf.comes.again.5': ['It’s for Dagny! It’s for Dagny! Let me through! Over!', 'A loaf of bread.'],
   'loaf.waits': [
     'Are you coming down? I’ve got something here for Dagny, and it’s hot. My arms are hot. Over.',
     'The helicopter hovers over the town, and Tilda is waiting with a loaf of bread.',

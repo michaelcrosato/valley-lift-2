@@ -3,6 +3,7 @@ import {
   burst,
   filter,
   hiss,
+  level,
   mix as add,
   peak,
   RATE,
@@ -13,10 +14,12 @@ import {
   type Samples,
 } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
+import { chatter } from '#audio/voice.ts';
 import { Ground } from '#features/ground/api.ts';
 import type { Point } from '#features/people/api.ts';
 import { Lamps, type Round } from './api.ts';
 import { FLAME, lampAt, onStreet, tapAt } from './posts.ts';
+import { inKitchen, kitchenAt } from './square.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
 
@@ -106,13 +109,51 @@ const pours = (): Samples => {
   return peak(x, 0.5);
 };
 
+/**
+ * Five people in one kitchen, from the street: a wall takes the words away and leaves who is talking, and now and then a
+ * plate. When each of them begins, how high they talk, how fast, and what it is, of which only the rhythm is left.
+ */
+const KITCHEN = 14;
+const SAID: readonly (readonly [from: number, pitch: number, pace: number, rhythm: string])[] = [
+  [0.1, 196, 0.95, 'na to mi so ware da bolo. e ta la mi no?'],
+  [1.9, 272, 1.15, 'o ta bi na ro ta ma li so to ka ne mi la ro! e ta mi so la!'],
+  [3.1, 101, 0.8, 'ma to ro. na.'],
+  [5.0, 128, 0.95, 'so ne ma ta ri lo ma ta so mi re no ta, la mo ri to ma.'],
+  [6.9, 214, 1, 'to ma la ni? so ta re mi lo.'],
+  [7.9, 190, 1.35, 'ha ha ha ha ha ha'],
+  [8.1, 128, 1.3, 'ha ha ha ha ha'],
+  [8.3, 276, 1.5, 'ha ha ha ha ha ha ha'],
+  [9.9, 196, 0.9, 'la mo ta ri so na. ta ma ro to li sa mo re ta ma lo.'],
+  [11.6, 272, 1.1, 'e ta so mi la ro ta ne? so ta mi re lo!'],
+  [12.7, 101, 0.8, 'lo ma ta ro so.'],
+];
+const PLATES = [1.3, 4.4, 4.62, 7.3, 11.1, 13.2];
+const kitchen = (): Samples => {
+  const x = samples(KITCHEN);
+  for (const [k, [from, pitch, pace, rhythm]] of SAID.entries())
+    add(x, chatter(rhythm, { pitch, pace, seed: 1197 + k }, 4), 0.5, at(from), true);
+  const next = hiss(1208);
+  for (const t of PLATES)
+    add(
+      x,
+      ring(0.3, [
+        { hertz: 1180 + 420 * next(), gain: 0.5, dies: 0.05 },
+        { hertz: 2650 + 500 * next(), gain: 0.25, dies: 0.03 },
+      ]),
+      0.5,
+      at(t),
+      true,
+    );
+  return level(filter(filter(x, 'low', 620, 0.8), 'low', 900, 0.7), 0.1);
+};
+
 /** Seconds after they have begun: the can is under the tap, the pole is up at the glass, the match is out of its box. */
 const AFTER = { pours: 0.3, opens: 1.2, match: 0.45 } as const;
 
 /** What one hears of somebody who goes round and lights the lamps. */
 export default defineAudio({
   id: 'lamps',
-  sounds: { opens, catches, match, pours },
+  sounds: { opens, catches, match, pours, kitchen },
   create(ctx) {
     const { mix, sound } = ctx;
     const over = ({ x, z }: Point, high: number): Vec3 => ({
@@ -122,6 +163,11 @@ export default defineAudio({
     });
     const flame = (lamp: number): Vec3 =>
       over(lampAt(ctx.sim.world, lamp), FLAME[onStreet(lamp) ? 'post' : 'stake']);
+    const from = mix.spot(5, 75);
+    const { x, y, z } = over(kitchenAt(ctx.sim.world), 1.6);
+    from.place(x, y, z);
+    const voices = mix.loop(sound('kitchen'), from.in);
+    let wait = 0;
     /** Since when each of them has been at what they are doing. */
     const since = new Map<string, number>();
     const begins = ({ does, lamp }: Round): void => {
@@ -157,6 +203,11 @@ export default defineAudio({
       },
       frame({ dt, world }) {
         if (dt === 0) return;
+        if ((wait -= dt) <= 0) {
+          wait = 0.5;
+          const many = inKitchen(world);
+          voices.set(many < 3 ? 0 : 0.35 + 0.1 * many, 1, 0.8);
+        }
         const { rounds } = world.state(Lamps);
         for (const who of since.keys()) if (!rounds[who]) since.delete(who);
         for (const [who, r] of Object.entries(rounds)) {

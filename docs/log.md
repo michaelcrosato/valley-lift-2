@@ -3,7 +3,35 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
-## 1 January 2027: lamp oil for Sorrel (the round goes on: next come the street lamps themselves)
+## 1 January 2027, evening: the lamps of Sorrel
+
+What the oil is for, and what five days of listening turned up.
+
+- **Lit one by one** (`lamps`). With oil in the rack Casper fills his can, takes his long pole and goes round: six lamps in the
+  street, the first one with his mother beside him. Tilda does the four lanterns round the pad. On later evenings he waits
+  for the dusk. A drum lasts one evening. The street goes dark after ten, the lanterns at the pad burn until morning.
+- **What the light is for.** People stand talking by the well, look at whoever speaks and use their hands. Tilda goes round
+  and counts the lamps. More windows are bright, and nobody carries a lantern through a lit street. Without oil half the
+  windows stay dark and everybody sits in Hedda's kitchen, where one hears them through the door.
+- **Sounds**: drums that rumble over the stones and clank into the rack, oil from the tap, the little glass door, the match,
+  the wick that catches, and people's voices, each at their own pitch.
+- **Words.** All ways to put something have their turn before one comes again, and the lines of every flight have more of them.
+  Dagny does not explain the net any more once it hangs on the hook, Ylva's Sunday is no longer the day after, and Tilda only
+  says that all of them are in the kitchen when they are.
+- **Closed edges.** Bevelled boxes had no faces along their edges, in every model: one saw through them. The winding is right
+  now, and the build stops at a model with such a mistake.
+- **No more black pixels** that blink in the grass and on the glass of the cabin. Colours that a corner hands to a pixel beside
+  its face are held to what is possible.
+- **Lamps glow** softly and wide with a small bright middle, and are no longer flat discs from close by.
+- **Tools**: `--stock`, `--device` and `--lang` for `shots`, `--load` for `chips`, `--hide` for `models`.
+- Cost by `browser:chips` (estimates, `frame-time.md`): Sorrel with all its lamps lit 7.7 ms on an Iris Xe and 30.6 on a
+  UHD 620, if every lamp there reached every pixel. They do not.
+- Checked: 13 tests of the lamps, three of what people say, and two games saved by this version in `tests/saves`. I read every
+  word of five days on the radio, and looked at the street at dusk, at night, in rain, in fog and with a helicopter over it,
+  and at the net coming down after dark. Menus and cards in 125 pictures. Nobody has listened to the sounds, only measured
+  them.
+
+## 1 January 2027: lamp oil for Sorrel
 
 - **Hooked on in the hover.** Dagny will not have lamp oil in the cabin. She stands in the grass with the ring of a net on a
   pole, and one hovers right over her, two to three metres up. The landing aid shows her and how high to be. She says “lower”,
@@ -16,7 +44,6 @@ commits.
 - Casper asks for it, once he is home and the wire hangs, late in the afternoon. It is the first thing he says on the radio.
 - **Models**: braces and apron strings stay on whoever bends down, and lids no longer look like a slice of wood.
 - Checked: the job by itself in 15 tests, the evening with Emil's supper after it, all 567 tests, and pictures of every step.
-  Nobody has listened to it, and no sounds of its own are in yet.
 
 ## 26 December 2026, late: a town that lives on what you bring
 

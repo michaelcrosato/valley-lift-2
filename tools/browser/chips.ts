@@ -6,6 +6,7 @@
  *   npm run browser:chips
  *   options: --quality high,medium  --size 1280x720  --only camp,river  --chips tgl,kbl  --top 16
  *            --hour 22            what time it is: 6 is sunrise, 18 is sunset. At night there are lamps
+ *            --load game.json     in this saved game, as in shots.ts. It always photographs the finished build
  *            --rain 0.9           a shower over what the camera looks at, and how hard it rains there, 0 to 1
  *            --fog 40             so many metres of fog over the river
  *            --keep out/chips     leaves the shaders and what the driver said about them there
@@ -23,7 +24,7 @@ import { parseArgs, promisify } from 'node:util';
 import type { BufferAttribute, Material, WebGLRenderTarget, WebGLRenderer } from 'three';
 import type { Game } from '#app/game.ts';
 import type * as PassModule from '#view/pass.ts';
-import { folder, makeWeather, open, passTo, viewsOf } from './lib.ts';
+import { folder, loadGame, makeWeather, open, passTo, viewsOf } from './lib.ts';
 
 /** Units that do the sums, how fast they run when warm, and points of a texture read in one tick by all of them. */
 const CHIPS: Record<string, { name: string; units: number; ghz: number; reads: number }> = {
@@ -44,6 +45,7 @@ const { values: o } = parseArgs({
     only: { type: 'string', default: '' },
     chips: { type: 'string', default: 'tgl,kbl' },
     hour: { type: 'string' },
+    load: { type: 'string' },
     rain: { type: 'string' },
     fog: { type: 'string' },
     top: { type: 'string', default: '16' },
@@ -169,6 +171,7 @@ const each = async <A, B>(list: readonly A[], work: (a: A) => Promise<B>): Promi
 const out = await folder(o.keep);
 for (const quality of o.quality.split(',')) {
   const g = await open({ width, height, query: { quality, held: '', play: '' } });
+  await loadGame(g.page, o.load);
   if (o.hour) await passTo(g.page, Number(o.hour));
   for (const [place, view] of views) {
     await makeWeather(g.page, { rain: o.rain, fog: o.fog, spot: [view[3], view[5]] });

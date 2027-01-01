@@ -206,9 +206,40 @@ const text = defineText({
     'It’s full to the top, and the lid’s off a different pot. So no clever turns.',
     'Dagny. You took the job: a pot of soup.',
   ],
+  'lineside.supper.take.again.1': [
+    'Same pot, same lid. We’ve had words, the lid and I.',
+    'Dagny. The lid of the soup pot does not fit.',
+  ],
+  'lineside.supper.take.again.2': [
+    'I tried leaving some room at the top. Then there was more soup.',
+    'Dagny. The pot is full to the brim again.',
+  ],
+  'lineside.supper.take.again.3': ['Quick, then. It’s hot, and it knows it.', 'Dagny, about a pot of soup.'],
+  'lineside.supper.take.again.4': [
+    'Mind the corners. We’ve only got the one mop.',
+    'Dagny. What slops over lands on the floor of the helicopter.',
+  ],
+  'lineside.supper.take.again.5': [
+    'Good. I was going to stand here and hold it until you said yes.',
+    'Dagny, about a pot of soup.',
+  ],
   'lineside.supper.loaded': [
     'Pot’s in. I’ve packed it in hay. It’ll stay hot longer than you will.',
     'Dagny. A pot in a box full of hay stays hot for hours.',
+  ],
+  'lineside.supper.loaded.again.1': [
+    'It’s in the hay. It sleeps better than either of us.',
+    'Dagny. The pot of soup stands in a box full of hay.',
+  ],
+  'lineside.supper.loaded.again.2': ['In you go. …I meant the pot.', 'Dagny, loading a pot of soup.'],
+  'lineside.supper.loaded.again.3': [
+    'Strapped in, packed in hay, and the lid’s pretending to fit.',
+    'Dagny. A pot of soup.',
+  ],
+  'lineside.supper.loaded.again.4': ['Pot’s in. The smell’s free.', 'Dagny. A pot of soup.'],
+  'lineside.supper.loaded.again.5': [
+    'He’ll have seen the sun go. That’s when he starts pretending he isn’t listening for you.',
+    'Dagny, about Emil, who waits for his supper beside a road.',
   ],
   'lineside.supper.up': [
     'Soup doesn’t mind leaning. It minds jerks. We’ve that in common.',
@@ -285,6 +316,26 @@ const text = defineText({
   'lineside.supper.paid': [
     '{n, number} out of forty. I lose more than that between the stove and the table.',
     'Dagny. So many spoons of soup got there.',
+  ],
+  'lineside.supper.paid.again.1': [
+    '{n, number} spoons. I’m keeping a list. So is he.',
+    'Dagny. So many spoons of soup got there. He counts them too.',
+  ],
+  'lineside.supper.paid.again.2': [
+    '{n, number}. Hedda’s paid for every one. She asked whether we round up.',
+    'Dagny. So many spoons of soup got there, and Hedda pays by the spoon.',
+  ],
+  'lineside.supper.paid.again.3': [
+    '{n, number} out of forty. With that lid, I’d call it a good evening.',
+    'Dagny. So many spoons of soup got there. The lid does not fit.',
+  ],
+  'lineside.supper.paid.again.4': [
+    '{n, number} spoons. Come home before he tries to give you the pot to wash.',
+    'Dagny. So many spoons of soup got there.',
+  ],
+  'lineside.supper.paid.again.5': [
+    '{n, number}. The rest’s in the hay. I’ll tell the next goat I meet.',
+    'Dagny. So many spoons of soup got there, out of forty. The pot stands in hay, and goats eat hay.',
   ],
   'lineside.supper.paid.poor': [
     '{n, number} out of forty. The rest is on our floor, and you know where the mop is.',

@@ -256,6 +256,32 @@ export const open = async (o: OpenOptions = {}): Promise<Opened> => {
   return { page, url, errors, close };
 };
 
+/** What the tools press on. */
+export interface Pad {
+  readonly axes: number[];
+  readonly buttons: { pressed: boolean; touched: boolean; value: number }[];
+}
+/**
+ * There is no controller plugged into this machine. Pretends there is one, which is then `window.pad`, and pushes a stick
+ * once, so that the prompts follow.
+ */
+export const holdPad = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const w = window as unknown as { lift: Game; pad: Pad };
+    const pad = {
+      id: 'Xbox Wireless Controller',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0, 0.5, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+    w.pad = pad;
+    w.lift.frame(16);
+    pad.axes[2] = 0;
+  });
+
 export const folder = async (path: string): Promise<string> => {
   await mkdir(path, { recursive: true });
   return path;

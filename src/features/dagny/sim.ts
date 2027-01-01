@@ -123,11 +123,11 @@ export default defineSim({
     remark('dagny.warn.high', {
       on: 'watch',
       who: 'dagny',
-      ways: 3,
+      ways: 5,
       // Whoever flies without a light in the dark may be as high as they like.
       when: [craft((c) => c.read.height > 130), (world) => !hidden(world)],
       urgency: 'chat',
-      every: 240,
+      once: dayOf,
     }),
 
     // How she knows: she has the radio open, and hay is loud.
@@ -189,7 +189,7 @@ export default defineSim({
     remark('dagny.up', {
       on: 'flight:liftoff',
       who: 'dagny',
-      ways: 4,
+      ways: 6,
       // With something on the hook she is not done watching yet.
       when: [(world, e) => working('fly')(world) && !world.has(e.craft, Hanging)],
       once: perJob,
@@ -204,9 +204,11 @@ export default defineSim({
     remark('dagny.slow.again', {
       on: 'watch',
       who: 'dagny',
-      ways: 2,
+      ways: 5,
       when: [working('fly'), near(320), craft((c) => c.read.speed > 30), workedBefore],
       once: perJob,
+      // Twice a day is enough. Who still comes in too fast has heard it, and likes it that way.
+      every: 1300,
       topic: 'slow down',
     }),
     remark('dagny.paid', {

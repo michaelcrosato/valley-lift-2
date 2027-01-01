@@ -56,7 +56,9 @@ lays so many metres of fog over the river. `--story 2` begins after so many of t
 `--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many seconds after each of
 these events, and `--who hedda` counts `--at` from that person. With `--still` nobody flies, so `--until` waits for what
 others do: `--hover=1120,-930,0,200 --still --hour 7.7 --until "bakery:sold/tilda+0.3"`. `--next heavy.flour` says which
-delivery is asked for next. `--load game.json` goes on from what `sim.save()` gave in a script or a test. `film` starts at such
+delivery is asked for next. `--stock oil=712,flour=300` puts that into Sorrel's cellars. `--load game.json` goes on from what
+`sim.save()` gave in a script or a test, in `chips` too. With `--hud` the screen is there as well, and `--device pad` or
+`touch`, `--lang en-XA` and `--size 390x844` say which. `film` starts at such
 an event with `--job wire:taken/far`, and `sound` with `--from`. The same recording once more with `--without wire` says what a
 feature adds to it. A tool says at once why if the game does not start.
 
@@ -99,9 +101,10 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 ### Things you will want to add
 
 - **Something somebody says**: `remark(id, { on, who, when, … })` from `talk/api.ts`, and the line in `text.ts` under the
-  same id. The remark with the most conditions wins. A question has `ask`. Two that say the same in other words share a
+  same id. The remark with the most conditions wins. What is heard on every flight needs `ways`, five at least. What changes the
+  matter says `hush`, and whatever still waited to be said is dropped. A question has `ask`. Two that say the same in other words share a
   `topic`. A line about this very moment is `chat`: it is dropped if it comes too late, `next` waits. See `src/features/dagny`.
-- **Somebody**: an entry in `PEOPLE` (where they live, how they stand) and, if they speak, in `SPEAKERS`. Their figure is
+- **Somebody**: an entry in `PEOPLE` (where they live, how they stand, how high they talk) and, if they speak, in `SPEAKERS`. Their figure is
   a file in `assets/people/cast`: a face, a build, and what they wear. Clothes are cut there and draped by Blender's cloth
   solver, so change the cut, not the folds. Judge people only in the game's own light.
 - **A delivery or a passenger**: an entry in `HAULS`, paid by the piece with `pieces`. Something open that slops: an entry
@@ -111,7 +114,9 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
   `load` makes it a place for what hangs on the line, `ring` shows how far off it may be, and `light` who shows the way.
   Wires nearby are drawn by themselves (`OVERHEAD`).
 - **Work for people**: `engage` somebody, `walkTo`, put something in their hands (`holds`), `letGo` (`people/api.ts`). Both
-  hands at work on what is before them, or a spoon: `works`. Up a ladder: `climbs`. On a stool or in a blanket: `rests`.
+  hands at work on what is before them, a pole held up, a drum that is rolled: `works`. Pointing: `hand` above their head, and
+  `looks` is who they look at. Talking to whoever is there, which is heard too: `chats`. Up a ladder: `climbs`. On a stool or
+  in a blanket: `rests`.
   Showing a helicopter the way with a lantern: `beacon`. At the door of one that stands close by: `doorIn`. Hands, feet,
   rungs and wheels sound by themselves (`people/audio.ts`). What they have to walk round goes into `ROUND`, and with `drop`
   it is an edge. Whether there is room to stand somewhere: `footing` (`ground/api.ts`).
@@ -141,11 +146,14 @@ is missing a registry, an event or a condition: add that to its `api.ts`. ESLint
 - **Something that hangs on a line**: an entry in `LOADS` (`hook/api.ts`) and a shape of that name in
   `assets/places/slung.py`. What turns on it, or what it looks like once it has been dropped: `look`. `--sling reel` hangs it
   under the helicopter in `shots`, `film` and `sound`. Somebody who walks up and hangs it into the hook: `rigOn`
-  (`rig/api.ts`), once they are engaged.
+  (`rig/api.ts`), once they are engaged. With a `pole` they reach it up to one who hovers, and the landing says how high to be
+  (`hover`). See `src/features/oil`.
 - **What a town lives on**: `inStock`, `putBy` and `useUp` (`stock/api.ts`). Whatever is unloaded goes into its cellars by
-  itself. How that shows from the air, and in who stands in line: `src/features/bakery`.
-- **What somebody does of their own accord**: an entry in `ERRANDS` (`people/api.ts`). It gives way to a helicopter, a job and
-  the rain, unless it says `stays`, and to sleep, unless it says `wakes`. A room one can look into from outside: `seen` at the
+  itself. How that shows from the air, and in who stands in line: `src/features/bakery`. Windows that are dark because there is
+  nothing to burn: an entry in `WINDOWS` by the name of the place. Streets so bright that nobody takes a lantern: `STREETS`.
+- **What somebody does of their own accord**: an entry in `ERRANDS` (`people/api.ts`). It gives way to a job, to a helicopter
+  unless it says `stays`, to the rain unless it says `soaks` or they have a coat, and to sleep unless it says `wakes`. To work at
+  it, or to be somewhere in a story without being engaged: `isAt` and `goRound` in `src/features/lamps`. A room one can look into from outside: `seen` at the
   `door` of a spot in `layout.json`, and `via` for corners on the way in.
 - **A job with steps of its own**: read `src/features/wire`. `job.ts` says what comes next, `work.ts` is what each person is
   at, `sim.ts` what they say about it.

@@ -390,7 +390,8 @@ export default defineSim({
         light,
         reached('home'),
         said('casper.told'),
-        (world) => hoursAt(world) - world.state(Casper).hours > 20,
+        // She had said Sunday, and then Saturday, so it cannot be over on the day after.
+        (world) => hoursAt(world) - world.state(Casper).hours > 60,
       ],
       once: true,
     }),

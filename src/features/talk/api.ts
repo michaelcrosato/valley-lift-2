@@ -26,7 +26,7 @@ export interface Remark<K extends Occasion = Occasion> {
   readonly on: K;
   /** Who says it. A list is an exchange: these say the lines <id>.1, <id>.2 and so on, one after another. */
   readonly who: string | readonly string[];
-  /** Different ways to say the same thing, <id>.1 to <id>.<ways>. Never the same one twice running. */
+  /** Different ways to say the same thing, <id>.1 to <id>.<ways>. Each comes round once before any comes again. */
   readonly ways?: number;
   /**
    * All of these must hold. When several remarks by the same person fit, the one with the most conditions is said, because
@@ -78,13 +78,15 @@ export const linesOf = (id: string, r: Remark): string[] => [
   ...(r.ask?.answers ?? []).map((a) => `${id}.${a}`),
 ];
 
-interface Told {
+export interface Told {
   /** When it was last said. */
   readonly at: number;
   /** What it was about, for remarks said once for each of something. */
   readonly about?: string;
-  /** Which way it was put. */
+  /** Which way it was put, which ones it was before that, newest last, and which have yet to have their turn. */
   readonly way?: number;
+  readonly past?: readonly number[];
+  readonly left?: readonly number[];
 }
 export interface Later {
   readonly at: number;

@@ -273,9 +273,17 @@ describe('an evening in Sorrel', () => {
   it('is spent in one kitchen without oil, but for the good night on the radio', async () => {
     const sim = await begin(18.6, 0);
     const { world } = sim;
-    until(sim, () => TOWNSFOLK.every((who) => indoors(world, person(world, who))), 90);
-    expect([light(world), litUp(world, person(world, 'oleg'))]).toEqual([0.5, false]);
     const log = follow(sim);
+    const says = (): boolean => log.some((e) => e.data['line'] === 'lamps.dark');
+    // Nobody says that they are all in there before they are.
+    world.emit('clock:struck', { hour: 19 });
+    until(sim, () => TOWNSFOLK.every((who) => indoors(world, person(world, who))), 90);
+    sim.advance(21);
+    expect(says()).toBe(false);
+    world.emit('clock:struck', { hour: 19 });
+    sim.advance(21);
+    expect(says()).toBe(true);
+    expect([light(world), litUp(world, person(world, 'oleg'))]).toEqual([0.5, false]);
     pass(sim, 19.6);
     until(sim, () => log.some((e) => JSON.stringify(e.data).includes('sorrel.goodnight')), 100);
     const town = world.define(PLACES, TOWN);

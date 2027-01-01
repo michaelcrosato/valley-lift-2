@@ -14,7 +14,7 @@ import type { Game } from '#app/game.ts';
 import type * as Flight from '#features/flight/api.ts';
 import type { CraftData } from '#features/flight/api.ts';
 import type * as Hover from '#app/debug/hover.ts';
-import { folder, makeWeather, open, slingOn, tellStory } from './lib.ts';
+import { folder, holdPad, makeWeather, open, slingOn, tellStory } from './lib.ts';
 
 interface Page {
   lift: Game;
@@ -126,22 +126,10 @@ const visit = async (
     content: `body { background: linear-gradient(#7fa3c4, #c9d3cf 48%, #6b6a45 50%, #4d472f) }
       #game { opacity: 0 } :root { --text: ${text} !important }`,
   });
-  await page.evaluate((device) => {
-    const { lift } = window as unknown as Page;
-    lift.stage.drawing = false;
-    if (device !== 'pad') return;
-    // There is no controller plugged into this machine. Pretend, and push a stick once so the prompts follow.
-    const pad = {
-      id: 'Xbox Wireless Controller',
-      connected: true,
-      mapping: 'standard',
-      axes: [0, 0, 0.5, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
-    };
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    lift.frame(16);
-    pad.axes[2] = 0;
-  }, device);
+  await page.evaluate(() => {
+    (window as unknown as Page).lift.stage.drawing = false;
+  });
+  if (device === 'pad') await holdPad(page);
 
   const tag = `${device}-${size}${lang ? `-${lang}` : ''}`;
   const faults: string[] = [];
