@@ -109,7 +109,9 @@ const apart = (sheep: readonly Sheep[]): void => {
   for (const [i, s] of sheep.entries())
     for (let j = i + 1; j < sheep.length; j++) {
       const o = sheep[j]!;
-      const [dx, dz] = [s.x - o.x, s.z - o.z];
+      const dx = s.x - o.x;
+      const dz = s.z - o.z;
+      if (Math.abs(dx) >= APART || Math.abs(dz) >= APART) continue;
       const d = Math.hypot(dx, dz);
       if (d >= APART || d < 1e-6) continue;
       const k = (0.5 * (APART - d)) / d;

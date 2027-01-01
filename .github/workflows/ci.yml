@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   code:
-    name: Types, lint, format, unit tests, build
+    name: Types, lint, format, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,13 +27,33 @@ jobs:
       - run: npm ci --no-audit --no-fund
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - run: npm run check
+      - run: npm run check -- --still
       - name: Keep the build
         uses: actions/upload-artifact@v7
         with:
           name: valley-lift
           path: dist
           retention-days: 14
+
+  # Many of these play whole jobs, which takes minutes. So they are dealt out to two machines.
+  tests:
+    name: Unit tests, ${{ matrix.part }} of 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: npx vitest run --reporter=dot --shard=${{ matrix.part }}/2
 
   browser:
     name: First job, played in a real browser

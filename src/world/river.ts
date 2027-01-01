@@ -1,5 +1,5 @@
 import { clamp01, lerp } from '#kernel/index.ts';
-import { RIVER } from './layout.ts';
+import { RIVER, WORLD_SIZE } from './layout.ts';
 import { alongPath, samplePath, type PathSample } from './path.ts';
 
 export interface RiverSample extends PathSample {
@@ -13,9 +13,12 @@ export interface RiverSample extends PathSample {
 const levels = RIVER.map((p) => p.level);
 const halves = RIVER.map((p) => p.half);
 
+/** Metres from one of its points to the next. */
+const STEP = 12;
+
 /** The river's centre line every few metres. */
 export const RIVER_LINE: readonly RiverSample[] = (() => {
-  const line = samplePath(RIVER, 12);
+  const line = samplePath(RIVER, STEP);
   return line.map((p, i) => {
     const a = line[Math.max(0, i - 1)]!;
     const b = line[Math.min(line.length - 1, i + 1)]!;
@@ -30,11 +33,45 @@ export const RIVER_LINE: readonly RiverSample[] = (() => {
   });
 })();
 
+/**
+ * For every square of the map, as soon as somebody asks: the few points of the river one of which is the nearest from anywhere
+ * in it. Half the simulation asks for the water below it at every step, and the whole river is five hundred points long.
+ */
+const SQUARE = 48;
+const ACROSS = Math.ceil(WORLD_SIZE / SQUARE);
+interface Near {
+  readonly points: readonly number[];
+  /** There may be water somewhere in it. */
+  readonly wet: boolean;
+}
+const nearBy: (Near | undefined)[] = [];
+const ALL: Near = { points: RIVER_LINE.map((_, i) => i), wet: true };
+/** Beyond its edge the water may reach so much further into the land, metres, where that is low enough. */
+const OVER = 14;
+const WIDEST = Math.max(...halves) + OVER;
+
+const nearOf = (x: number, z: number): Near => {
+  const col = Math.floor((x + WORLD_SIZE / 2) / SQUARE);
+  const row = Math.floor((z + WORLD_SIZE / 2) / SQUARE);
+  if (!(col >= 0 && row >= 0 && col < ACROSS && row < ACROSS)) return ALL;
+  return (nearBy[row * ACROSS + col] ??= (() => {
+    const [cx, cz] = [(col + 0.5) * SQUARE - WORLD_SIZE / 2, (row + 0.5) * SQUARE - WORLD_SIZE / 2];
+    const far = RIVER_LINE.map((p) => Math.hypot(p.x - cx, p.z - cz));
+    // From a corner the nearest one may be half a diagonal further off, and another one as much nearer.
+    const least = far.reduce((a, b) => Math.min(a, b));
+    const most = least + SQUARE * Math.SQRT2 + 0.01;
+    return {
+      points: ALL.points.filter((i) => far[i]! <= most),
+      wet: least < WIDEST + SQUARE * Math.SQRT1_2 + STEP,
+    };
+  })());
+};
+
 /** The nearest point of the river, and how far away it is. It lies between two of the samples, mostly. */
 export const nearestRiver = (x: number, z: number): { sample: RiverSample; distance: number } => {
   let at = 0;
   let d2 = Infinity;
-  for (let i = 0; i < RIVER_LINE.length; i++) {
+  for (const i of nearOf(x, z).points) {
     const p = RIVER_LINE[i]!;
     const q = (p.x - x) ** 2 + (p.z - z) ** 2;
     if (q < d2) {
@@ -89,6 +126,7 @@ export const riverOver = (x: number, z: number): number => {
 
 /** Height of the water at a spot, or undefined on dry land. */
 export const waterLevel = (x: number, z: number, ground: number): number | undefined => {
+  if (!nearOf(x, z).wet) return undefined;
   const { sample, distance } = nearestRiver(x, z);
-  return distance < sample.half + 14 && ground < sample.level ? sample.level : undefined;
+  return distance < sample.half + OVER && ground < sample.level ? sample.level : undefined;
 };

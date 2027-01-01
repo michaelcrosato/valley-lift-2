@@ -145,20 +145,19 @@ export class World {
   query<A>(a: ComponentType<A>): Iterable<[Entity, A]>;
   query<A, B>(a: ComponentType<A>, b: ComponentType<B>): Iterable<[Entity, A, B]>;
   query<A, B, C>(a: ComponentType<A>, b: ComponentType<B>, c: ComponentType<C>): Iterable<[Entity, A, B, C]>;
-  *query(...types: ComponentType<unknown>[]): Iterable<[Entity, ...unknown[]]> {
-    const [first, ...rest] = types.map((t) => this.#store(t.id));
-    for (const [e, value] of first!) {
-      const row: [Entity, ...unknown[]] = [e, value];
-      let all = true;
-      for (const store of rest) {
-        const other = store.get(e);
-        if (other === undefined) {
-          all = false;
-          break;
-        }
-        row.push(other);
-      }
-      if (all) yield row;
+  *query(
+    a: ComponentType<unknown>,
+    b?: ComponentType<unknown>,
+    c?: ComponentType<unknown>,
+  ): Iterable<[Entity, ...unknown[]]> {
+    // Written out, because every system asks this at every step.
+    const second = b && this.#store(b.id);
+    const third = c && this.#store(c.id);
+    for (const [e, value] of this.#store(a.id)) {
+      const other = second?.get(e);
+      const last = third?.get(e);
+      if ((second && other === undefined) || (third && last === undefined)) continue;
+      yield third ? [e, value, other, last] : second ? [e, value, other] : [e, value];
     }
   }
 

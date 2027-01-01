@@ -285,6 +285,10 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   // Home again, and nothing to do there.
   await tap('confirm');
   await until('player:ready', 20);
+  // By day somebody may call with work, and then the hours are over before anybody has looked at them.
+  await page.evaluate(() => {
+    (window as unknown as Page).lift.sim.send('clock:pass', { until: 21 });
+  });
   await until('.lie-down', 60);
   await shot('rest');
   await tap('rest');
