@@ -7,6 +7,7 @@ import type * as Hover from '#app/debug/hover.ts';
 import type * as Story from '#app/debug/story.ts';
 import type { Game } from '#app/game.ts';
 import type { Clock } from '#features/clock/api.ts';
+import type * as StockApi from '#features/stock/api.ts';
 import type { SaveData } from '#kernel/index.ts';
 
 export interface Opened {
@@ -106,6 +107,31 @@ export const tellStory = (page: Page, hour: number, jobs: number, next?: string)
       done: [...TOLD.slice(0, jobs), ...(jobs > TOLD.length ? BY_NIGHT : [])],
     },
   );
+
+/**
+ * Where the pictures begin: at this hour, after so much of the story, and with this in the cellars of Sorrel, as in
+ * `oil=712,flour=300`. That is there before any hours go by.
+ */
+export const beginAt = async (
+  page: Page,
+  hour: number | undefined,
+  { story, next, stock }: Readonly<Partial<Record<'story' | 'next' | 'stock', string>>>,
+): Promise<void> => {
+  if (stock !== undefined)
+    await page.evaluate(
+      async (kinds) => {
+        const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+        const { putBy } = (await load('/src/features/stock/api.ts')) as typeof StockApi;
+        const { world } = (window as unknown as { lift: Game }).lift.sim;
+        for (const [kind, kg] of kinds) putBy(world, 'sorrel', kind, kg);
+      },
+      stock.split(',').map((each): [string, number] => {
+        const [kind = '', kg] = each.split('=');
+        return [kind, Number(kg)];
+      }),
+    );
+  if (hour !== undefined) await (story ? tellStory(page, hour, Number(story), next) : passTo(page, hour));
+};
 
 /** Goes on from a saved game: a file with what `sim.save()` of a test or a script has given. */
 export const loadGame = async (page: Page, file: string | undefined): Promise<void> => {
@@ -243,7 +269,7 @@ export const folder = async (path: string): Promise<string> => {
   return path;
 };
 
-/** A second of the game, or so long after an event. `word` has to be somewhere in what the event says. */
+/** A second of the game, or so long after an event. Something in what that says has to begin with `word`, or be that number. */
 export interface Moment {
   readonly label: string;
   readonly after: number;
@@ -286,7 +312,9 @@ export const playTo = (page: Page, moment: Moment, still = false): Promise<void>
       const end = world.time + most;
       const due = (): boolean => {
         if (event === undefined) return world.time >= after;
-        const at = played.find(([e]) => e.startsWith(`${event} `) && (!word || e.includes(`"${word}`)));
+        const says = (e: string): boolean =>
+          !word || e.includes(`"${word}`) || new RegExp(`:${word}[,}\\]]`).test(e);
+        const at = played.find(([e]) => e.startsWith(`${event} `) && says(e));
         return at !== undefined && world.time >= at[1] + after;
       };
       const pilot = await autopilot();

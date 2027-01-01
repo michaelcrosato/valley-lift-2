@@ -3,6 +3,21 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 1 January 2027: lamp oil for Sorrel (the round goes on: next come the street lamps themselves)
+
+- **Hooked on in the hover.** Dagny will not have lamp oil in the cabin. She stands in the grass with the ring of a net on a
+  pole, and one hovers right over her, two to three metres up. The landing aid shows her and how high to be. She says “lower”,
+  “left a bit”, and if it does not work, one lands beside it and she crawls under (`rig`).
+- **Down between the houses.** Four drums (`oil`), 730 kilos on a 6.5 m line, onto Hedda's red checked tablecloth on the
+  square. It is paid by the drum that still has oil in it, and for the middle of the cloth.
+- **Rolled away.** Oleg and Yara untie the net, tip one drum after the other and roll it round the corner into a rack at
+  Hedda's wall. Then Oleg carries off the net, and she fetches her tablecloth. Whoever parks on the pad watches it from the
+  square. All of it is in a saved game, and done at once if hours go by.
+- Casper asks for it, once he is home and the wire hangs, late in the afternoon. It is the first thing he says on the radio.
+- **Models**: braces and apron strings stay on whoever bends down, and lids no longer look like a slice of wood.
+- Checked: the job by itself in 15 tests, the evening with Emil's supper after it, all 567 tests, and pictures of every step.
+  Nobody has listened to it, and no sounds of its own are in yet.
+
 ## 1 January 2027, evening: the river runs through
 
 - **The Curlew had a gap.** Beside Sorrel it was dry for some 90 metres: the ground made level for the village had filled in its
@@ -15,6 +30,8 @@ commits.
 - Casper goes by where a swinging load comes to rest and not by where it is just now. He used to say one forward, two back, one
   forward for as long as it swung.
 - The map is rebuilt. Checked by tests and in drawings of the map from above. Nobody has seen it in the game.
+- Joined with the lamp oil. If Casper flies with you by then, he does not call for it from Sorrel: he says it from your door, or
+  from the fire, and Dagny answers. Every model that both sides had changed is made again from both.
 
 ## 1 January 2027, later: somebody in the door
 

@@ -57,6 +57,26 @@ const text = defineText({
   ],
   'crew.paid': ['Thirty. The Authority owes me for two years. You were faster.', 'His first wage.'],
 
+  'crew.oil.1': [
+    'Our street was dark again last night. Would anybody have lamp oil? Over.',
+    'Casper, over the radio of the helicopter or of the camp. He lives in Sorrel and is not there.',
+  ],
+  'crew.oil.2': ['You’re ten steps away from me. You could ask without the radio.', 'Dagny, to Casper.'],
+  'crew.oil.3': ['I wanted it to sound official. Over.'],
+  'crew.oil.4': ['I’ve got four drums, and somebody who owes me a favour.', 'Dagny.'],
+  'crew.oil.again': [
+    'We’re out of lamp oil at home. Tilda has offered to stand on the corner and glow.',
+    'Casper. Tilda is eleven, and means it.',
+  ],
+  'crew.oil.leaks': [
+    'One’s leaking. My mother’s looking up at me. I only do the metres.',
+    'Casper sits in the open door. One of the drums has come down too hard.',
+  ],
+  'crew.oil.thanks': [
+    'Thank you. That’s our street. I’ll know it from up here now.',
+    'Lamp oil for the street lamps.',
+  ],
+
   'crew.left.1': ['…I’ll wait, then.', 'You have taken off without him.'],
   'crew.left.2': ['No, no. You go. I’ll watch the ground from here.', 'You have taken off without him.'],
   'crew.heavy': ['I’m sixty-one kilos, and you’re full. I’ll wait here. I’m trained.'],

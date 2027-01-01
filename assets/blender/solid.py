@@ -262,19 +262,25 @@ class Model:
         return self
 
     def lathe(self, profile, at=(0, 0, 0), r=None, sides=16, turn=360, inside=False, **k):
-        """Spins a line of (radius, height) about the y axis."""
+        """Spins a line of (radius, height) about the y axis. What closes in the middle, and is rather flat there, has its
+        texture laid on from above: wound round, it would run together like the grain of a slice of wood."""
         prof = np.asarray(profile, dtype=np.float64)
         n = len(prof)
         w = sides + 1
-        v, uv, along = [], [], 0.0
-        for i, (rad, y) in enumerate(prof):
-            if i:
-                along += math.hypot(rad - prof[i - 1][0], y - prof[i - 1][1])
+        first, last = lid_of(prof), n - 1 - lid_of(prof[::-1])
+        rings = [(i, True) for i in range(first + 1)] if first else []
+        rings += [(i, False) for i in range(first, last + 1)] if last > first else []
+        rings += [(i, True) for i in range(last, n)] if last < n - 1 else []
+        along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(prof, axis=0).T))])
+        v, uv = [], []
+        for i, flat in rings:
+            rad, y = prof[i]
             for j in range(w):
                 a = math.radians(turn) * j / sides
-                v.append([rad * math.cos(a), y, rad * math.sin(a)])
-                uv.append([a * max(prof[:, 0]), along])
-        f = [(i * w + j, (i + 1) * w + j, (i + 1) * w + j + 1, i * w + j + 1) for i in range(n - 1) for j in range(sides)]
+                x, z = rad * math.cos(a), rad * math.sin(a)
+                v.append([x, y, z])
+                uv.append([x, z] if flat else [a * max(prof[:, 0]), along[i]])
+        f = [(i * w + j, (i + 1) * w + j, (i + 1) * w + j + 1, i * w + j + 1) for i in range(len(rings) - 1) if rings[i][0] != rings[i + 1][0] for j in range(sides)]
         # The outside is the outside whichever way the line was drawn. For a bowl seen from within, say inside=True.
         up = np.sum(np.diff(prof[:, 1]) * (prof[1:, 0] + prof[:-1, 0]))
         if abs(up) < 1e-9:
@@ -632,6 +638,15 @@ class Model:
             p = p - self.nodes[node["parent"]]["pivot"]
         extras = {**node.get("extras", {}), **({"lamp": node["lamp"]} if "lamp" in node else {})}
         return {"name": name, "translation": [round(float(x), 5) for x in p], **({"extras": extras} if extras else {})}
+
+
+def lid_of(prof):
+    """Up to which point a line that begins in the middle stays flatter than steep. 0 if it does not begin there."""
+    i = 0
+    if prof[0, 0] < 1e-6:
+        while i + 1 < len(prof) and prof[i + 1, 0] - prof[i, 0] > abs(prof[i + 1, 1] - prof[i, 1]):
+            i += 1
+    return i
 
 
 def four(bones):

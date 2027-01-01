@@ -84,7 +84,7 @@ describe('a wreck in the river', () => {
 
   it.each([0, 1, 2])('floats, goes under and comes to rest on the bed (%i)', async (way) => {
     const sim = await startSim(features);
-    hoverAt(sim, -1260, 952, 6, 0, 0);
+    hoverAt(sim, -1270, 949, 6, 0, 0);
     const { world } = sim;
     const { entity, craft } = playerCraft(world)!;
     const body = world.need(entity, Body);

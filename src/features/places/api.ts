@@ -153,6 +153,12 @@ export const goalOf = (world: World, id: string): Goal => {
   return l ? landingAt(world, l) : world.define(PLACES, id);
 };
 
+/** The place by that id, or the one to which that field, square or roof belongs. */
+export const townOf = (world: World, id: string): string => {
+  const l = world.content(LANDINGS).get(id);
+  return l && 'by' in l ? l.by : id;
+};
+
 /** Something that is strung through the air from here to there, and hangs through a little on the way. */
 export interface Strung {
   readonly from: Readonly<Vec3>;
@@ -268,9 +274,12 @@ export const aimOf = (world: World, entity: Entity): Aim => {
     const cost = d - (l?.hover ? RAISED : l ? WANTED : 0);
     if (d < NEAR && cost < least && p.y > (q.y ?? -Infinity)) [goal, landing, far, least] = [q, l, d, cost];
   };
-  for (const [, q] of world.content(PLACES)) nearer(q);
-  for (const [, l] of world.content(LANDINGS))
-    if (l.when(world) && (l.load === true) === (hangs !== undefined)) nearer(landingAt(world, l), l);
+  const wanted = [...world.content(LANDINGS).values()].filter(
+    (l) => (l.load === true) === (hangs !== undefined) && l.when(world),
+  );
+  for (const l of wanted) nearer(landingAt(world, l), l);
+  // With something on the line, and somewhere to put it, nobody looks for a pad.
+  if (!hangs || wanted.length === 0) for (const [, q] of world.content(PLACES)) nearer(q);
   // What is under its middle does not matter when only one skid is to come down.
   const rests = restsOn(goal, landing);
   const height =

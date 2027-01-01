@@ -8,6 +8,7 @@ import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
 import { onRoad, ROAD } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
+import { DRUM, DRUMS, LIGHT, OIL } from '#features/oil/api.ts';
 import { findPerson, sendHome } from '#features/people/api.ts';
 import { putBy, Stock } from '#features/stock/api.ts';
 import { TABLE } from '#features/table/api.ts';
@@ -40,7 +41,7 @@ const HEARD_WIRE = [
 ].map((w) => `wire.${w}`);
 
 /** Jobs that are more than a delivery have a kind of their own. */
-const TYPES: Readonly<Record<string, string>> = { [WIRE]: 'wire', [BICYCLE]: 'bicycle' };
+const TYPES: Readonly<Record<string, string>> = { [WIRE]: 'wire', [BICYCLE]: 'bicycle', [LIGHT]: 'oil' };
 
 /** Whatever has been got ready to be offered is taken back. */
 const clearTable = (world: World): void => {
@@ -81,6 +82,7 @@ export const storySoFar = (
   // What they brought is in the cellars.
   for (const { to, crates = [] } of done.flatMap((id) => world.content(HAULS).get(id) ?? []))
     if (world.hasState(Stock)) for (const { kind, mass } of crates) putBy(world, to, kind, mass);
+  if (world.hasState(Stock) && done.includes(LIGHT)) putBy(world, 'sorrel', OIL, DRUMS * DRUM);
   const emil = findPerson(world, 'emil');
   if (emil && done.includes('emil.radio')) {
     emil.lives = { place: 'sorrel', home: 'shop', meet: 'pad-left' };

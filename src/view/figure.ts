@@ -129,6 +129,8 @@ export interface Doing {
   bear: number;
   /** A pot of paint in the left hand, and a brush that goes from side to side. `job.blow` is how far to the right. */
   brush: number;
+  /** Bent over a drum that lies before them. One hand pushes it on while the other goes back. `job.turned` is how far it is. */
+  roll: number;
   /** On a ladder that leans away from them. `job.rung` says how far up. */
   climb: number;
   /** The right hand is at `job.at`, however low that is. */
@@ -167,6 +169,7 @@ const nothing = (): Doing => ({
   hoist: 0,
   bear: 0,
   brush: 0,
+  roll: 0,
   climb: 0,
   reach: 0,
   talk: 0,
@@ -248,6 +251,11 @@ const POLE = { x: -0.13, front: -0.4, out: 0.1, in: -0.26, back: 0.22 } as const
  * that hand gets, and how far below it the other one is.
  */
 const STAFF = { x: 0.05, z: -0.42, below: 0.95, most: 1.8, apart: 0.36 } as const;
+/**
+ * A drum on its side: how thick it is, how far ahead of their feet its middle, and between which angles from its top a hand
+ * is on it: towards them it takes hold, and just past the top it lets go. How far off it the hand goes back.
+ */
+const BARREL = { radius: 0.298, ahead: 0.72, from: 1.05, to: -0.2, off: 0.07 } as const;
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
@@ -292,10 +300,10 @@ export class Figure {
    * `drape` how high the top of it is, and how far down their hands have come, and for `shove` how far in. For `reach` where the hand is, in their own
    * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are. For `hoist` how high the tip of
    * the pole is, how far that is from the 0 of its model, and whether it stood upright before their hands were on it. For
-   * `brush` how far to the right it is, and how far in the pot.
+   * `brush` how far to the right it is, and how far in the pot. For `roll` how far the drum has turned.
    */
   readonly job = {
-    ...{ high: 1.3, blow: 0, dips: 0, rung: 0, long: 1, stood: false },
+    ...{ high: 1.3, blow: 0, dips: 0, rung: 0, long: 1, stood: false, turned: 0 },
     at: { x: 0.26, y: 0.86, z: -0.24 },
   };
   /** What they look at, in the world. */
@@ -437,6 +445,7 @@ export class Figure {
     );
     const bend = Math.max(
       ...[0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * Math.max(low, knelt), 1.22 * now.dip],
+      0.3 * now.roll,
     );
     // A spoonful: into it, out of it, up, and back again. Then they look about for a moment before the next.
     const bite = (t * SUPS) % 1;
@@ -516,6 +525,7 @@ export class Figure {
       // Over the bowl, so that nothing goes on the coat.
       now.sup * (0.2 + 0.07 * mouth) +
       now.shove * (0.06 + 0.13 * blow) +
+      1.08 * now.roll +
       // Down to something low, and into every blow.
       now.mend * ((1 - knelt) * clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
     const to = this.#aim(dt, t, walk);
@@ -689,6 +699,19 @@ export class Figure {
       }
     }
     this.#hand('r', now.bear, 0.16, 1.19, -0.27, 0.35);
+    if (now.roll > 0.01)
+      for (const [side, s, odd] of [
+        ['l', -1, 0],
+        ['r', 1, 0.5],
+      ] as const) {
+        const { radius, ahead, from, to, off } = BARREL;
+        const c = (((this.job.turned / (2 * (from - to)) + odd) % 1) + 1) % 1;
+        const back = c > 0.5;
+        const at = back ? lerp(to, from, smoothstep(0.5, 1, c)) : lerp(from, to, 2 * c);
+        const out = radius + (back ? off * Math.sin(2 * Math.PI * (c - 0.5)) : 0.015);
+        const y = radius + out * Math.cos(at);
+        this.#hand(side, now.roll, s * 0.19, y / this.#size, -ahead + out * Math.sin(at), 0.7);
+      }
     this.#hand('l', now.twist, -0.11, high - 0.02, -0.4, 0.75, high > 1.45);
     this.#hand('r', now.twist, 0.1 + 0.012 * wrist, high - 0.055, -0.27, 0.75, high > 1.45);
     this.#hand('r', now.reach, reached.x, reached.y, reached.z, 0.4);

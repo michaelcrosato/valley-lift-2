@@ -27,7 +27,7 @@ export default defineSim({
   id: 'crew',
   requires: [
     ...['bicycle', 'casper', 'clock', 'flight', 'ground', 'hook', 'jobs', 'larkspur', 'narrows', 'net'],
-    ...['outfit', 'people', 'physics', 'places', 'radio', 'showers', 'sorrel', 'talk'],
+    ...['oil', 'outfit', 'people', 'physics', 'places', 'radio', 'showers', 'sorrel', 'talk'],
   ],
   states: [Crew],
   content: remarks,

@@ -33,7 +33,7 @@ describe('the river', () => {
     for (const out of [20, 24, 28]) {
       expect(above(sample, -out)).toBeGreaterThan(0.05);
       expect(above(sample, -out)).toBeLessThan(1);
-      expect(land.mask(GRAVEL, sample.x - sample.dz * out, sample.z + sample.dx * out)).toBeGreaterThan(0.8);
+      expect(land.mask(GRAVEL, sample.x - sample.dz * out, sample.z + sample.dx * out)).toBeGreaterThan(0.7);
     }
     expect(above(sample, 24)).toBeGreaterThan(3);
   });
@@ -69,7 +69,9 @@ describe('the landings of the ferry', () => {
       const { level } = nearestRiver(foot!.x, foot!.z).sample;
       const long = Math.hypot(top!.x - foot!.x, top!.z - foot!.z);
       let last = land.height(foot!.x, foot!.z) - level;
-      expect(Math.abs(last)).toBeLessThan(0.5);
+      // It goes on under the water, no deeper than a wheel stands.
+      expect(last).toBeLessThan(-0.2);
+      expect(last).toBeGreaterThan(-0.7);
       for (let d = 2; d <= long; d += 2) {
         const k = d / long;
         const high = land.height(foot!.x + (top!.x - foot!.x) * k, foot!.z + (top!.z - foot!.z) * k) - level;

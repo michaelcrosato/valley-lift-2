@@ -1,10 +1,12 @@
 import type { GameEvents, World } from '#kernel/index.ts';
 import { between, dayOf, isDark } from '#features/clock/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
-import { Jobs } from '#features/jobs/api.ts';
+import { finished, Jobs } from '#features/jobs/api.ts';
 import { toBridge } from '#features/narrows/api.ts';
 import { onNet } from '#features/net/api.ts';
+import { LIGHT } from '#features/oil/api.ts';
 import { HOME } from '#features/outfit/api.ts';
+import { findPerson, livesAt } from '#features/people/api.ts';
 import { aimOf, playerAt } from '#features/places/api.ts';
 import { Radio } from '#features/radio/api.ts';
 import { rainAt } from '#features/showers/api.ts';
@@ -33,6 +35,11 @@ const at =
   (world: World): boolean =>
     playerAt(world)?.place === place;
 const light = between(6.2, 17.9);
+/** He is not at home, from where he would call on the radio: he sits in your door, or by Dagny's fire. */
+const away = (world: World): boolean =>
+  world.state(Crew).hired && (!livesAt(HE, TOWN)(world) || findPerson(world, HE)?.aboard !== null);
+const forLight = (_: World, e: { readonly job: { readonly about: string } }): boolean =>
+  e.job.about === LIGHT;
 
 /** You stand in Sorrel by day with nothing to do, and he has his hands in his pockets. */
 const asks = (world: World): boolean => {
@@ -199,6 +206,31 @@ export const remarks = [
     once: true,
     after: 2.5,
     urgency: 'chat',
+  }),
+  // The lamp oil for his street, asked for by somebody who is ten steps away.
+  remark('crew.oil', {
+    on: 'jobs:offered',
+    who: [HE, 'dagny', HE, 'dagny'],
+    when: [forLight, away, (world) => !finished(LIGHT)(world), () => true],
+    once: true,
+  }),
+  remark('crew.oil.again', {
+    on: 'jobs:offered',
+    who: HE,
+    when: [forLight, away, finished(LIGHT), () => true],
+  }),
+  remark('crew.oil.leaks', {
+    on: 'oil:set',
+    who: HE,
+    when: [(_, e) => e.drums < 4, away],
+    after: 7,
+  }),
+  remark('crew.oil.thanks', {
+    on: 'jobs:paid',
+    who: HE,
+    when: [(world, e) => forLight(world, e.slip), away, () => true],
+    once: true,
+    after: 2,
   }),
   remark('crew.paid', { on: 'crew:paid', who: HE, once: true, after: 2, urgency: 'chat' }),
 

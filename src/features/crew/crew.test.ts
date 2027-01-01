@@ -11,6 +11,7 @@ import { Ground } from '#features/ground/api.ts';
 import { engage, findPerson, letGo, type PersonData } from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { aimOf, overhead, PLACES, type Place } from '#features/places/api.ts';
+import { LIGHT } from '#features/oil/api.ts';
 import { Radio } from '#features/radio/api.ts';
 import { TABLE } from '#features/table/api.ts';
 import { said } from '#features/talk/api.ts';
@@ -469,6 +470,23 @@ describe('a day with a lookout', () => {
     expect(all.at(-1)).toBe('stands');
     expect(all.filter((c) => /blades|tail|slope|wires|swings/.test(c))).toEqual([]);
   }, 120_000);
+
+  it('does not call from Sorrel for lamp oil when he is not in Sorrel', async () => {
+    const sim = await start(15.9);
+    park(sim, HOME);
+    hireLookout(sim);
+    const { world } = sim;
+    const lines = (log: readonly Happened[]): string[] =>
+      log.flatMap((e) => (e.type === 'radio:say' ? [(e.data as { line: string }).line] : []));
+    // The flour is older than that.
+    world.state(Jobs).quietUntil = 0;
+    const log = follow(sim);
+    until(sim, 240, () => lines(log).includes('crew.oil.4'));
+    expect(world.state(Jobs).offer?.about).toBe(LIGHT);
+    expect(lines(log).filter((id) => id.startsWith('crew.oil') || id.startsWith('oil.'))).toEqual(
+      [1, 2, 3, 4].map((n) => `crew.oil.${n}`),
+    );
+  });
 
   it('comes out of a crash in one piece, and goes on living at the camp', async () => {
     const sim = await from('in');

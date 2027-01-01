@@ -54,6 +54,12 @@ const line =
     ids.includes(e.line);
 /** He has his hands free, and is not up there with you. */
 const stands = (world: World): boolean => livesAt('casper', TOWN)(world) && !along(world);
+/** The small line under his name. */
+const whereHeIs = (world: World): string => {
+  if (!reached('in')(world)) return 'casper.role';
+  if (findPerson(world, 'casper')?.aboard?.watch) return 'casper.role.door';
+  return livesAt('casper', HOME)(world) ? 'casper.role.camp' : 'casper.role.home';
+};
 const wasAnswered = (how: 'truth' | 'half' | 'silence') => said(`casper.answer.${how}`);
 const light = between(6.2, 17.9);
 /** Seconds you watch them walk off. */
@@ -96,7 +102,12 @@ export default defineSim({
     },
   },
   content: [
-    SPEAKERS.entry('casper', { name: 'casper.name', role: 'casper.role', pitch: 1.04, pace: 1.06 }),
+    SPEAKERS.entry('casper', {
+      name: 'casper.name',
+      role: whereHeIs,
+      pitch: 1.04,
+      pace: 1.06,
+    }),
     PEOPLE.entry('casper', {
       name: 'casper.name',
       figure: 'casper',

@@ -474,8 +474,13 @@ def strap(surface, way, aim, wide, colour, lift=0.0035, stiff=2, ring=False, pro
             mid[i] = min(mid[i], mid[i - 1] + step[i - 1])
         for i in range(m - 2, -1, -1):
             mid[i] = min(mid[i], mid[i + 1] + step[i])
+    fell = deep - mid[None] > 0.03
     deep = np.minimum(deep, mid[None] + 0.004)
     q = rows + aim[None] * deep[..., None]
+    if fell.any():
+        # Whatever was aimed past the neck and found something far below still goes with what it lies on.
+        t, near = surface.nearest(q[fell])
+        w[fell] = strongest(surface.value(surface.w, t, surface.shares(t, near)))
     up = np.array([b for _, b in profile])[:, None, None] * lift
     q = q - aim[None] * up
     slope = np.gradient(np.array([b for _, b in profile])) / np.gradient(np.array([a for a, _ in profile]) * wide) * lift
