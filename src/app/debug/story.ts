@@ -10,6 +10,7 @@ import { playerCraft } from '#features/flight/api.ts';
 import { CRATES, Glass, HOLDS, LOADS } from '#features/glass/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
+import { Market, MARKET, AGAIN as MARKET_AGAIN } from '#features/market/api.ts';
 import { Mushrooms, SEARCH } from '#features/mushrooms/api.ts';
 import { onRoad, ROAD } from '#features/narrows/api.ts';
 import { joinNet } from '#features/net/api.ts';
@@ -65,6 +66,8 @@ const TYPES: Readonly<Record<string, string>> = {
     [SEARCH]: 'mushrooms',
     [BUTTER]: 'butter',
     [AGAIN]: 'butter',
+    [MARKET]: 'market',
+    [MARKET_AGAIN]: 'market',
   },
 };
 
@@ -177,8 +180,11 @@ export const nextUp = ({ world }: Simulation, about: string): void => {
   // And his grandmother has not been out for days.
   if (about === SEARCH) world.state(Mushrooms).last = dayOf(world) - 9;
   // More milk comes down the mountain than anybody can drink, and somebody over there has answered.
-  if (about === BUTTER || about === AGAIN) {
-    world.state(Cows).down = ORDER.slice(0, 3);
+  const churns = about === BUTTER || about === AGAIN;
+  const trades = about === MARKET || about === MARKET_AGAIN;
+  if (churns || trades) {
+    if (churns) world.state(Cows).down = ORDER.slice(0, 3);
+    if (about === MARKET_AGAIN) world.state(Market).held = 1;
     const teasel = world.state(Teasel);
     Object.assign(teasel, { found: world.time, hears: world.time, visits: Math.max(3, teasel.visits) });
     for (const id of HEARD_TEASEL) world.state(Talk).told[id] = { at: world.time };

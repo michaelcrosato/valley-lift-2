@@ -54,6 +54,9 @@ circle on the chart, by eye and by ear.
 | --- | ---------------- | --------------------------------------------------- | ------------------------------------------------------------- | ---- |
 | 15  | Trade on the net | Places ask each other for things, and one hears it. | Two places live better when one carries between them unasked. | L    |
 
+Of item 15 there is a market day, on which four places bring what they have (see the log). Next: what somebody asked for there,
+and who takes it to them.
+
 After that the roadmap’s _Later_ line, and the ideas of the first Valley Lift that the owner picks. None of those are built
 before that.
 
@@ -61,6 +64,10 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- The market: the tables, what is on them and how it gets less, the flags in the wind and under a rotor, tins in the grass after
+  a hover over them, and a crate of each ware in the cabin. Dagny in the seat with her cash box, and how she ties the wool on.
+  `--next market --hour 8.8`. And by hand: whether one looks at the wool at all, and whether it is big enough to be of use.
+- To listen to: coins, tins on a table, and tins on their way down from it, with the engine running and without.
 - The trough in the cabin and on the green at Teasel, with its lid on and off, and what is in it: cream, whipped, butter. Nela at
   her window, on the step and at the pegs. Tilda asleep in the seat: her lids, and how her head hangs. `--next butter --hour 9`.
   And by hand: whether one finds the speed without being told a number, and whether she sleeps through a good landing.

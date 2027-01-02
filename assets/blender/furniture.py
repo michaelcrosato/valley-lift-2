@@ -221,15 +221,15 @@ def folded(m, count, w, l, thick, seed, lies=None, colour="#b4b08e", **more):
         turn = rot(y=rng.uniform(-2.5, 2.5))
         look = {"colour": shades(rng, colour, 0.12), "surf": CANVAS, "rough": 0.96, "smooth": 75, "least": 0.42, **more}
         ring = [[lies((turn @ vec(a / 2 * u + dx, 0, b * p + dz)) + vec(0, y + t / 2 + t / 2 * q * (1 - 0.10 * u * u), 0)) for u in x] for p, q in way]
-        m.grid(ring, flip=True, **look)
+        m.grid(ring, **look)
         # At its ends one sees that it is eight layers.
         for s, k in ((-1, 0), (1, len(x) - 1)):
             for j in range(3):
                 n = len(way) // 2
                 q = [ring[j][k], ring[n - 1 - j][k], ring[n - 2 - j][k], ring[j + 1][k]]
-                m.add(q, [(0, 1, 2, 3)[::-s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.82 if j % 2 else 1)})
+                m.add(q, [(0, 1, 2, 3)[::s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.82 if j % 2 else 1)})
                 q = [ring[-1 - j][k], ring[n - 1 + j][k], ring[n + j][k], ring[-2 - j][k]]
-                m.add(q, [(0, 1, 2, 3)[::s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.70 if j % 2 else 0.92)})
+                m.add(q, [(0, 1, 2, 3)[::-s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.70 if j % 2 else 0.92)})
         y += t * 0.95
     return y
 

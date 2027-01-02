@@ -7,6 +7,7 @@ import numpy as np
 from furniture import folded, seats
 from parts import *  # noqa: F403
 from solid import Model
+from wares import box_of_wares, cheese_board, spoon_box, tin_crate
 
 REACH = 0.8
 
@@ -1340,6 +1341,14 @@ def build():
     receiver(m)
     m.node("cloth")
     bolts(m)
+    m.node("peaches")
+    tin_crate(m)
+    m.node("carved")
+    spoon_box(m)
+    m.node("cheese")
+    cheese_board(m)
+    m.node("wares")
+    box_of_wares(m)
     m.node("tub")
     tub(m)
     m.node("paint")

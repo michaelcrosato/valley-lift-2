@@ -3,6 +3,27 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 2 January 2027, morning: a market day
+
+- **Four places on four tables** (`market`), the first market in Sorrel since before the war. On a clear morning you have until
+  ten: Dagny comes along with her peaches, and has never sat in the helicopter before, then there are spoons at the bridge,
+  cheese and cloth, in whatever order you like. The bell of the town rings at ten, or as soon as everything stands.
+  Somebody carries each crate from the pile to its table and sells there, and the others come to look. What comes late still
+  counts for half. Once there is a ferry, and once Runa lives in the town, some of it gets there by itself.
+- **The tables stand beside the pad.** Whoever hovers low over them has the tins in the grass, and pays for them.
+- **Two spans of blue wool.** Nobody wanted them, so they can be yours for fifteen, and Dagny ties them to your windscreen. That is
+  the oldest instrument there is: it points straight back if you fly cleanly and leans if you slide, and in a hover it only hangs.
+- **Drawn**: trestles, runners with a woven edge, tins in a pyramid, folded cloth, cheese of which one is cut, and a string of
+  little flags that the wind and your rotor swing. **Heard**: each ware when it is set out, coins in a tin, and thirty tins on their
+  way down.
+- **Folded cloth was inside out**, since it was first drawn: the pile of hats, blankets over an arm and the one on the seat. One
+  saw into it instead of onto it.
+- **A net let go at two metres** lost all its oil, because it rocked from edge to edge and every knock counted. One fall is one
+  blow now. And the mark beside the drum of wire stays where it is until the drum is in its way.
+- Checked: 24 tests, among them the whole morning by autopilot from the first call to the flight home; every model looked at,
+  the tables from four sides, and the wool from the seat and from outside in four kinds of air. Open: all of it in a real
+  browser, and the sounds, by ear.
+
 ## 2 January 2027: forty litres, shaken
 
 - **Flying badly on purpose** (`butter`). The cows give more than Sorrel can drink, and the churn went into the stove in the

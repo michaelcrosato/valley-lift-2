@@ -16,3 +16,10 @@ export interface Glazing {
   readonly glass: number;
 }
 export const GLAZING = defineRegistry<(world: World) => Glazing>('sorrel.glazing');
+
+declare module '#kernel/events.ts' {
+  interface GameEvents {
+    /** Somebody rings the bell in the tower, so many strokes. */
+    'sorrel:rings': { strokes: number };
+  }
+}

@@ -46,6 +46,8 @@ in `plan.md`.
      And what their milk is for: _butter_, which one has to fly badly for (see the log). Next: what there is at the camp of it.
    - _Looking for somebody_ is there (see the log): an old woman with a white umbrella, somewhere in a circle. Next: somebody who
      has to be found in fog, by ear alone.
+   - _A round against the clock_ is there (see the log): a market day, four places before the bell rings at ten. Next: a parcel that
+     somebody bought there and cannot carry home.
 3. **Camp life.** There are a dog and a radio to turn now. Next, things to do between flights on foot.
 4. **Teasel**, the second silent place, is there, with half a radio, a girl who can spell by now, and a ferry on which its
    people and Sorrel's visit each other. Tilda has seen who has been answering her (see the log). Next: a summer there.

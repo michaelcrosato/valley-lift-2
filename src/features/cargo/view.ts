@@ -38,6 +38,7 @@ const TOOLS: readonly string[] = [
   'netting',
   'tablecloth',
   'handset',
+  'wares',
   'sack',
   'loaf',
   'loaf-cut',

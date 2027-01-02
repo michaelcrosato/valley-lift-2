@@ -5,6 +5,7 @@ import { offTheRoof } from '#audio/rain.ts';
 import '#features/earshot/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { PLACES, townOf } from '#features/places/api.ts';
+import './api.ts';
 import { DoorSounds, opens, shuts } from './audio/doors.ts';
 import { Eaves } from './audio/eaves.ts';
 import { things } from './layout.ts';
@@ -56,6 +57,9 @@ export default defineAudio({
         // It is heard further off than it would be, because somebody is listening for it.
         if (e.type === 'earshot:blow' && e.data.strikes === 'bell' && e.data.place === 'sorrel')
           mix.shot(sound('bell'), { at, near: 130, reach: 1800, gain: 0.5, echo: 0.25 });
+        if (e.type === 'sorrel:rings')
+          for (let k = 0; k < e.data.strokes; k++)
+            mix.shot(sound('bell'), { at, near: 60, reach: 1800, gain: 0.5, after: 0.2 + k * 1.6, echo: 0.3 });
         if (e.type !== 'jobs:paid' || townOf(world, e.data.slip.job.to) !== 'sorrel') return;
         for (let k = 0; k < 5; k++)
           mix.shot(sound('bell'), {
