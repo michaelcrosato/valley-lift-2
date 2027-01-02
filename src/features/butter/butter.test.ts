@@ -60,8 +60,9 @@ const far = (a: { x: number; z: number }, b: { x: number; z: number }): number =
   Math.hypot(a.x - b.x, a.z - b.z);
 const between = ({ world }: Simulation): number =>
   far(findPerson(world, TALKS)!, findPerson(world, ANSWERS)!);
-const trough = (world: World): Crate & { at: { x: number; z: number; heading: number } } =>
-  depot(world, TO).find((c) => c.kind === 'trough') as never;
+type Standing = Crate & { at: { x: number; z: number; heading: number } };
+const trough = (world: World): Standing | undefined =>
+  depot(world, TO).find((c): c is Standing => c.kind === 'trough' && 'x' in c.at);
 const lines = (log: readonly Happened[]): string[] =>
   log.filter((e) => e.type === 'radio:say').map((e) => String(e.data['line']));
 const slipOf = (log: readonly Happened[]): { text: string; amount: number }[] =>
@@ -254,7 +255,7 @@ describe('two girls who meet', () => {
     const { world } = sim;
     const place = world.define(PLACES, TO);
     until(sim, 80, () => world.state(Butter).meet?.step === 'looks');
-    const box = trough(world);
+    const box = trough(world)!;
     expect(box.look).toBe('trough-butter');
     const he = findPerson(world, OPENS)!;
     // The lid leans on the side that is at +z of the trough as it is drawn.
@@ -275,7 +276,7 @@ describe('two girls who meet', () => {
     const sim = await from('back');
     const { world } = sim;
     wait(sim, 20);
-    expect(trough(world).look).toBe('trough-butter');
+    expect(trough(world)?.look).toBe('trough-butter');
     leave(sim, TO);
     wait(sim, 5);
     expect(trough(world)).toBeUndefined();
@@ -293,7 +294,7 @@ describe('two girls who meet', () => {
       const log = follow(sim);
       land(sim, TO);
       until(sim, 90, () => trough(world)?.look !== undefined);
-      expect(trough(world).look).toBe(`trough-${dish}`);
+      expect(trough(world)?.look).toBe(`trough-${dish}`);
       wait(sim, 3);
       expect(lines(log)).toContain(`butter.opened.${dish}.1`);
       play(sim, () => finished(BUTTER)(world), 300);
