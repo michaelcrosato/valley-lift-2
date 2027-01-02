@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, Vector4 } from 'three';
 import { vec3, type World } from '#kernel/index.ts';
 import { siteQuat, siteSpot } from '#world/site.ts';
 import { hourOf, isDark, lightsOn } from '#features/clock/api.ts';
@@ -12,6 +12,7 @@ import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
 import { solidsFor } from '#view/solid.ts';
+import { GLAZING } from './api.ts';
 import { clockTurns } from './clock.ts';
 import { Doors } from './view/doors.ts';
 
@@ -38,7 +39,8 @@ export default defineView({
     const reach = { near: true, mid: true, far: true };
     const parts = file.scene.children.map((c) => c.name);
     const own = parts.filter((name) => name.startsWith('window-'));
-    const town = solids.build(file, { reach, awake, only: parts.filter((name) => !own.includes(name)) });
+    const rest = parts.filter((name) => !own.includes(name) && name !== 'windows');
+    const town = solids.build(file, { reach, awake, only: rest });
     const { root, part } = town;
     root.position.copy(siteSpot(place, base));
     root.quaternion.copy(siteQuat(place));
@@ -48,6 +50,10 @@ export default defineView({
       root.add(solids.build(file, { reach: { near: true }, awake: lit, only: [name] }).root);
       return { name, lit };
     });
+    // Those that are boarded up, or have glass by now. Behind the first of them there is a room with everything in it.
+    const desk = part('desk');
+    const counts = { value: new Vector4() };
+    root.add(solids.build(file, { awake, counts, only: ['windows'], quiet: ['windows'] }).root);
     const doors = new Doors(stage, place, town);
     /** The share of them that something has woken up. */
     let stir = 0;
@@ -108,6 +114,9 @@ export default defineView({
         stir = goal > stir ? Math.min(goal, stir + dt / WAKES) : Math.max(goal, stir - dt / CALMS);
         awake.value = Math.max(lit, isDark(world) ? stir : 0);
         for (const w of windows) w.lit.value = world.content(WINDOWS).get(w.name)?.(world) ?? awake.value;
+        const { off, glass } = world.content(GLAZING).get('sorrel')?.(world) ?? { off: 0, glass: 0 };
+        counts.value.set(off, glass, 0, 0);
+        desk.visible = off > 0;
         doors.frame(world, dt);
       },
     };

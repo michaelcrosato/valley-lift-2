@@ -22,12 +22,13 @@ import {
   type Wall,
 } from './api.ts';
 
-/** What the people in the test are out for. */
+/** What the people in the test are out for, and what else there is for them. */
 const wants: Record<string, Errand | undefined> = {};
+const others: Record<string, Errand | undefined> = {};
 const reasons = defineSim({
   id: 'test',
   requires: ['people'],
-  content: [ERRANDS.entry('test', (_, p) => wants[p.who])],
+  content: [ERRANDS.entry('test', (_, p) => wants[p.who]), ERRANDS.entry('others', (_, p) => others[p.who])],
 });
 
 let features: SimFeature[];
@@ -35,7 +36,7 @@ beforeAll(async () => {
   features = [...only(await allFeatures(), 'sorrel', 'player', 'showers'), reasons];
 });
 const start = async (hour: number): Promise<Simulation> => {
-  for (const who of Object.keys(wants)) wants[who] = undefined;
+  for (const all of [wants, others]) for (const who of Object.keys(all)) all[who] = undefined;
   const sim = await startSim(features);
   sim.send('clock:pass', { until: hour });
   sim.advance(1);
@@ -98,6 +99,36 @@ describe('people with a reason of their own', () => {
     wants.yara = undefined;
     sim.advance(60);
     expect(away(person(world, 'yara'), queue)).toBeGreaterThan(5);
+  });
+
+  it('do what is idle only as long as there is nothing else', async () => {
+    const sim = await start(10);
+    const { world } = sim;
+    const [queue, well] = [spot(world, 'queue'), spot(world, 'well')];
+    wants.yara = { ...well, stays: true, idle: true };
+    sim.advance(40);
+    expect(away(person(world, 'yara'), well)).toBeLessThan(0.2);
+    others.yara = { ...queue, stays: true };
+    sim.advance(40);
+    expect(away(person(world, 'yara'), queue)).toBeLessThan(0.2);
+  });
+
+  it('stop where they are and turn their back on it, to shield what they have in their arms', async () => {
+    const sim = await start(10);
+    const { world } = sim;
+    const yara = person(world, 'yara');
+    wants.yara = { ...spot(world, 'queue'), stays: true };
+    sim.advance(4);
+    expect(yara.way.length).toBeGreaterThan(0);
+    const at = { x: yara.x, z: yara.z };
+    wants.yara = { ...at, heading: 0, stays: true, shields: true };
+    for (let t = 0; t < 5; t += 0.25) {
+      hoverAt(sim, at.x + 30, at.z, 20);
+      sim.advance(0.25);
+    }
+    expect(away(yara, at)).toBeLessThan(0.5);
+    // It is east of her, and she looks west.
+    expect(Math.sin(yara.heading)).toBeLessThan(-0.9);
   });
 
   it('leave it for a shower, unless they have something to put on or do not care', async () => {

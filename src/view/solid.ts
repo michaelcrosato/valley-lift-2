@@ -20,6 +20,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Assets } from './assets.ts';
 import type { Lamp } from './lamps.ts';
 import { ORDER } from './order.ts';
+import { PANES } from './panes.ts';
 import type { Uniforms } from './pass.ts';
 import type { Reach, Stage } from './stage.ts';
 
@@ -65,6 +66,15 @@ in mat4 instanceMatrix;
 in vec4 _bone; // up to four bones that move this corner, and how much each of them does
 in vec4 _part;
 uniform mat4 uBones[BONES];
+#endif
+#ifdef COUNTED
+in vec4 _during; // which count, and from which to which number of it this is there
+uniform vec4 uCounts;
+bool there() {
+  float n = uCounts[int(_during.x + 0.5)];
+  return n > _during.y - 0.5 && n < _during.z + 0.5;
+}
+flat out float vAge; // how many have come after it
 #endif
 // Every copy can be a little lighter, darker or warmer. That sits in the corner of its matrix, which is empty otherwise.
 vec3 ownTint = vec3(1.0);
@@ -157,6 +167,10 @@ uniform vec4 uRange; // comes in between the first two distances and goes betwee
 out float vFade;
 #endif
 void main() {
+  #ifdef COUNTED
+  vAge = uCounts[int(_during.x + 0.5)] - _during.y;
+  if (!there()) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
+  #endif
   mat4 m = place();
   #ifdef RANGE
   float away = distance(m[3].xyz, uEye);
@@ -184,6 +198,9 @@ ${PLACE}
 uniform vec4 uRange;
 #endif
 void main() {
+  #ifdef COUNTED
+  if (!there()) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
+  #endif
   mat4 m = place();
   #ifdef RANGE
   // While one shape turns into another, both are drawn, but only one casts a shadow. Otherwise the simpler one, which is
@@ -212,7 +229,6 @@ uniform vec3 uHearth; // the middle of the fire
 in vec3 vOwn;
 #endif
 uniform float uGlow;
-uniform float uAwake; // share of the windows with somebody up behind them
 #ifdef BONES
 uniform vec4 uRoom; // for somebody indoors: the way to the window, and how much of the sky is in it
 #endif
@@ -269,9 +285,7 @@ void main() {
     rough = vRough + q.b - 0.5;
     s = q.rg * 2.0 - 1.0;
   }
-  // A window has no metal in it. It has a number that says how late somebody is up behind it.
-  bool pane = abs(vSurf.w - 0.165) < 0.02;
-  float metal = pane ? 0.0 : vSurf.z;
+  float metal = vSurf.z;
   #ifdef SKIN
   if (uKink.z > 0.0) {
     // Folds have edges, and the paint has come off along them.
@@ -323,12 +337,6 @@ void main() {
   }
   if (burst_ > 0.0) c = mix(c, vec3(0.75) * (ambientAt(vec3(0.0, 1.0, 0.0)) + uSunLight * sun * 0.5 + lampsOn(vP, n, 0.5)), 0.6 * burst_);
   if (abs(vSurf.w - 0.333) < 0.02) c = c * 0.4 + tint.rgb * uGlow * 5.0;
-  if (pane && uAwake > vSurf.z) {
-    // A lamp somewhere in the room, seen through a curtain.
-    vec3 warm = mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.66, 0.36), fract(vSurf.z * 37.0));
-    float folds = 0.82 + 0.18 * sin(vUv.x * 31.0 + 2.0 * sin(vUv.x * 11.0));
-    c += warm * uGlow * (0.9 + 1.1 * fract(vSurf.z * 91.0)) * folds * sat((uAwake - vSurf.z) * 300.0);
-  }
   o = finish(c, dist);
 }
 `;
@@ -344,7 +352,11 @@ void main() {
   float dist = distance(vP, uEye);
   vec3 v = (uEye - vP) / dist, n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
+  // That of a helicopter is tinted, a loose pane hardly, and one in a window is as good as not there: one sees what is
+  // mirrored in both its sides.
+  float clear = smoothstep(0.3, 1.0, vSurf.z);
   float nv = max(dot(n, v), 0.02), F = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
+  F = mix(F, 2.0 * F / (1.0 + F), clear);
   vec3 r = reflect(-v, n);
   vec4 cl = cloudsAt(r);
   float line = skylineAt(r.xz).x;
@@ -354,7 +366,7 @@ void main() {
   float a2 = 0.0004, nh = sat(dot(n, h)), d = nh * nh * (a2 - 1.0) + 1.0;
   vec4 tint = clamp(vTint, 0.0, 1.5); // a pane seen from its edge is thinner than a pixel as well
   vec3 c = sky * F * mix(0.55, 1.0, tint.a) + min(uSunLight * sun * a2 / (d * d) * F * 0.25, vec3(26.0));
-  float alpha = mix(gl_FrontFacing ? 0.34 : 0.10, 1.0, F);
+  float alpha = mix(mix(gl_FrontFacing ? 0.34 : 0.10, 0.02, clear), 1.0, F);
   c += tint.rgb * ambientAt(n) * alpha * 0.6;
   vec4 a = airBetween(gl_FragCoord.xy / uScreen, dist);
   o = vec4(c * a.a + a.rgb * alpha, alpha);
@@ -375,6 +387,8 @@ export interface SolidOptions {
   readonly side?: Side;
   /** For copies at many distances: they fade in between the first two of these distances, and out between the others. */
   readonly range?: Vector4;
+  /** Four numbers that say which pieces are there, for a model with pieces that have `during` in solid.py. */
+  readonly counts?: { readonly value: Vector4 };
 }
 
 /** A model ready to draw: move `root`, or any part by its name. */
@@ -425,7 +439,6 @@ export class Solids {
       uSurfShape: { value: shape },
       uSurfSize: { value: SURFACES.map((s) => s[1]) },
       uGlow: this.glow,
-      uAwake: { value: 0 },
       uFlag: this.#calm,
     };
   }
@@ -441,9 +454,21 @@ export class Solids {
         ...(o.skin
           ? { ...this.#whole, uSkinColour: { value: o.skin.colour }, uSkinShape: { value: o.skin.shape } }
           : {}),
-        ...ranged(o),
+        ...shown(o),
         ...o.uniforms,
       },
+      defines: defines(o),
+    });
+  }
+
+  /** For windows, and the rooms behind them. `awake` is the share of them with a light on, and may change. */
+  panes(o: SolidOptions = {}, awake: { readonly value: number } = { value: 0 }): RawShaderMaterial {
+    return this.#stage.material({
+      name: 'panes',
+      vertex: VERTEX,
+      fragment: PANES,
+      side: FrontSide,
+      uniforms: { uGlow: this.glow, uFlag: this.#calm, uAwake: awake, ...shown(o), ...o.uniforms },
       defines: defines(o),
     });
   }
@@ -455,7 +480,7 @@ export class Solids {
       fragment: GLASS,
       side: DoubleSide,
       transparent: true,
-      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...o.uniforms },
+      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...shown(o), ...o.uniforms },
       defines: defines(o),
     });
     m.blending = CustomBlending;
@@ -469,7 +494,7 @@ export class Solids {
       name: 'solid',
       vertex: SHADOW_VERTEX,
       defines: defines(o),
-      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...ranged(o), ...o.uniforms },
+      uniforms: { uFlag: this.#calm, ...(o.skin ? this.#whole : {}), ...shown(o), ...o.uniforms },
     });
   }
 
@@ -487,8 +512,9 @@ export class Solids {
     } = {},
   ): Built {
     const { awake } = o;
-    const solid = this.material(awake ? { ...o, uniforms: { ...o.uniforms, uAwake: awake } } : o);
+    const solid = this.material(o);
     const glass = this.glass(o);
+    const panes = this.panes(o, awake);
     const shadow = this.shadow(o);
     const parts = new Map<string, Object3D>();
     const lamps = new Map<string, Lamp>();
@@ -496,7 +522,10 @@ export class Solids {
       const see = from.name.endsWith('-glass');
       const to =
         from instanceof Mesh
-          ? new Mesh(from.geometry as BufferGeometry, see ? glass : solid)
+          ? new Mesh(
+              from.geometry as BufferGeometry,
+              see ? glass : from.name.endsWith('-pane') ? panes : solid,
+            )
           : new Object3D();
       to.name = from.name;
       to.position.copy(from.position);
@@ -535,7 +564,8 @@ export class Solids {
   /**
    * Many copies of one part of a model, each with its own place. The last number of the first three columns of a copy's
    * matrix makes it redder, greener or bluer than the model: 0 leaves it as it is, 0.1 is a tenth more. With a `range`,
-   * which shadow maps it is drawn into follows from that. Flags among them fly as `uFlag` in `uniforms` says.
+   * which shadow maps it is drawn into follows from that. Flags among them fly as `uFlag` in `uniforms` says. What a thing
+   * has of glass is a part of its own, see `Copies`.
    */
   many(
     model: GLTF,
@@ -551,8 +581,13 @@ export class Solids {
     if (!(from instanceof Mesh)) throw new Error(`The model has no shape called "${part}".`);
     const geometry = from.geometry as BufferGeometry;
     const o: SolidOptions = { instanced: true, ...(range && { range }), ...(uniforms && { uniforms }) };
-    const mesh = new InstancedMesh(geometry, this.material(o), count);
+    const see = part.endsWith('-glass');
+    const mesh = new InstancedMesh(geometry, see ? this.glass(o) : this.material(o), count);
     mesh.frustumCulled = false;
+    if (see) {
+      mesh.renderOrder = ORDER.panes;
+      return mesh;
+    }
     const twin = new InstancedMesh(geometry, this.shadow(o), 0);
     twin.instanceMatrix = mesh.instanceMatrix;
     twin.frustumCulled = false;
@@ -578,13 +613,17 @@ const CLOSEST = 34;
 const MIDDLE = 130;
 const mapsFor = ({ y }: Vector4): Reach => ({ near: y < CLOSEST, mid: y < MIDDLE, far: true });
 
-const ranged = (o: SolidOptions): Uniforms => (o.range ? { uRange: { value: o.range } } : {});
+const shown = (o: SolidOptions): Uniforms => ({
+  ...(o.range ? { uRange: { value: o.range } } : {}),
+  ...(o.counts ? { uCounts: o.counts } : {}),
+});
 
 const defines = (o: SolidOptions): Record<string, string | number> => ({
   ...(o.skin ? { SKIN: 1 } : {}),
   ...(o.instanced ? { INSTANCED: 1 } : {}),
   ...(o.bones ? { BONES: o.bones } : {}),
   ...(o.range ? { RANGE: 1 } : {}),
+  ...(o.counts ? { COUNTED: 1 } : {}),
 });
 
 const made = new WeakMap<Stage, Promise<Solids>>();

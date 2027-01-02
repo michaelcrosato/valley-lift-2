@@ -68,6 +68,8 @@ const WITH: Readonly<Partial<Record<Handiwork['does'], readonly [right: string, 
 };
 /** Whoever holds a pole up as high as this looks at its tip, and not about. */
 const REACHES = 2.3;
+/** What somebody holds up or lifts is so far ahead of them, metres, unless they say otherwise. */
+const LIFTS = 0.34;
 /** A hand stretched out towards something as high as this points at it. In the axes of somebody 1.76 m tall. */
 const POINTS = 2.3;
 /** And whoever rolls something looks so far ahead, metres. */
@@ -206,7 +208,7 @@ export default defineView({
     };
 
     /** Both hands at it. Those that pull a cloth over something come down in the last moments. */
-    const both = (s: Shown, { works }: PersonData, time: number): void => {
+    const both = (s: Shown, { works, holds }: PersonData, time: number): void => {
       const { doing, job } = s.figure;
       doing.drape = works?.does === 'drape' ? 1 : 0;
       doing.haul = works?.does === 'haul' ? 1 : 0;
@@ -218,6 +220,8 @@ export default defineView({
       doing.hoist = works?.does === 'hoist' ? 1 : 0;
       doing.roll = works?.does === 'roll' ? 1 : 0;
       doing.reach = 0;
+      job.wide = works?.wide ?? holds?.wide ?? 0;
+      job.ahead = works?.ahead ?? LIFTS;
       if (!works) return;
       job.high = works.high;
       job.turned = works.turned ?? 0;

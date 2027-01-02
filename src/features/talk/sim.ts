@@ -94,13 +94,14 @@ const speak = (world: World, id: string, r: Remark, m: Moment<Occasion>): void =
     typeof r.who === 'string'
       ? [[r.who, put === undefined ? id : `${id}.${put.way}`] as const]
       : r.who.map((who, i) => [who, `${id}.${i + 1}`] as const);
+  const wait = typeof r.after === 'function' ? r.after(world) : (r.after ?? 0);
   const line: Later = {
-    at: world.time + (r.after ?? 0),
+    at: world.time + wait,
     id,
     lines,
     params: r.params?.(world, m) ?? {},
   };
-  if (r.after) s.later.push(line);
+  if (wait > 0) s.later.push(line);
   else utter(world, line, heard(r, m));
 };
 

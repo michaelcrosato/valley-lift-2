@@ -58,6 +58,8 @@ export interface Held {
   /** 1 is whole, 0 is ruined. */
   condition: number;
   readonly shouldered?: true;
+  /** So wide that they hold it by its sides: how far each hand is from the middle, metres. */
+  readonly wide?: number;
   /** It is theirs, and away as soon as somebody needs their hands. */
   readonly own?: true;
 }
@@ -102,9 +104,14 @@ export interface Errand extends Point {
   readonly wakes?: true;
   /** They go on with it in the rain, even if they have nothing to wear in it. */
   readonly soaks?: true;
+  /** They have something in their arms that no wind must get at, and turn their back on a helicopter in the air. */
+  readonly shields?: true;
+  /** Only when there is nothing else they would be out for. */
+  readonly idle?: true;
 }
 /**
- * What takes people away from home when nobody has asked them for anything. The first answer counts. Rain they have
+ * What takes people away from home when nobody has asked them for anything. The first answer counts that is not `idle`, and
+ * without one the first that is. Rain they have
  * nothing against and a rotor over their heads come before it, and so does whoever engages them.
  */
 export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | undefined>('people.errands');
@@ -122,6 +129,9 @@ export interface Handiwork {
   high: number;
   /** What they roll has turned so far, radians. */
   turned?: number;
+  /** How far each hand is from the middle, if what they hold up is wide, and how far ahead of them both are. Metres. */
+  readonly wide?: number;
+  readonly ahead?: number;
   /** When they are done with it. */
   readonly until: number;
 }
@@ -350,6 +360,11 @@ export const board = (p: PersonData, craft: Entity): void => {
 export const leave = (p: PersonData, toward?: Point): void => {
   if (p.aboard) p.order = { to: 'leave', ...(toward && { toward: { x: toward.x, z: toward.z } }) };
 };
+/** They have got there, and look where they should. */
+export const isAt = (p: PersonData, at: Point & { readonly heading: number }): boolean =>
+  p.way.length === 0 &&
+  Math.hypot(p.x - at.x, p.z - at.z) < 0.2 &&
+  Math.abs(wrapAngle(p.heading - at.heading)) < 0.2;
 /** In the seat, not halfway through the door. */
 export const seated = (p: PersonData, craft: Entity): boolean =>
   p.aboard?.craft === craft && p.aboard.inside >= 1;

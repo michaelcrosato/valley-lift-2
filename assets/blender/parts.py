@@ -13,10 +13,11 @@ from solid import hexc, rot, unit, vec  # noqa: E402
 FEATURES = os.path.join(HERE, "..", "..", "src", "features")
 WOOD, OLDWOOD, OLIVE, KHAKI = "#b89a6c", "#8f8472", "#5a5f3e", "#8d8260"
 STEEL, IRONGREY, BLACK, ORANGE = "#8b8d8a", "#4a4c4a", "#23241f", "#d9731f"
+DARK = "#10130f"  # a room behind a window without glass
 
 
-def layout(feature):
-    with open(os.path.join(FEATURES, feature, "layout.json"), encoding="utf-8") as f:
+def layout(feature, name="layout"):
+    with open(os.path.join(FEATURES, feature, f"{name}.json"), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -233,12 +234,12 @@ def crate(m, size, colour=WOOD, seed=0, mark=None, rope=True):
             mark(m, (s * (w / 2 + 0.002), y + (h - 0.07) / 2, 0), rot(y=90 * s), min(h * 0.5, l * 0.45))
 
 
-def hand(m, at, r, size, colour=ORANGE, back="#e9e4d6"):
+def hand(m, at, r, size, colour=ORANGE, back="#e9e4d6", **kind):
     """The sign of Open Hands: an open palm on a pale disc. Lies in the x-y plane of r, facing its +z."""
 
     def flat(points, z, c, **k):
         p = np.column_stack([np.asarray(points) * size, np.full(len(points), z)])
-        m.add(p @ r.T + vec(*at), [tuple(range(len(p)))], colour=c, surf=PAINT, rough=0.7, n=np.tile(r @ vec(0, 0, 1), (len(p), 1)), **k)
+        m.add(p @ r.T + vec(*at), [tuple(range(len(p)))], colour=c, surf=PAINT, rough=0.7, n=np.tile(r @ vec(0, 0, 1), (len(p), 1)), **kind, **k)
 
     if back:
         flat([(0.5 * math.cos(a), 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]], 0.002, back)
@@ -591,8 +592,26 @@ def wall(m, w, h, holes=(), gable=0.0, step=1.1, deep=0.24, top=None, thick=0.0,
         m.add(v, f, **k)
 
 
-def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng=None, deep=0.24, sill=STONE, home=None):
-    """Fills an opening made by `wall`. `home` is for one with people behind it, see FLAG in solid.py."""
+BAR = 0.14  # how far above the middle of a window its bar is, as a share of its height
+
+
+# What is in a window: glass that has been through it all, with curtains behind it, new glass, or nothing yet.
+OLD, NEW, BARE = 0, 1, 2
+
+
+def glazing(m, x0, y0, x1, y1, z, home=None, what=OLD, **k):
+    """What one sees in a window. Glass, curtains and the room behind them all come from src/view/panes.ts, which wants to
+    know how big the opening is, and a number of its own. `home` is how late somebody is up in there, see FLAG in solid.py.
+    Without it nobody lives there any more."""
+    at = m.frame[0] @ vec((x0 + x1) / 2, (y0 + y1) / 2, z) + m.frame[1]
+    own = int(abs(at[0] * 7919 + at[1] * 104729 + at[2] * 1299709)) % 256
+    notes = np.tile([(x1 - x0) / 2, (y1 - y0) / 2, own / 255], (4, 1))
+    m.add([(x0, y0, z), (x0, y1, z), (x1, y1, z), (x1, y0, z)], [(0, 1, 2, 3)], n=np.tile([0.0, 0, -1], (4, 1)), uv=[(0, 0), (0, 1), (1, 1), (1, 0)], **{"colour": notes, "surf": what, "metal": 1.0 if home is None else home, "flag": "pane", "least": 1.0, **k})
+
+
+def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng=None, deep=0.24, sill=STONE, home=None, bars=True):
+    """Fills an opening made by `wall`. `home` is for one with people behind it, see FLAG in solid.py. What is before and
+    behind the frame of one that is `open` is left to others."""
     w, h, x, y = x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2
     k = {"surf": PAINT, "rough": 0.6}
     z = deep * 0.62
@@ -600,16 +619,15 @@ def window(m, x0, y0, x1, y1, frame="#d8d0bd", shutters=None, state="whole", rng
         for s in (-1, 1):
             m.box((0.07, h, 0.06), (x + s * (w / 2 - 0.035), y, z), None, 0, colour=frame, **k)
             m.box((w - 0.14, 0.07, 0.06), (x, y + s * (h / 2 - 0.035), z), None, 0, colour=frame, **k)
-        m.box((0.045, h - 0.14, 0.045), (x, y, z), None, 0, colour=frame, **k)
-        m.box((w - 0.14, 0.035, 0.04), (x, y + h * 0.14, z), None, 0, colour=frame, **k)
-    glass = "#10130f" if state in ("gone", "boarded") else "#1b2327"
-    lit = {"metal": home, "flag": "pane"} if home is not None and state == "whole" else {}
-    m.add([(x0, y0, deep * 0.8), (x0, y1, deep * 0.8), (x1, y1, deep * 0.8), (x1, y0, deep * 0.8)], [(0, 1, 2, 3)], colour=glass, surf=PAINT, rough=0.9 if state in ("gone", "boarded") else 0.07, **lit)
+        if bars:
+            m.box((0.045, h - 0.14, 0.045), (x, y, z), None, 0, colour=frame, **k)
+            m.box((w - 0.14, 0.035, 0.04), (x, y + h * BAR, z), None, 0, colour=frame, **k)
+    if state == "whole":
+        glazing(m, x0, y0, x1, y1, deep * 0.8, home)
+    elif state == "gone":
+        m.add([(x0, y0, deep * 0.8), (x0, y1, deep * 0.8), (x1, y1, deep * 0.8), (x1, y0, deep * 0.8)], [(0, 1, 2, 3)], colour=DARK, surf=PAINT, rough=0.9)
     m.box((w + 0.22, 0.09, deep + 0.10), (x, y0 - 0.045, deep / 2 - 0.09), None, 0.012, colour="#b9ae99", surf=sill, rough=0.85)
     m.box((w + 0.26, 0.15, 0.06), (x, y1 + 0.075, -0.012), None, 0.01, colour="#b9ae99" if sill == STONE else "#6d5c45", surf=sill, rough=0.85)
-    if state == "boarded" and rng is not None:
-        for i in range(3):
-            m.box((w + 0.25, 0.16, 0.03), (x, y0 + h * (0.2 + 0.3 * i), -0.03), rot(z=rng.uniform(-9, 9)), 0.004, colour=shades(rng, "#a5957a", 0.15), surf=PLANKS, rough=0.9)
     if shutters is not None and rng is not None:
         for s in (-1, 1):
             if state == "gone" and rng.random() < 0.6:
@@ -787,6 +805,52 @@ def chip(m, size, at, r=None, seed=0, colour="#a49c8c", surf=ROCK, cut=0.22, **k
     r = np.eye(3) if r is None else r
     m.add(v @ r.T + vec(*at), f, colour=shades(rng, colour, 0.1), surf=surf, rough=0.94, smooth=1, **k)
     m.nodes[m.at]["chunks"][-1]["local"] = v + rng.uniform(0, 4, 3)
+
+
+def nettles(m, places, seed, tall=0.9):
+    """One stinging nettle at each place (x, y, z, how tall of that): leaves in pairs, each pair across the one below."""
+    rng = np.random.default_rng(seed)
+    v, n, f, c = [], [], [], []
+    dark, pale, old = hexc("#4d6a30"), hexc("#73884a"), hexc("#a08c3e")
+
+    def blade(points, faces, out, colour):
+        """Both sides of it. It is lit as the whole plant is, from above and from where it points."""
+        for side in (1, -1):
+            i = len(v)
+            v.extend(points)
+            n.extend([unit(vec(0, 0.75, 0) * (1 if side > 0 else 0.35) + out * 0.5)] * len(points))
+            c.extend([colour * (1.0 if side > 0 else 0.72)] * len(points))
+            f.extend(tuple(i + q for q in (a if side > 0 else a[::-1])) for a in faces)
+
+    for x, y, z, much in places:
+        high, lean, a = tall * much * rng.uniform(0.75, 1.15), rng.uniform(0.02, 0.22), rng.uniform(0, 2 * math.pi)
+        way = vec(math.cos(a), 0, math.sin(a))
+        stem = lambda t: vec(x, y - 0.03, z) + way * high * lean * t * t + vec(0, high * t, 0)
+        hue = rng.random()
+        green = dark * (1 - 0.5 * hue) + pale * 0.5 * hue
+        for q in (0, 1):
+            wide = vec(math.cos(a + q * 1.6), 0, math.sin(a + q * 1.6)) * 0.0055
+            blade([stem(0) - wide, stem(0) + wide, stem(0.55) + wide * 0.8, stem(0.55) - wide * 0.8, stem(1)], [(0, 1, 2, 3), (3, 2, 4)], np.cross(wide, (0, 1, 0)) * 100, green * 0.9)
+        turn, pairs = rng.uniform(0, math.pi), int(high / 0.085)
+        for i in range(pairs):
+            t = 0.16 + 0.84 * (i + 0.5) / pairs
+            long = (0.045 + 0.085 * math.sin(math.pi * min(1, (1.08 - t) * 1.15) * 0.62)) * rng.uniform(0.85, 1.15)
+            dead = t < 0.4 and rng.random() < 0.45
+            for s in (0, math.pi):
+                b = turn + i * math.pi / 2 + s + rng.uniform(-0.2, 0.2)
+                out, across = vec(math.cos(b), 0, math.sin(b)), vec(-math.sin(b), 0, math.cos(b))
+                foot = stem(t) + out * 0.012
+                drop = rng.uniform(0.25, 0.75) + (0.7 if dead else 0)
+                side = foot + out * long * 0.42 + vec(0, -long * 0.42 * drop * 0.5, 0)
+                tip = foot + out * long + vec(0, -long * drop, 0)
+                fold = vec(0, long * 0.11, 0)
+                colour = (old * rng.uniform(0.7, 1.1) if dead else green * rng.uniform(0.8, 1.2)) * (0.72 + 0.4 * t)
+                blade([foot, side - across * long * 0.33 + fold, tip, side + across * long * 0.33 + fold], [(0, 1, 2), (0, 2, 3)], out, colour)
+                if t > 0.55 and not dead:
+                    # What is left of its flowers hangs down where the leaves come out.
+                    end = foot + out * 0.045 + across * rng.uniform(-0.03, 0.03) + vec(0, -0.055, 0)
+                    blade([foot - across * 0.004, foot + across * 0.004, end], [(0, 1, 2)], out, hexc("#9a9a62") * rng.uniform(0.7, 1.05))
+    m.add(np.array(v), f, n=np.array(n), colour=np.clip(np.array(c), 0, 1), surf=CLOTH, rough=0.9, flag="cloth", least=0.5)
 
 
 def lump(m, at, size, sides, rows, colour, seed, surf=HAY, square=0.8, sunk=0.0, **k):

@@ -1,4 +1,11 @@
-import { defineComponent, defineRegistry, defineState, type Entity, type World } from '#kernel/index.ts';
+import {
+  clamp,
+  defineComponent,
+  defineRegistry,
+  defineState,
+  type Entity,
+  type World,
+} from '#kernel/index.ts';
 import { carry, Craft } from '#features/flight/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
 import type { Round } from './cart.ts';
@@ -30,6 +37,8 @@ export interface Crate {
   wave?: Wave;
   /** What something BRITTLE has been through so far. Each piece in it stands so much, and then it breaks. */
   worn?: number;
+  /** Somebody works with what is in it, where it was put down, and clears it away when they are done. */
+  kept?: true;
 }
 
 /**
@@ -45,6 +54,12 @@ export const BRITTLE = defineRegistry<Brittle>('cargo.brittle');
 /** How many of them are left in there. */
 export const leftIn = (world: World, { kind, condition }: Pick<Crate, 'kind' | 'condition'>): number =>
   Math.round(condition * ((world.content(OPEN).get(kind) ?? world.content(BRITTLE).get(kind))?.holds ?? 0));
+
+/** Somebody takes one out. */
+export const takeOne = (world: World, crate: Crate): void => {
+  const holds = (world.content(OPEN).get(crate.kind) ?? world.content(BRITTLE).get(crate.kind))?.holds;
+  if (holds !== undefined) crate.condition = clamp((leftIn(world, crate) - 1) / holds, 0, 1);
+};
 
 /** What is inside a craft. */
 export interface HoldData {
@@ -136,6 +151,9 @@ export const freeSlot = (crates: readonly { at: object }[]): number => {
   while (taken.has(i)) i++;
   return i;
 };
+
+/** What a crate takes up on the ground, metres. */
+export const PALLET = { wide: 0.98, long: 0.84 } as const;
 
 /** Takes crates out of the world, wherever they are. */
 export const removeCrates = (world: World, ids: readonly number[]): void => {

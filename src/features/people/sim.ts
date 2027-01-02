@@ -113,11 +113,13 @@ const settle = (world: World): void => {
 };
 
 const errand = (world: World, p: PersonData): Errand | undefined => {
+  let idle: Errand | undefined;
   for (const find of world.content(ERRANDS).values()) {
     const at = find(world, p);
-    if (at) return at;
+    if (at && !at.idle) return at;
+    idle ??= at;
   }
-  return undefined;
+  return idle;
 };
 
 const soon = ({ x, z, v }: Point & { readonly v: Point }): Point => {
@@ -221,10 +223,11 @@ const think = (world: World): void => {
     }
     // Nobody turns their back on it, except in a queue once it stands.
     const watches = near && away < 95 && !(keeps && near.craft.read.landed);
-    const face = watches ? toward(p, near) : goal.heading;
+    const face = watches ? toward(p, near) + (keeps && own.shields ? Math.PI : 0) : goal.heading;
     if (low && between(goal, low) < BLOWN + 1.5) halt(p, face);
     else if (between(p, goal) < (keeps ? 0.15 : 0.4)) {
-      if (p.way.length === 0) p.face = face;
+      // Whoever was on their way to somewhere else stops here.
+      if (p.way.length === 0 || between(p.way.at(-1)!, goal) > 0.5) halt(p, face);
     } else if (between(p.way.at(-1) ?? p, goal) > (keeps ? 0.1 : 0.3))
       walkTo(world, p, goal, !keeps && (comes || wet) ? HURRY * 0.7 : WALK);
   }

@@ -40,7 +40,7 @@ export interface Remark<K extends Occasion = Occasion> {
    */
   readonly urgency?: Urgency;
   /** Seconds to wait before saying it. */
-  readonly after?: number;
+  readonly after?: number | ((world: World) => number);
   /** Said only once ever, or once for each thing this names, such as a job. Counts as one more condition. */
   readonly once?: true | ((world: World, moment: Moment<K>) => string | number);
   /** Seconds before it may be said again. */

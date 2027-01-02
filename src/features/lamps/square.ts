@@ -4,10 +4,10 @@ import { reached } from '#features/casper/api.ts';
 import { HOUR, hourOf } from '#features/clock/api.ts';
 import { onNet } from '#features/net/api.ts';
 import { TOWN } from '#features/oil/api.ts';
-import { asleep, findPerson, type Errand, type PersonData, type Point } from '#features/people/api.ts';
+import { asleep, findPerson, isAt, type Errand, type PersonData, type Point } from '#features/people/api.ts';
 import { PLACES, playerAt, standAt } from '#features/places/api.ts';
 import { burning, HELPER, Lamps, lighted, STREET, type LampsData } from './api.ts';
-import { FLAME, isAt, lampAt, toward } from './posts.ts';
+import { FLAME, lampAt, toward } from './posts.ts';
 
 /**
  * What the light is for. While the lamps burn, people stand by the well of an evening and talk, and somebody counts the

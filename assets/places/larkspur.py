@@ -471,10 +471,72 @@ def tyres(m, w, h, l):
         wheel(m, (0, 0, 0), 1, 0.5, 0.25)
 
 
+def footing(m, w, h, l):
+    """What a tower for the radio operator was to stand on. That far they got. See src/features/glass for what is on it."""
+    rng = np.random.default_rng(690)
+    grey = {"surf": CONCRETE, "rough": 0.95, "tint": grime(0, 0.34, 0.45, 0.24, 691)}
+    top, n = h, 9
+    # The slab was poured against boards, and its rim has crumbled since.
+    edge = []
+    for k in range(4):
+        a = math.radians(90 * k)
+        for i in range(n):
+            t = -1 + 2 * i / n
+            out = w / 2 - (0.0 if i == 0 else abs(rng.normal(0, 0.012))) - (rng.uniform(0.05, 0.13) if i and rng.random() < 0.16 else 0)
+            p = vec(t * w / 2, 0, -out)
+            edge.append(vec(p[0] * math.cos(a) - p[2] * math.sin(a), 0, p[0] * math.sin(a) + p[2] * math.cos(a)))
+    count = len(edge)
+    rows = [[p * k + vec(0, y, 0) for p in [*edge, edge[0]]] for k, y in ((1.01, -0.15), (1.0, 0.12), (1.0, top - 0.02), (0.992, top))]
+    m.grid(rows, flip=True, colour="#a9a294", smooth=40, **grey)
+    for x0 in np.linspace(-1, 1, 7)[:-1]:
+        for z0 in np.linspace(-1, 1, 7)[:-1]:
+            # As wide as the rim lets it.
+            p = [(x0, z0), (x0, z0 + 1 / 3), (x0 + 1 / 3, z0 + 1 / 3), (x0 + 1 / 3, z0)]
+            m.add([(x * (w / 2 - 0.02), top, z * (l / 2 - 0.02)) for x, z in p], [(0, 1, 2, 3)], colour="#a9a294", surf=CONCRETE, rough=0.95, tint=lambda v: (0.74 + 0.34 * noise3(v * [1.1, 1, 1.1], 692))[:, None] * (1 - 0.22 * smooth(0.55, 0.8, noise3(v * [2.7, 1, 2.7], 693))[:, None] * vec(0.9, 0.6, 1.2)))
+    for i in range(count):
+        if rng.random() < 0.3:
+            p = edge[i] * 1.03
+            chip(m, tuple(rng.uniform(0.06, 0.17, 3)), (p[0], 0.03, p[2]), rot(*rng.uniform(-40, 40, 3)), 7000 + i, "#a39d8f", CONCRETE)
+    # Boards it was poured against, left where they fell.
+    for i, (x, z, turn) in enumerate(((-0.6, 2.58, 3), (0.9, 2.71, -6), (-2.62, -0.5, 94))):
+        m.box((rng.uniform(1.7, 2.6), 0.03, 0.19), (x, 0.05 + 0.02 * i, z), rot(x=rng.uniform(-9, 9), y=turn), 0.003, along=0, colour=shades(rng, OLDWOOD, 0.1), surf=PLANKS, rough=0.92)
+    # Nobody has ever cut the nettles. There is a way through them at the front.
+    places = []
+    while len(places) < 230:
+        k, along, out = int(rng.integers(4)), rng.uniform(-1, 1) * (w / 2 + 0.5), abs(rng.normal(0, 0.42)) + 0.1
+        a = math.radians(90 * k)
+        x, z = along, -(w / 2 + out)
+        p = (x * math.cos(a) - z * math.sin(a), 0.0, x * math.sin(a) + z * math.cos(a))
+        if p[2] > 2 and -1.6 < p[0] < -0.35:
+            continue
+        places.append((*p, rng.uniform(0.65, 1.15) * (1.15 - 0.45 * min(1, out))))
+    for x, z in ((-1.95, 0.2), (1.98, -0.3), (0.3, -2.02), (-0.75, -1.98)):
+        places += [(x + rng.normal(0, 0.07), top, z + rng.normal(0, 0.07), rng.uniform(0.35, 0.7)) for _ in range(4)]
+    nettles(m, places, 694)
+
+
+def stump(m, w, h, l):
+    """What there is of a pillar on one of its corners, and out of it the iron that was to go on up."""
+    rng = np.random.default_rng(int(abs(m.frame[1][0]) * 1000))
+    low, high = 0.28, h * rng.uniform(0.85, 1.0)
+    m.box((w, high - low, l), (0, (low + high) / 2, 0), None, 0.025, colour=shades(rng, "#aaa395", 0.05), surf=CONCRETE, rough=0.95, tint=grime(0, 0.34, 0.45, 0.24, 691))
+    rust = {"colour": "#7c472c", "surf": METAL, "metal": 0.25, "rough": 0.9}
+    bend = rng.uniform(0, 2 * math.pi)
+    for x in (-0.14, 0.14):
+        for z in (-0.14, 0.14):
+            long = rng.uniform(0.35, 0.95)
+            much = rng.uniform(0.0, 0.34) * (2.2 if rng.random() < 0.2 else 1)
+            lean = [(x + math.cos(bend) * much * long * t * t, high - 0.02 + long * t * (1 - 0.3 * much * t), z + math.sin(bend) * much * long * t * t) for t in np.linspace(0, 1, 6)]
+            m.tube(lean, 0.011, 6, **rust)
+    hoop = [(0.155 * a, high + 0.16, 0.155 * b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
+    for p, q in zip(hoop[:-1], hoop[1:]):
+        m.tube([p, q], 0.007, 5, **rust)
+
+
 THINGS = {
     "ops-tent": ops_tent, "sleep-tent": sleep_tent, "mast": mast, "radio-table": radio_table, "generator": generator, "fuel-tank": fuel_tank,
     "drums": drums, "truck": camp_truck, "pallets": pallets, "stores": stores, "windsock": windsock, "fire": fire, "line": washing, "sign": sign,
-    "latrine": latrine, "tail-wreck": tail_wreck, "tyres": tyres,
+    "latrine": latrine, "tail-wreck": tail_wreck, "tyres": tyres, "footing": footing, "stump": stump,
 }
 
 

@@ -2,7 +2,7 @@ import type { World } from '#kernel/index.ts';
 import { reached } from '#features/casper/api.ts';
 import { hoursAt } from '#features/clock/api.ts';
 import { Oil, OIL, TOWN } from '#features/oil/api.ts';
-import { findPerson, type Errand, type PersonData } from '#features/people/api.ts';
+import { findPerson, isAt, type Errand, type PersonData } from '#features/people/api.ts';
 import { inStock } from '#features/stock/api.ts';
 import {
   burning,
@@ -19,7 +19,7 @@ import {
   type Round,
 } from './api.ts';
 import { fill, light } from './hours.ts';
-import { before, FLAME, isAt, onStreet, poleAt, tapAt, watchAt } from './posts.ts';
+import { before, FLAME, onStreet, poleAt, tapAt, watchAt } from './posts.ts';
 
 /** What he lights them with, by its name in assets/places/freight.py. */
 export const POLE = 'lighter';

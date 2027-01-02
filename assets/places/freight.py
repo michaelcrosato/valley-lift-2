@@ -649,6 +649,134 @@ def netting(m):
             m.tube([crumpled(*((a, b) if swap else (b, a))) for b in fine], 0.0135 if edge else 0.0080, 5 if edge else 4, colour="#7f6a44" if edge else "#8f7850", surf=SACK, rough=0.95, smooth=100, least=0.22)
 
 
+# A pane of window glass: how wide and how high, and how far above its lower edge one holds it. Also in src/features/glass.
+PANE = {"wide": 0.84, "high": 1.06, "held": 0.66}
+# What is carried in the arms is held so far above 0, by its sides. See src/view/figure.ts.
+HELD = 0.16
+CUT = "#a9d0b8"  # where glass is cut, one sees how green it is
+
+
+def glass(m, points, colour="#b3ccbd"):
+    """A flat piece of glass with these corners, in the plane of z = 0. One sees it from both sides."""
+    p = np.array([(x, y, 0.0) for x, y in points])
+    m.add(p, [(0, i, i + 1) for i in range(1, len(p) - 1)], uv=p[:, :2], n=np.tile((0.0, 0.0, 1.0), (len(p), 1)), colour=colour, surf=PAINT, rough=0.05, metal=0.7, flag="glass", least=1.0)
+
+
+def rim(m, points, r=0.0032):
+    """A cut edge of it."""
+    m.tube([(x, y, 0) for x, y in points], r, 4, colour=CUT, surf=PAINT, rough=0.22, smooth=10, least=0.75)
+
+
+def stroke(m, a, b, wide, seed, **k):
+    """Whitewash on both sides of the glass, put there so that nobody walks into it."""
+    rng = np.random.default_rng(seed)
+    a, b = vec(*a, 0), vec(*b, 0)
+    across = unit(np.cross(b - a, (0, 0, 1)))
+    rows = []
+    for i, t in enumerate(np.linspace(0, 1, 9)):
+        half = wide / 2 * (0.55 if i in (0, 8) else rng.uniform(0.82, 1.1))
+        bow = across * 0.014 * math.sin(t * 2.6 + seed)
+        rows.append([a + (b - a) * t + bow - across * half, a + (b - a) * t + bow + across * half])
+    for s in (-1, 1):
+        flat = [[p + vec(0, 0, 0.0016 * s) for p in row] for row in rows]
+        m.grid(flat if s > 0 else [row[::-1] for row in flat], colour="#f4f2ea", surf=PAINT, rough=0.95, least=1.0, **k)
+
+
+def pane(m):
+    """One pane, upright, to be carried before oneself. It was marked with a cross when it was cut."""
+    half, low = PANE["wide"] / 2, HELD - PANE["held"]
+    high = low + PANE["high"]
+    corners = [(-half, low), (half, low), (half, high), (-half, high)]
+    glass(m, corners)
+    for i in range(4):
+        rim(m, [corners[i], corners[(i + 1) % 4]])
+    mid = (low + high) / 2
+    stroke(m, (-0.25, mid - 0.30), (0.24, mid + 0.32), 0.042, 578)
+    stroke(m, (-0.24, mid + 0.31), (0.25, mid - 0.29), 0.040, 579)
+
+
+def pane_broken(m):
+    """What is left of one: teeth along the bottom, a long splinter at one side, and the rest in the straw."""
+    rng = np.random.default_rng(580)
+    half, low = PANE["wide"] / 2, HELD - PANE["held"]
+    line = [(-half, 0.94), (-0.385, 0.99), (-0.33, 0.63), (-0.30, 0.46), (-0.235, 0.31), (-0.17, 0.36), (-0.10, 0.17), (-0.03, 0.12), (0.03, 0.24), (0.075, 0.40), (0.13, 0.22), (0.20, 0.09), (0.27, 0.14), (0.325, 0.34), (0.37, 0.29), (half, 0.50)]
+    top = [(x, low + y) for x, y in line]
+    for (ax, ay), (bx, by) in zip(top[:-1], top[1:]):
+        glass(m, [(ax, low), (bx, low), (bx, by), (ax, ay)])
+    rim(m, top, 0.0026)
+    for s, y in ((-1, top[0][1]), (1, top[-1][1])):
+        rim(m, [(s * half, low), (s * half, y)])
+    rim(m, [(-half, low), (half, low)])
+    for i in range(9):
+        x, size = rng.uniform(-0.36, 0.36), rng.uniform(0.03, 0.085)
+        turn = rot(x=rng.uniform(-38, 38), y=rng.uniform(-14, 14), z=rng.uniform(0, 360))
+        with m.put(x, low + 0.03 + size * 0.4, rng.uniform(-0.012, 0.012), r=turn):
+            a = [(size * math.cos(q), size * math.sin(q) * rng.uniform(0.5, 1)) for q in sorted(rng.uniform(0, 2 * math.pi, 3))]
+            glass(m, a)
+            rim(m, [*a, a[0]], 0.0016)
+
+
+# The panes stand in the crate side by side, this far apart along x, and this high above the ground. Also in src/features/glass.
+STAND = {"apart": 0.046, "low": 0.105}
+
+
+def glass_crate(m):
+    """A crate for window glass: narrow, on feet that reach out further, and open at the top. Six panes stand in it on edge, in
+    straw. Its thin side lies along x."""
+    rng = np.random.default_rng(577)
+    w, l, top = 0.42, 0.98, 0.95
+    pine = lambda along, seed, much=0.10: {"colour": shades(rng, "#b9a273", much), "surf": PLANKS, "rough": 0.84, "along": along, "tint": grime(0.02, 0.5, 0.34, 0.14, seed)}
+    for s in (-1, 1):
+        m.box((0.60, 0.065, 0.085), (0, 0.0325, s * 0.34), None, 0.004, **{**pine(0, 581), "colour": shades(rng, OLDWOOD)})
+        for e in (-1, 1):
+            m.box((0.042, top - 0.10, 0.042), (s * (w / 2 - 0.021), 0.088 + (top - 0.10) / 2, e * (l / 2 - 0.045)), None, 0.003, **pine(1, 582))
+        for i, y in enumerate((0.165, 0.405, 0.645, 0.885)):
+            m.box((0.018, 0.088, l), (s * (w / 2 + 0.009), y, rng.uniform(-0.004, 0.004)), rot(x=rng.uniform(-0.7, 0.7)), 0.003, **pine(2, 583 + i, 0.16))
+            for e in (-1, 1):
+                for d in (-0.02, 0.02):
+                    m.lathe([(0, 0.0015), (0.005, 0)][::-1], (s * (w / 2 + 0.0182), y + d, e * (l / 2 - 0.045)), rot(z=-90 * s), 6, colour="#4b453b", surf=METAL, metal=0.5, rough=0.6)
+    for i in range(3):
+        m.box((0.130, 0.020, l - 0.04), (-0.138 + i * 0.138, 0.076, 0), None, 0.003, **pine(2, 587))
+    for e in (-1, 1):
+        face = l / 2 - 0.012
+        for i in range(3):
+            m.box((0.131, top - 0.10, 0.018), ((i - 1) * 0.137, 0.088 + (top - 0.10) / 2, e * face), None, 0.003, **pine(1, 590 + i, 0.14))
+        for y in (0.185, 0.865):
+            m.box((w + 0.012, 0.072, 0.019), (0, y, e * (face + 0.0188)), None, 0.003, **pine(0, 593))
+        fragile(m, (0, 0.525, e * (face + 0.0108)), rot(y=0 if e > 0 else 180))
+        # A comb at each end keeps them from knocking together. So it was meant.
+        m.box((w - 0.05, 0.05, 0.022), (0, top - 0.075, e * 0.442), None, 0.003, **pine(0, 594))
+        for i in range(7):
+            m.box((0.030, 0.045, 0.060), ((i - 3) * STAND["apart"], top - 0.070, e * 0.405), None, 0.003, **pine(0, 595))
+    straw = "#c2a765"
+    bed = lambda x, z: 0.10 + 0.085 * float(noise3(np.array([[x * 9, 3.0, z * 7]]), 596)[0])
+    m.grid([[(x, bed(x, z), z) for z in np.linspace(-0.45, 0.45, 13)] for x in np.linspace(-0.185, 0.185, 6)], colour=straw, surf=HAY, rough=0.98, smooth=80, least=0.4, tint=lambda q: 0.78 + 0.4 * noise3(q * 9, 597))
+    out = []
+    for _ in range(54):
+        s, z = rng.choice((-1, 1)), rng.uniform(-0.42, 0.42)
+        y = rng.choice((0.245, 0.285, 0.325, 0.49, 0.56, 0.73, 0.80, 0.965), p=(0.17, 0.17, 0.13, 0.12, 0.11, 0.09, 0.07, 0.14))
+        out.append(((s * (w / 2 - 0.012), y + rng.uniform(-0.03, 0.03), z), (s * 0.8, 0.25, rng.uniform(-0.9, 0.9))))
+    wisps(m, out, rng, straw, 0.13, 0.0035, 0.5)
+
+
+def fragile(m, at, r):
+    """The sign that everybody knows and nobody minds: a wine glass, through a stencil."""
+    ink = {"colour": "#2a2622", "surf": PAINT, "rough": 0.85, "least": 0.85}
+
+    def flat(points):
+        p = np.array([(x, y, 0.0) for x, y in points]) @ r.T + vec(*at)
+        m.add(p, [(0, i, i + 1) for i in range(1, len(p) - 1)], n=np.tile(r @ vec(0, 0, 1), (len(p), 1)), uv=np.array(points), **ink)
+
+    for s in (-1, 1):
+        # Half a bowl each, with the bridge of the stencil between them, and a piece broken out of its edge.
+        rim_ = [(0.068, 0.145), (0.062, 0.145)] if s > 0 else [(0.068, 0.145), (0.050, 0.145), (0.043, 0.117), (0.030, 0.139), (0.022, 0.128)]
+        bowl = [(0.068 - 0.060 * (1 - math.cos(q)), 0.10 - 0.088 * math.sin(q)) for q in np.linspace(0, math.pi / 2, 6)]
+        half = [*rim_, (0.006, 0.128 if s < 0 else 0.145), *bowl[::-1]]
+        flat([(s * x, y) for x, y in (half if s < 0 else half[::-1])][:: 1 if s > 0 else 1] if s > 0 else [(-x, y) for x, y in half])
+    flat([(-0.007, -0.085), (0.007, -0.085), (0.007, 0.003), (-0.007, 0.003)])
+    flat([(-0.052, -0.112), (0.052, -0.112), (0.046, -0.095), (-0.046, -0.095)])
+
+
 def build():
     m = Model()
     m.apart = True
@@ -723,6 +851,12 @@ def build():
     lighter(m)
     m.node("netting")
     netting(m)
+    m.node("pane")
+    pane(m)
+    m.node("pane-broken")
+    pane_broken(m)
+    m.node("glass")
+    glass_crate(m)
     m.node("sheetful")
     sheetful(m)
     m.node("tablecloth")

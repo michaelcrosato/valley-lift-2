@@ -283,10 +283,11 @@ export class Figure {
    * `drape` how high the top of it is, and how far down their hands have come, and for `shove` how far in. For `reach` where the hand is, in their own
    * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are. For `hoist` how high the tip of
    * the pole is, how far that is from the 0 of its model, and whether it stood upright before their hands were on it. For
-   * `roll` how far the drum has turned.
+   * `roll` how far the drum has turned. `wide` is how far each hand is from the middle of what they hold, if that is so
+   * wide that they have to take it by its sides, and `ahead` how far before them it is when they lift it.
    */
   readonly job = {
-    ...{ high: 1.3, blow: 0, rung: 0, long: 1, stood: false, turned: 0 },
+    ...{ high: 1.3, blow: 0, rung: 0, long: 1, stood: false, turned: 0, wide: 0, ahead: 0.34 },
     at: { x: 0.26, y: 0.86, z: -0.24 },
   };
   /** What they look at, in the world. */
@@ -311,6 +312,8 @@ export class Figure {
   /** The shoulder, from the middle of the chest. */
   readonly #over: Vector3;
   #step = 0;
+  #wide = 0;
+  #ahead = 0.34;
   #speed = 0;
   #forward = 1;
   #turn = 0;
@@ -406,6 +409,8 @@ export class Figure {
   frame(dt: number, time: number): void {
     const now = this.#now;
     for (const k of Object.keys(now) as (keyof Doing)[]) now[k] = damp(now[k], this.doing[k], 5, dt);
+    this.#wide = damp(this.#wide, this.job.wide, 5, dt);
+    this.#ahead = damp(this.#ahead, this.job.ahead, 4, dt);
     const j = this.#joints;
     const t = time + this.#seed;
     const walk = smoothstep(0.08, 0.7, this.#speed);
@@ -558,7 +563,7 @@ export class Figure {
     this.#hand('r', now.sit, 0.14, knee, -0.27, 0.5);
     const down = lerp(Math.min(high + 0.05, 2.06), 1.02, blow);
     // A box is pulled in over an edge, and what one hands to somebody lies on both hands.
-    if (now.lift > now.drape) this.#hold(now.hold, now.sit, lean, now.lift, high + 0.03, 0.27);
+    if (now.lift > now.drape) this.#hold(now.hold, now.sit, lean, now.lift, high + 0.03, this.#ahead - 0.07);
     else this.#hold(now.hold, now.sit, lean, now.drape, down - 0.05, 0.39);
     this.#hand('l', now.push, -0.14, bar, -0.4, 0.35);
     this.#hand('r', now.push, 0.14, bar, -0.4, 0.35);
@@ -568,7 +573,8 @@ export class Figure {
     ] as const) {
       const y = (1.36 + hold(rung + odd)) / this.#size;
       this.#hand(side, now.climb, (s * 0.2) / this.#size, y, -0.14 - RUNGS.leans * y, 0.6, y > 1.5);
-      this.#hand(side, now.lift, (s * 0.1) / this.#size, high, -0.34, 0.85, high > 1.45);
+      const apart = Math.max(0.1, this.#wide) / this.#size;
+      this.#hand(side, now.lift, s * apart, high, -this.#ahead, 0.85, high > 1.45);
     }
     this.#hand('l', now.hips, -0.17, 1.0, -0.03, 1);
     this.#hand('r', now.hips, 0.17, 1.0, -0.03, 1);
@@ -764,7 +770,9 @@ export class Figure {
     const size = this.#size;
     // Under the box when standing, at its sides when it rests on the knees.
     const y = lerp(hips.position.y + 0.06, (SEAT + 0.085) / size, sit);
-    const z = -lerp(0.135 + 0.13 * lean, 0.21, sit);
+    // What is wide hangs clear of their knees.
+    const wide = smoothstep(0.2, 0.35, this.#wide);
+    const z = -lerp(0.135 + 0.13 * lean, 0.21, sit) - 0.1 * wide;
     this.arms.position.set(hips.position.x, lerp(y, high, out), lerp(z, -off, out));
     this.arms.rotation.set(-lean * 0.4 * (1 - sit) * (1 - out), hips.rotation.y, 0);
     if (much < 0.01) return;
@@ -775,9 +783,9 @@ export class Figure {
       this.#hand(
         side,
         much,
-        hips.position.x + (s * lerp(0.19, 0.245, sit)) / size,
-        y + lerp(0.025, 0.17, sit) / size,
-        z - lerp(0.17, 0.1, sit) / size,
+        hips.position.x + (s * lerp(lerp(0.19, 0.245, sit), this.#wide, wide)) / size,
+        y + lerp(lerp(0.025, 0.17, sit), 0.16, wide) / size,
+        z - lerp(lerp(0.17, 0.1, sit), 0.02, wide) / size,
         0.55,
       );
   }

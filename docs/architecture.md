@@ -216,7 +216,15 @@ the right light and the right distance without knowing how.
   Colour comes in when it is shown, so clouds burn at sunset at the right moment, however old the picture is.
 - **Lamps** (`lamps.ts`) light what is around them and show as a glow. A model script says where they hang (`m.lamp`),
   or a view hangs one on a part. The twelve that matter most to the eye are used, fewer at lower quality. None costs
-  anything by day. A pane of glass knows how late somebody is up behind it.
+  anything by day.
+- **A window is a room** (`panes.ts`). The model says how wide and high an opening is, how late somebody is up behind
+  it, and whether there is old glass in it, new glass or none. The shader works out for every pixel what one would see
+  of a room of its own back there: the daylight that falls in, walls, a ceiling, curtains, lamplight, and in front of
+  all that the sky and the hills in the pane. Only Tilda's window has a room that is modelled.
+- **What comes off or goes on piece by piece**, such as the boards of eighty windows, is still one mesh. A piece in a
+  model script says from which count to which it is there (`during`), and the view hands over the counts (`counts` in
+  `solids.build`).
+- **A pile of the same thing** is drawn once for all of it, glass included (`copies.ts`).
 - **Shadows** come in three maps: the helicopter, the landing site, the neighbourhood. The first is drawn for every
   picture. The others take turns, because what is in them hardly moves. The shade of the hills is worked out once for
   the whole valley (`Land.shade`).
@@ -332,8 +340,10 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   doing anything for it. The rest live on by themselves: to bed, out of the rain, out to look at you, and between that
   whatever an errand asks of them (`ERRANDS`): to the oven at half past five, into the line at the hatch. Nobody is
   engaged for an errand, so everything else goes before it. What they do there is up to the feature that sent them: it
-  looks who has arrived and gives them something to hold, to look at or to say (`lamps/round.ts`, `lamps/square.ts`).
-  What people say to one another is heard as a murmur, each at their own pitch (`chats`, `voice`).
+  looks who has arrived and gives them something to hold, to look at or to say (`lamps/round.ts`, `lamps/square.ts`). An
+  errand that is only a habit is `idle` and gives way to any other, and whoever has glass in their arms `shields` it
+  from a rotor with their back. What people say to one another is heard as a murmur, each at their own pitch (`chats`,
+  `voice`).
 - **Rooms** are few. Somebody who goes through a door is gone (`indoors`), unless the room has a hatch one can look in
   by (`seen` in `layout.json`). Then they are drawn in there, in the dark of the room, and a helicopter does not
   frighten them (`housed`).
@@ -366,9 +376,17 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   It swings like a pendulum as long as it is wide, driven by the pull one would feel in the cabin, and what stands above
   the rim goes over it. A helicopter leans into its turns, so what is flown clean stays in: quick rolls, sliding and
   hard landings cost. Paid by the piece (`pieces` in `HAULS`), that is a job.
+- **What is brittle breaks piece by piece** (`cargo/brittle.ts`). An entry in `BRITTLE` says how many a crate holds and
+  where each stands. What the floor does beyond what they bear counts squared, over time, and every piece has its own
+  luck. A helicopter shakes most between hovering and flying, so whoever creeps along breaks more than whoever gets
+  through it. Broken ones stay in the crate, and people take out the others one by one (`takeOne`).
 - **A job with work of its own** is a feature that adds such an entry and runs its people itself. `src/features/hay` is
   the one to read: a landing in a field, four people who share fifty hats among fifty-one haycocks, and rain that sets
   out when you do.
+- **What you brought can be somebody's work for days.** In `src/features/glass` two people take the boards off, window
+  by window, carry one pane at a time across the square and put it in. They do it as errands, so bread, rain, a
+  helicopter overhead and the night still come first, and one can leave at any time. Where they were put down, the
+  crates stay until the last pane is out (`kept`).
 
 ### The sound
 
