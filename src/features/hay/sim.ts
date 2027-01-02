@@ -165,7 +165,7 @@ export default defineSim({
     remark('hay.offer', { on: 'jobs:offered', who: ['tilda', 'dagny'], when: [about], once: true }),
     remark('hay.offer.again', { on: 'jobs:offered', who: 'dagny', when: [about, said('hay.offer', 60)] }),
     remark('hay.withdrawn', { on: 'jobs:withdrawn', who: 'dagny', when: [about, said('hay.offer')] }),
-    remark('hay.take', { on: 'jobs:accepted', who: 'dagny', when: [about] }),
+    remark('hay.take', { on: 'jobs:accepted', who: 'dagny', when: [about, () => true] }),
     remark('hay.dropped', {
       on: 'jobs:failed',
       who: 'dagny',

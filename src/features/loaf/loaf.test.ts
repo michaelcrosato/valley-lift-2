@@ -116,7 +116,7 @@ describe('a loaf for Dagny', () => {
     hang(120, () => world.state(Loaf).waits > 0);
     expect(at(world)).toBe('comes');
     hang(30);
-    expect(ear.heard.map((h) => h.id)).toContain('loaf.waits');
+    expect(ear.heard.some((h) => h.id.startsWith('loaf.waits'))).toBe(true);
     hang(30);
     expect([at(world), busy(world)]).toEqual(['none', []]);
     // It is you who did not come, so nobody tells you off for having left without it.

@@ -220,7 +220,7 @@ export default defineSim({
     remark('wire.offer.again', { on: 'jobs:offered', who: 'dagny', when: [about, said('wire.offer', 60)] }),
     remark('wire.withdrawn', { on: 'jobs:withdrawn', who: 'dagny', when: [about, said('wire.offer')] }),
     remark('wire.take', { on: 'jobs:accepted', who: 'dagny', when: [about], once: true, hush: true }),
-    remark('wire.take.again', { on: 'jobs:accepted', who: 'dagny', when: [about], hush: true }),
+    remark('wire.take.again', { on: 'jobs:accepted', who: 'dagny', when: [about, () => true], hush: true }),
     remark('wire.hop', {
       on: 'watch',
       who: 'dagny',

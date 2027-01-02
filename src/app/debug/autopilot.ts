@@ -15,7 +15,7 @@ import { loadOf, LOADS } from '#features/hook/api.ts';
 import { Jobs, objective } from '#features/jobs/api.ts';
 import { Loaf } from '#features/loaf/api.ts';
 import { HOME } from '#features/outfit/api.ts';
-import { Body } from '#features/physics/api.ts';
+import { Body, Physics } from '#features/physics/api.ts';
 import '#features/player/api.ts';
 import { closest, landingAt, LANDINGS, overhead, PLACES } from '#features/places/api.ts';
 import { Radio } from '#features/radio/api.ts';
@@ -78,6 +78,19 @@ const NARROW = 0.9;
 const TALL = 1.2;
 /** It passes over a wire if the middle of the helicopter comes this close to it, metres. Blades are seven long. */
 const BLADES = 9.5;
+
+/** On the way down it looks for roofs below its blades: so far to each side, and from so high above the ground. Metres. */
+const ASIDE = 8;
+const LOOKS = 45;
+/** What is lower than this is no roof: a wall beside a road, a crate, a cart. */
+const ROOF = 2.5;
+const AROUND = [[0, 0] as const, [1, 0] as const, [-1, 0] as const, [0, 1] as const, [0, -1] as const];
+const roofAt = (world: World, x: number, z: number): number => {
+  const low = world.use(Ground).top(x, z, Infinity);
+  const share = world.use(Physics).sight({ x, y: low + LOOKS, z }, { x, y: low, z });
+  const tall = (1 - share) * LOOKS;
+  return tall > ROOF ? low + tall : -Infinity;
+};
 
 /**
  * With more in it than it can hold up, it stays so many metres above the grass until it is as fast as this, m/s, and does not
@@ -206,6 +219,9 @@ export class Autopilot {
         top = Math.max(top, ground.top(x, z, Infinity));
         for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - tips);
         for (const wire of overhead(world, x, z, BLADES)) top = Math.max(top, closest(wire, x, z).y);
+        // Everywhere else it is far above all of them.
+        if (landing && away > near)
+          for (const [i, k] of AROUND) top = Math.max(top, roofAt(world, x + i * ASIDE, z + k * ASIDE));
       }
       // What hangs under it has to clear that too.
       const hangs = tows ? TALL - tows.off.y : 0;

@@ -191,7 +191,7 @@ export default defineSim({
       once: true,
     }),
     remark('ferry.offer.again', { on: 'jobs:offered', who: 'dagny', when: [about, said('ferry.offer', 60)] }),
-    remark('ferry.take', { on: 'jobs:accepted', who: 'dagny', when: [about], hush: true }),
+    remark('ferry.take', { on: 'jobs:accepted', who: 'dagny', when: [about, () => true], hush: true }),
     remark('ferry.board', {
       on: 'people:boarded',
       who: OLEG,

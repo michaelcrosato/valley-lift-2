@@ -187,7 +187,7 @@ export default defineSim({
       when: [about, finished(LIGHT)],
     }),
     remark('oil.take', { on: 'jobs:accepted', who: ['dagny', 'dagny'], when: [about], once: true }),
-    remark('oil.take.again', { on: 'jobs:accepted', who: 'dagny', ways: 2, when: [about] }),
+    remark('oil.take.again', { on: 'jobs:accepted', who: 'dagny', ways: 2, when: [about, () => true] }),
     remark('oil.nag', { on: 'watch', who: 'dagny', when: [waited('hook', 40), hooking, off], once: perJob }),
     remark('oil.up', {
       on: 'flight:liftoff',

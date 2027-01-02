@@ -63,7 +63,7 @@ export default defineSim({
     }),
     remark('loaf.comes.again', { on: 'loaf:comes', who: 'tilda', ways: 5, urgency: 'now' }),
     // You are up there, and she is down there.
-    remark('loaf.waits', { on: 'watch', who: 'tilda', when: [waiting(ASKS)], every: 900 }),
+    remark('loaf.waits', { on: 'watch', who: 'tilda', ways: 4, when: [waiting(ASKS)], every: 900 }),
     remark('loaf.given', {
       on: 'loaf:given',
       who: 'tilda',

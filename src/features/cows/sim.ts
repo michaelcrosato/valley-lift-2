@@ -214,6 +214,7 @@ export default defineSim({
     remark('cows.kneel', {
       on: 'watch',
       who: RUNA,
+      ways: 3,
       when: [waited('hook', TRIES), hooking, aloft, said('cows.lower', TRIES)],
       once: perJob,
     }),

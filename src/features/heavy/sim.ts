@@ -118,7 +118,7 @@ export default defineSim({
     remark('heavy.call', { on: 'jobs:offered', who: ['tilda', 'dagny'], when: [about], once: true }),
     remark('heavy.call.again', { on: 'jobs:offered', who: 'tilda', ways: 2, when: [about] }),
     remark('heavy.take', { on: 'jobs:accepted', who: 'dagny', when: [about], once: true }),
-    remark('heavy.take.again', { on: 'jobs:accepted', who: 'dagny', ways: 2, when: [about] }),
+    remark('heavy.take.again', { on: 'jobs:accepted', who: 'dagny', ways: 2, when: [about, () => true] }),
 
     // She has done this before, and she can see you from her table.
     remark('heavy.loaded', {

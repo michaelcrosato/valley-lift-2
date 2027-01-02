@@ -302,7 +302,8 @@ describe('a wire for Six Arch', () => {
     expect([world.state(Wire).strung, world.state(Wire).lost]).toEqual([null, 1]);
     wait(sim, 2);
     expect(findPerson(world, 'ylva')!.busy).toBeNull();
-    play(sim, () => world.state(Jobs).offer?.about === WIRE, 400);
+    // Emil may still be climbing out when you have got your breath back. Then it is something else first.
+    play(sim, () => world.state(Jobs).offer?.about === WIRE, 900);
   });
 
   it('can be given up, and Emil gets home when nobody looks', async () => {

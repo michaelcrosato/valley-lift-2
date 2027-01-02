@@ -129,6 +129,7 @@ export default defineSim({
     remark('narrows.hello.fog', {
       on: 'landmark:in',
       who: 'ylva',
+      ways: 4,
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, foggy],
       every: GREETS,
       urgency: 'chat',
@@ -205,7 +206,7 @@ export default defineSim({
     remark('narrows.goose.again', {
       on: 'narrows:slipped',
       who: 'ylva',
-      ways: 3,
+      ways: 6,
       when: [goose],
       every: 100,
       after: 1.6,

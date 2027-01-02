@@ -32,9 +32,21 @@ const text = defineText({
   'narrows.hello.8': ['That’s the whole queue, then. Go on through.', 'Nobody else comes by.'],
   'narrows.hello.9': ['Six Arch. Nothing to report. That was you, and I’ve reported it.'],
 
-  'narrows.hello.fog': [
+  'narrows.hello.fog.1': [
     'The gorge is full of fog, right up to my boots. Go over me today, not under.',
     'She stands guard on the bridge.',
+  ],
+  'narrows.hello.fog.2': [
+    'Six Arch to whatever that is. I can’t see you, so don’t you go looking for me. Stay high.',
+    'In thick fog. She stands guard on the bridge.',
+  ],
+  'narrows.hello.fog.3': [
+    'Fog. I’ve been guarding my own feet since breakfast. Go over the top.',
+    'She stands guard on the bridge.',
+  ],
+  'narrows.hello.fog.4': [
+    'There’s a bridge under you somewhere. I’m on it. Please keep it that way.',
+    'In thick fog. She stands guard on the bridge, and does not want the helicopter to hit it.',
   ],
 
   'narrows.hello.rain': [
@@ -86,6 +98,18 @@ const text = defineText({
     'The helicopter again, with its lights off. She calls it a goose, and knows better.',
   ],
   'narrows.goose.again.3': ['Goose. Same goose.', 'The helicopter again, with its lights off.'],
+  'narrows.goose.again.4': [
+    'Big goose, no lights. If it lays anything, I’m not going down to look.',
+    'The helicopter again, with its lights off.',
+  ],
+  'narrows.goose.again.5': [
+    'I’ve got more geese in this book than people.',
+    'The list she keeps on guard. The helicopter again, with its lights off.',
+  ],
+  'narrows.goose.again.6': [
+    'Goose. I’ve never met one that kept to the road before.',
+    'The helicopter again, with its lights off. Six Arch is a bridge.',
+  ],
   'narrows.goose.lit': [
     'That goose has just switched its lights on. I’ll cross it out, then.',
     'The helicopter had passed with its lights off, and put them on while she could still see it.',

@@ -3,7 +3,7 @@ import '#features/cargo/api.ts';
 import { between, dayOf, hoursAt, isDark, strikes } from '#features/clock/api.ts';
 import '#features/countryside/api.ts';
 import { CALLERS } from '#features/earshot/api.ts';
-import { AIRFRAMES, Hanging, mine, playerCraft, type CraftData } from '#features/flight/api.ts';
+import { AIRFRAMES, Hanging, mine, playerCraft } from '#features/flight/api.ts';
 import { blind } from '#features/fog/api.ts';
 import { idle, Jobs, nothingOn, perJob, waited, workedBefore, working } from '#features/jobs/api.ts';
 import { unlit } from '#features/lights/api.ts';
@@ -16,15 +16,9 @@ import { SPEAKERS } from '#features/radio/api.ts';
 import '#features/sheep/api.ts';
 import { remark, said, unsaid } from '#features/talk/api.ts';
 import { wiresNear } from '#features/telegraph/api.ts';
+import { moments } from './moments.ts';
 import { rain } from './rain.ts';
-
-/** Something about the helicopter you fly, while it still flies. */
-const craft =
-  (is: (c: CraftData, world: World) => boolean) =>
-  (world: World): boolean => {
-    const c = playerCraft(world)?.craft;
-    return c?.wrecked === false && is(c, world);
-  };
+import { atHome, craft, flew, FREE, HOMES, jobs, notYet } from './when.ts';
 
 /** Not the rope of a ferry. */
 const wire = (_: World, e: GameEvents['telegraph:cut']): boolean => !e.rope;
@@ -53,8 +47,6 @@ const wiresAhead = (world: World): boolean => {
   const wires = wiresNear(world, at.x, at.z);
   return wires !== undefined && wires.away < 25 + c.read.speed * 3.5;
 };
-/** It came down out of the air, and did not just hop. */
-const flew = (_: World, e: Touchdown): boolean => e.aloft >= 8;
 const atGoal = (world: World): boolean => {
   const to = world.state(Jobs).active?.to;
   return to !== undefined && playerAt(world)?.place === to;
@@ -75,7 +67,6 @@ const high = [
   // Nobody sees you in there, and she sees nothing out of hers.
   (world: World): boolean => !hidden(world) && !blind(world, HOME),
 ];
-const atHome = (world: World): boolean => playerAt(world)?.place === HOME;
 /** Down at home for long enough to notice that nobody comes with anything. */
 const waiting = (world: World): boolean =>
   atHome(world) && nothingOn(world) && craft((c) => c.read.landed && c.read.landedFor > 13)(world);
@@ -176,7 +167,7 @@ export default defineSim({
     remark('dagny.sheep.again', {
       on: 'sheep:bolt',
       who: 'dagny',
-      ways: 3,
+      ways: 6,
       when: [mine, flying, said('dagny.sheep', 600)],
       after: 1.6,
       urgency: 'chat',
@@ -191,7 +182,7 @@ export default defineSim({
       urgency: 'chat',
     }),
 
-    remark('dagny.take', { on: 'jobs:accepted', who: 'dagny', ways: 5 }),
+    remark('dagny.take', { on: 'jobs:accepted', who: 'dagny', ways: 8 }),
     remark('dagny.nag', {
       on: 'watch',
       who: 'dagny',
@@ -208,14 +199,14 @@ export default defineSim({
     remark('dagny.loaded', {
       on: 'jobs:stage',
       who: 'dagny',
-      ways: 4,
+      ways: 7,
       when: [(_, e) => e.before === 'load' && e.stage === 'fly'],
       params: kg,
     }),
     remark('dagny.up', {
       on: 'flight:liftoff',
       who: 'dagny',
-      ways: 6,
+      ways: 8,
       // With something on the hook she is not done watching yet.
       when: [(world, e) => working('fly')(world) && !world.has(e.craft, Hanging)],
       once: perJob,
@@ -240,7 +231,7 @@ export default defineSim({
     remark('dagny.paid', {
       on: 'jobs:paid',
       who: 'dagny',
-      ways: 5,
+      ways: 9,
       after: 1,
       params: total,
     }),
@@ -274,7 +265,7 @@ export default defineSim({
     remark('dagny.down.soft', {
       on: 'flight:touchdown',
       who: 'dagny',
-      ways: 4,
+      ways: 7,
       when: [mine, flew, atGoal, grade('soft')],
       every: 240,
       after: 0.8,
@@ -297,9 +288,9 @@ export default defineSim({
     remark('dagny.home', {
       on: 'flight:touchdown',
       who: 'dagny',
-      ways: 6,
-      when: [mine, flew, atHome, idle, workedBefore],
-      once: (world) => world.state(Jobs).done.length,
+      ways: 9,
+      when: [mine, flew, atHome, idle, workedBefore, notYet(...HOMES)],
+      once: jobs,
       after: 1.2,
       params: (world) => ({ money: world.state(Outfit).money }),
     }),
@@ -307,16 +298,16 @@ export default defineSim({
     remark('dagny.free', {
       on: 'watch',
       who: 'dagny',
-      ways: 5,
-      when: [waiting, workedBefore, between(5, 21)],
-      once: (world) => world.state(Jobs).done.length,
+      ways: 8,
+      when: [waiting, workedBefore, between(5, 21), notYet(...FREE)],
+      once: jobs,
       urgency: 'chat',
     }),
 
     remark('dagny.dusk', {
       on: 'clock:struck',
       who: 'dagny',
-      ways: 2,
+      ways: 4,
       when: [strikes(17.5), aloft],
       once: dayOf,
     }),
@@ -332,7 +323,8 @@ export default defineSim({
       on: 'flight:touchdown',
       who: 'dagny',
       ways: 2,
-      when: [mine, flew, atHome, idle, workedBefore, between(21.5, 4)],
+      // Before whatever else there is to say at that hour.
+      when: [mine, flew, atHome, idle, workedBefore, between(21.5, 4), () => true, () => true],
       // Once a night, and a night has two dates.
       once: (world) => Math.floor(hoursAt(world) / 24 + 0.5),
       after: 1.2,
@@ -346,6 +338,7 @@ export default defineSim({
     }),
 
     ...rain,
+    ...moments,
 
     remark('dagny.wires', {
       on: 'watch',

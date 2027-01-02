@@ -202,7 +202,7 @@ export default defineSim({
       who: 'dagny',
       when: [about, said('casper.offer')],
     }),
-    remark('casper.take', { on: 'jobs:accepted', who: 'dagny', when: [about] }),
+    remark('casper.take', { on: 'jobs:accepted', who: 'dagny', when: [about, () => true] }),
     remark('casper.dropped', {
       on: 'jobs:failed',
       who: 'dagny',

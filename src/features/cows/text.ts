@@ -136,7 +136,17 @@ const text = defineText({
   'cows.left.2': ['Left. Come over.'],
   'cows.right.1': ['To your right a bit. There’s a good helicopter.'],
   'cows.right.2': ['Right. Over. Over.'],
-  'cows.kneel': ['Or lie down next to her, if that’s easier. I can hook you on from the grass just as well.'],
+  'cows.kneel.1': [
+    'Or lie down next to her, if that’s easier. I can hook you on from the grass just as well.',
+  ],
+  'cows.kneel.2': [
+    'My arms are getting shorter. Sit down in the grass beside us, and I’ll do it from there.',
+    'She has held up the hook for a long time. The helicopter can land as well.',
+  ],
+  'cows.kneel.3': [
+    'She’s lost interest. Put yourself down next to her. She likes company.',
+    'The cow. The helicopter hovers for too long, and can land as well.',
+  ],
   'cows.hooked.1': ['She’s on. Now go up like smoke. Straight, and no hurry.'],
   'cows.hooked.2': ['That’s her. Take up the line gently. It ends in somebody.'],
   'cows.hooked.3': ['On. Up you go, my love. … The cow, I mean.'],

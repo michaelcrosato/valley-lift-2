@@ -3,6 +3,17 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 2 January 2027: two weeks by ear
+
+- **Fewer lines come back.** The autopilot has played two more weeks, and every line was counted. What one hears on every flight
+  had four or five ways to be said, and that is not enough for a week. Dagny, Casper, Ylva, Oleg and Runa have about fifty new
+  ones. Some of hers only come in rain, in fog, in the dark or after a good day’s pay.
+- **Once is enough.** Dagny greets you once after each job and says once that there is nothing to do. She said both again after
+  every hop.
+- **The flight home with Ottilie crashed in both weeks.** That was not the game but the autopilot: it came down over Emil’s roof,
+  which it did not know about. Now it looks for roofs on its way, and goes round them.
+- Checked: landings from eight sides at four places, what Dagny says at four hours of the day, and every test that runs here.
+
 ## 1 January 2027, night: late for supper
 
 - **Somebody is not back by evening** (`mushrooms`). Ottilie is seventy-nine and Hedda’s mother. Every third day or so she goes up

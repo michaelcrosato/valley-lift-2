@@ -31,6 +31,11 @@ const field = (world: World): boolean =>
 /** No oil, and all of them, or all but one, really are where there is some. */
 const without = (world: World): boolean => calls(world) && inKitchen(world) > 3;
 const before = (world: World): boolean => world.state(Lamps).evenings === 0;
+/** Down in the town, and not in pieces. */
+const stands = (world: World): boolean => {
+  const you = playerAt(world);
+  return you?.place === TOWN && !you.craft.wrecked;
+};
 /** He would hear her without a radio. */
 const HEARS = 250;
 const elsewhere = (world: World): boolean => {
@@ -116,7 +121,7 @@ export const words: readonly ContentEntry[] = [
   remark('lamps.between', {
     on: 'flight:landed',
     who: 'tilda',
-    when: [mine, isDark, field, calls, (world) => playerAt(world)?.place === TOWN],
+    when: [mine, isDark, field, calls, stands],
     once: true,
     after: 2.5,
   }),
