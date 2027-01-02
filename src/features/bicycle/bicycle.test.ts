@@ -75,6 +75,7 @@ describe('a bicycle for Ylva', () => {
   it('gets there, in one go, and is paid for out of a jar', () => {
     const { sim, log } = whole;
     const { world } = sim;
+    expect(log.filter((e) => e.type === 'flight:crash')).toEqual([]);
     expect(total(world)).toBe(180 + 60);
     const order = ['accepted', 'up', 'perched', 'strap', 'given', 'bell', 'paid'].map((t) =>
       at(log, `${t === 'accepted' || t === 'paid' ? 'jobs' : 'bicycle'}:${t}`),

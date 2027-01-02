@@ -10,13 +10,6 @@ export interface Happened {
   readonly data: Record<string, unknown>;
 }
 
-/** Writes down everything that happens from now on. */
-export const follow = (sim: Simulation): Happened[] => {
-  const log: Happened[] = [];
-  sim.listen((e) => log.push({ time: sim.world.time, type: e.type, data: e.data }));
-  return log;
-};
-
 /** What the game wants and where the player is with it, for whoever has to find out from a log why nothing came of it. */
 const whereabouts = ({ world }: Simulation, jobs: readonly string[]): string => {
   const { active, offer, coming } = world.state(Jobs);
@@ -36,6 +29,16 @@ const whereabouts = ({ world }: Simulation, jobs: readonly string[]): string => 
   ]
     .filter(Boolean)
     .join('; ');
+};
+
+/** Writes down everything that happens from now on, and after a crash where that was and what for. */
+export const follow = (sim: Simulation): Happened[] => {
+  const log: Happened[] = [];
+  sim.listen((e) => {
+    const data = e.type === 'flight:crash' ? { ...e.data, where: whereabouts(sim, []) } : e.data;
+    log.push({ time: sim.world.time, type: e.type, data });
+  });
+  return log;
 };
 
 /** Lets the autopilot play until something is true. */

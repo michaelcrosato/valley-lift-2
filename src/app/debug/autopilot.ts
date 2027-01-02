@@ -86,6 +86,12 @@ const LOOKS = 45;
 /** What is lower than this is no roof: a wall beside a road, a crate, a cart. */
 const ROOF = 2.5;
 const AROUND = [[0, 0] as const, [1, 0] as const, [-1, 0] as const, [0, 1] as const, [0, -1] as const];
+/** Treetops that it will not clear by so many metres at this climb, m/s, before it is there: then it goes only so fast, m/s. */
+const CROWNS = 3;
+const CLIMBS = 5;
+const CREEPS = 7;
+/** Lifting off from beside something, it turns and leaves only when it is so far above that. Metres. */
+const CLEARS = 6;
 const roofAt = (world: World, x: number, z: number): number => {
   const low = world.use(Ground).top(x, z, Infinity);
   const share = world.use(Physics).sight({ x, y: low + LOOKS, z }, { x, y: low, z });
@@ -217,6 +223,7 @@ export class Autopilot {
       // that swings about below, it counts nearly whole, and on the way down all of it.
       const tips = tows ? 6 : landing ? 0 : 20;
       let top = -Infinity;
+      let lacks = -Infinity;
       // The more it carries, the longer it takes to climb over something, and the earlier it has to begin.
       const step = lerp(1.1, 1.9, clamp((craft.load - 650) / 150, 0, 1));
       for (let t = 0; t <= 7; t++) {
@@ -224,7 +231,11 @@ export class Autopilot {
         const z = b.p.z + b.v.z * t * step;
         // Over a bridge, not under it.
         top = Math.max(top, ground.top(x, z, Infinity));
-        for (const tree of ground.trees(x, z, 10)) top = Math.max(top, tree.y + tree.height - tips);
+        for (const tree of ground.trees(x, z, 10)) {
+          const tip = tree.y + tree.height;
+          top = Math.max(top, tip - tips);
+          lacks = Math.max(lacks, tip + CROWNS - (b.p.y - 1.75) - CLIMBS * t * step);
+        }
         for (const wire of overhead(world, x, z, BLADES)) top = Math.max(top, closest(wire, x, z).y);
         // Everywhere else it is far above all of them.
         if (landing && away > near)
@@ -240,6 +251,16 @@ export class Autopilot {
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
       if (over < 24 && ahead > (full ? CARRIED + 8 : gentle ? SHUDDERS : 18))
         stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
+      // And never into the crowns of a wood that climbs as fast as it does.
+      if (!landing && !full && lacks + hangs > 0)
+        stick.pitch = Math.min(stick.pitch, (CREEPS - ahead) * 0.11);
+      // From a wall, or from beside one, straight up first: the tail swings round as well.
+      if (!landing && !full && !tows && craft.read.speed < 5) {
+        const beside = Math.max(
+          ...AROUND.map(([i, k]) => ground.top(b.p.x + i * ASIDE, b.p.z + k * ASIDE, Infinity)),
+        );
+        if (b.p.y - 1.75 - beside < CLEARS) stick.pitch = stick.roll = stick.yaw = 0;
+      }
       if (runs && ahead < CARRIED + 4) stick.pitch = Math.abs(turn) < 0.3 ? (ahead < CARRIED ? 0.9 : 0.4) : 0;
       // What stands on the ground has to come off it first, or it is dragged along.
       if (tows && tows.low < 0.4 && !(sets && away < near)) {
