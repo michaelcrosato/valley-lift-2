@@ -61,6 +61,8 @@ const SET = 0.4;
 /** It takes a knock of so many m/s without harm. What each m/s above that costs. */
 const TOUGH = 2.2;
 const HARM = 0.13;
+/** Whatever falls rocks from one edge onto the other afterwards. So many seconds of that are one fall, and its worst knock counts. */
+const FALL = 1.5;
 
 /** How a board takes the air that comes along it and square to it. */
 const SAIL = {
@@ -237,8 +239,14 @@ const look = (world: World): void => {
   }
 };
 
-/** When each load last struck something, and how hard. Only to say it once. */
-const blows = new WeakMap<World, Map<Entity, { at: number; speed: number }>>();
+/** When each load last struck something, and how hard, to say it only once. And the worst of this fall, and since when it falls. */
+interface Blow {
+  at: number;
+  speed: number;
+  worst: number;
+  since: number;
+}
+const blows = new WeakMap<World, Map<Entity, Blow>>();
 
 export default defineSim({
   id: 'hook',
@@ -267,12 +275,19 @@ export default defineSim({
       const slung = world.get(entity, Slung);
       if (!slung) return;
       let mine = blows.get(world);
-      if (!mine) blows.set(world, (mine = new Map<Entity, { at: number; speed: number }>()));
+      if (!mine) blows.set(world, (mine = new Map<Entity, Blow>()));
       const last = mine.get(entity);
       if (last && world.time - last.at < 0.25 && speed < last.speed * 1.4) return;
-      mine.set(entity, { at: world.time, speed });
+      const falls = last && world.time - last.since < FALL ? last : undefined;
+      const before = Math.max(TOUGH, falls?.worst ?? 0);
+      mine.set(entity, {
+        at: world.time,
+        speed,
+        worst: Math.max(speed, falls?.worst ?? 0),
+        since: falls?.since ?? world.time,
+      });
       world.emit('hook:struck', { load: entity, against, speed });
-      if (!world.define(LOADS, slung.kind).alive) hurtLoad(world, entity, (speed - TOUGH) * HARM);
+      if (!world.define(LOADS, slung.kind).alive) hurtLoad(world, entity, (speed - before) * HARM);
     },
   },
 });

@@ -232,7 +232,8 @@ describe('on a line', () => {
     const sim = await from('fly');
     const { world } = sim;
     const log = follow(sim);
-    flies(sim, 19, () => total(world) !== undefined, 330);
+    // The wind comes on top of that.
+    flies(sim, 17, () => total(world) !== undefined, 360);
     expect(table(sim)).toMatchObject({ leg: true, owner: 'you' });
     expect(log.find((e) => e.type === 'table:given')!.data).toEqual({ legs: 4 });
     expect(total(world)).toBe(60);

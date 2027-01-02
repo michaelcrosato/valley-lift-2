@@ -177,11 +177,12 @@ describe('a wire for Six Arch', () => {
     const sim = await from('tie');
     const { world } = sim;
     const { p } = drumOf(world)!.body;
-    const before = { ...p };
+    const own = toBridge(p.x, p.z);
     let last = besideDrum(world)!;
     for (let i = 1; i < 60; i++) {
-      p.x = before.x + 0.9 * Math.sin(i / 9);
-      p.z = before.z + 0.9 * Math.sin(i / 7);
+      // Some hand's breadths this way and that, and never off the side of the bridge.
+      const aside = own.x - Math.sign(own.x) * 0.35 * Math.sin(i / 9) ** 2;
+      Object.assign(p, inBridge(aside, own.z + 0.35 * Math.sin(i / 7)));
       const now = besideDrum(world)!;
       expect(far(now, last)).toBeLessThan(1);
       expect(now.heading).toBe(last.heading);
