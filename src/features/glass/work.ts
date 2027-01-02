@@ -86,8 +86,8 @@ const choose = (world: World, s: GlassData, p: PersonData): Task | undefined => 
   const open = s.glass + Math.min(AHEAD, coming(world));
   if (p.who === HELPER) {
     if (putty) return task('seals', s.sealed);
-    const next = claimed(s, p, 'pulls', s.off) ? s.off + 1 : s.off;
-    if (day && next < open) return task('pulls', next);
+    // One window after the other: boards are only counted.
+    if (day && s.off < open && !claimed(s, p, 'pulls', s.off)) return task('pulls', s.off);
     return day && left(world) > 0 ? task('waits', s.glass) : undefined;
   }
   if (carries(p)) return task('brings', s.glass);
@@ -200,7 +200,7 @@ const at = (world: World, s: GlassData, p: PersonData, t: Task, ago: number): vo
       const nail = Math.min(3, Math.floor((ago / PULLS) * 4));
       p.works = { does: 'twist', high: lerp(NAILS[1], NAILS[0], nail / 3), until };
       if (ago < PULLS) return;
-      s.off = Math.max(s.off, window + 1);
+      s.off = window + 1;
       world.emit('glass:bare', { window, who });
       next();
       return;
@@ -218,6 +218,11 @@ const step = (world: World, s: GlassData, p: PersonData, t: Task): void => {
     (t.does === 'takes' && !nextCrate(world)) ||
     // It is in, and then something took him away from it.
     (t.does === 'sets' && t.since === null && s.glass > t.window) ||
+    // He was going to do her work, and there she is.
+    ((t.does === 'pulls' || t.does === 'seals') &&
+      t.since === null &&
+      p.who === CARRIER &&
+      helped(world, s)) ||
     // Whoever waits looks about for something to do all the time.
     t.does === 'waits';
   if (gone) {

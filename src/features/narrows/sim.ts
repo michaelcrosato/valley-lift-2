@@ -134,6 +134,7 @@ export default defineSim({
     remark('narrows.hello.rain', {
       on: 'landmark:in',
       who: 'ylva',
+      ways: 4,
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, wet],
       every: 100,
       urgency: 'chat',

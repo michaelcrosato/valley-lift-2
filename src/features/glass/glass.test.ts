@@ -9,7 +9,16 @@ import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { FOOTING } from '#features/larkspur/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
-import { findPerson, gapTo, indoors, wayTo, type PersonData, type Wall } from '#features/people/api.ts';
+import {
+  engage,
+  findPerson,
+  gapTo,
+  indoors,
+  letGo,
+  wayTo,
+  type PersonData,
+  type Wall,
+} from '#features/people/api.ts';
 import { Body, Physics } from '#features/physics/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
 import { GLAZING } from '#features/sorrel/api.ts';
@@ -195,6 +204,24 @@ describe('glass for Sorrel', () => {
     goHome(sim);
     sim.advance(4);
     expect(depot(world, TOWN).filter((c) => c.kind === GLASS)).toEqual([]);
+  });
+
+  it('loses its boards one after the other, also when he wanted to begin and is kept from it', async () => {
+    const { sim, world, log } = await from(given);
+    goHome(sim);
+    sleep(sim, DAY[0] - 0.2);
+    const s = world.state(Glass);
+    s.off = s.glass;
+    const first = s.glass;
+    // He sets out for it, and somebody else needs him.
+    s.hands = { casper: { does: 'pulls', window: first, since: null } };
+    engage(world, 'casper', 'test');
+    for (let t = 0; t < 120; t++) sim.advance(1);
+    letGo(world, 'casper', 'test');
+    for (let t = 0; t < 300; t++) sim.advance(1);
+    const bare = log.flatMap((e) => (e.type === 'glass:bare' ? [(e.data as { window: number }).window] : []));
+    expect(bare.length).toBeGreaterThan(2);
+    expect(bare).toEqual(bare.map((_, n) => first + n));
   });
 
   it('is asked for once more if it does not get there', async () => {
