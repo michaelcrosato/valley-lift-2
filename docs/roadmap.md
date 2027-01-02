@@ -13,6 +13,9 @@ drum of wire hangs on a line under the helicopter, across the gap in a broken br
 how it was checked is in `log.md`. Nobody has played it with a real controller, on a phone or on a graphics card yet, so
 whatever the owner says about it goes to the top of the list below.
 
+The order in which the branch `claude/valley-lift-rounds` takes what follows, and how one can tell that an item is done, is
+in `plan.md`.
+
 ## Next: make it good before making it big
 
 1. **Everyday work that is worth doing.** Calls that come out of what a town needs, each a flying problem of its own,
@@ -37,22 +40,26 @@ whatever the owner says about it goes to the top of the list below.
      Sorrel's half gets mended too, the bell at the bridge rings, and a mother can talk to her daughter. And before the
      job, his walk to the camp.
    - A patient who must not be shaken.
-   - One skid on the bridge: Casper sends his sister a bicycle.
-3. **Camp life.** Somebody besides Dagny. Things to do between flights, on foot or from the seat.
-4. **The second silent place**, found from the air before it is heard.
+   - _One skid on the bridge_ is there: Casper has sent his sister a bicycle. Next: somewhere else that wants one skid and
+     somebody who gets in or out over it.
+   - _Cows on the line_ are there (see the log): five of them, each with a temper, down from a pasture that nobody knew of.
+     And what their milk is for: _butter_, which one has to fly badly for (see the log). Next: what there is at the camp of it.
+   - _Looking for somebody_ is there (see the log): an old woman with a white umbrella, somewhere in a circle. Next: somebody who
+     has to be found in fog, by ear alone.
+   - _A round against the clock_ is there (see the log): a market day, four places before the bell rings at ten. Next: a parcel that
+     somebody bought there and cannot carry home.
+3. **Camp life.** There are a dog and a radio to turn now. Next, things to do between flights on foot.
+4. **Teasel**, the second silent place, is there, with half a radio, a girl who can spell by now, and a ferry on which its
+   people and Sorrel's visit each other. Tilda has seen who has been answering her (see the log). Next: a summer there.
+5. **Things that money can buy.** A table for Dagny, paint for the Heron and Casper in the open door are there (see the log).
+   Next: what makes the camp a place one likes to come back to.
 
 Whenever somebody can: measure on a real graphics chip. By estimate the picture now fits (`frame-time.md`).
 
-Small and still open: mist over the camp a little thick · nobody shoves the crates, they glide off the cart · sheets on
-the pad should tear loose if you land too hard · sheep that run from the noise · wheel ruts that begin abruptly beside
-the road near (−1560, 600) · the beacon is a flat blob up close · barns and walls can still stand between the eye and
-the helicopter, only trees give way · skids sound the same on gravel, steel matting and grass · canvas makes no sound
-under the rotor · the town clock could have lit faces once it is mended · doors make no sound · no water runs off the
-roofs of Sorrel, only off awnings · the river is a little too coloured in rain · no mist rises from wet ground after a
-shower · fences and walls far away sparkle a little when the picture moves slowly · black slits at the corners of crates
-and bags from close by · puddles far away have steps for edges · leaves do not lie under the trees they fell from.
+Small and still open: mist over the camp a little thick · the town clock could have lit faces once it is mended · fences and
+walls far away sparkle a little when the picture moves slowly · leaves do not lie under the trees they fell from.
 
 ## Later, one line each
 
-Crew with traits and moods · stores and prices per town · factions that hold ground and move · trade heard on the net ·
-more craft · weapons, planes, vehicles · recorded voices · a map drawn by hand as you find things
+More crew, with traits and moods · stores and prices per town · factions that hold ground and move · trade heard on the net ·
+more craft · weapons, planes, vehicles · recorded voices

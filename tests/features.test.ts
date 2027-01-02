@@ -1,7 +1,8 @@
 /** Features come and go without anything else having to change. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { defineSim, defineState, type SimFeature } from '#kernel/index.ts';
+import { defineSim, defineState, type SimFeature, type Simulation } from '#kernel/index.ts';
 import { daysLater, storySoFar } from '#app/debug/story.ts';
+import { Ferry } from '#features/ferry/api.ts';
 import { Craft, playerCraft } from '#features/flight/api.ts';
 import { Jobs, working, workingOn } from '#features/jobs/api.ts';
 import { Lineside } from '#features/lineside/api.ts';
@@ -57,41 +58,57 @@ describe('the features', () => {
     expect(told(back)).toEqual(told(all));
   });
 
-  it('can each go out of a game that is under way, and come back into it', async () => {
-    const [one, two, three, four] = [
-      ...[await startSim(features), await startSim(features)],
-      ...[await startSim(features), await startSim(features)],
-    ] as const;
-    for (const sim of [one, two, three, four]) sim.advance(1);
-    const saves = [one.save()];
-    // In the middle of two jobs, with a load on a line, crates in the cabin, people at work, and everybody on the radio.
-    storySoFar(one, 8.6, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats']);
-    play(one, () => workingOn('wire-gap', 'tie')(one.world));
-    storySoFar(two, 12.7, ['emil.radio', 'sorrel.flour']);
-    play(two, () => working('fly')(two.world));
-    expect([one, two].map((sim) => sim.world.state(Jobs).active?.type)).toEqual(['wire', 'haul']);
-    // And with somebody on a ladder against a pole, a wire in his hands.
-    storySoFar(three, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap']);
-    for (let i = 0; i < 200 && three.world.state(Lineside).does !== 'hauls'; i++) three.advance(1);
-    expect(three.world.state(Lineside).does).toBe('hauls');
-    // And with a pot of soup out of the cabin in his arms, and his lantern in the grass.
-    storySoFar(four, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap']);
-    four.advance(0.1);
-    daysLater(four, 1, 17.3);
-    play(four, () => four.world.state(Lineside).does === 'counts');
-    saves.push(one.save(), two.save(), three.save(), four.save());
-    for (const save of saves)
-      for (const { id } of features) {
-        const gone = leaning(id);
-        const without = await startSim(
-          features.filter((f) => !gone.has(f.id)),
-          { save },
-        );
-        without.advance(1);
-        const back = await startSim(features, { save: without.save() });
-        back.advance(1);
-        expect(back.world.time, `without ${id}`).toBeCloseTo(save.time + 2, 1);
-      }
+  /** Games in the middle of something, so that a lot of it is about features that are gone in a moment. */
+  const under: Readonly<Record<string, (sim: Simulation) => void>> = {
+    'nothing going on': () => undefined,
+    // With a load on a line, people at work, and everybody on the radio.
+    'a wire over a gap': (sim) => {
+      storySoFar(sim, 8.6, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats']);
+      play(sim, () => workingOn('wire-gap', 'tie')(sim.world));
+      expect(sim.world.state(Jobs).active?.type).toBe('wire');
+    },
+    'crates in the cabin': (sim) => {
+      storySoFar(sim, 12.7, ['emil.radio', 'sorrel.flour']);
+      play(sim, () => working('fly')(sim.world));
+      expect(sim.world.state(Jobs).active?.type).toBe('haul');
+    },
+    'somebody on a ladder against a pole, a wire in his hands': (sim) => {
+      storySoFar(sim, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap']);
+      for (let i = 0; i < 200 && sim.world.state(Lineside).does !== 'hauls'; i++) sim.advance(1);
+      expect(sim.world.state(Lineside).does).toBe('hauls');
+    },
+    'a pot of soup out of the cabin in his arms, and his lantern in the grass': (sim) => {
+      storySoFar(sim, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap']);
+      sim.advance(0.1);
+      daysLater(sim, 1, 17.3);
+      play(sim, () => sim.world.state(Lineside).does === 'counts');
+    },
+    // On a load that floats, his hands on a rope that hangs over a river.
+    'somebody who takes himself over to his brother on a ferry': (sim) => {
+      storySoFar(sim, 8.8, ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'casper.home', 'ferry-boat']);
+      sim.advance(0.1);
+      daysLater(sim, 1, 17.2);
+      const { world } = sim;
+      for (let i = 0; i < 900 && world.state(Ferry).visit?.does !== 'crosses'; i++) sim.advance(0.5);
+      expect(world.state(Ferry).visit).toMatchObject({ does: 'crosses', who: 'luka' });
+    },
+  };
+  it.each(Object.keys(under))('can each go out of a game with %s, and come back into it', async (name) => {
+    const sim = await startSim(features);
+    sim.advance(1);
+    under[name]!(sim);
+    const save = sim.save();
+    for (const { id } of features) {
+      const gone = leaning(id);
+      const without = await startSim(
+        features.filter((f) => !gone.has(f.id)),
+        { save },
+      );
+      without.advance(1);
+      const back = await startSim(features, { save: without.save() });
+      back.advance(1);
+      expect(back.world.time, `without ${id}`).toBeCloseTo(save.time + 2, 1);
+    }
   });
 
   it('can be added to from outside: hail that slowly wears the helicopter down', async () => {

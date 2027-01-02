@@ -27,6 +27,7 @@ import {
   inCamp,
   inStock,
   loose,
+  missing,
   restock,
   stands,
   type Drum,
@@ -79,6 +80,12 @@ const spent = (world: World, s: WireData, d: Drum): boolean => {
   // Up there it is Ylva's, and she has no use for wire that is tied to nothing.
   if (bank === 'hers' || s.strung?.tied || !p?.aboard) return true;
   return world.use(Ground).kind(x, z, y) === 'water';
+};
+
+/** It stood on her side, too near to the edge, and has gone over it before she had the end of the wire in her hand. */
+const slid = (s: WireData, d: Drum | undefined): boolean => {
+  if (s.hers.does !== 'waits' && s.hers.does !== 'goes') return false;
+  return !d || d.slung.condition <= 0 || (loose(d) && d.slung.stood > 1.5 && bankOf(d) !== 'hers');
 };
 
 const stageOf = (world: World, s: WireData, d: Drum, job: Job): string => {
@@ -167,8 +174,13 @@ export const wireJob: JobType = {
 
   step(world, job) {
     const s = world.state(Wire);
-    if (job.stage === GIVEN) return back(world, s) ? 'done' : undefined;
     const d = drumOf(world);
+    if (job.stage === GIVEN) {
+      if (!slid(s, d)) return back(world, s) ? 'done' : undefined;
+      // So it was not across after all.
+      job.stage = 'cross';
+      return 'failed';
+    }
     if (!d) return 'failed';
     // Even if it is in pieces by now: the wire is across.
     if (s.strung?.tied && loose(d) && bankOf(d) === 'hers') {
@@ -205,7 +217,11 @@ export const wireJob: JobType = {
           const more = does === 'ties' ? Math.min(1, (world.time - since) / 8) * 0.55 : 0;
           return { text: 'wire.goal.tie', progress: SHARE[does] + more };
         }
-        return busy ?? landing(world, 'wire.goal.land');
+        if (busy) return busy;
+        // He knows that you are there, and he is on his way to your hook.
+        if (you.craft.read.landed && missing(world, d, you.entity) <= 0)
+          return { text: 'wire.goal.hooks', params: { who: `${HE}.name` } };
+        return landing(world, 'wire.goal.land');
       }
       case 'cross':
         return setting(stands(d) && bankOf(d) === 'hers' ? 'wire.goal.let' : 'wire.goal.cross', DOWN.hers);

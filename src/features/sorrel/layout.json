@@ -10,12 +10,15 @@
     "stall-side": { "x": -17.4, "z": 7.6, "turn": 110 },
     "stall-end": { "x": -13.2, "z": 3, "turn": 90 },
     "well": { "x": 7.6, "z": 33, "turn": 160 },
+    "edge": { "x": 60, "z": 28, "turn": 114 },
     "well-side": { "x": 11.2, "z": 32.6, "turn": 215 },
+    "well-far": { "x": 12.9, "z": 35.6, "turn": 238 },
     "pad-left": { "x": -12.2, "z": 8.8, "turn": 66 },
     "pad-back": { "x": -10.2, "z": 9.9, "turn": 46 },
     "pad-near": { "x": -10.8, "z": 3.6, "turn": 95 },
     "pad-far": { "x": -11.4, "z": 5.8, "turn": 86 },
     "shop-in": { "x": -20.33, "z": 16, "turn": 38, "door": { "x": -17.99, "z": 13.0, "up": 0.5 } },
+    "hedda-step": { "x": -7.4, "z": 26.9, "turn": -8 },
     "desk": {
       "x": -14.81,
       "z": 17.55,
@@ -73,8 +76,10 @@
     "tilda": "shop-in",
     "hedda": "hedda-in",
     "casper": "hedda-in",
+    "ottilie": "hedda-in",
     "oleg": "oleg-in",
-    "yara": "yara-in"
+    "yara": "yara-in",
+    "runa": "yara-in"
   },
   "roofs": [{ "x": -20.42, "z": 2.42, "turn": 96, "size": [4, 1.96, 2.75] }],
   "things": [

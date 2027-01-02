@@ -1,6 +1,23 @@
 import { defineState, type Entity, type World } from '#kernel/index.ts';
 import { dropRing, Slung } from '#features/hook/api.ts';
 import { findPerson, handOf, TIP, type PersonData, type Point } from '#features/people/api.ts';
+import { TAKES, type Calls, type Wish } from './over.ts';
+
+export {
+  above,
+  calls,
+  HIGH,
+  holdUp,
+  NECK,
+  RESTS,
+  STILL,
+  STRETCH,
+  TAKES,
+  wish,
+  type Above,
+  type Calls,
+  type Wish,
+} from './over.ts';
 
 /**
  * Beside a helicopter that has landed: they go to the ring, pick it up, bring it, hook it in, and get up again. With a pole
@@ -10,11 +27,9 @@ import { findPerson, handOf, TIP, type PersonData, type Point } from '#features/
 export type Does =
   | ('waits' | 'goes' | 'picks' | 'brings' | 'hooks' | 'up')
   | ('fetches' | 'plants' | 'lifts' | 'hangs' | 'holds' | 'dodges' | 'clears');
-/** What they would have the pilot do, who sees nothing of what is right below. */
-export type Wish = 'lower' | 'higher' | 'still' | 'ahead' | 'back' | 'left' | 'right';
 
 /** Somebody who sees to it that a load gets into the hook of a helicopter. */
-export interface Task {
+export interface Task extends Calls {
   readonly who: string;
   /** Who has engaged them for it. */
   readonly by: string;
@@ -31,9 +46,6 @@ export interface Task {
   readonly pole?: string;
   /** Seconds for which the ring has been at the hook above them. */
   on?: number;
-  /** What the pilot should do, since when, and when that was last said. */
-  wish?: { readonly what: Wish; readonly since: number };
-  told?: number;
 }
 /** A pole with a fork at its end, for a ring and a hook that is out of reach. It stands in the ground until somebody has it. */
 export interface Pole {
@@ -52,13 +64,8 @@ export const Rig = defineState<{ tasks: Task[]; poles?: Record<string, Pole> }>(
 export const TOOL = 'pole';
 export const STUCK = 1.72;
 
-/** With a pole they get a ring into a hook that is between so many metres and so many above the ground. */
-export const HIGH = [2.1, 3.35] as const;
-/** The skids of the Heron are so high then: that is what a pilot has to hold. */
+/** The skids of the Heron are so high when its hook is within reach of a pole: that is what a pilot has to hold. */
 export const HOVERS = [1.75, 3] as const;
-/** So many metres from where the pole stood they follow a hook, and so many seconds they need with both of them still. */
-export const STRETCH = 2;
-export const TAKES = 0.8;
 
 /** Puts a pole into the ground, or the one of that name somewhere else, unless somebody has it. */
 export const setPole = (world: World, name: string, { x, z }: Point): void => {

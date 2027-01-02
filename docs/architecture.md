@@ -294,11 +294,11 @@ the right light and the right distance without knowing how.
 - **What people have put on their land** follows from the fields in the same way: walls, fences, barns, hay, boulders
   (`farm.ts`), and a telegraph line along the road (`line.ts`). Near the front more of it is down (`front.ts`). A place
   adds its own under `farm` and `line` in its `site.json`. About 15,000 things, worked out in a fifth of a second.
-- **Only what is near is solid.** Walls and barns become bodies in the physics when a helicopter comes close and go
-  again when it leaves (`STANDING` in `ground/api.ts`). Hay is not a body: it slows you and is gone, and that is
-  remembered. Wires are lines that a helicopter's parts are tested against, and broken ones are remembered too. So is
-  what somebody has mended. A feature can hang up a wire of its own that is flown into like the rest (`STRANDS` in
-  `telegraph/api.ts`).
+- **Only what is near is solid.** Walls and barns become bodies in the physics when a helicopter comes close and go again
+  when it leaves (`STANDING` in `ground/api.ts`). Hay is not a body: it slows you and is gone, and that is remembered.
+  Wires are lines that a helicopter's parts are tested against, and broken ones are remembered too. So is what somebody has
+  mended. A feature can hang up a wire of its own that is flown into like the rest (`STRANDS` in `telegraph/api.ts`), or a
+  rope that moves, since it is asked at every tick.
 
 ### The weather
 
@@ -320,6 +320,9 @@ It follows from the hour and the game's seed, so little of it is saved, and test
 - **People** (`people`) live somewhere, walk round what is in the way, climb aboard, weigh something and get out. Views
   draw them, and nothing else about them is visual. At night they go in by a real door and to bed (`doors` and `beds` in
   `layout.json`), their window goes dark, and a helicopter wakes them: they come out with a lantern.
+- **Somebody in the door** (`crew`) sits on its sill instead of on a seat (`watch` in `aboard`), and looks down with the same
+  eyes as the landing aid: `aimOf` in `places/api.ts` says what the helicopter, its load or one skid is over, and how high.
+  What he calls out (`crew:call`) is no remark. It has to be short, at once, and gone.
 - **What people say** is data: `remark(id, { on, who, when })`. When several fit, the one that knows the most about the
   moment is said. That is how the game gets wordy without a tree of dialogue. A remark can be a question.
 - **What belongs together on the radio stays together.** An answer comes right after its question, whatever else waits.
@@ -338,55 +341,61 @@ It follows from the hour and the game's seed, so little of it is saved, and test
   the helicopter (`ROUND`, `hullOf`), with something in their arms or over a shoulder (`holds`), and does things there
   (`push`, `hammer`, `works`, `climbs`, `rests`). What their hands and feet do is drawn and heard without that feature
   doing anything for it. The rest live on by themselves: to bed, out of the rain, out to look at you, and between that
-  whatever an errand asks of them (`ERRANDS`): to the oven at half past five, into the line at the hatch. Nobody is
-  engaged for an errand, so everything else goes before it. What they do there is up to the feature that sent them: it
-  looks who has arrived and gives them something to hold, to look at or to say (`lamps/round.ts`, `lamps/square.ts`). An
-  errand that is only a habit is `idle` and gives way to any other, and whoever has glass in their arms `shields` it
-  from a rotor with their back. What people say to one another is heard as a murmur, each at their own pitch (`chats`,
-  `voice`).
-- **Rooms** are few. Somebody who goes through a door is gone (`indoors`), unless the room has a hatch one can look in
-  by (`seen` in `layout.json`). Then they are drawn in there, in the dark of the room, and a helicopter does not
-  frighten them (`housed`).
-- **What a town has** (`stock`) is kilos of this and that. What arrives goes in, what is used goes out, and what is left
-  shows: Sorrel's bakery burns, smokes, sells and has a line before it as long as there is flour (`bakery`). With lamp
-  oil its street lamps are lit one by one at dusk, people stand talking by the well, and most of the windows are bright
-  (`lamps`). Without, the town sits in the one kitchen that has a light.
-- **Somebody with a working day of their own** is a feature too. `src/features/lineside` is the one to read. The state
-  says what he is at and since when, `work.ts` finds what comes next from what is still to be done, and `moves.ts` moves
-  him in between. So a saved game goes on in the middle of a step, and hours that go by at once (`hours.ts`) are worked
-  off by the same list, only without the walking.
-- **Landing without a pad** is an entry in `LANDINGS` (`places/api.ts`): a spot in the axes of a place nearby, or
-  wherever the entry says it is by now, when it counts, what marks it, who shows the way with a light, and what the
-  rotor must not blow on. The landing aid shows all of that, and every wire nearby that somebody has put into
-  `OVERHEAD`.
-- **A load can be hooked on without landing** (`rig`). Somebody stands under the helicopter with the ring of the load on
-  a pole, follows the hook for a step or two, says what they want (`rig:wants`), and runs once it is on. The entry in
-  `LANDINGS` says how high to be (`hover`). Who would rather not lands beside it, and they crawl under.
-- **When hours go by at once** (`clock:pass`, as when somebody rests), `clock:passed` says how many. Whoever would have
-  done something meanwhile does it then: mending is finished and paid for, fuel is pumped, people are where they would
-  be.
-- **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from
-  where to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`. An `urgent` one
-  comes before whatever is open and puts it aside. If it is the hour until which it can wait, only what can wait longer
-  is put aside, and `presses` says the same for any other kind of job. `ends` lets a job go on after the unloading, as
-  when somebody still has to knock on a door. `goal` says in the job's own words what to do next, and where to if that
-  is not the place it goes to: `heavy` sends an overladen machine out over the meadow first. `terms` and `extras` say
-  what is paid beside the fee.
-- **What is open slops** (`cargo/slop.ts`). An entry in `OPEN` says how wide and deep it is and how much of it there is.
-  It swings like a pendulum as long as it is wide, driven by the pull one would feel in the cabin, and what stands above
-  the rim goes over it. A helicopter leans into its turns, so what is flown clean stays in: quick rolls, sliding and
-  hard landings cost. Paid by the piece (`pieces` in `HAULS`), that is a job.
+  whatever an errand asks of them (`ERRANDS`): to the oven at half past five, into the line at the hatch. Nobody is engaged
+  for an errand, so everything else goes before it. What they do there is up to the feature that sent them: it looks who has
+  arrived and gives them something to hold, to look at or to say (`lamps/round.ts`, `lamps/square.ts`). An errand that is only
+  a habit is `idle` and gives way to any other, and whoever has glass in their arms `shields` it from a rotor with their back.
+  What people say to one another is heard as a murmur, each at their own pitch (`chats`, `voice`).
+- **Somebody on a deck** (`deck`, `people/deck.ts`) stands, walks and works in the axes of whatever carries them: they go up
+  and down with it, lean with it, and are saved with it. `climbOn` and `climbOff` take them there from the ground and back.
+- **Rooms** are few. Somebody who goes through a door is gone (`indoors`), unless the room has a hatch one can look in by
+  (`seen` in `layout.json`). Then they are drawn in there, in the dark of the room, and a helicopter does not frighten them
+  (`housed`).
+- **What a town has** (`stock`) is kilos of this and that. What arrives goes in, what is used goes out, and what is left shows:
+  Sorrel's bakery burns, smokes, sells and has a line before it as long as there is flour (`bakery`). With lamp oil its street
+  lamps are lit one by one at dusk, people stand talking by the well, and most of the windows are bright (`lamps`). Without, the
+  town sits in the one kitchen that has a light.
+- **Somebody with a working day of their own** is a feature too. `src/features/lineside` is the one to read. The state says
+  what he is at and since when, `work.ts` finds what comes next from what is still to be done, and `moves.ts` moves him in
+  between. So a saved game goes on in the middle of a step, and hours that go by at once (`hours.ts`) are worked off by
+  the same list, only without the walking.
+- **Landing without a pad** is an entry in `LANDINGS` (`places/api.ts`): a spot in the axes of a place nearby, or wherever
+  the entry says it is by now, when it counts, what marks it, who shows the way with a light, and what the rotor must not
+  blow on. The landing aid shows all of that, and every wire nearby that somebody has put into `OVERHEAD`.
+- **A load can be hooked on without landing** (`rig`). Somebody stands under the helicopter with the ring of the load on a
+  pole, follows the hook for a step or two, says what they want (`rig:wants`), and runs once it is on. The entry in `LANDINGS`
+  says how high to be (`hover`). Who would rather not lands beside it, and they crawl under.
+- **When hours go by at once** (`clock:pass`, as when somebody rests), `clock:passed` says how many. Whoever would have done
+  something meanwhile does it then: mending is finished and paid for, fuel is pumped, people are where they would be.
+- **A job** is an entry in `JOB_TYPES`. Haulage (`haul`) is one of them and is itself data: crates, passengers, from where
+  to where, what is said when. The first job is one such entry, in `src/features/emil/sim.ts`. An
+  `urgent` one comes before whatever is open and puts it aside. If it is the hour until which it can wait, only what can wait
+  longer is put aside, and `presses` says the same for any other kind of job. `ends` lets a job go on after the unloading, as when
+  somebody still has to knock on a door. `goal` says in the job's own words what to do next, and where to if that is not the
+  place it goes to: `heavy` sends an overladen machine out over the meadow first. `terms` and `extras` say what is paid
+  beside the fee.
+- **What is open slops** (`cargo/slop.ts`). An entry in `OPEN` says how wide and deep it is and how much of it there is. It
+  swings like a pendulum as long as it is wide, driven by the pull one would feel in the cabin, and what stands above the
+  rim goes over it. A helicopter leans into its turns, so what is flown clean stays in: quick rolls, sliding and hard
+  landings cost. Paid by the piece (`pieces` in `HAULS`), that is a job.
 - **What is brittle breaks piece by piece** (`cargo/brittle.ts`). An entry in `BRITTLE` says how many a crate holds and
   where each stands. What the floor does beyond what they bear counts squared, over time, and every piece has its own
   luck. A helicopter shakes most between hovering and flying, so whoever creeps along breaks more than whoever gets
   through it. Broken ones stay in the crate, and people take out the others one by one (`takeOne`).
-- **A job with work of its own** is a feature that adds such an entry and runs its people itself. `src/features/hay` is
-  the one to read: a landing in a field, four people who share fifty hats among fifty-one haycocks, and rain that sets
-  out when you do.
+- **What hangs on the line** is an entry in `LOADS` (`hook/api.ts`): how heavy, where the ring is, what it stands on, and which
+  parts of its model move or come and go (`look`). With a `hull` it is a boat (`hook/hull.ts`): water bears it, pushes it,
+  comes in over the rim and runs to its low end. `slung` and `Afloat` say how it is doing.
+  What is `alive` is not broken by a knock, and `keeps` says where the hook may not be opened, and why: nobody drops a cow.
+  How she takes it that she hangs there is in `cows/temper.ts`.
+- **A job with work of its own** is a feature that adds such an entry and runs its people itself. `src/features/hay` is the
+  one to read: a landing in a field, four people who share fifty hats among fifty-one haycocks, and rain that sets out
+  when you do.
 - **What you brought can be somebody's work for days.** In `src/features/glass` two people take the boards off, window
   by window, carry one pane at a time across the square and put it in. They do it as errands, so bread, rain, a
   helicopter overhead and the night still come first, and one can leave at any time. Where they were put down, the
   crates stay until the last pane is out (`kept`).
+- **Somewhere in there.** A target with `about` is a circle, so many metres wide, and no place. The chart draws it in pencil, the
+  compass drops its mark inside it, and the autopilot flies rings in it. `src/features/mushrooms` is the one to read.
 
 ### The sound
 

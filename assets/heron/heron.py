@@ -892,7 +892,7 @@ def interior(m):
     for z in zs:
         half = abs(SHELL.side(z, -0.94)[0][0]) - 0.03
         rows.append(np.column_stack([np.linspace(-half, half, 9), np.full(9, -0.94), np.full(9, z)]))
-    m.grid(np.array(rows), flip=False, colour="#7a6a4e", surf=PLANKS, rough=0.7)
+    m.grid(np.array(rows), flip=True, colour="#7a6a4e", surf=PLANKS, rough=0.7)
     # Walls between cabin and tail, and behind the pilots.
     t = np.linspace(0, 1, 49)
     ring = SHELL.at(np.full(49, 1.22), t) * [0.965, 0.965, 1]
@@ -915,6 +915,18 @@ def interior(m):
     m.tube([(-1.0, -0.51, 0.72), (1.0, -0.51, 0.72)], 0.018, 8, colour="#9a9c96", surf=METAL, rough=0.35, metal=0.9)
     for q in (-0.95, -0.32, 0.32, 0.95):
         m.tube([(q, -0.51, 0.72), (q, -0.93, 0.76)], 0.014, 6, colour="#9a9c96", surf=METAL, rough=0.35, metal=0.9)
+
+    # A folding seat on the post in the middle, for whoever looks out of the left-hand door, and the ring their strap is on.
+    m.box((0.42, 0.03, 0.35), (-0.36, -0.52, -1.47), rot(z=2), 0.012, colour="#8b3f2a", surf=CANVAS, rough=0.85)
+    m.box((0.025, 0.34, 0.34), (-0.135, -0.17, -1.47), rot(z=5), 0.01, colour="#8b3f2a", surf=CANVAS, rough=0.85)
+    for s in (-1, 1):
+        z = -1.47 + s * 0.185
+        m.tube([(-0.57, -0.535, z), (-0.17, -0.545, z), (-0.14, -0.50, z), (-0.105, 0.02, z)], 0.012, 6, colour="#9a9c96", surf=METAL, rough=0.35, metal=0.9)
+        m.tube([(-0.53, -0.54, z), (-0.10, -0.93, z)], 0.01, 6, colour="#9a9c96", surf=METAL, rough=0.35, metal=0.9)
+    m.tube([(-0.57, -0.535, -1.285), (-0.57, -0.535, -1.655)], 0.012, 6, colour="#9a9c96", surf=METAL, rough=0.35, metal=0.9)
+    for y in (-0.42, -0.04):
+        m.tube([(-0.12, y, -1.655), (0.0, y, -1.68)], 0.014, 6, colour="#55584a", rough=0.6)
+    m.tube([(-0.30, -0.935, -1.10), (-0.30, -0.90, -1.10), (-0.24, -0.90, -1.10), (-0.24, -0.935, -1.10)], 0.007, 6, colour="#9a9c96", surf=METAL, rough=0.35, metal=0.9)
 
     # Two seats up front.
     for x in (-0.50, 0.50):

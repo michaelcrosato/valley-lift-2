@@ -26,9 +26,11 @@ import {
 import { Ground } from '#features/ground/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, underRoof, type Place, type Spot } from '#features/places/api.ts';
+import type { Deck } from './deck.ts';
 import { climbed, doorways, goesThrough, hides, holds, wayIn, wayOut, type Doorway } from './doors.ts';
 import { gapTo, route, type Point, type Wall } from './route.ts';
 
+export { climbOff, climbOn, paceTo, standsOn, type Deck, type DeckSpot } from './deck.ts';
 export { gapTo, type Point, type Wall } from './route.ts';
 
 /** Where somebody lives. The spots are the ones the place has in its layout.json. */
@@ -71,6 +73,8 @@ export interface Someone {
   /** What they are seen in, by its name in assets/people/cast, and how tall they are. 1 is 1.76 m. */
   readonly figure: string;
   readonly size?: number;
+  /** Other colours for what somebody else wears too: from which one to which, as "#rrggbb". */
+  readonly dyed?: Readonly<Record<string, string>>;
   readonly mass: number;
   /** How they stand about. */
   readonly manner?: 'hips' | 'folded';
@@ -79,6 +83,10 @@ export interface Someone {
   readonly holds?: Omit<Held, 'condition'>;
   /** What they have against rain. Whoever has nothing keeps under a roof until it is over. */
   readonly rain?: Rainwear;
+  /** Which umbrella is theirs, a model of assets/places/freight.py. Left out, it is a black one. */
+  readonly shade?: string;
+  /** Whether they have something to speak into. Left out, they do, and what they say is said on the radio. */
+  readonly handset?: (world: World) => boolean;
   /** How high they talk, hertz. One hears it whenever they `chat` with somebody near by, and never what they say. */
   readonly voice: number;
 }
@@ -120,12 +128,16 @@ export const ERRANDS = defineRegistry<(world: World, p: PersonData) => Errand | 
  * What somebody does with both hands on something that stands before them: pull a cloth down over it, haul a line in from
  * their left, twist the end of a wire round it with pliers, or hold it up. Or they eat with a spoon out of a bowl, or squat
  * down and fish with it in a pot on the ground. Or they shove something into an oven, on a board with a long handle. Or they
- * hold a pole up before them, whose tip is that `high`: which one is in their `tool`. Or they bend over a drum that lies
- * across their way, `ROLLS` ahead of their feet, and roll it along hand over hand.
+ * hold a pole up before them, whose tip is that `high`: which one is in their `tool`. Or they paint it, out of a small pot.
+ * Or they bend over a drum that lies across their way, `ROLLS` ahead of their feet, and roll it along hand over hand.
  */
 export interface Handiwork {
-  readonly does: 'drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip' | 'shove' | 'hoist' | 'roll';
-  /** How far above their feet it is, metres. Whoever holds something up may move it. */
+  readonly does:
+    ('drape' | 'haul' | 'twist' | 'lift' | 'sup' | 'dip') | ('shove' | 'hoist' | 'brush' | 'roll' | 'bail');
+  /**
+   * How far above their feet it is, metres. Whoever holds something up may move it. A brush at 0 is in its pot: they are on
+   * their way with both.
+   */
   high: number;
   /** What they roll has turned so far, radians. */
   turned?: number;
@@ -134,6 +146,10 @@ export interface Handiwork {
   readonly ahead?: number;
   /** When they are done with it. */
   readonly until: number;
+  /** What is on the brush. */
+  readonly colour?: string;
+  /** What they haul in comes from their right, and not from their left. */
+  readonly right?: true;
 }
 
 /** Long poles among their tools, and how far the tip is from where a fist holds it. On the way they go over a shoulder. */
@@ -148,7 +164,18 @@ export const ROLLS = 0.72;
 export const SHOVE = 4.2;
 export const shoves = (time: number): boolean => hash2(Math.floor(time / SHOVE), 5, 0) > 0.22;
 
-export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' | 'rain' | 'voice'> {
+/** Seconds for one dip into the paint and what is painted with it, for the dip alone, and for a stroke to one side. */
+export const BRUSH = { round: 8.4, dips: 1.8, stroke: 0.55 } as const;
+/** Which stroke of the brush it is at that time. Undefined while the brush is in the pot. */
+export const strokeAt = (time: number): number | undefined => {
+  const t = (time % BRUSH.round) - BRUSH.dips;
+  return t < 0 ? undefined : Math.floor(t / BRUSH.stroke);
+};
+
+export interface PersonData extends Omit<
+  Someone,
+  'figure' | 'dyed' | 'lives' | 'holds' | 'rain' | 'shade' | 'handset' | 'voice'
+> {
   readonly who: string;
   /** Another model puts them in other clothes. */
   figure: string;
@@ -171,8 +198,13 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   pace: number;
   /** Who has asked them to do something. Nobody else gets them until they are let go. */
   busy: string | null;
+  /** Whoever that is can spare them. Somebody else who wants them has asked, at this time, and gets them soon. */
+  spare?: boolean;
+  asked?: number;
   /** Hands on a bar in front of them. */
   push: boolean;
+  /** They have something at their side that is wider than they are, so they turn slowly, and mind where it goes. */
+  wide?: boolean;
   /** In their right hand. At work with it, `high` is how far above their feet, and `next` when the next blow falls. */
   hammer: 'carried' | { readonly high: number; readonly next: number } | null;
   /** What that is, if it is no hammer: a model of assets/places/freight.py. */
@@ -184,6 +216,8 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   climbs: number | null;
   /** They sit on something as high as a chair, or lie under a blanket, and that is all one sees of them. */
   rests: 'sits' | 'lies' | null;
+  /** How much they want to sleep where they sit, 0 to 1. With 1 they do. */
+  drowsy?: number;
   /** They wave until then. */
   waves: number;
   /** They have both arms round whoever stands before them until then. */
@@ -194,6 +228,8 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   lamp: Point | null;
   /** They have it with them whatever the hour, to show a helicopter the way, and hold it up while that is in the air. */
   beacon: boolean;
+  /** Dry as it is, they have their umbrella up, and hold it high while a helicopter is in the air, so that they are seen. */
+  shows?: boolean;
   /** Something keeps them out of bed until then, however late it is. */
   up: number;
   /** They reckon with rain until then. */
@@ -202,13 +238,27 @@ export interface PersonData extends Omit<Someone, 'figure' | 'lives' | 'holds' |
   coated: boolean;
   /** Who they look at. Without anybody it is the helicopter. */
   looks: string | null;
+  /** They stand on something that floats. */
+  deck?: Deck;
   /** What they were asked to do with a craft. */
   order:
-    | { readonly to: 'board'; readonly craft: Entity }
+    | { readonly to: 'board'; readonly craft: Entity; readonly watch?: true }
     | { readonly to: 'leave'; readonly toward?: Point }
     | null;
   /** The craft they are in. `inside` is 0 at the door and 1 in the seat, `side` the door they use: -1 left, 1 right. */
-  aboard: { readonly craft: Entity; readonly seat: number; side: -1 | 1; inside: number } | null;
+  aboard: {
+    readonly craft: Entity;
+    readonly seat: number;
+    side: -1 | 1;
+    inside: number;
+    /** They look down for the pilot, and have a seat of their own for it. */
+    watch?: Watch;
+  } | null;
+}
+/** Somebody who keeps a lookout: whether they are to sit in the door, and how far out they have got, from 0 to 1. */
+export interface Watch {
+  out: boolean;
+  at: number;
 }
 export const Person = defineComponent<PersonData>('people.person', {
   version: 5,
@@ -238,6 +288,8 @@ export { RUNG } from '#world/ladder.ts';
 /** A stroll, and somebody who wants to get there. */
 export const WALK = 1.4;
 export const HURRY = 2.5;
+/** And nobody hurries with something wide in their arms. */
+export const CAREFUL = 1.05;
 
 export const findPerson = (world: World, who: string): PersonData | undefined => {
   for (const [, p] of world.query(Person)) if (p.who === who) return p;
@@ -247,7 +299,11 @@ export const findPerson = (world: World, who: string): PersonData | undefined =>
 /** Asks for somebody's time. Nobody else gets them until they are let go. Undefined if they are busy or not there. */
 export const engage = (world: World, who: string, by: string): PersonData | undefined => {
   const p = findPerson(world, who);
-  if (!p || (p.busy !== null && p.busy !== by)) return undefined;
+  if (!p) return undefined;
+  if (p.busy !== null && p.busy !== by) {
+    if (p.spare) p.asked = world.time;
+    return undefined;
+  }
   if (p.busy === null) {
     p.busy = by;
     halt(p);
@@ -258,18 +314,24 @@ export const engage = (world: World, who: string, by: string): PersonData | unde
   return p;
 };
 
+/** Nobody needs them for anything that cannot wait. */
+export const spared = (p: PersonData): boolean => p.busy === null || p.spare === true;
+
 /** They go back to their own business. Somebody in a craft gets out when it lands. */
 export const letGo = (world: World, who: string, by: string): void => {
   const p = findPerson(world, who);
   if (p?.busy !== by) return;
   p.busy = null;
+  p.spare = false;
   p.push = false;
+  p.wide = false;
   p.order = null;
   Object.assign(p, nothingInHand());
 };
 const nothingInHand = (): Pick<
   PersonData,
-  'hammer' | 'tool' | 'works' | 'hand' | 'climbs' | 'rests' | 'hugs' | 'lamp' | 'beacon' | 'looks'
+  | ('hammer' | 'tool' | 'works' | 'hand' | 'climbs')
+  | ('rests' | 'hugs' | 'lamp' | 'beacon' | 'shows' | 'looks')
 > => ({
   hammer: null,
   tool: null,
@@ -280,6 +342,7 @@ const nothingInHand = (): Pick<
   hugs: 0,
   lamp: null,
   beacon: false,
+  shows: false,
   looks: null,
 });
 
@@ -321,6 +384,12 @@ export const wayTo = (world: World, p: PersonData, to: Point): Point[] => {
   return [...out, ...route(start, end, [...walls(world, p), ...about]), ...way.slice(1)];
 };
 
+/** The way of anything else on legs that stays out of doors, corner by corner. */
+export const pathOn = (world: World, from: Point, to: Point): Point[] => {
+  const about = [...world.content(ROUND).values()].flatMap((find) => find(world, from, to));
+  return route(from, to, [...walls(world, from), ...about]);
+};
+
 /** Sends somebody somewhere on foot. */
 export const walkTo = (
   world: World,
@@ -352,6 +421,21 @@ export const goTo = (
 /** Tells somebody to get into a craft. They wait for it to stand still. */
 export const board = (p: PersonData, craft: Entity): void => {
   p.order = { to: 'board', craft };
+};
+/** The same, to keep a lookout from its left-hand door. */
+export const boardToWatch = (p: PersonData, craft: Entity): void => {
+  p.order = { to: 'board', craft, watch: true };
+};
+/** Whoever keeps a lookout in a craft, or is about to climb in for it. */
+export const lookout = (world: World, craft: Entity): PersonData | undefined => {
+  for (const [, p] of world.query(Person)) {
+    const { aboard, order } = p;
+    const keeps = aboard
+      ? aboard.watch !== undefined && aboard.craft === craft
+      : order?.to === 'board' && order.watch === true && order.craft === craft;
+    if (keeps) return p;
+  }
+  return undefined;
 };
 /**
  * Tells somebody to get out as soon as the craft stands still, by the door on the side `toward` which they want to go.
@@ -393,6 +477,12 @@ export const homeOf = (
 };
 /** What somebody has against rain. */
 export const rainwear = (world: World, who: string): Rainwear => world.content(PEOPLE).get(who)?.rain ?? {};
+/** Which model of an umbrella is theirs. */
+export const shadeOf = (world: World, who: string): string =>
+  world.content(PEOPLE).get(who)?.shade ?? 'umbrella';
+/** Whether what they say goes into a radio. */
+export const onAir = (world: World, who: string): boolean =>
+  world.content(PEOPLE).get(who)?.handset?.(world) !== false;
 
 /** People go to bed between these hours and get up between those, some sooner than others. */
 const BED = [20.3, 21] as const;
@@ -506,7 +596,9 @@ export const sendHome = (
   if (!at) return;
   const { x, y, z, heading } = at;
   Object.assign(p, { x, y, z, heading, x0: x, z0: z, face: heading, way: [] });
-  Object.assign(p, { busy: null, push: false, order: null, aboard: null, ...nothingInHand() });
+  Object.assign(p, { busy: null, spare: false, push: false, wide: false, order: null, aboard: null });
+  Object.assign(p, nothingInHand());
+  delete p.deck;
 };
 
 /** Tells a craft how much the people in it weigh, and where they sit. */
@@ -520,7 +612,7 @@ export const weigh = (world: World, craft: Entity): void => {
     if (p.aboard?.craft !== craft) continue;
     const mass = p.mass + (p.holds?.mass ?? 0);
     kg += mass;
-    turn += mass * cabin.seats[p.aboard.seat]!.z;
+    turn += mass * (p.aboard.watch && cabin.watch ? cabin.watch.seat : cabin.seats[p.aboard.seat]!).z;
   }
   carry(c, 'people', kg, kg > 0 ? turn / kg : 0);
 };
@@ -551,7 +643,10 @@ export interface Door {
   readonly side: -1 | 1;
   readonly step: ReturnType<typeof stepOf>;
 }
-/** The door of your helicopter on the side of a spot, if it stands within a circle and is not about to leave. */
+/**
+ * The door of your helicopter on the side of a spot, or the one that nobody sits in, if it stands within a circle and is not
+ * about to leave.
+ */
 export const doorIn = (
   world: World,
   circle: Point & { readonly radius: number },
@@ -562,7 +657,7 @@ export const doorIn = (
   const body = world.need(p.entity, Body);
   if (Math.hypot(body.p.x - circle.x, body.p.z - circle.z) > circle.radius) return undefined;
   const { cabin } = world.define(AIRFRAMES, p.craft.airframe);
-  const side = nearSide(body, toward);
+  const side = lookout(world, p.entity) ? 1 : nearSide(body, toward);
   return cabin && { ...p, side, step: stepOf(body, cabin, side) };
 };
 

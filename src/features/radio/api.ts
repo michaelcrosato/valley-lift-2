@@ -12,6 +12,9 @@ export interface Speaker {
 }
 export const SPEAKERS = defineRegistry<Speaker>('radio.speakers');
 
+/** How much somebody's voice shakes, 0 to 1, because of whatever they sit on or in. The most of all of these counts. */
+export const SHAKES = defineRegistry<(world: World, who: string) => number>('radio.shakes');
+
 export type Params = Readonly<Record<string, string | number>>;
 
 /**

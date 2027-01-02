@@ -99,7 +99,8 @@ export default defineSim({
         tidy(world);
         if (across(world)) {
           // By the time you are home, two crates are a table too.
-          if (seenFrom(world, world.define(PLACES, HOME)) > UNSEEN) world.state(Wire).top.on = 'crates';
+          const { top } = world.state(Wire);
+          if (!top.spare && seenFrom(world, world.define(PLACES, HOME)) > UNSEEN) top.on = 'crates';
           mend(world);
         } else if (!on(world) && inStock(world))
           // And if it was lost, Dagny has rolled the next one there.
@@ -210,7 +211,8 @@ export default defineSim({
           finished(PUMP)(world) && lives !== undefined && !('place' in lives && lives.place === 'sorrel')
         );
       },
-      but: ['wire.', 'lineside.'],
+      // Somebody may have left him in charge of the town.
+      but: ['wire.', 'lineside.', 'butter.'],
     }),
     // She has a wire to tie, and no time to be pleased to see you.
     SILENCES.entry('wire-ylva', { who: SHE, when: on, but: 'wire.' }),
@@ -219,7 +221,7 @@ export default defineSim({
     remark('wire.offer.again', { on: 'jobs:offered', who: 'dagny', when: [about, said('wire.offer', 60)] }),
     remark('wire.withdrawn', { on: 'jobs:withdrawn', who: 'dagny', when: [about, said('wire.offer')] }),
     remark('wire.take', { on: 'jobs:accepted', who: 'dagny', when: [about], once: true, hush: true }),
-    remark('wire.take.again', { on: 'jobs:accepted', who: 'dagny', when: [about], hush: true }),
+    remark('wire.take.again', { on: 'jobs:accepted', who: 'dagny', when: [about, () => true], hush: true }),
     remark('wire.hop', {
       on: 'watch',
       who: 'dagny',

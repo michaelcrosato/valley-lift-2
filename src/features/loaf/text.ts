@@ -20,9 +20,21 @@ const text = defineText({
     'The noise of the helicopter.',
   ],
   'loaf.comes.again.5': ['It’s for Dagny! It’s for Dagny! Let me through! Over!', 'A loaf of bread.'],
-  'loaf.waits': [
+  'loaf.waits.1': [
     'Are you coming down? I’ve got something here for Dagny, and it’s hot. My arms are hot. Over.',
     'The helicopter hovers over the town, and Tilda is waiting with a loaf of bread.',
+  ],
+  'loaf.waits.2': [
+    'I’m down here! With bread! I’m the small one! Over!',
+    'The helicopter hovers over the town, and Tilda is waiting with a loaf.',
+  ],
+  'loaf.waits.3': [
+    'There’s a loaf for Dagny, and you’re blowing on it. That makes it cold. Over.',
+    'The helicopter hovers over the town, and Tilda is waiting with a loaf.',
+  ],
+  'loaf.waits.4': [
+    'I can’t throw it that high. I tried with an apple once. Over.',
+    'The helicopter hovers over the town, and Tilda is waiting with a loaf of bread for Dagny.',
   ],
 
   'loaf.given': [

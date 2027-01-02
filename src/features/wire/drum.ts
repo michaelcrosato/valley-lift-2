@@ -18,13 +18,12 @@ import { HOME } from '#features/outfit/api.ts';
 import { gapTo, type Point } from '#features/people/api.ts';
 import { Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
-import { REEL, Wire } from './api.ts';
+import { REEL, TABLE, Wire } from './api.ts';
 
 export const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 export const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, from.z - to.z);
 
-/** Where the drum stands in the camp and has plates on it, and where a helicopter stands to get at it. In its axes. */
-export const TABLE = { x: -9.2, z: -0.7, turn: -12 } as const;
+/** Where a helicopter stands to get at the drum while that is a table. In the axes of the camp. */
 const HOP = { x: -4.5, z: -0.5, turn: 0 } as const;
 /** Whatever stands so near to the camp is Dagny's business. */
 const CAMP = 45;
@@ -113,32 +112,46 @@ const BETWEEN = 1.55;
 const TAIL = 9.8;
 const NOSE = 4.4;
 
+/**
+ * He pulls at the drum as he unwinds it, and it turns. Nobody flies round to the other side for a few hand's breadths: a
+ * spot stays the best one for as long as it can still be missed by so much. Metres.
+ */
+const ENOUGH = 0.05;
+
 /** On the bridge there is not much room. The best spot is the one where you can be off by the most. */
-const onBank = (world: World, { body }: Drum, bank: Bank): Stand => {
+const onBank = (world: World, { body }: Drum, bank: Bank, last?: Stand): Stand => {
   const own = toBridge(body.p.x, body.p.z);
   const l = world.define(LOADS, REEL);
   const eye = eyeOf(vec3(), l, body);
   const { hook = vec3(), keepOff } = world.define(AIRFRAMES, 'heron');
   const [from, to] = BLOCKED[bank];
+  /** How far off one can be there, on either side of the road and any way along it, looking this way. Metres. */
+  const room = (x: number, z: number, turn: number): number => {
+    const at = onRoad(x, z, turn);
+    const way = turn === 0 ? 1 : -1;
+    const [nose, tail] = [z - way * NOSE, z + way * TAIL];
+    const stone = Math.abs(z) - Math.abs(BREAKS[bank]) - SKIDS;
+    if (stone < 0.4 || (Math.min(nose, tail) < to && Math.max(nose, tail) > from)) return -Infinity;
+    const hangs = fromSite(at, hook.x, hook.z);
+    const line = l.line - KNOT - dist3(eye, vec3(hangs.x, ROAD + 1.75 + hook.y, hangs.z));
+    const hull = Math.min(
+      ...keepOff.map((k) =>
+        gapTo({ ...fromSite(at, 0, k.z), heading: at.heading, wide: k.wide, long: k.long }, body.p),
+      ),
+    );
+    return Math.min(line, hull - BETWEEN, ROOM - HULL - Math.abs(x) + 0.5, stone);
+  };
+  const turns = [0, 180] as const;
+  const was = last?.heading === undefined ? undefined : toBridge(last.x, last.z);
+  const way = turns.find((turn) => last?.heading === onRoad(0, 0, turn).heading);
+  if (last && was && way !== undefined && room(was.x, was.z, way) >= ENOUGH) return last;
   let best: Stand = { ...inBridge(own.x > 0 ? -1.3 : 1.3, own.z + 5), y: ROAD };
   let most = -Infinity;
-  for (const turn of [0, 180])
+  for (const turn of turns)
     for (let x = -1.8; x <= 1.81; x += 0.2)
       for (let z = own.z - 7; z <= own.z + 7; z += 0.25) {
-        const at = onRoad(x, z, turn);
-        const way = turn === 0 ? 1 : -1;
-        const [nose, tail] = [z - way * NOSE, z + way * TAIL];
-        const stone = Math.abs(z) - Math.abs(BREAKS[bank]) - SKIDS;
-        if (stone < 0.4 || (Math.min(nose, tail) < to && Math.max(nose, tail) > from)) continue;
-        const hangs = fromSite(at, hook.x, hook.z);
-        const line = l.line - KNOT - dist3(eye, vec3(hangs.x, ROAD + 1.75 + hook.y, hangs.z));
-        const hull = Math.min(
-          ...keepOff.map((k) =>
-            gapTo({ ...fromSite(at, 0, k.z), heading: at.heading, wide: k.wide, long: k.long }, body.p),
-          ),
-        );
-        const room = Math.min(line, hull - BETWEEN, ROOM - HULL - Math.abs(x) + 0.5, stone);
-        if (room > most) [best, most] = [at, room];
+        const all = room(x, z, turn);
+        if (all > most) [best, most] = [onRoad(x, z, turn), all];
       }
   return best;
 };
@@ -172,7 +185,11 @@ export const besideDrum = (world: World): Stand | undefined => {
   const pad = world.define(PLACES, HOME);
   const table = standAt(pad, TABLE);
   const bank = bankOf(d);
-  const stand = bank ? onBank(world, d, bank) : far(table, d.body.p) < 1 ? hop(world) : onLand(world, d);
+  const stand = bank
+    ? onBank(world, d, bank, last?.stand)
+    : far(table, d.body.p) < 1
+      ? hop(world)
+      : onLand(world, d);
   found.set(world, { x, z, stand });
   return stand;
 };

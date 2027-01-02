@@ -1,13 +1,13 @@
 import { effect, signal } from '@preact/signals';
 import { render, type ComponentType, type JSX } from 'preact';
 import type { Input } from '#input/input.ts';
-import type { GameEvent } from '#kernel/index.ts';
+import type { GameEvent, World } from '#kernel/index.ts';
 import { direction, language } from '#text/text.ts';
 import type { Frame } from '#view/feature.ts';
 import { aside, closeUp } from './aside.ts';
 import { device, watchDevice } from './device.ts';
 import { SLOTS, type Slot, type UiContext, type UiFeature, type UiPart } from './feature.ts';
-import type { UiHost } from './host.ts';
+import type { Told, UiHost } from './host.ts';
 import { steerMenu } from './menu.tsx';
 import { Meter } from './meter.tsx';
 import { measureRoom, narrow } from './room.ts';
@@ -125,6 +125,9 @@ export class Root implements UiHost {
   }
   event(e: GameEvent): void {
     for (const p of this.#made) p.event?.(e);
+  }
+  about(world: World): readonly Told[] {
+    return this.#made.flatMap((p) => p.about?.(world) ?? []);
   }
   reset(): void {
     for (const p of this.#made) p.reset?.();

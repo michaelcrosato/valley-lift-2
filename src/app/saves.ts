@@ -1,15 +1,8 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { SaveData } from '#kernel/index.ts';
+import { SLOTS, type Kept, type Saved, type Slot } from './games.ts';
 
 const DB = 'valley-lift';
 const STORE = 'saves';
-
-/** What is kept for each slot. */
-export interface Saved {
-  readonly when: number;
-  readonly build: string;
-  readonly data: SaveData;
-}
 
 /**
  * Saved games, in the browser's database. In a private window or an embedded page there may be none, and then the game
@@ -32,7 +25,7 @@ export class Saves {
     }
   }
 
-  async read(slot: string): Promise<Saved | undefined> {
+  async read(slot: Slot): Promise<Saved | undefined> {
     try {
       return (await this.#db?.get(STORE, slot)) as Saved | undefined;
     } catch {
@@ -40,10 +33,16 @@ export class Saves {
     }
   }
 
-  async write(slot: string, data: SaveData): Promise<boolean> {
+  /** All there are, the first slot first. */
+  async all(): Promise<Kept[]> {
+    const found = await Promise.all(SLOTS.map(async (slot) => ({ slot, saved: await this.read(slot) })));
+    return found.flatMap(({ slot, saved }) => (saved ? [{ ...saved, slot }] : []));
+  }
+
+  async write(slot: Slot, game: Pick<Saved, 'data' | 'about'>): Promise<boolean> {
     if (!this.#db) return false;
     try {
-      await this.#db.put(STORE, { when: Date.now(), build: __COMMIT__, data } satisfies Saved, slot);
+      await this.#db.put(STORE, { when: Date.now(), build: __COMMIT__, ...game } satisfies Saved, slot);
       return true;
     } catch {
       // Full, or closed by the browser. The next autosave tries again.
@@ -51,7 +50,7 @@ export class Saves {
     }
   }
 
-  async remove(slot: string): Promise<void> {
+  async remove(slot: Slot): Promise<void> {
     await this.#db?.delete(STORE, slot);
   }
 }

@@ -1,4 +1,6 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
   CustomBlending,
   DoubleSide,
   FrontSide,
@@ -11,7 +13,6 @@ import {
   Vector2,
   Vector3,
   Vector4,
-  type BufferGeometry,
   type RawShaderMaterial,
   type Side,
   type Texture,
@@ -20,6 +21,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Assets } from './assets.ts';
 import type { Lamp } from './lamps.ts';
 import { ORDER } from './order.ts';
+import type { Shape } from './mould.ts';
 import { PANES } from './panes.ts';
 import type { Uniforms } from './pass.ts';
 import type { Reach, Stage } from './stage.ts';
@@ -53,6 +55,9 @@ const SURFACES = [
   ['oilskin', 0.4],
   ['fleece', 0.12],
 ] as const;
+
+/** So many coats of paint can lie on a skin at once, each over the one before it. */
+export const COATS = 3;
 
 const PLACE = /* glsl */ `
 in vec3 position;
@@ -227,6 +232,8 @@ uniform vec4 uKink;
 uniform vec3 uFold;
 uniform vec3 uHearth; // the middle of the fire
 in vec3 vOwn;
+uniform vec4 uCoat[COATS]; // paint over the lower half, oldest first: its colour, and how much of it has worn off
+uniform vec2 uReach[COATS]; // how far back it goes on the left and on the right, 0 to 1. 0 is none at all
 #endif
 uniform float uGlow;
 #ifdef BONES
@@ -250,6 +257,53 @@ vec3 bend(vec3 n, vec2 uv, vec2 s) {
   float k = inversesqrt(max(max(dot(t, t), dot(u, u)), 1e-20));
   return normalize((t * s.x + u * s.y) * k + n * sqrt(max(1.0 - dot(s, s), 0.05)));
 }
+
+#ifdef SKIN
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+// The lower edge of the yellow stripe, at every sixteenth of the way from the nose to the tail, as far from the middle of
+// the belly as assets/heron/heron.py has it on the skin.
+const float STRIPE[17] = float[17](0.298, 0.274, 0.2495, 0.231, 0.225, 0.224, 0.223, 0.224, 0.224, 0.222, 0.226, 0.230,
+  0.2427, 0.2446, 0.2476, 0.2446, 0.236);
+// Somebody has gone over it with a wide brush, from the nose back, for as long as there was any in the pail. Towards the
+// end the brush ran dry. Give it the place on the skin, and how much of a brush goes there at all.
+vec3 coated(vec3 old, vec2 at, float on, inout float rough) {
+  float strokes = 0.6 * texture(uNoise, at * vec2(0.22, 6.6)).a + 0.4 * texture(uNoise, at * vec2(0.53, 14.1) + vec2(0.4, 0.0)).a;
+  float frays = 0.09 * (texture(uNoise, at * vec2(0.9, 3.1) + vec2(0.13, 0.0)).b - 0.5)
+    + 0.05 * (texture(uNoise, at * vec2(0.35, 9.7) + vec2(0.7, 0.0)).a - 0.5);
+  // Seams, rivets and shade stay. Mud comes back, and the bare metal under it.
+  float bright = dot(old, LUMA), shade = pow(sat(bright / 0.0975), 0.7) * (0.9 + 0.2 * strokes);
+  float worn = max(sat((old.r / max(old.g, 1e-4) - 1.0) / 0.4), smoothstep(0.16, 0.26, bright));
+  vec3 c = old;
+  float fresh = 0.0;
+  for (int i = 0; i < COATS; i++) {
+    float share = at.y < 0.5 ? uReach[i].y : uReach[i].x;
+    if (share <= 0.0) continue;
+    float end = share * 1.12 - 0.045 + frays, dry = smoothstep(end - 0.11, end, at.x);
+    float thin = smoothstep(0.8 - 0.45 * dry, 1.02 - 0.25 * dry, strokes) * (0.35 + 0.5 * dry);
+    float here = on * (1.0 - smoothstep(end - 0.006, end + 0.006, at.x)) * (1.0 - thin), off = uCoat[i].a * worn;
+    c = mix(c, mix(uCoat[i].rgb * shade, old, off), here);
+    fresh = mix(fresh, 1.0 - uCoat[i].a, here);
+  }
+  rough = mix(rough, 0.38 + 0.12 * strokes, 0.7 * fresh);
+  return c;
+}
+// It goes on below the stripe, and around the heron and the letters.
+float olive(vec3 old, vec2 at) {
+  float up = min(at.y, 1.0 - at.y), x = sat(at.x) * 16.0;
+  int i = min(int(x), 15);
+  float on = 1.0 - smoothstep(-0.0025, 0.0025, up - mix(STRIPE[i], STRIPE[i + 1], x - float(i)) + 0.004);
+  if (at.x > 0.165 && at.x < 0.52 && up > 0.15 && up < 0.222) {
+    float around = dot(textureLod(uSkinColour, at, log2(float(textureSize(uSkinColour, 0).x) / 128.0)).rgb, LUMA);
+    on *= 1.0 - max(smoothstep(0.13, 0.2, around), smoothstep(0.2, 0.3, dot(old, LUMA)));
+  }
+  return on;
+}
+// The fins and whatever else is of that olive go along with the skin beside them.
+vec2 beside(vec3 p) {
+  float x = p.z < 2.2 ? (p.z + 4.08) / 6.28 * 0.7 : 0.7 + (p.z - 2.2) / 6.3 * 0.3;
+  return vec2(x, (p.x > 0.0 ? 0.12 : 0.62) + 0.1 * p.y);
+}
+#endif
 
 void main() {
   #ifdef RANGE
@@ -276,6 +330,7 @@ void main() {
     albedo = texture(uSkinColour, vUv).rgb;
     rough = q.b;
     s = q.rg * 2.0 - 1.0;
+    if (uReach[0] != vec2(0.0)) albedo = coated(albedo, vUv, olive(albedo, vUv), rough);
   } else
   #endif
   {
@@ -284,6 +339,12 @@ void main() {
     albedo = texture(uSurfColour, at).rgb * tint.rgb;
     rough = vRough + q.b - 0.5;
     s = q.rg * 2.0 - 1.0;
+    #ifdef SKIN
+    if (uReach[0] != vec2(0.0)) {
+      float on = 1.0 - smoothstep(0.06, 0.14, distance(tint.rb / max(tint.g, 1e-4), vec2(0.885, 0.35)));
+      if (on > 0.0) albedo = coated(albedo, beside(vOwn), on, rough);
+    }
+    #endif
   }
   float metal = vSurf.z;
   #ifdef SKIN
@@ -425,6 +486,11 @@ export class Solids {
     uFold: { value: new Vector3() },
     uHearth: { value: new Vector3() },
   };
+  /** For those that nobody has painted since they left the works. */
+  readonly #bare = {
+    uCoat: { value: Array.from({ length: COATS }, () => new Vector4()) },
+    uReach: { value: Array.from({ length: COATS }, () => new Vector2()) },
+  };
 
   constructor(stage: Stage, colour: Texture, shape: Texture) {
     this.#stage = stage;
@@ -452,7 +518,12 @@ export class Solids {
       uniforms: {
         ...this.#uniforms,
         ...(o.skin
-          ? { ...this.#whole, uSkinColour: { value: o.skin.colour }, uSkinShape: { value: o.skin.shape } }
+          ? {
+              ...this.#whole,
+              ...this.#bare,
+              uSkinColour: { value: o.skin.colour },
+              uSkinShape: { value: o.skin.shape },
+            }
           : {}),
         ...shown(o),
         ...o.uniforms,
@@ -619,7 +690,7 @@ const shown = (o: SolidOptions): Uniforms => ({
 });
 
 const defines = (o: SolidOptions): Record<string, string | number> => ({
-  ...(o.skin ? { SKIN: 1 } : {}),
+  ...(o.skin ? { SKIN: 1, COATS } : {}),
   ...(o.instanced ? { INSTANCED: 1 } : {}),
   ...(o.bones ? { BONES: o.bones } : {}),
   ...(o.range ? { RANGE: 1 } : {}),
@@ -646,4 +717,16 @@ export const solidsFor = (stage: Stage, assets: Assets): Promise<Solids> => {
     made.set(stage, s);
   }
   return s;
+};
+
+/** What was made in mould.ts, the way a model from Blender comes out of its file. */
+export const geometryOf = (from: Shape): BufferGeometry => {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(from.position, 3));
+  g.setAttribute('normal', new BufferAttribute(from.normal, 3));
+  g.setAttribute('uv', new BufferAttribute(from.uv, 2));
+  g.setAttribute('color', new BufferAttribute(from.color, 4));
+  g.setAttribute('_surf', new BufferAttribute(from.surf, 4));
+  g.setIndex(new BufferAttribute(from.index, 1));
+  return g;
 };

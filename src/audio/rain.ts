@@ -97,6 +97,19 @@ export const drip = (seed: number, hertz: number): Samples => {
   return level(x, 0.07);
 };
 
+/** What a roof of slates gathers runs over its edge in strings, and splashes on the stones along the wall. */
+export const offTheRoof = (seed: number): Samples => {
+  const next = hiss(seed);
+  const falls = [0, 1, 2, 3, 4].map((k) => {
+    const x = drip(seed + k, 700 + 260 * k + 60 * next());
+    return add(x, burst(0.05, seed + 5 + k, { from: 700, to: 6000, dies: 0.006, rise: 0.0006 }), 0.32);
+  });
+  const x = patter(samples(6), falls, 46, seed + 11, 2.2);
+  level(x, 0.1);
+  // The strings close to one another that nobody can tell apart.
+  return level(add(x, level(filter(whiteNoise(6, seed + 12), 'band', 2100, 0.5), 0.022)), 0.1);
+};
+
 /** Drops in a fire: each hisses for a moment. */
 export const rainOnFire = (seed: number): Samples => {
   const next = hiss(seed);

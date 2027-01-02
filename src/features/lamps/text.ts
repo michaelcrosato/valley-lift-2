@@ -3,7 +3,8 @@ import { defineText, type TextOf } from '#text/messages.ts';
 /**
  * The street lamps of Sorrel have been dark for four years. Casper, nineteen, has come home from the other side of the
  * valley not long ago, and lights them with a long pole. His mother, Hedda, had left a light in her window for him every
- * night. Tilda is eleven, repeats what grown-ups say, and ends with "over".
+ * night. Now she lights the street when he is out with the helicopter. Tilda is eleven, repeats what grown-ups say, and ends
+ * with "over".
  */
 const text = defineText({
   'lamps.early.1': ['It isn’t dark yet.', 'Dagny, on the radio. The sun is still up.'],
@@ -63,6 +64,26 @@ const text = defineText({
   'lamps.counted.5': [
     'Six, and another one down in the well. Oleg says that one’s free. Over.',
     'Tilda. She has counted the street lamps, and one of them is mirrored in the water.',
+  ],
+  'lamps.hers.1': [
+    'Hedda’s doing the lamps, because Casper’s not here. She says it’s only six windows more. Over.',
+    'Tilda. His mother had a light in her window for him every night while he was away.',
+  ],
+  'lamps.hers.2': [
+    'Tell her to use the pole. Not a chair. I know her. Over.',
+    'Casper, from somewhere else.',
+  ],
+  'lamps.hers.again.1': [
+    'Hedda did the lamps. She says good night to every one of them. Over.',
+    'Tilda. Casper is not at home.',
+  ],
+  'lamps.hers.again.2': [
+    'Six lamps. Hedda did them in her slippers. Over.',
+    'Tilda. Casper is not at home, and his mother has lit the street lamps.',
+  ],
+  'lamps.hers.again.3': [
+    'They’re all on. Hedda says now he can’t say he didn’t find it. Over.',
+    'Tilda. Hedda means her son, and the way home.',
   ],
   'lamps.dark': [
     'We’re all in Hedda’s kitchen, because that’s where the light is. It’s quite loud. Over.',

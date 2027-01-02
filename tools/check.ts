@@ -3,10 +3,12 @@
  *
  *   npm run check             types, lint, format, unit tests, build
  *   npm run check -- --quick  leaves out the build
+ *   npm run check -- --still  leaves out the unit tests, which GitHub runs on machines of their own
  */
 import { spawn } from 'node:child_process';
 
 const quick = process.argv.includes('--quick');
+const still = process.argv.includes('--still');
 
 const jobs: [name: string, command: string, args: string[]][] = [
   ['types: simulation', 'tsc', ['-p', 'tsconfig.sim.json']],
@@ -18,8 +20,8 @@ const jobs: [name: string, command: string, args: string[]][] = [
     ['.', '--max-warnings', '0', '--cache', '--cache-location', 'node_modules/.cache/eslint'],
   ],
   ['format', 'prettier', ['--check', '.', '--log-level', 'warn', '--cache']],
-  ['unit tests', 'vitest', ['run', '--reporter=dot']],
 ];
+if (!still) jobs.push(['unit tests', 'vitest', ['run', '--reporter=dot']]);
 if (!quick) jobs.push(['build', 'vite', ['build', '--logLevel', 'warn']]);
 
 const run = ([name, command, args]: (typeof jobs)[number]) =>

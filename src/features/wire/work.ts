@@ -239,6 +239,12 @@ const hers = (world: World, s: WireData, d: Drum): void => {
   if (!p) return;
   switch (does) {
     case 'goes': {
+      // Nobody climbs down after it.
+      if (stands(d) && bankOf(d) !== 'hers') {
+        letGo(world, SHE, BY);
+        now('waits');
+        return;
+      }
       const at = besideEnd(world, d, p);
       if (!arrived(p, at)) {
         send(world, p, at, HURRY * 0.7);
@@ -287,11 +293,12 @@ const waitsAt = (world: World, d: Drum): Point => {
 export const work = (world: World, yours: boolean): void => {
   const s = world.state(Wire);
   const d = drumOf(world);
+  if (s.top.spare && moveTop(world, 'awning')) letGo(world, 'dagny', BY);
   if (!d) return;
   if (yours) {
     dagny(world, s, d);
     his(world, s, d);
-  } else if (s.top.on !== 'crates' && moveTop(world, kept(world) ? 'drum' : 'awning'))
+  } else if (s.top.on !== 'crates' && !s.top.spare && moveTop(world, kept(world) ? 'drum' : 'awning'))
     letGo(world, 'dagny', BY);
   hers(world, s, d);
 };

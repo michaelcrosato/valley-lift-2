@@ -1,9 +1,11 @@
-import { smoothstep, TAU } from '#kernel/index.ts';
+import { smoothstep, TAU, vec3 } from '#kernel/index.ts';
+import { Cloth, flapping } from '#audio/cloth.ts';
 import { drip, rainAllRound, rainCloseBy, rainOnCanvas, rainOnSteel } from '#audio/rain.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
+import { windAt } from '#features/weather/api.ts';
 import { rainAt, shelters, wetAt, type Shelter } from './api.ts';
 
 /** How far off one listens for a shower that is on its way, in metres, and to how many sides. */
@@ -12,7 +14,7 @@ const SIDES = 8;
 
 /**
  * Rain around you, on the helicopter and on the canvas over people's heads, and the rush of a shower that comes over the
- * woods.
+ * woods. And that canvas in the wind, or in yours.
  */
 export default defineAudio({
   id: 'showers',
@@ -21,11 +23,12 @@ export default defineAudio({
     close: () => [rainCloseBy(935), rainCloseBy(943)] as const,
     steel: () => rainOnSteel(951),
     canvas: () => rainOnCanvas(961),
+    flaps: () => flapping(986),
     'drip-1': () => drip(981, 1240),
     'drip-2': () => drip(982, 1610),
     'drip-3': () => drip(983, 930),
   },
-  create({ mix, sound, sim }) {
+  create({ mix, sound, sim, stage }) {
     const round = mix.loop(sound('round'), mix.bus.world);
     const close = mix.loop(sound('close'), mix.bus.world);
     const off = mix.spot(70, 700);
@@ -35,6 +38,9 @@ export default defineAudio({
     const roofs = shelters(sim.world);
     const over = mix.spot(5, 90);
     const canvas = mix.loop(sound('canvas'), over.in);
+    const cloth = new Cloth(mix, sound('flaps'));
+    const wind = vec3();
+    const wash = vec3();
     /** Seconds until one looks again which roof is nearest, and until the next drop falls from it. */
     let look = 0;
     let next = 0;
@@ -87,7 +93,10 @@ export default defineAudio({
           const far = (r: Shelter): number => Math.hypot(r.x - ear.x, r.z - ear.z);
           nearest = roofs.reduce<Shelter | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined);
           const hard = nearest ? rainAt(world, nearest.x, nearest.z) : 0;
-          if (nearest) over.place(nearest.x, nearest.y, nearest.z);
+          if (nearest) {
+            over.place(nearest.x, nearest.y, nearest.z);
+            cloth.at.place(nearest.x, nearest.y, nearest.z);
+          }
           canvas.set(0.8 * hard ** 0.8, 0.98 + 0.12 * hard, 0.4);
           // It goes on for a while when the shower is over.
           runs =
@@ -96,6 +105,11 @@ export default defineAudio({
               : 0;
         }
         drips(dt);
+        if (nearest) {
+          const { at } = cloth.at;
+          stage.wash(wash, at.x, at.y, at.z);
+          cloth.blow(windAt(wind, world, at), wash);
+        }
 
         const mine = playerCraft(world);
         const body = mine && world.get(mine.entity, Body);

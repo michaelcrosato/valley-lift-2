@@ -11,6 +11,7 @@ import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Autopilot } from '#app/debug/autopilot.ts';
 import type { Game } from '#app/game.ts';
+import type { Kept } from '#app/games.ts';
 import type * as Flight from '#features/flight/api.ts';
 import type { CraftData } from '#features/flight/api.ts';
 import type * as Hover from '#app/debug/hover.ts';
@@ -41,7 +42,7 @@ interface Seeing {
    * the screen (`.lie-down`). The autopilot flies if it is asked to.
    */
   readonly until: (event: string, most: number, fly?: boolean) => Promise<void>;
-  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest' | 'drop') => Promise<void>;
+  readonly tap: (action: 'confirm' | 'engine' | 'job' | 'rest' | 'drop' | 'tune' | 'map') => Promise<void>;
   /** Changes something about the helicopter. */
   readonly craft: (change: Partial<CraftData>) => Promise<void>;
 }
@@ -77,7 +78,7 @@ const buried = (): string[] =>
       if (width === 0) return false;
       const there = document.elementFromPoint(left + width / 2, top + height / 2);
       // A menu or a paper may cover the buttons behind it.
-      const cover = there?.closest('.dialog, .paper, .wreck');
+      const cover = there?.closest('.dialog, .paper, .chart, .wreck');
       return !there || !(b.contains(there) || (cover && !cover.contains(b)));
     })
     .map((b) => b.textContent.trim() || b.className);
@@ -88,7 +89,7 @@ const crossed = (): string[] => {
     .map((el) => ({
       box: el.getBoundingClientRect(),
       name: `${el.className} “${el.textContent.trim().slice(0, 24)}”`,
-      paper: el.matches('.paper'),
+      paper: el.matches('.paper, .chart'),
       said: el.closest('.foot') !== null,
       // What is fading away is as good as gone.
       seen: !el.matches('.gone') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
@@ -196,9 +197,44 @@ const visit = async (
 
 /** The menus, and everything there is on the way through the first job, a crash and a rest. */
 const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Promise<void> => {
+  // As it is with three saved games.
+  const keep = (many: number): Promise<void> =>
+    page.evaluate(async (many) => {
+      const path = '/src/app/screens/title.tsx';
+      const { games } = (await import(path)) as { games: { value: readonly Kept[] } };
+      games.value = (['auto', 'second', 'third'] as const).slice(0, many).map((slot, i) => ({
+        slot,
+        when: Date.UTC(2027, 10, 28 - i, 21, 45),
+        build: '',
+        data: {} as Kept['data'],
+        about: [
+          { id: 'rest.day', values: { day: 12 * i + 1 } },
+          { id: 'outfit.money', values: { amount: 340 + 21450 * i } },
+        ],
+      }));
+      await new Promise((r) => setTimeout(r));
+    }, many);
+  await keep(3);
+  await shot('title-games');
+  await pick(1);
+  await shot('games');
+  await pick(-1);
+  await pick(2);
+  await shot('new');
+  await pick(-1);
+  await keep(0);
   await shot('title');
   await pick(-2);
   await shot('options');
+  if (await page.evaluate(() => document.documentElement.dataset.device !== 'touch')) {
+    await pick(1);
+    await pick(4);
+    await page.waitForFunction(() => document.querySelector('.own .waits') !== null);
+    await shot('own');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('.own .waits') === null);
+    await pick(-1);
+  }
   await pick(-1);
   await pick(-1);
   await shot('controls');
@@ -211,6 +247,11 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await tap('confirm');
   await play(1.2);
   await shot('engine');
+  // On the ground the whole valley lies on one's knees.
+  await tap('map');
+  await play(1.5);
+  await shot('map-whole');
+  await tap('map');
   await until('flight:liftoff', 90, true);
   await play(8, true);
   await shot('flying');
@@ -223,8 +264,16 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await play(0.4, true);
   await shot('paper');
   await tap('job');
+  await tap('map');
+  await play(1, true);
+  await shot('map');
+  await tap('map');
   await until('question', 90, true);
   await shot('question');
+  await tap('map');
+  await play(0.3, true);
+  await shot('question-map');
+  await tap('map');
   await until('jobs:paid', 200, true);
   await play(1.5);
   await shot('paid');
@@ -236,6 +285,10 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   // Home again, and nothing to do there.
   await tap('confirm');
   await until('player:ready', 20);
+  // By day somebody may call with work, and then the hours are over before anybody has looked at them.
+  await page.evaluate(() => {
+    (window as unknown as Page).lift.sim.send('clock:pass', { until: 21 });
+  });
   await until('.lie-down', 60);
   await shot('rest');
   await tap('rest');
@@ -244,8 +297,26 @@ const first = async ({ page, shot, pick, play, until, tap, craft }: Seeing): Pro
   await tap('confirm');
   await until('rest:over', 10);
   await play(1);
+  // The other receiver on Dagny's table: just before the news, with a hand on the knob.
+  await page.evaluate(() => {
+    (window as unknown as Page).lift.sim.send('clock:pass', { until: 17.95 });
+  });
+  await until('.tuner-offer', 40);
+  await shot('dial-offer');
+  await tap('tune');
+  await until('.tuner', 2);
+  await page.evaluate(() => {
+    (window as unknown as Page).lift.sim.send('dial:tune', { to: 782 });
+  });
+  await play(14);
+  await shot('dial');
+  await tap('tune');
+  await play(1);
   await page.keyboard.press('Escape');
   await shot('pause');
+  await pick(-2);
+  await page.waitForSelector('.radio-log');
+  await shot('said');
 };
 
 /** What the weather brings: a paper with more on it than any other, a landing in a field, and a morning in fog. */
@@ -296,6 +367,10 @@ const later = async ({ page, shot, play, until, tap, craft }: Seeing): Promise<v
   await place(-640, 840, 50, 10);
   await until('earshot:blow', 60);
   await shot('heard');
+  await tap('map');
+  await play(1);
+  await shot('map-lost');
+  await tap('map');
   await place(-880, 1080, 0, 0);
   await craft({ engine: 'off' });
   await until('.lie-down', 60);

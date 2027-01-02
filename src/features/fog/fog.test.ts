@@ -67,7 +67,7 @@ describe('fog', () => {
     const sim = await startSim(features);
     const { world } = sim;
     storySoFar(sim, 6.2);
-    sim.advance(14);
+    sim.advance(20);
     expect([blind(world, 'larkspur'), mayRest(world), nextRest(world).until]).toEqual([true, true, 'fog']);
     const said: string[] = [];
     sim.listen((e) => {

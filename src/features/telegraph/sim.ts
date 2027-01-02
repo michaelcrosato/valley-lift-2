@@ -166,9 +166,10 @@ const cut = (
     s.cut[name] = (s.cut[name] ?? 0) | bit;
     look(world, w.span);
   }
-  s.count++;
+  const rope = 'rope' in w;
+  if (!rope) s.count++;
   world.emit('telegraph:cut', {
-    ...{ craft: e, id: w.id, live, x: at.x, y: at.y, z: at.z },
+    ...{ craft: e, id: w.id, live, rope, x: at.x, y: at.y, z: at.z },
     ...{ by, speed: fast, count: s.count },
   });
   // Blades cut a wire like that and are hardly ever the same again. On the nose or the skids it depends on the speed.

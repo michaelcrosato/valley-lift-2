@@ -3,7 +3,15 @@ import { leftIn, takeOne } from '#features/cargo/api.ts';
 import { between, hoursAt } from '#features/clock/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
-import { findPerson, isAt, livesAt, type Errand, type PersonData, type Point } from '#features/people/api.ts';
+import {
+  CAREFUL,
+  findPerson,
+  isAt,
+  livesAt,
+  type Errand,
+  type PersonData,
+  type Point,
+} from '#features/people/api.ts';
 import { Body } from '#features/physics/api.ts';
 import {
   CARRIER,
@@ -38,8 +46,7 @@ const PRESSES = 2.4;
 /** And hers: with the putty all the way round, and with the pliers at four nails. */
 const SEALS = 8;
 export const PULLS = 11;
-/** Nobody hurries with a pane in their arms, m/s. But they do run from a rotor. */
-const CAREFUL = 1.05;
+/** Faster than this they only go with a pane in their arms if they run from a rotor, m/s. */
 const RUNS = 3;
 /** How many windows may stand open before him. */
 const AHEAD = 2;

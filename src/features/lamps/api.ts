@@ -1,5 +1,8 @@
 import { defineState, type World } from '#kernel/index.ts';
+import { reached } from '#features/casper/api.ts';
 import { hoursAt } from '#features/clock/api.ts';
+import { TOWN } from '#features/oil/api.ts';
+import { findPerson, livesAt } from '#features/people/api.ts';
 
 /** A flame: since when it has burnt, in the time of the world, and the hour at which it goes out, like `hoursAt`. */
 export interface Flame {
@@ -31,6 +34,8 @@ export interface LampsData {
   evening: number;
   /** On how many evenings there has been light. */
   evenings: number;
+  /** Who has lit the street that evening. */
+  by?: string;
   /** Who is out with a flame right now. */
   rounds: Record<string, Round>;
   /** Who stands by the well and talks. */
@@ -52,11 +57,25 @@ export const Lamps = defineState<LampsData>('lamps', () => ({
   counted: -1,
 }));
 
-/** Who lights them: those in the street with a long pole, and those round the field with a box of matches. */
+/** Who lights them, if they are at home: those in the street with a long pole, and those round the field with a box of matches. */
 export const LIGHTER = 'casper';
 export const HELPER = 'tilda';
-/** And who has to be there on the first evening. */
+/** And who has to be there on the first evening. She does it herself while he is away. */
 export const MOTHER = 'hedda';
+
+/** Who goes round with the pole tonight. He may sit in the door of a helicopter, or at somebody else's fire. */
+export const lighter = (world: World): string | undefined => {
+  if (!reached('home')(world)) return undefined;
+  const here = livesAt(LIGHTER, TOWN)(world) && !findPerson(world, LIGHTER)?.aboard;
+  return here ? LIGHTER : MOTHER;
+};
+/** Who is out with it right now. */
+export const outWithPole = (world: World): string | undefined => {
+  const { rounds } = world.state(Lamps);
+  return [LIGHTER, MOTHER].find((who) => rounds[who]);
+};
+/** The lamps of this evening are hers. */
+export const hers = (world: World): boolean => world.state(Lamps).by === MOTHER;
 
 /** Which evening it is at an hour, counted like `hoursAt`. */
 export const eveningOf = (hours: number): number => Math.floor((hours - 12) / 24);
@@ -79,8 +98,8 @@ export const burning = (world: World): number =>
 
 declare module '#kernel/events.ts' {
   interface GameEvents {
-    /** The lamplighter has filled his can, for so many evenings by now. */
-    'lamps:filled': { evenings: number };
+    /** Whoever lights them has filled the can, for so many evenings by now. */
+    'lamps:filled': { who: string; evenings: number };
     /** One of them burns. It is so many-th on the round of whoever has lit it. */
     'lamps:lit': { lamp: number; who: string; count: number; evenings: number };
     /** Whoever has lit their last one is done for tonight, and has put away what they lit it with. */

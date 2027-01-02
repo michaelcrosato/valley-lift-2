@@ -27,6 +27,7 @@ anything structural.
 | `npm run check`                 | Types, lint, format, unit tests, build, side by side. `-- --quick` skips the build    |
 | `npx vitest run src/features/x` | One feature's tests                                                                   |
 | `node tests/support/play.ts`    | The autopilot plays the first job without a screen and prints what happens            |
+| `node tests/support/listen.ts`  | It plays a week and prints every radio line as it is heard, to read along             |
 | `node tests/support/figures.ts` | Measures how the helicopter flies, for `docs/flight-model.md`                         |
 | `npm run browser:play`          | The same in a real browser, with pictures into `out/`. `--device pad\|keys\|touch`    |
 | `npm run browser:shots -- camp` | Pictures from fixed viewpoints, for comparing before and after                        |
@@ -56,11 +57,12 @@ mending the line, 5, 6, …: one, two, … days later; `storySoFar` and `daysLat
 for a test). `--until "jobs:accepted/hay.hats+70,hay:begun+3"` lets the autopilot play and takes a picture so many
 seconds after each of these events, and `--who hedda` counts `--at` from that person. With `--still` nobody flies, so
 `--until` waits for what others do: `--hover=1120,-930,0,200 --still --hour 7.7 --until "bakery:sold/tilda+0.3"`.
-`--next heavy.flour` says which delivery is asked for next. `--stock oil=712,flour=300` puts that into Sorrel's cellars.
-`--load game.json` goes on from what `sim.save()` gave in a script or a test, in `chips` too. With `--hud` the screen is
-there as well, and `--device pad` or `touch`, `--lang en-XA` and `--size 390x844` say which. `film` starts at such an
-event with `--job wire:taken/far`, and `sound` with `--from`. The same recording once more with `--without wire` says
-what a feature adds to it. A tool says at once why if the game does not start.
+`--next heavy.flour` says which delivery is asked for next, and `--done bicycle,ferry-boat` which others are done, with
+a `--story` of 5 or more. `--stock oil=712,flour=300` puts that into Sorrel's cellars. `--load game.json` goes on from
+what `sim.save()` gave in a script or a test, in `chips` too. With `--hud` the screen is there as well, and
+`--device pad` or `touch`, `--lang en-XA` and `--size 390x844` say which. `film` starts at such an event with
+`--job wire:taken/far`, and `sound` with `--from`. The same recording once more with `--without wire` says what a feature
+adds to it. A tool says at once why if the game does not start.
 
 Cloud machines have no graphics card. The browser draws in software: correct, but seconds a frame. Always say so when
 you quote a frame time, and call the figures of `browser:chips` estimates: they are for finding what is dear. What was

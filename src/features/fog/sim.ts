@@ -1,12 +1,12 @@
 import { clamp01, defineSim, smoothstep, type World } from '#kernel/index.ts';
-import { between, dayOf, hoursAt } from '#features/clock/api.ts';
+import { between, dayOf, HOUR, hoursAt } from '#features/clock/api.ts';
 import { Craft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { playerAt } from '#features/places/api.ts';
 import { REASONS } from '#features/rest/api.ts';
-import { remark, unsaid } from '#features/talk/api.ts';
+import { remark, said, unsaid } from '#features/talk/api.ts';
 import { HAZE } from '#features/weather/api.ts';
 import { FOG_TAKES, fogLevel, HOLE, HOLES } from '#world/weather.ts';
 import { blind, Fog, fogAt, fogDepth, foggy, fogTop, type Opening } from './api.ts';
@@ -84,7 +84,8 @@ export default defineSim({
       on: 'watch',
       who: 'dagny',
       ways: 2,
-      when: [atCamp, down, waking],
+      // On another day than the first time.
+      when: [atCamp, down, waking, said('fog.camp', 5 * HOUR)],
       once: dayOf,
       after: 2.5,
       urgency: 'chat',

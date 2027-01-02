@@ -5,8 +5,9 @@ import { language, languages, number, setLanguage, t } from '#text/text.ts';
 import { device } from '../device.ts';
 import { Glyph, type GlyphName } from '../glyph.tsx';
 import { Item, Legend, Menu } from '../menu.tsx';
-import { closeDialog } from '../screens.ts';
+import { closeDialog, openDialog } from '../screens.ts';
 import { settings } from '../settings.ts';
+import { OWN } from './own.tsx';
 
 /** The next choice in a row, going round at the ends. */
 const step = <T,>(s: Signal<T>, choices: readonly T[], by: number): void => {
@@ -36,6 +37,14 @@ const Slider = ({
   </Item>
 );
 
+/** The way to the player's own buttons. A phone has none. */
+const OwnItem = (): JSX.Element | null =>
+  device.value === 'touch' ? null : (
+    <Item onPick={() => openDialog(OWN, true)} value="…">
+      {t(device.value === 'pad' ? 'ui.own' : 'ui.own.keys')}
+    </Item>
+  );
+
 const back = (): void => closeDialog('options');
 
 export const Options = (): JSX.Element => {
@@ -54,6 +63,7 @@ export const Options = (): JSX.Element => {
             {t('ui.option.assist')}
             <small>{t(`ui.option.assist.${assist.value}.note`)}</small>
           </Item>
+          <OwnItem />
           <Toggle label="ui.option.invertPitch" of={settings.invertPitch} />
           <Toggle label="ui.option.invertLook" of={settings.invertLook} />
           <Item
@@ -122,8 +132,10 @@ const HELP: readonly (readonly [GlyphName, MessageId])[] = [
   ['view', 'ui.control.view'],
   ['lamp', 'ui.control.lamp'],
   ['rest', 'ui.control.rest'],
+  ['tune', 'ui.control.tune'],
   ['drop', 'ui.control.drop'],
   ['job', 'ui.control.job'],
+  ['map', 'ui.control.map'],
   ['pause', 'ui.control.pause'],
 ];
 
@@ -145,6 +157,7 @@ export const Controls = (): JSX.Element => {
           </div>
         ))}
       </dl>
+      <OwnItem />
       <Item first onPick={close} class="last">
         {t('ui.back')}
       </Item>

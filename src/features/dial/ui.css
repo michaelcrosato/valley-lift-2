@@ -1,0 +1,145 @@
+#ui .tuner-offer {
+  font-size: 2.3rem;
+  font-weight: 500;
+  background: var(--plate);
+}
+#ui .tuner-offer:hover {
+  background: var(--plate-2);
+}
+.tuner {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1rem 1.6rem 1.1rem;
+  background: var(--plate-2);
+  border-top: 0.35rem solid #7d5a34;
+  pointer-events: auto;
+  animation: rise 0.18s ease-out;
+}
+.tuner header {
+  display: flex;
+  align-items: center;
+  gap: 0 1.1rem;
+  font-size: 1.85rem;
+  color: var(--ink-2);
+}
+.tuner header b {
+  color: var(--yellow);
+}
+.tuner header span {
+  flex: 1;
+}
+.tuner header small {
+  font-size: inherit;
+  white-space: nowrap;
+}
+/* A magic eye: a green ring with a dark wedge that closes the better a station comes in. */
+.tuner header em {
+  --dark: 150deg;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #0c0f0d 24%, transparent 27%),
+    conic-gradient(
+      from calc(180deg - var(--dark) / 2),
+      #1d3a26 var(--dark),
+      #7ff0a0 calc(var(--dark) + 4deg) 356deg,
+      #1d3a26
+    );
+}
+/* Three lines have room, so the glass stays where it is while a finger is on it. */
+.tuner p {
+  min-height: 3.9em;
+  font-size: 2.15rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.tuner .pencil {
+  color: var(--ink-2);
+  font-style: italic;
+}
+.glass {
+  position: relative;
+  height: 5.6rem;
+  /* So that the needle can be got to either end. */
+  margin-inline: 1.4rem;
+  touch-action: none;
+  cursor: ew-resize;
+  text-shadow: none;
+}
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0 -1.4rem;
+  border-radius: 0.3rem;
+  background: linear-gradient(#e2bd74, #f1d79a 45%, #d9ac5f);
+}
+.glass > * {
+  position: absolute;
+  color: #33210f;
+}
+.glass i {
+  top: 2.6rem;
+  width: 0.12rem;
+  height: 0.8rem;
+  margin-left: -0.06rem;
+  background: currentcolor;
+  opacity: 0.55;
+}
+.glass i.long {
+  height: 1.3rem;
+  opacity: 0.9;
+}
+.glass b {
+  top: 0.3rem;
+  font-size: 1.7rem;
+  translate: -50% 0;
+}
+/* Pencil: a small ring under the scale for everybody you know, filled in while they talk. */
+.glass s {
+  bottom: 0.35rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-left: -0.475rem;
+  border: 0.17rem solid #6b5a48;
+  border-radius: 50%;
+}
+.glass s.sends {
+  background: #b3261e;
+  border-color: #b3261e;
+}
+.glass .needle {
+  top: 0;
+  bottom: 0;
+  width: 0.26rem;
+  margin-left: -0.13rem;
+  background: #b3261e;
+  box-shadow: 0.2rem 0 0.25rem rgb(60 30 0 / 0.35);
+}
+.tuner footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1.6rem;
+  font-size: 1.85rem;
+  color: var(--ink-2);
+}
+.tuner footer :is(span, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+#ui .tuner footer button:hover {
+  color: var(--ink);
+}
+[data-device='touch'] .tuner {
+  gap: 0.5rem;
+  padding: 0.7rem 1.2rem;
+}
+/* A paper beside it, and a phone has no room left for the round buttons. They come back when either is put away. */
+[data-device='touch'][data-room='wide'] #ui:has(.paper):has(.tuner) .rounds {
+  visibility: hidden;
+}

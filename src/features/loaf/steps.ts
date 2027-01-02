@@ -56,6 +56,8 @@ const THANKS = 6.5;
 /** From so near they open the door, metres, and so many seconds after they were done it shuts behind them. */
 const OPENS = 4;
 const SHUTS = 1.1;
+/** As far as this from the pad she is at home, metres. */
+const CAMP = 80;
 /** A loaf lasts so many hours. */
 export const LASTS = 10;
 /** Where she stands to put something on her table: on the map, so far before her and so far up, metres. */
@@ -109,9 +111,15 @@ const reach = (world: World, s: LoafData, p: PersonData, door: Door): boolean =>
   return true;
 };
 
+/** Whoever it is for is where you would take it, and not out somewhere. */
+const isHome = (world: World): boolean => {
+  const p = findPerson(world, TAKER);
+  return p?.aboard === null && far(p, world.define(PLACES, HOME)) < CAMP;
+};
 /** There is fresh bread, she has not had any for a while, and you will go home from here. */
 export const wanted = (world: World, s: LoafData): boolean =>
   s.at === 'none' &&
+  isHome(world) &&
   onNet(TOWN)(world) &&
   baked(world) < FRESH &&
   hoursAt(world) - s.last > BETWEEN &&

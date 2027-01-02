@@ -1,4 +1,6 @@
+import { vec3 } from '#kernel/index.ts';
 import { siteSpot } from '#world/site.ts';
+import { Cloth, flapping } from '#audio/cloth.ts';
 import { burst, filter, hiss, level, mix as add, RATE, ring, samples, whiteNoise } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { crackle } from '#audio/fire.ts';
@@ -7,12 +9,13 @@ import { rainOnCanvas, rainOnFire } from '#audio/rain.ts';
 import { Ground } from '#features/ground/api.ts';
 import { PLACES } from '#features/places/api.ts';
 import { rainAt } from '#features/showers/api.ts';
+import { windAt } from '#features/weather/api.ts';
 import { fire } from './fire.ts';
 import { things } from './layout.ts';
 
 const TENTS = ['ops-tent', 'sleep-tent'] as const;
 
-/** The camp when nobody is flying: a generator that needs a service, a fire, and rain on the tents. */
+/** The camp when nobody is flying: a generator that needs a service, a fire, rain on the tents, and the wind in them. */
 export default defineAudio({
   id: 'larkspur',
   sounds: {
@@ -43,8 +46,9 @@ export default defineAudio({
     fire: () => crackle(6, 5),
     canvas: () => rainOnCanvas(961),
     hiss: () => rainOnFire(975),
+    flaps: () => flapping(985),
   },
-  create({ mix, sound, sim }) {
+  create({ mix, sound, sim, stage }) {
     const { world } = sim;
     const place = world.content(PLACES).get('larkspur')!;
     const base = world.use(Ground).height(place.x, place.z);
@@ -65,10 +69,26 @@ export default defineAudio({
     const flames = loop('fire', 5, 90, 0.4).loop;
     const hissing = loop('hiss', 5, 70, 0.4, 'fire').loop;
     const tents = TENTS.map((t) => loop('canvas', 7, 130, 2, t).loop);
+    // The pad is eighteen metres away, and they let you know when you use it.
+    const cloths = TENTS.map((what, i) => {
+      const t = things.find((q) => q.what === what)!;
+      const at = siteSpot(place, base + 1.8, t.x, t.z);
+      const cloth = new Cloth(mix, sound('flaps'), 0.84 + 0.07 * i);
+      cloth.at.place(at.x, at.y, at.z);
+      return cloth;
+    });
+    const wind = vec3();
+    const wash = vec3();
     let wait = 0;
     return {
       frame({ dt, world }) {
-        if (dt === 0 || (wait -= dt) > 0) return;
+        if (dt === 0) return;
+        for (const cloth of cloths) {
+          const { at } = cloth.at;
+          stage.wash(wash, at.x, at.y, at.z);
+          cloth.blow(windAt(wind, world, at), wash);
+        }
+        if ((wait -= dt) > 0) return;
         wait = 0.25;
         const { burns, rain } = fire(world);
         flames.set(0.7 * burns, 1, 0.8);

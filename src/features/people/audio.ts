@@ -15,43 +15,24 @@ import {
 } from '#audio/dsp.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { dip } from '#audio/pot.ts';
+import { grains } from '#audio/stones.ts';
 import { chatter } from '#audio/voice.ts';
-import { Ground } from '#features/ground/api.ts';
+import { Ground, type Tread } from '#features/ground/api.ts';
 import {
   atHand,
+  BRUSH,
   indoors,
   PEOPLE,
   Person,
   RUNG,
   SHOVE,
   shoves,
+  strokeAt,
   type Handiwork,
   type PersonData,
 } from './api.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
-
-/** Small stones that give way: each of them clicks once, in a voice of its own. */
-const grains = (
-  x: Samples,
-  o: {
-    readonly many: number;
-    readonly seed: number;
-    readonly from: number;
-    readonly to: number;
-    readonly loud: (t: number) => number;
-    readonly circle?: boolean;
-  },
-): void => {
-  const next = hiss(o.seed);
-  for (let k = 0; k < o.many; k++) {
-    const t = o.from + (o.to - o.from) * Math.abs(next());
-    const stone = ring(0.012, [
-      { hertz: 1400 + 5000 * next() ** 2, gain: 1, dies: 0.0012 + 0.0022 * Math.abs(next()) },
-    ]);
-    add(x, stone, o.loud(t) * (0.14 + 0.86 * Math.abs(next()) ** 3), at(t), o.circle);
-  }
-};
 
 /** A boot on loose stones: the heel, and then the rest of it. */
 const gravel = (): Samples => {
@@ -72,6 +53,21 @@ const grass = (): Samples => {
   peak(x, 0.4);
   add(x, burst(0.12, 1128, { from: 40, to: 150, dies: 0.02 }), 0.4);
   return peak(x, 0.5);
+};
+
+/** And on steel planks, which are loose, and hollow underneath. */
+const plank = (): Samples => {
+  const x = samples(0.3);
+  const steel = ring(0.2, [
+    { hertz: 268, gain: 0.7, dies: 0.03 },
+    { hertz: 655, gain: 0.45, dies: 0.026 },
+    { hertz: 1390, gain: 0.24, dies: 0.016 },
+    { hertz: 2480, gain: 0.1, dies: 0.008 },
+  ]);
+  add(x, steel, 0.8);
+  add(x, burst(0.12, 1133, { from: 45, to: 260, dies: 0.016 }), 0.8);
+  add(x, steel, 0.4, at(0.092));
+  return peak(x, 0.55);
 };
 
 /** On a rung, and the ladder knocks against what it leans on. */
@@ -122,6 +118,19 @@ const shove = (): Samples => {
   add(x, knock, 0.5, at(0.44 * SHOVE));
   add(x, knock, 0.3, at(0.855 * SHOVE));
   return peak(x, 0.6);
+};
+
+/** Wet bristles across sheet metal, once: louder in the middle, where the hand is fastest. */
+const brush = (): Samples => {
+  const seconds = 0.92 * BRUSH.stroke;
+  const x = filter(filter(whiteNoise(seconds, 1183), 'band', 2350, 0.8, false), 'high', 700, 0.7, false);
+  const next = hiss(1184);
+  let rough = 0;
+  shape(x, (t) => {
+    rough += (next() - rough) * 0.02;
+    return Math.sin((Math.PI * t) / seconds) ** 1.4 * (0.55 + 3 * Math.abs(rough));
+  });
+  return peak(x, 0.5);
 };
 
 /** Pliers, half a turn: copper gives, in many small steps. */
@@ -182,14 +191,14 @@ const GOES: Partial<Record<Handiwork['does'], readonly [seconds: number, sound: 
   sup: [3.6, 'dip', 0.3],
 };
 type Work = 'twist' | 'haul' | 'dip';
-/** Kinds of ground that are soft to walk on. */
-const SOFT: readonly string[] = ['grass', 'forest'];
+/** What a boot sounds like on it, where that is not stones. */
+const BOOT: Partial<Record<Tread, 'grass' | 'plank'>> = { grass: 'grass', forest: 'grass', steel: 'plank' };
 
 /** What people do with their hands and feet. Beside a running engine nobody hears any of it. */
 export default defineAudio({
   id: 'people',
   sounds: {
-    ...{ gravel, grass, rung, wheels, twist, haul, dip, shove },
+    ...{ gravel, grass, plank, rung, wheels, twist, haul, dip, shove, brush },
     she0: () => chatter(SHE[0], { pitch: HIGH, pace: 0.95, seed: 1181 }, SAY),
     she1: () => chatter(SHE[1], { pitch: HIGH - 4, pace: 0.9, seed: 1182 }, SAY),
     she2: () => chatter(SHE[2], { pitch: HIGH + 4, pace: 1, seed: 1183 }, SAY),
@@ -212,6 +221,18 @@ export default defineAudio({
         due.set(p.who, turn);
         if (was === undefined || was === turn || !shoves(world.time)) return;
         mix.shot(sound('shove'), { at: atHand(world, p), near: HANDS, gain: 0.5 });
+        return;
+      }
+      if (p.works?.does === 'brush' && p.works.high > 0) {
+        const stroke = strokeAt(world.time);
+        // The brush is in the pot before the first of them.
+        const turn = Math.floor(world.time / BRUSH.round) * 100 + (stroke ?? -1);
+        const was = due.get(p.who);
+        due.set(p.who, turn);
+        if (was === undefined || was === turn) return;
+        const [name, gain] = stroke === undefined ? (['dip', 0.3] as const) : (['brush', 0.34] as const);
+        const speed = 0.94 + 0.06 * ((stroke ?? 0) % 2) + 0.08 * Math.random();
+        mix.shot(sound(name), { at: atHand(world, p), near: HANDS, gain, speed });
         return;
       }
       const goes = p.works && GOES[p.works.does];
@@ -261,7 +282,7 @@ export default defineAudio({
     const steps = (world: World): void => {
       const ground = world.use(Ground);
       for (const f of stage.footfalls)
-        mix.shot(sound(SOFT.includes(ground.kind(f.x, f.z, f.y)) ? 'grass' : 'gravel'), {
+        mix.shot(sound(BOOT[ground.tread(f.x, f.z, f.y)] ?? 'gravel'), {
           at: f,
           near: FEET,
           reach: 60,

@@ -6,7 +6,7 @@ import '#features/clock/api.ts';
 import { mine, playerCraft } from '#features/flight/api.ts';
 import { Ground, STANDING, type Standing } from '#features/ground/api.ts';
 import '#features/hook/api.ts';
-import { JOB_TYPES, perJob, waited, workingOn } from '#features/jobs/api.ts';
+import { finished, JOB_TYPES, perJob, waited, workingOn } from '#features/jobs/api.ts';
 import '#features/landmarks/api.ts';
 import { ERRANDS, ROUND } from '#features/people/api.ts';
 import { LANDINGS, playerAt, PLACES, standAt } from '#features/places/api.ts';
@@ -177,17 +177,17 @@ export default defineSim({
     remark('oil.call', {
       on: 'jobs:offered',
       who: ['casper', 'dagny', 'casper', 'dagny'],
-      when: [about],
+      when: [about, (world) => !finished(LIGHT)(world)],
       once: true,
     }),
     remark('oil.call.again', {
       on: 'jobs:offered',
       who: 'casper',
       ways: 2,
-      when: [about, said('oil.thanks')],
+      when: [about, finished(LIGHT)],
     }),
     remark('oil.take', { on: 'jobs:accepted', who: ['dagny', 'dagny'], when: [about], once: true }),
-    remark('oil.take.again', { on: 'jobs:accepted', who: 'dagny', ways: 2, when: [about] }),
+    remark('oil.take.again', { on: 'jobs:accepted', who: 'dagny', ways: 2, when: [about, () => true] }),
     remark('oil.nag', { on: 'watch', who: 'dagny', when: [waited('hook', 40), hooking, off], once: perJob }),
     remark('oil.up', {
       on: 'flight:liftoff',

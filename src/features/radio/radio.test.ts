@@ -114,6 +114,33 @@ describe('the radio', () => {
     expect(listen(4)).toEqual(['by the way']);
   });
 
+  it('can be read again afterwards: what was on the air, and what you said back', () => {
+    const { air, say, listen } = radio();
+    const read = (): string[] => air.heard.value.map((h) => `${h.who ?? 'you'}: ${h.line}`);
+    say('nice weather', 'chat');
+    say('one');
+    listen(0.5);
+    // Cut short after half a second, and there all the same. The weather was never mentioned.
+    say('look out', 'now');
+    listen(6);
+    expect(read()).toEqual(['dagny: one', 'dagny: look out']);
+    const q = { who: 'ylva', line: 'who are you?', params: {} };
+    air.say({ ...q, urgency: 'now' });
+    listen(1);
+    air.reply('a friend', q);
+    expect(read().slice(-2)).toEqual(['ylva: who are you?', 'you: a friend']);
+    // Asked before the game was loaded, and answered after it.
+    air.clear();
+    expect(read()).toEqual([]);
+    air.reply('a friend', q);
+    expect(read()).toEqual(['ylva: who are you?', 'you: a friend']);
+    // It does not grow for ever.
+    for (let i = 0; i < 60; i++) say(`line ${i}`);
+    listen(400);
+    expect(read()).toHaveLength(40);
+    expect(read().at(-1)).toBe('dagny: line 59');
+  });
+
   it('forgets everything when another game is loaded', () => {
     const { air, say, listen } = radio();
     say('one');

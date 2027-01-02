@@ -17,6 +17,7 @@ import { defineAudio } from '#audio/feature.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Body } from '#features/physics/api.ts';
 import { Craft, playerCraft } from './api.ts';
+import { clank, crunch, grind, rake, underSkids } from './audio/skids.ts';
 
 const thud = (): Samples => {
   const x = burst(0.7, 61, { from: 30, to: 190, dies: 0.06, rise: 0.004 });
@@ -268,7 +269,11 @@ export default defineAudio({
       }
       return level(filter(x, 'low', 2400), 0.12);
     },
+    rake,
+    grind,
     thud,
+    crunch,
+    clank,
     creak,
     shatter,
     crash,
@@ -294,6 +299,8 @@ export default defineAudio({
     const loose = mix.loop(sound('panel'), bus);
     const drumming = mix.loop(sound('buffet'), bus);
     const scrape = mix.loop(sound('scrape'), bus);
+    const raking = mix.loop(sound('rake'), bus);
+    const grinding = mix.loop(sound('grind'), bus);
     const horn = mix.loop(sound('horn'), bus);
     let shake = 0;
     let quiet = 0;
@@ -325,13 +332,16 @@ export default defineAudio({
         drumming.set(wrecked || read.landed ? 0 : 0.62 * read.passing, 0.9 + 0.25 * read.rotor * rush, 0.1);
         const spin = wrecked ? 0 : smoothstep(0.12, 0.7, read.rotor);
         loose.set(0.75 * spin * smoothstep(0.95, 0.25, condition), Math.max(0.2, read.rotor));
-        const { x, y, z } = world.need(p.entity, Body).p;
-        const dragging = wrecked && y - world.use(Ground).top(x, z, y) < 2;
+        const here = world.need(p.entity, Body).p;
+        const ground = world.use(Ground);
+        const dragging = wrecked && here.y - ground.top(here.x, here.z, here.y) < 2;
         const slide = read.landed || dragging ? Math.hypot(v.x, v.z) : 0;
-        scrape.set(
-          (dragging ? 1 : 0.7) * smoothstep(0.25, 3, slide),
-          (dragging ? 0.6 : 0.8) + 0.3 * smoothstep(0, 5, slide),
-        );
+        const loud = (dragging ? 1 : 0.7) * smoothstep(0.25, 3, slide);
+        const pitch = (dragging ? 0.6 : 0.8) + 0.3 * smoothstep(0, 5, slide);
+        const on = loud > 0 ? underSkids(ground, p.craft.skids, here) : undefined;
+        scrape.set(on ? loud * (1 - on.steel - 0.6 * on.stones) : 0, pitch);
+        raking.set(on ? loud * on.stones : 0, pitch);
+        grinding.set(on ? 0.7 * loud * on.steel : 0, pitch);
         const slow =
           !wrecked && !read.landed && engine !== 'starting' && read.rotor < 0.92 && rotor.speed > 5;
         horn.set(slow ? 0.5 : 0, 1, 0.02);
@@ -353,8 +363,20 @@ export default defineAudio({
             echo: 0.3 * hit,
           });
           mix.shot(sound('creak'), { ...here, gain: 0.4 + 0.5 * hit, after: 0.05, speed: 1.05 - 0.2 * hit });
-        } else if (e.type === 'flight:liftoff') mix.shot(sound('creak'), { ...here, gain: 0.3, speed: 1.2 });
-        else if (e.type === 'flight:damage')
+          const on = underSkids(world.use(Ground), craft.skids, body.p);
+          const says = (name: 'clank' | 'crunch' | 'splash', much: number, speed: number): void => {
+            if (much > 0)
+              mix.shot(sound(name), { ...here, gain: much * (0.3 + 0.7 * hit), speed, echo: 0.3 * hit });
+          };
+          says('clank', 0.6 * on.steel, 1.08 - 0.16 * hit);
+          says('crunch', 0.8 * on.stones, 1.1 - 0.2 * hit);
+          says('splash', 0.4 * on.water, 1.2);
+        } else if (e.type === 'flight:liftoff') {
+          mix.shot(sound('creak'), { ...here, gain: 0.3, speed: 1.2 });
+          // The planks spring back.
+          const { steel } = underSkids(world.use(Ground), craft.skids, body.p);
+          if (steel > 0) mix.shot(sound('clank'), { ...here, gain: 0.12 * steel, speed: 1.15 });
+        } else if (e.type === 'flight:damage')
           mix.shot(sound('knock'), { ...here, gain: 0.3 + 0.7 * clamp01(e.data.amount * 3), echo: 0.3 });
         // Blades that stand still break nothing.
         else if (e.type === 'flight:crash' && craft.read.rotor > 0.25)

@@ -392,13 +392,13 @@ export default defineView({
           return;
         }
         if (e.type !== 'telegraph:cut') return;
-        const { id, x, y, z, by, craft } = e.data;
+        const { id, rope, x, y, z, by, craft } = e.data;
         falling.set(id, { at: vec3(x, y, z), age: 0 });
         const other = others.get(id);
         if (other) loose.set(id, other);
         const body = world.get(craft, Body);
         if (!body) return;
-        // Paint and verdigris from the nose, sparks from the blades.
+        // Paint and verdigris from the nose, sparks from the blades, and dust and hemp from a rope.
         const puffs = puffsFor(stage);
         const chance = (): number => puffs.chance();
         const air = windAt(vec3(), world, body.p);
@@ -409,16 +409,21 @@ export default defineView({
             vy: body.v.y + (chance() - 0.2) * 5,
             vz: body.v.z * 0.7 + (chance() - 0.5) * (by === 'rotor' ? 26 : 7),
             ...{ wx: air.x, wy: 0, wz: air.z, drag: 1.4, rise: -7, speck: 1, thick: 1 },
-            ...(by === 'rotor'
-              ? { size: 0.05, grow: 0.03, life: 0.25 + chance() * 0.3, r: 1, g: 0.7, b: 0.4, glow: 14 }
-              : {
-                  size: 0.05 + chance() * 0.05,
-                  grow: 0.05,
-                  life: 0.8 + chance() * 0.7,
-                  r: 0.2,
-                  g: 0.24,
-                  b: 0.16,
-                }),
+            ...(rope
+              ? {
+                  ...{ size: 0.04 + chance() * 0.05, grow: 0.06, life: 0.9 + chance() * 0.9 },
+                  ...{ r: 0.42, g: 0.34, b: 0.22 },
+                }
+              : by === 'rotor'
+                ? { size: 0.05, grow: 0.03, life: 0.25 + chance() * 0.3, r: 1, g: 0.7, b: 0.4, glow: 14 }
+                : {
+                    size: 0.05 + chance() * 0.05,
+                    grow: 0.05,
+                    life: 0.8 + chance() * 0.7,
+                    r: 0.2,
+                    g: 0.24,
+                    b: 0.16,
+                  }),
           });
       },
       reset() {

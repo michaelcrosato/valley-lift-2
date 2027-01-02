@@ -40,10 +40,11 @@ const samples = (line: string): Record<string, string | number> => {
   const out: Record<string, string | number> = {};
   const walk = (nodes: ReturnType<IntlMessageFormat['getAst']>): void => {
     for (const n of nodes) {
-      // 0 is plain text, 1 a simple value, 2 a number, 6 a plural.
+      // 0 is plain text, 1 a simple value, 2 a number, 5 one of several words, 6 a plural.
       const kind: number = n.type;
       if (kind === 1 && 'value' in n) out[n.value] = 'Sorrel';
       if ((kind === 2 || kind === 6) && 'value' in n) out[n.value] = 1240;
+      if (kind === 5 && 'value' in n && 'options' in n) out[n.value] = Object.keys(n.options)[0] ?? 'other';
       if ('options' in n) for (const o of Object.values(n.options)) walk(o.value);
     }
   };

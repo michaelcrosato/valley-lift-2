@@ -2,10 +2,11 @@ import type { Vector3 } from 'three';
 import { damp, dampAngle, smoothstep, TAU, vec3 } from '#kernel/index.ts';
 import { siteQuat, siteSpot } from '#world/site.ts';
 import { Ground } from '#features/ground/api.ts';
-import { PLACES } from '#features/places/api.ts';
+import { CLOTHS, PLACES } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
 import { defineView } from '#view/feature.ts';
 import { flame, Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
+import { Cloth } from '#view/recolour.ts';
 import { solidsFor } from '#view/solid.ts';
 import { fire } from './fire.ts';
 
@@ -28,6 +29,7 @@ export default defineView({
     sock.rotation.order = 'YXZ';
     const at = siteSpot(place, base + sock.position.y, sock.position.x, sock.position.z);
     const wind = vec3();
+    const sewn = new Cloth(sock);
     let toward = 0;
     let droop = 1;
 
@@ -93,6 +95,7 @@ export default defineView({
         const sway = 0.05 + 0.05 * droop;
         sock.rotation.y = place.heading - toward + sway * Math.sin(time * 1.9) + 0.03 * Math.sin(time * 4.7);
         sock.rotation.x = -droop + 0.04 * Math.sin(time * 3.1);
+        sewn.dye(world.content(CLOTHS).get('larkspur-sock')?.(world));
 
         if ((look -= dt) < 0) {
           look = 0.5;

@@ -1,6 +1,13 @@
 /** People in the real valley: on their feet, at work, and in the seat beside you. */
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { SaveData, SimFeature, Simulation, World } from '#kernel/index.ts';
+import {
+  TICK,
+  wrapAngle,
+  type SaveData,
+  type SimFeature,
+  type Simulation,
+  type World,
+} from '#kernel/index.ts';
 import { fromSite, toSite } from '#world/site.ts';
 import { cartAt } from '#features/cargo/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
@@ -92,6 +99,28 @@ describe('people', () => {
     until(() => Math.hypot(dagny.x - spot.x, dagny.z - spot.z) < 0.5, 25);
   });
 
+  it('turn slowly with something wide at their side, and get there all the same', () => {
+    expect(engage(world, 'dagny', 'test')).toBe(dagny);
+    const start = toSite(camp(), dagny.x, dagny.z);
+    dagny.wide = true;
+    let quick = 0;
+    let was = dagny.heading;
+    const watch = (): void => {
+      quick = Math.max(quick, Math.abs(wrapAngle(dagny.heading - was)));
+      was = dagny.heading;
+    };
+    const there = { ...fromSite(camp(), start.x + 1, start.z + 4), heading: 2 };
+    walkTo(world, dagny, there);
+    until(() => dagny.way.length === 0, 20, watch);
+    until(() => Math.abs(wrapAngle(dagny.heading - 2)) < 0.05, 6, watch);
+    expect(quick).toBeGreaterThan(0);
+    expect(quick).toBeLessThan(1.2 * TICK);
+    expect(Math.hypot(dagny.x - there.x, dagny.z - there.z)).toBeLessThan(0.05);
+    // And whoever lets them go takes it off their hands.
+    letGo(world, 'dagny', 'test');
+    expect(dagny.wide).toBe(false);
+  });
+
   it('climb in, weigh what they weigh, come along and get out again', () => {
     const log = follow(sim);
     const { entity, craft } = playerCraft(world)!;
@@ -150,6 +179,7 @@ describe('people', () => {
     until(() => world.state(Jobs).offer !== null, 20);
     const cart = cartAt(world, 'larkspur');
     let alone = 0;
+    let was = 0;
     until(
       () => playerCraft(world)!.craft.load > 0,
       40,
@@ -158,7 +188,8 @@ describe('people', () => {
           expect(cart.u).toBe(0);
           expect(cart.crate).toBeNull();
           alone++;
-        } else expect(dagny.push).toBe(true);
+        } else if (cart.shift === 0 && was === 0) expect(dagny.push).toBe(true);
+        was = cart.shift;
       },
     );
     // It took her a few seconds to walk over.

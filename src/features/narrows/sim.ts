@@ -43,6 +43,8 @@ const light = (world: World): boolean => between(6.2, 17.9)(world);
 const known = (world: World): boolean => said('narrows.sign')(world) && onNet('sorrel')(world);
 /** Something big and dark has gone past her before. */
 const goose = (world: World): boolean => said('narrows.goose')(world) || said('narrows.goose.under')(world);
+/** Seconds for which she has said enough to whoever comes by. There and back is mostly within that. */
+const GREETS = 420;
 /** Seconds from when her mother says it to when the hat is on. */
 const HAT = 75;
 
@@ -127,8 +129,9 @@ export default defineSim({
     remark('narrows.hello.fog', {
       on: 'landmark:in',
       who: 'ylva',
+      ways: 4,
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, foggy],
-      every: 100,
+      every: GREETS,
       urgency: 'chat',
     }),
     remark('narrows.hello.rain', {
@@ -136,7 +139,7 @@ export default defineSim({
       who: 'ylva',
       ways: 4,
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light, wet],
-      every: 100,
+      every: GREETS,
       urgency: 'chat',
     }),
     remark('narrows.hello.hood', {
@@ -165,9 +168,9 @@ export default defineSim({
     remark('narrows.hello', {
       on: 'landmark:in',
       who: 'ylva',
-      ways: 7,
+      ways: 9,
       when: [at('gorge'), said('narrows.sign'), onNet('sorrel'), light],
-      every: 100,
+      every: GREETS,
       urgency: 'chat',
     }),
     // Everybody hears everybody. The first time, somebody has to ask what this is supposed to be.
@@ -184,7 +187,7 @@ export default defineSim({
       who: 'ylva',
       ways: 3,
       when: [(_, e) => e.dark, known],
-      every: 100,
+      every: GREETS,
       urgency: 'chat',
     }),
     remark('narrows.goose', {
@@ -204,7 +207,7 @@ export default defineSim({
     remark('narrows.goose.again', {
       on: 'narrows:slipped',
       who: 'ylva',
-      ways: 3,
+      ways: 6,
       when: [goose],
       every: 100,
       after: 1.6,

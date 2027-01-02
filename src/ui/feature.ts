@@ -1,14 +1,16 @@
 import type { ComponentType } from 'preact';
 import type { Input } from '#input/input.ts';
-import type { GameEvent, Simulation } from '#kernel/index.ts';
+import type { GameEvent, Simulation, World } from '#kernel/index.ts';
 import type { Frame } from '#view/feature.ts';
 import type { Stage } from '#view/stage.ts';
+import type { Told } from './host.ts';
 
 /**
  * Places on the screen a feature can put something. src/ui/root.tsx lays them out.
  *
  *   top           middle of the top edge: the compass
  *   job, money    the two top corners
+ *   side          the right edge, below the money, for something to hold beside the view
  *   instruments   bottom left
  *   aid           bottom right
  *   hints, radio  middle of the bottom edge, hints above
@@ -20,6 +22,7 @@ export const SLOTS = [
   'top',
   'job',
   'money',
+  'side',
   'instruments',
   'aid',
   'hints',
@@ -42,6 +45,8 @@ export interface UiPart {
   readonly dialogs?: Readonly<Record<string, ComponentType>>;
   /** Its own lines in the pause menu, as `Item`s. */
   readonly pause?: ComponentType;
+  /** A word or two that tell this game from another, for the list of saved ones: which day it is, how much there is. */
+  about?(world: World): Told;
   frame?(f: Frame): void;
   event?(e: GameEvent): void;
   /** A game was started or loaded. */

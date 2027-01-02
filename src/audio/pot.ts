@@ -13,20 +13,9 @@ import {
   whiteNoise,
   type Samples,
 } from '#audio/dsp.ts';
+import { blub } from '#audio/water.ts';
 
 const at = (seconds: number): number => Math.round(seconds * RATE);
-
-/** Air that has been folded into something thick and comes out of it again. It gets higher as the bubble closes. */
-const blub = (hertz: number, dies: number): Samples => {
-  const x = samples(dies * 7);
-  let turn = 0;
-  for (let i = 0; i < x.length; i++) {
-    const t = i / RATE;
-    turn += (hertz * (1 + (1.1 * t) / dies / 7)) / RATE;
-    x[i] = Math.sin(TAU * turn) * Math.exp(-t / dies) * Math.min(1, t / 0.004);
-  }
-  return x;
-};
 
 /** Soup that goes to and fro in a pot. Round and round, without a seam. */
 export const slosh = (): Samples => {

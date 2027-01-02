@@ -90,6 +90,10 @@ export interface Doing {
   folded: number;
   /** In a seat, with their hands on their knees. */
   sit: number;
+  /** While they sit in an open door: bent over their knees, to see what is under it. The left hand holds on to the sill. */
+  peer: number;
+  /** Their chin sinks, their eyes close, and they are heavy. */
+  doze: number;
   /** Both arms round something: before the chest, or on their knees. What it is goes into `arms`. */
   hold: number;
   /** One hand flat on what is being mended, the other with a hammer. Where, and the blows, are in `job`. */
@@ -109,8 +113,13 @@ export interface Doing {
   steady: number;
   /** Both hands up over something as tall as they are, and then down along its sides, pulling. `job` says how far. */
   drape: number;
-  /** Both hands on a line at eye level, which comes from the left: one pulls while the other goes back for more. */
+  /**
+   * Both hands on a line at eye level, which comes from the left: one pulls while the other goes back for more. With
+   * `job.right` it comes from the other side.
+   */
   haul: number;
+  /** A bucket between both hands: down into what they stand in, and thrown out ahead of them. `job.turned` counts them. */
+  bail: number;
   /** The left hand holds something against what is before them, and the right one turns it round that with pliers. */
   twist: number;
   /** Both hands under something, holding it up before them. */
@@ -125,6 +134,8 @@ export interface Doing {
   hoist: number;
   /** The same pole over their right shoulder, on the way somewhere. */
   bear: number;
+  /** A pot of paint in the left hand, and a brush that goes from side to side. `job.blow` is how far to the right. */
+  brush: number;
   /** Bent over a drum that lies before them. One hand pushes it on while the other goes back. `job.turned` is how far it is. */
   roll: number;
   /** On a ladder that leans away from them. `job.rung` says how far up. */
@@ -145,6 +156,8 @@ const nothing = (): Doing => ({
   hips: 0,
   folded: 0,
   sit: 0,
+  peer: 0,
+  doze: 0,
   hold: 0,
   mend: 0,
   bang: 0,
@@ -156,6 +169,7 @@ const nothing = (): Doing => ({
   steady: 0,
   drape: 0,
   haul: 0,
+  bail: 0,
   twist: 0,
   lift: 0,
   shove: 0,
@@ -163,6 +177,7 @@ const nothing = (): Doing => ({
   dip: 0,
   hoist: 0,
   bear: 0,
+  brush: 0,
   roll: 0,
   climb: 0,
   reach: 0,
@@ -190,6 +205,9 @@ const held = (handle: Vector3, strikes: Vector3): Quaternion => {
 /** Laid back over the shoulder, and at the moment it hits: its handle up and a little inwards, its face ahead. */
 const RAISED = held(new Vector3(0.3, 0.72, 0.62), new Vector3(0, 0.6, -0.8));
 const HITS = held(new Vector3(-0.34, 0.94, 0), new Vector3(0, 0, -1));
+/** The same down on one's heels, with something that lies on the earth: lifted over it, and flat on it. */
+const LIFTED = held(new Vector3(0.15, 0.85, -0.35), new Vector3(0, -0.35, -0.85));
+const NAILS = held(new Vector3(-0.2, -0.4, -0.9), new Vector3(0, -1, 0));
 /** The same for a ladle on a pan that is held up on the left: it comes from the right and a little from the front. */
 const SWUNG = held(new Vector3(0.12, 0.86, -0.42), new Vector3(-0.9, -0.3, 0.1));
 const CLANGS = held(new Vector3(-0.84, 0.44, -0.3), new Vector3(-0.8, -0.2, 0.55));
@@ -205,12 +223,21 @@ const SPOON = 0.142;
 const LIPS = [0, 0.0765, -0.121] as const;
 const DUNKED = held(new Vector3(-0.28, -0.92, -0.26), new Vector3(0.1, -0.3, -0.9));
 const DRAWN = held(new Vector3(-0.72, -0.1, -0.68), new Vector3(0, -1, 0));
+/** A flat brush: across what is before them, with its broad side upright, drawn to the left and to the right, and in the pot. */
+const DRAWS = {
+  l: held(new Vector3(0.3, 0.36, -0.88), new Vector3(1, 0, 0)),
+  r: held(new Vector3(-0.3, 0.36, -0.88), new Vector3(1, 0, 0)),
+  dips: held(new Vector3(-0.4, -0.9, -0.12), new Vector3(0, 0, -1)),
+} as const;
+/** Where the left hand holds the pot by its handle, and the right one dips into it. */
+const POT = { l: [-0.17, 1.08, -0.31], r: [-0.082, 1.0, -0.312] } as const;
 /** A pole held up leans away from them a little. On the shoulder its tip is behind them. */
 const UPWARDS = new Vector3(0.03, 1, -0.1).normalize();
 const UPRIGHT = held(UPWARDS.clone(), new Vector3(0, 0, -1));
 const BORNE = held(new Vector3(0.03, 0.68, 0.73), new Vector3(0, -1, 0));
 const AHEAD = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
+const ACROSS = new Vector3(1, 0, 0);
 /** How much of what an arm is turned about its own length is done by the elbow. */
 const WRINGS = 0.5;
 /** A radio before the mouth, seen from the head: its top leans away from it, and it is turned to the lips. */
@@ -239,6 +266,16 @@ const STAFF = { x: 0.05, z: -0.42, below: 0.95, most: 1.8, apart: 0.36 } as cons
  * is on it: towards them it takes hold, and just past the top it lets go. How far off it the hand goes back.
  */
 const BARREL = { radius: 0.298, ahead: 0.72, from: 1.05, to: -0.2, off: 0.07 } as const;
+/**
+ * A bucket held by its rim: where the middle between both hands is while it fills, while it comes up, and at the end of the
+ * throw, how far it is tipped ahead at each, and how far apart the hands are.
+ */
+const BUCKET = {
+  fills: [0.36, -0.64, 0.95],
+  rises: [0.84, -0.49, 0.1],
+  flies: [1, -0.68, 1.75],
+  apart: 0.152,
+} as const;
 /** How far the pan is turned, so that its bottom looks half to the right and half ahead. */
 const PAN = 0.62;
 
@@ -283,11 +320,14 @@ export class Figure {
    * `drape` how high the top of it is, and how far down their hands have come, and for `shove` how far in. For `reach` where the hand is, in their own
    * axes, as if they were 1.76 m tall. For `climb` how many metres up the ladder they are. For `hoist` how high the tip of
    * the pole is, how far that is from the 0 of its model, and whether it stood upright before their hands were on it. For
-   * `roll` how far the drum has turned. `wide` is how far each hand is from the middle of what they hold, if that is so
-   * wide that they have to take it by its sides, and `ahead` how far before them it is when they lift it.
+   * `brush` how far to the right it is, and how far in the pot. For `roll` how far the drum has turned, and for `bail` how
+   * many buckets there have been. For `haul` whether the line comes from the right. `wide` is how far each hand is from the
+   * middle of what they hold, if that is so wide that they have to take it by its sides, and `ahead` how far before them it
+   * is when they lift it.
    */
   readonly job = {
-    ...{ high: 1.3, blow: 0, rung: 0, long: 1, stood: false, turned: 0, wide: 0, ahead: 0.34 },
+    ...{ high: 1.3, blow: 0, dips: 0, rung: 0, long: 1, stood: false, turned: 0, right: false },
+    ...{ wide: 0, ahead: 0.34 },
     at: { x: 0.26, y: 0.86, z: -0.24 },
   };
   /** What they look at, in the world. */
@@ -368,10 +408,20 @@ export class Figure {
     return Math.floor(2 * this.#step - FALLS);
   }
 
-  /** Puts them somewhere. How far that is from the last place decides how they walk. */
-  to(x: number, y: number, z: number, heading: number, dt: number): void {
-    const dx = x - this.#at.x;
-    const dz = z - this.#at.z;
+  /**
+   * Puts them somewhere. How far that is from the last place decides how they walk, or `own`, which is how far their own feet
+   * have brought them where the floor moves too.
+   */
+  to(
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    dt: number,
+    own?: { readonly x: number; readonly z: number },
+  ): void {
+    const dx = own ? own.x : x - this.#at.x;
+    const dz = own ? own.z : z - this.#at.z;
     const far = Math.hypot(dx, dz);
     if (!this.#placed || far > 3) {
       this.#placed = true;
@@ -426,12 +476,18 @@ export class Figure {
     reached.lerp(v1.copy(this.job.at), 1 - Math.exp(-9 * dt));
     const low = now.reach * smoothstep(0.8, 0.35, reached.y);
     const under = now.lift * clamp((1 - high) / 0.8, 0, 1);
+    const knelt = now.mend * clamp((0.75 - high) / 0.3, 0, 1);
+    // A bucketful: under water, up before them, out over the side in the same swing, and back down.
+    const pail = ((this.job.turned % 1) + 1) % 1;
+    const fills = 1 - smoothstep(0.16, 0.42, pail) + smoothstep(0.76, 0.98, pail);
+    const flies = smoothstep(0.46, 0.64, pail) * (1 - smoothstep(0.7, 0.86, pail));
     const stoop = Math.max(
       now.drape * clamp((1.1 - high) / 0.8, 0, 1) * (1 - blow),
-      ...[low, under, 0.62 * now.dip],
+      ...[low, under, knelt, 0.62 * now.dip, 0.92 * now.bail * fills],
     );
     const bend = Math.max(
-      ...[0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * low, 1.22 * now.dip],
+      ...[0.6 * now.brace, 0.1 * now.push, 0.62 * stoop, 1.25 * Math.max(low, knelt), 1.22 * now.dip],
+      now.bail * (0.16 + 0.66 * fills),
       0.3 * now.roll,
     );
     // A spoonful: into it, out of it, up, and back again. Then they look about for a moment before the next.
@@ -505,15 +561,18 @@ export class Figure {
       0.24 * now.push +
       0.012 * breath * still -
       0.13 * now.sit +
+      0.5 * now.peer +
       0.1 * now.hug +
       0.1 * now.climb +
+      // Somebody asleep breathes slowly, and one sees it.
+      now.doze * (0.17 + 0.03 * Math.sin(t * 1.35)) +
       0.95 * stoop +
       // Over the bowl, so that nothing goes on the coat.
       now.sup * (0.2 + 0.07 * mouth) +
       now.shove * (0.06 + 0.13 * blow) +
       1.08 * now.roll +
       // Down to something low, and into every blow.
-      now.mend * (clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
+      now.mend * ((1 - knelt) * clamp(1.45 - high, 0, 0.5) * 0.9 + 0.05 * blow);
     const to = this.#aim(dt, t, walk);
     // Over a hip that drops, the shoulder goes up.
     const askew = 0.32 * now.shove;
@@ -522,15 +581,16 @@ export class Figure {
     // Whoever has something on their left shoulder leans away from it, and keeps their head out of its way.
     j.chest.rotation.set(bends - lean, -twist + this.#turn * 0.3 + askew, -1.5 * tilt - 0.05 * now.steady);
     j.head.rotation.set(
-      lean * 0.72 +
+      lean * 0.72 * (1 - now.peer) +
         this.#nod -
         bends -
         0.3 * now.brace -
+        0.5 * now.doze -
         now.sup * (0.4 * smoothstep(0.86, 0.72, bite) - 0.16 * mouth) +
         // Nobody keeps their head still while they talk.
         0.06 * now.talk * noise1(t * 1.9, 38),
       this.#turn * 0.7 - askew + 0.05 * now.talk * noise1(t * 1.3, 39),
-      0.4 * tilt - 0.36 * now.hug - 0.15 * now.steady,
+      0.4 * tilt - 0.36 * now.hug - 0.15 * now.steady + 0.2 * now.doze,
       'YXZ',
     );
 
@@ -561,6 +621,7 @@ export class Figure {
     const knee = (SEAT + 0.13) / this.#size;
     this.#hand('l', now.sit, -0.13, knee, -0.3, 0.5);
     this.#hand('r', now.sit, 0.14, knee, -0.27, 0.5);
+    this.#hand('l', now.peer, -0.29, (SEAT + 0.02) / this.#size, -0.03, 0.9);
     const down = lerp(Math.min(high + 0.05, 2.06), 1.02, blow);
     // A box is pulled in over an edge, and what one hands to somebody lies on both hands.
     if (now.lift > now.drape) this.#hold(now.hold, now.sit, lean, now.lift, high + 0.03, this.#ahead - 0.07);
@@ -626,6 +687,15 @@ export class Figure {
       lerp(-0.2, -0.46, blow),
       0.7,
     );
+    this.#hand('l', knelt, -0.15, 0.56, -0.36, 0.6);
+    this.#hand(
+      'r',
+      knelt,
+      lerp(0.26, 0.06, blow),
+      lerp(0.62, high + 0.11, blow),
+      lerp(-0.46, -0.36, blow),
+      0.5,
+    );
     // They go round slowly with the wire between them, and back quickly without it.
     const round = (t * TWISTS) % 1;
     const wrist =
@@ -641,7 +711,7 @@ export class Figure {
         0.8,
         down > 1.45,
       );
-    // Hand over hand. Each takes hold far out on the left, brings it in, and goes back a little lower.
+    // Hand over hand. Each takes hold far out on the side it comes from, brings it in, and goes back a little lower.
     if (now.haul > 0.01)
       for (const [side, s, late] of [
         ['l', -1, 0],
@@ -654,13 +724,18 @@ export class Figure {
         this.#hand(
           side,
           now.haul,
-          lerp(-0.46, -0.04, way) + s * 0.07,
+          lerp(-0.46, -0.04, way) * (this.job.right ? -1 : 1) + s * 0.07,
           high - 0.01 - 0.05 * (1 - way) - 0.09 * off,
           -0.4 + 0.07 * off,
           0.8,
           high > 1.45,
         );
       }
+    const pailAt = (i: 0 | 1 | 2): number =>
+      lerp(lerp(BUCKET.rises[i], BUCKET.fills[i], fills), BUCKET.flies[i], flies);
+    const [brim, off, tips] = [pailAt(0), pailAt(1), pailAt(2)];
+    this.#hand('l', now.bail, -BUCKET.apart, brim, off, 0.6);
+    this.#hand('r', now.bail, BUCKET.apart, brim, off, 0.6);
     const pole = lerp(POLE.out, POLE.in, blow);
     this.#hand('l', now.shove, POLE.x - 0.02, high - 0.01, pole + POLE.back, 0.55);
     this.#hand('r', now.shove, POLE.x + 0.02, high - 0.01, POLE.front, 0.5);
@@ -711,6 +786,21 @@ export class Figure {
     const dunk = smoothstep(0, 0.32, dips) * (1 - smoothstep(0.45, 0.78, dips));
     this.#hand('l', now.dip, -0.15, 0.385, -0.49, 0.7);
     this.#hand('r', now.dip, lerp(0.13, 0.05, dunk), lerp(0.55, 0.415, dunk), lerp(-0.44, -0.52, dunk), 0.75);
+    if (now.brush > 0.01) {
+      const { dips: wet } = this.job;
+      const [x, y, z] = POT.r;
+      this.#hand('l', now.brush, ...POT.l, 0.45);
+      this.#hand(
+        'r',
+        now.brush,
+        lerp(lerp(-0.07, 0.29, blow), x, wet),
+        // On the way to the pot it stays clear of its rim.
+        lerp(high - 0.07, y, wet) + 0.1 * Math.sin(Math.PI * wet),
+        lerp(-0.36, z, wet),
+        0.7,
+        lerp(high, y, wet) > 1.5,
+      );
+    }
     // The pan gives way a little under every blow.
     this.#hand('l', now.bang, -0.15 - 0.02 * blow, high - 0.27, -0.37, 0.75);
     this.#hand(
@@ -728,7 +818,8 @@ export class Figure {
     // A mouth opens for a spoon, and chews for a while.
     const chews = now.sup * smoothstep(0.62, 0.72, bite) * 0.3 * Math.max(0, Math.sin(t * 8.5));
     const opens = Math.max(now.sup * smoothstep(0.32, 0.4, bite) * (1 - smoothstep(0.46, 0.54, bite)), chews);
-    this.#face.frame(dt, t, to, { turn: this.#turn, nod: this.#nod }, now.talk, now.brace, opens);
+    const head = { turn: this.#turn, nod: this.#nod };
+    this.#face.frame(dt, t, to, head, now.talk, now.brace, opens, now.doze);
 
     j.hips.updateMatrixWorld(true);
     this.#parts.forEach((o, i) => this.bones[i]!.multiplyMatrices(o.matrixWorld, this.#back[i]!));
@@ -748,16 +839,25 @@ export class Figure {
     v1.set(STAFF.x, high, STAFF.z).addScaledVector(UPWARDS, -this.job.long);
     const stands = this.job.stood && this.doing.hoist === 1 ? 1 : now.hoist;
     this.tool.position.lerp(v1, smoothstep(0, 1, stands));
+    if (now.bail > 0.01) {
+      // Between both fists, wherever those have come to.
+      v1.set(0, -LOWER, 0).applyMatrix4(j['fore-l'].matrixWorld);
+      v1.add(v2.set(0, -LOWER, 0).applyMatrix4(fore)).multiplyScalar(0.5);
+      this.tool.position.lerp(v1, smoothstep(0, 1, now.bail));
+    }
     if (now.shove > 0.01) q2.identity();
+    else if (now.bail > 0.01) q2.setFromAxisAngle(ACROSS, -tips);
     else if (stands + now.bear > 0.01) q2.copy(BORNE).slerp(UPRIGHT, stands / (stands + now.bear));
+    else if (now.brush > 0.01) q2.copy(DRAWS.r).slerp(DRAWS.l, blow).slerp(DRAWS.dips, this.job.dips);
     else if (now.dip > 0.01) q2.copy(DRAWN).slerp(DUNKED, dunk);
     else if (now.sup > 0.01) q2.copy(SCOOPS).slerp(SIPS, mouth);
     else if (now.twist > 0.01) q2.setFromAxisAngle(AHEAD, WRIST * wrist).premultiply(BITES);
     else if (now.bang > now.mend) q2.copy(SWUNG).slerp(CLANGS, blow);
+    else if (knelt > 0.5) q2.copy(LIFTED).slerp(NAILS, blow);
     else if (now.mend > 0.01) q2.copy(RAISED).slerp(HITS, blow);
     else q2.setFromRotationMatrix(m1.extractRotation(j.head.matrixWorld)).multiply(SPEAKS);
-    const long = Math.max(now.shove, stands, now.bear);
-    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.speak, long);
+    const long = Math.max(now.shove, stands, now.bear, now.bail);
+    const turned = Math.max(now.mend, now.bang, now.twist, now.sup, now.dip, now.brush, now.speak, long);
     this.tool.quaternion.setFromRotationMatrix(m1.extractRotation(fore)).slerp(q2, smoothstep(0, 1, turned));
   }
 
@@ -822,6 +922,7 @@ export class Figure {
       turn = -wrapAngle(Math.atan2(dx, -dz) - this.#heading);
       nod = Math.atan2(dy, Math.hypot(dx, dz));
     }
+    much *= 1 - 0.9 * this.#now.doze;
     this.#turn = dampAngle(this.#turn, clamp(much * turn, -1.25, 1.25), 3.5, dt);
     this.#nod = damp(this.#nod, clamp(much * nod, -0.5, 0.8), 3.5, dt);
     return { turn, nod };

@@ -1,6 +1,6 @@
 /** The job in which a wire goes across the gap: from the yes in the camp to the pay, and what can go wrong on the way. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { dist3, type SaveData, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
+import { dist3, set3, type SaveData, type SimFeature, type Simulation, type World } from '#kernel/index.ts';
 import { Autopilot, byCommand } from '#app/debug/autopilot.ts';
 import { hoverAt } from '#app/debug/hover.ts';
 import { storySoFar } from '#app/debug/story.ts';
@@ -18,7 +18,7 @@ import { said } from '#features/talk/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { follow, play } from '../../../tests/support/journey.ts';
 import { Wire, WIRE } from './api.ts';
-import { bankOf, drumOf, far, inCamp, loose } from './drum.ts';
+import { bankOf, besideDrum, drumOf, far, inCamp, loose } from './drum.ts';
 import { GAP } from './gap.ts';
 import { DOWN } from './job.ts';
 import { STAYS } from './work.ts';
@@ -173,6 +173,23 @@ describe('a wire for Six Arch', () => {
     expect(least()).toBeGreaterThan(ROAD - 0.1);
   });
 
+  it('marks the same spot beside the drum while he turns it', async () => {
+    const sim = await from('tie');
+    const { world } = sim;
+    const { p } = drumOf(world)!.body;
+    const own = toBridge(p.x, p.z);
+    let last = besideDrum(world)!;
+    for (let i = 1; i < 60; i++) {
+      // Some hand's breadths this way and that, and never off the side of the bridge.
+      const aside = own.x - Math.sign(own.x) * 0.35 * Math.sin(i / 9) ** 2;
+      Object.assign(p, inBridge(aside, own.z + 0.35 * Math.sin(i / 7)));
+      const now = besideDrum(world)!;
+      expect(far(now, last)).toBeLessThan(1);
+      expect(now.heading).toBe(last.heading);
+      last = now;
+    }
+  }, 60_000);
+
   it('waits until somebody is near enough to the drum', async () => {
     const sim = await from('fly');
     const { world } = sim;
@@ -272,6 +289,22 @@ describe('a wire for Six Arch', () => {
     fly(sim, { x: at.x, z: at.z, land: false, set: true }, () => world.state(Jobs).active === null, 200);
     wait(sim, 2);
     expect(said('wire.lost.hers')(world)).toBe(true);
+  });
+
+  it('is lost when it goes over the edge on her side before she has the end of it', async () => {
+    const sim = await from('given');
+    const { world } = sim;
+    const log = follow(sim);
+    const over = onRoad(-9, -28);
+    set3(drumOf(world)!.body.p, over.x, ROAD, over.z);
+    // Nobody waits for it to come up again.
+    play(sim, () => world.state(Jobs).active === null, 60);
+    expect(log.find((e) => e.type === 'jobs:failed')?.data['why']).toBe('lost');
+    expect([world.state(Wire).strung, world.state(Wire).lost]).toEqual([null, 1]);
+    wait(sim, 2);
+    expect(findPerson(world, 'ylva')!.busy).toBeNull();
+    // Emil may still be climbing out when you have got your breath back. Then it is something else first.
+    play(sim, () => world.state(Jobs).offer?.about === WIRE, 900);
   });
 
   it('can be given up, and Emil gets home when nobody looks', async () => {

@@ -10,17 +10,19 @@ import {
   vec3,
   wrapAngle,
   type Entity,
+  type Vec3,
   type World,
 } from '#kernel/index.ts';
 import { Vector4 } from 'three';
 import { Hanging, mine, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
-import { between, Body } from '#features/physics/api.ts';
+import { between, Body, Physics } from '#features/physics/api.ts';
 import { aside, closeUp } from '#ui/aside.ts';
 import { screen } from '#ui/screens.ts';
 import { settings } from '#ui/settings.ts';
 import { defineView } from '#view/feature.ts';
 import { BENEATH, SHOTS, type Below, type Shot } from './api.ts';
+import { Over } from './over.ts';
 import { Parked } from './parked.ts';
 import { Round } from './round.ts';
 import { Tow } from './tow.ts';
@@ -110,6 +112,7 @@ export default defineView({
     const beside = new Parked();
     const watched = new Vector4();
     const round = new Round();
+    const houses = new Over();
     const tow = new Tow();
     const hit = (x: number, y: number): void => {
       const left = Math.exp(-DIES * knock.ago);
@@ -150,6 +153,7 @@ export default defineView({
         knock.ago = 9;
         beside.reset();
         round.reset();
+        houses.reset();
       },
       event(e) {
         const { world } = ctx.sim;
@@ -173,6 +177,7 @@ export default defineView({
         stage.aside = fresh ? aside.value : damp(stage.aside, aside.value, 5, dt);
         stage.shutter = settings.smear.value ? SHUTTER : 0;
         const ground = world.use(Ground);
+        const physics = world.use(Physics);
         const b = world.need(craft.entity, Body);
         const { read, stick, wrecked } = craft.craft;
         between(b, alpha, p, q);
@@ -367,10 +372,21 @@ export default defineView({
             lookY;
           const facing = yaw + lookX;
           const reach = Math.hypot(back, up);
-          const flat = Math.cos(tip) * reach;
-          const x = o.x - Math.sin(facing) * flat;
-          const z = o.z + Math.cos(facing) * flat;
-          const y = o.y + c.aim * 0.6 + Math.sin(tip) * reach;
+          const eyeAt = (tip: number, reach: number): Vec3 => ({
+            x: o.x - Math.sin(facing) * Math.cos(tip) * reach,
+            y: o.y + c.aim * 0.6 + Math.sin(tip) * reach,
+            z: o.z + Math.cos(facing) * Math.cos(tip) * reach,
+          });
+          // Houses do not give way as trees do, so it looks over them.
+          houses.step(
+            (a, b) => physics.sight(a, b),
+            { x: p.x, y: p.y + 0.6, z: p.z },
+            tip,
+            (t) => eyeAt(t, reach),
+            dt,
+            fresh,
+          );
+          const { x, y, z } = eyeAt(tip + houses.rise, reach * houses.reach);
           const need = clear(ground, x, z, y);
           lift = fresh ? need : need > lift ? damp(lift, need, 14, dt) : damp(lift, need, 2.2, dt);
           lift = Math.max(lift, clear(ground, x, z, y + 0.9) > 0 ? need - 0.9 : 0);

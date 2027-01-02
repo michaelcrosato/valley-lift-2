@@ -1,5 +1,4 @@
 import type { World } from '#kernel/index.ts';
-import { reached } from '#features/casper/api.ts';
 import { hoursAt } from '#features/clock/api.ts';
 import { Oil, OIL, TOWN } from '#features/oil/api.ts';
 import { findPerson, isAt, type Errand, type PersonData } from '#features/people/api.ts';
@@ -12,7 +11,9 @@ import {
   Lamps,
   lighted,
   LIGHTER,
+  lighter,
   MOTHER,
+  outWithPole,
   STREET,
   veryFirst,
   type LampsData,
@@ -50,9 +51,6 @@ const BELOW = 0.07;
 /** She begins when so many burn in the street. */
 const BEGINS = 5;
 
-/** The one who lights them lives there now. */
-const lives = reached('home');
-
 /** Hours since noon, for as long as it is one evening. */
 const late = (world: World): number => {
   const now = hoursAt(world);
@@ -67,15 +65,17 @@ const quiet = (world: World): boolean => {
 const begin = (world: World, s: LampsData): void => {
   const now = late(world);
   if (now > LATE) return;
+  const who = lighter(world);
   if (
-    !s.rounds[LIGHTER] &&
+    who &&
+    !outWithPole(world) &&
     !lighted(world) &&
-    now > (s.evenings === 0 ? EAGER : DUSK) &&
-    lives(world) &&
+    now > (s.evenings === 0 && who === LIGHTER ? EAGER : DUSK) &&
+    findPerson(world, who)?.busy === null &&
     inStock(world, TOWN, OIL) > 0 &&
     quiet(world)
   )
-    s.rounds[LIGHTER] = { does: 'fills', lamp: null, since: null, count: 0 };
+    s.rounds[who] = { does: 'fills', lamp: null, since: null, count: 0 };
   if (
     !s.rounds[HELPER] &&
     lighted(world) &&
@@ -87,8 +87,8 @@ const begin = (world: World, s: LampsData): void => {
 
 /** The next one that is still dark, for somebody. */
 const next = (s: LampsData, who: string): number | null => {
-  const from = who === LIGHTER ? 0 : STREET;
-  const to = who === LIGHTER ? STREET : STREET + FIELD;
+  const from = who === HELPER ? STREET : 0;
+  const to = who === HELPER ? STREET + FIELD : STREET;
   for (let lamp = from; lamp < to; lamp++) if (s.lit[lamp] === null) return lamp;
   return null;
 };
@@ -114,7 +114,7 @@ export const sentTo = (world: World, p: PersonData): Errand | undefined => {
 
 /** He stands at the first one, and she is not there yet. */
 const waits = (world: World, s: LampsData, he: PersonData, r: Round): boolean => {
-  if (s.evenings !== 1 || r.lamp !== 0 || s.lit[0] !== null) return false;
+  if (s.evenings !== 1 || he.who !== LIGHTER || r.lamp !== 0 || s.lit[0] !== null) return false;
   r.waits ??= world.time;
   const she = findPerson(world, MOTHER);
   const here = she?.busy === null && isAt(she, watchAt(world)) && !world.state(Oil).cloth;
@@ -150,7 +150,7 @@ const goHome = (world: World, s: LampsData): void => {
 
 const step = (world: World, s: LampsData, p: PersonData, r: Round): void => {
   // Somebody has needed him in between, and he has put it down.
-  if (p.who === LIGHTER && p.tool !== POLE && r.does === 'lights') r.does = 'fetches';
+  if (p.who !== HELPER && p.tool !== POLE && r.does === 'lights') r.does = 'fetches';
   const at = spotFor(world, r);
   if (!at || !isAt(p, at) || (r.does === 'lights' && waits(world, s, p, r))) {
     // On their way, or they look up at a helicopter that comes.
@@ -177,11 +177,11 @@ const step = (world: World, s: LampsData, p: PersonData, r: Round): void => {
     case 'fills':
       p.works = { does: 'lift', high: TAP, until: Infinity };
       if (ago < FILLS) return;
-      if (!fill(world, s, eveningOf(hoursAt(world)))) {
+      if (!fill(world, s, eveningOf(hoursAt(world)), p.who)) {
         goHome(world, s);
         return;
       }
-      world.emit('lamps:filled', { evenings: s.evenings });
+      world.emit('lamps:filled', { who: p.who, evenings: s.evenings });
       then('fetches');
       return;
     case 'fetches': {
@@ -201,7 +201,7 @@ const step = (world: World, s: LampsData, p: PersonData, r: Round): void => {
     case 'lights': {
       const lamp = r.lamp!;
       const kind = onStreet(lamp) ? 'post' : 'stake';
-      const very = s.evenings === 1 && lamp === 0;
+      const very = s.evenings === 1 && p.who === LIGHTER && lamp === 0;
       // The first time he takes it down again at once, and looks at her.
       const smiles = very && s.lit[0] !== null;
       if (smiles) p.works = null;
@@ -218,7 +218,7 @@ const step = (world: World, s: LampsData, p: PersonData, r: Round): void => {
       if (ago < KINDLES[kind] + (very ? SMILES : LOOKS[kind])) return;
       const dark = late(world) > LATE ? null : next(s, p.who);
       if (dark !== null) then('lights', dark);
-      else if (p.who === LIGHTER) then('returns');
+      else if (p.who !== HELPER) then('returns');
       else done();
     }
   }
@@ -241,13 +241,14 @@ export const catchUp = (world: World, hours: number): void => {
   const s = world.state(Lamps);
   const tonight = eveningOf(hoursAt(world));
   const done = late(world) > DUSK + ALL;
+  const who = lighter(world);
   goHome(world, s);
   for (
     let evening = Math.max(s.evening + 1, eveningOf(hoursAt(world) - hours));
     evening <= tonight;
     evening++
   )
-    if (lives(world) && (evening < tonight || done)) fill(world, s, evening);
+    if (who && (evening < tonight || done)) fill(world, s, evening, who);
   for (const lamp of s.lit.keys())
     if (s.evening === tonight) light(world, s, lamp, world.time - 60);
     else s.lit[lamp] = null;

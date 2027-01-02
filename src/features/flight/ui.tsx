@@ -180,7 +180,9 @@ export default defineUi({
         const { x, z } = ctx.stage.focus;
         if (tape.current)
           tape.current.style.transform = `translateX(${(-(((read.heading / DEG) % 360) + 360) % 360) * REM}rem)`;
-        const to = waypoint.value;
+        const goal = waypoint.value;
+        // Somewhere around here is no direction.
+        const to = goal && Math.hypot(goal.x - x, goal.z - z) > (goal.about ?? 0) ? goal : undefined;
         if (mark.current) {
           mark.current.style.display = to ? '' : 'none';
           if (to) {

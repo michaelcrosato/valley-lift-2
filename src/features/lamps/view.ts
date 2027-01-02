@@ -6,7 +6,7 @@ import { findPerson } from '#features/people/api.ts';
 import { defineView } from '#view/feature.ts';
 import type { Lamp } from '#view/lamps.ts';
 import { solidsFor } from '#view/solid.ts';
-import { FIELD, Lamps, LIGHTER, STREET } from './api.ts';
+import { FIELD, Lamps, LIGHTER, MOTHER, STREET } from './api.ts';
 import { FLAME, lameAt, lampAt, onStreet, poleAt } from './posts.ts';
 import { POLE } from './round.ts';
 
@@ -134,7 +134,7 @@ export default defineView({
         }
         for (const group of [stands, dark, lit])
           for (const mesh of [group.post, group.stake]) mesh.instanceMatrix.needsUpdate = true;
-        pole.root.visible = built && findPerson(world, LIGHTER)?.tool !== POLE;
+        pole.root.visible = built && [LIGHTER, MOTHER].every((who) => findPerson(world, who)?.tool !== POLE);
       },
     };
   },

@@ -3,6 +3,49 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 2 January 2027, morning: a market day
+
+- **Four places on four tables** (`market`), the first market in Sorrel since before the war. On a clear morning you have until
+  ten: Dagny comes along with her peaches, and has never sat in the helicopter before, then there are spoons at the bridge,
+  cheese and cloth, in whatever order you like. The bell of the town rings at ten, or as soon as everything stands.
+  Somebody carries each crate from the pile to its table and sells there, and the others come to look. What comes late still
+  counts for half. Once there is a ferry, and once Runa lives in the town, some of it gets there by itself.
+- **The tables stand beside the pad.** Whoever hovers low over them has the tins in the grass, and pays for them.
+- **Two spans of blue wool.** Nobody wanted them, so they can be yours for fifteen, and Dagny ties them to your windscreen. That is
+  the oldest instrument there is: it points straight back if you fly cleanly and leans if you slide, and in a hover it only hangs.
+- **Drawn**: trestles, runners with a woven edge, tins in a pyramid, folded cloth, cheese of which one is cut, and a string of
+  little flags that the wind and your rotor swing. **Heard**: each ware when it is set out, coins in a tin, and thirty tins on their
+  way down.
+- **Folded cloth was inside out**, since it was first drawn: the pile of hats, blankets over an arm and the one on the seat. One
+  saw into it instead of onto it.
+- **A net let go at two metres** lost all its oil, because it rocked from edge to edge and every knock counted. One fall is one
+  blow now. And the mark beside the drum of wire stays where it is until the drum is in its way.
+- Checked: 24 tests, among them the whole morning by autopilot from the first call to the flight home; every model looked at,
+  the tables from four sides, and the wool from the seat and from outside in four kinds of air. Open: all of it in a real
+  browser, and the sounds, by ear.
+
+## 2 January 2027: forty litres, shaken
+
+- **Flying badly on purpose** (`butter`). The cows give more than Sorrel can drink, and the churn went into the stove in the
+  first winter. But the Heron rattles between hovering and flying, where everybody has learnt not to stay. So there is a
+  dough trough with the lid nailed down, and it is to be butter when it gets there. What is in it is heard: it sloshes, then
+  it goes quiet and stiff, then it thumps. Too wild too early, and it comes out under the lid. Whoever lands with whipped
+  cream gets no blame for it, and some money on top.
+- **Tilda comes along**, for the nails, she says. She has talked for weeks to somebody with a mirror, who is called Nela now
+  and has a face. She comes down the stairs for it, and the first thing that she says to Tilda is a single word. On the way
+  home Tilda is not tired. If you get through the rattling quickly and fly calmly, she is asleep before she has finished
+  saying so, and if you set her down softly, it is the quiet that wakes her.
+- **Who has come down once comes down again**: from then on Nela hangs up the washing in the morning, and sits on the step in
+  the afternoon.
+- **Voices shake** with whoever sits in a cabin that shakes. That goes for everybody who is on board.
+- **The autopilot** pulls up hard before trees that climb as fast as it does, but not with something on the line. That had
+  swung Dagny’s table into its ropes. And it knows now at what speed cream turns to butter.
+- **Oleg goes to the well** of an evening once the lamps burn. He did so before, but only by luck: two features each sent him
+  somewhere else, and the one that is found first had its way. His look across the valley is now what he does when there is
+  nothing else.
+- Checked: 21 tests, among them the whole job from the call to the slip, by autopilot; every line read in the order in
+  which one hears it. The trough looked at from four sides. Open: the faces of the two in a real browser, and the sounds, by ear.
+
 ## 2 January 2027: glass for Sorrel
 
 Eighty windows of Sorrel have boards on them. Seventy-two panes have stood among the nettles at the camp for four years.
@@ -30,6 +73,118 @@ Eighty windows of Sorrel have boards on them. Seventy-two panes have stood among
   with keys and by touch. What all those windows cost is an estimate (`frame-time.md`): next to nothing. Nobody has
   listened to the sounds, only measured them: in the cruise the glass is quieter than the rotor, and in the shudder it
   is as loud.
+
+## 2 January 2027: two weeks by ear
+
+- **Fewer lines come back.** The autopilot has played two more weeks, and every line was counted. What one hears on every flight
+  had four or five ways to be said, and that is not enough for a week. Dagny, Casper, Ylva, Oleg and Runa have about fifty new
+  ones. Some of hers only come in rain, in fog, in the dark or after a good day’s pay.
+- **Once is enough.** Dagny greets you once after each job and says once that there is nothing to do. She said both again after
+  every hop.
+- **The flight home with Ottilie crashed in both weeks.** That was not the game but the autopilot: it came down over Emil’s roof,
+  which it did not know about. Now it looks for roofs on its way, and goes round them.
+- Checked: landings from eight sides at four places, what Dagny says at four hours of the day, and every test that runs here.
+
+## 1 January 2027, night: late for supper
+
+- **Somebody is not back by evening** (`mushrooms`). Ottilie is seventy-nine and Hedda’s mother. Every third day or so she goes up
+  into the woods with a basket, and tells nobody where. When it gets late Tilda calls, and you look for her: the first job that
+  has no place to fly to, only a circle on the chart with a pencil line around it.
+- **Three ways to find her.** By eye: she holds up a white umbrella, and turns toward whoever she hears. By what the town
+  remembers: every two minutes or so somebody has noticed which way she went, or which boots are gone, and the circle gets smaller. All
+  of it is true, and the third time it is a pin. And by ear: land anywhere, switch off, and she knocks on her tree, three times, and
+  then she listens. After dark it is a lantern. With Casper in the door there are two more eyes, and he says on which side.
+- **She is somewhere else each time**: an old tree at the edge of a wood, with a meadow beside it that one can come down on, out of
+  sight of every house. Nobody has placed any of them. The game looks for them on the map.
+- **The mushrooms ride along**, and are paid for if they are still mushrooms. She talks on the way home, and then she and her daughter
+  have a word beside the stall.
+- **A secret.** Afterwards everybody wants to know where she was. Whoever tells has half of Sorrel up there the next morning, and
+  next time she walks further. Whoever says “outdoors” finds something on the stove tent a day later.
+- A goal can now be “somewhere in there”: `about` metres in `Objective.target`. The chart draws it in pencil, the compass shows no
+  mark once you are inside, and the autopilot flies rings.
+- Mended on the way: the mark beside the drum of wire on the broken bridge jumped from one side to the other while Emil turned the
+  drum. And on a phone the glass of the second receiver lay over the round buttons when a job’s paper was open beside it. The
+  autopilot lands within a metre where there is only one way to stand, and a test in which nothing comes of it says where it was.
+- Checked by tests: a whole afternoon from the call to the slip and the question afterwards; the places she waits at; the circles;
+  the knocks with the engine off and on; her lantern; what Casper sees; all the ways in which she gets home without you; and both
+  ends of the secret. Her umbrella, stick, basket and the strings at the camp were drawn by our own program.
+- Not checked: nobody has looked for her by hand. Whether the circle is too easy, or dull, is a guess.
+
+## 1 January 2027, evening: cows from the mountain
+
+- **A horn on the mountain.** Above Sorrel, on a shelf under a cliff, somebody has lived since spring whom nobody has counted:
+  Runa, with five cows (`arnica`). The track down is gone and there is frost in the mornings. She has no radio, only a wooden
+  horn as long as the door is high, and Tilda hears it. You bring up flour, blankets and a small set to talk into.
+- **Five cows, one a day, on the long line** (`cows`). Runa puts the sling on, stands beside her with the ring on a pole and talks
+  you over them. Each of the five is another way of flying: Duchess minds nothing much; Feather weighs 790 kilos; Tuesday cannot
+  stand hanging about and begins to turn; Skylark does not like to look down; Pardon kicks as soon as her feet are off the ground.
+- **How she takes it.** A swing, a spin, the wind, a jerk of the line: all of it fills her up, and when it is too much she kicks, and
+  the helicopter feels it. What one sees is her head, her ears and her legs. What one hears is her bell, and Runa, who listens to
+  that bell over your radio and knows what it means. Every fit costs milk, and milk is paid by the litre.
+- **She walks off on her own four legs.** On the common beside Sorrel the sling goes slack, Yara takes it off, and she walks over to
+  the others, through the gate if she stands outside. From then on she grazes there, lies down at noon and looks at you as you fly over. When the last one
+  is down Runa shuts her door and comes after them, and lives by the well.
+- **Cows are drawn and heard like the sheep**: shape, five coats, gait, chewing, ears and tail in a shader; a voice, a hum, a bell with
+  its own pitch for each of them, chains, hooves and a mouth full of grass, all made from nothing.
+- **A hook that stays shut.** A load can say that it must not be let go here, and why (`Load.keeps`): nobody drops a cow. A line
+  that tears is another matter. Then she walks home by herself, and is on the mountain again the next morning.
+- The pasture, its path and the common with its fence are on the map, so the terrain was made again.
+- Checked by tests: the first cow from the call to the slip; a game saved with her on the line; a line that tears; the day after
+  the last one; what each of them minds, and a fit in the air. Her shape, her coats and her sling were drawn by our own program.
+- Not checked: nobody has seen or heard them in the game, and whether one can read a cow from the cockpit is a guess.
+
+## 1 January 2027: a week by ear
+
+- **Somebody has listened to a whole week.** `tests/support/listen.ts` lets the autopilot play the game for seven days and prints
+  every line that gets through on the radio, with the day and the hour. Three things came of it.
+- **Lines are dealt like cards.** Whoever has four ways to say a thing says all four before any of them comes again, and never the
+  same one twice in a row. Two of us had listened on the same day and built the same: its cards are in the game, and the new
+  words of both.
+- **Nobody sleeps through a job.** On an empty morning one lies down in the cabin and hours go by. Now somebody who has something
+  for you calls, and wakes you, whatever hour that is. You can also lie down while nobody has asked for anything yet.
+- **A job that stuck for good.** If a drum of wire rolled off the bridge on Ylva’s side before she had the end of it, the job went
+  on for ever with nothing left to do. Now it is lost like any other drum, and she goes back to her post.
+- Dagny no longer sees you over the ridge through fog in which she has just told you that she cannot see you. The ferry only
+  lies there once Emil has his radio. Sorrel’s first job of the day comes a little earlier and waits longer.
+- Checked: two weeks with different dice, read from end to end, and tests for the cards, the nap and the drum.
+
+## 1 January 2027: small faults of the picture
+
+- **The glow of a lamp stays small up close.** It is in the eye and not around the lamp, so stepping up to one no longer turns it
+  into a flat disc. In the middle sits whatever burns, nearly white. Seen best on the red flashing lights of the Heron.
+- **The Curlew turns grey in rain**, from the earth that washes into it, and stays so until the land has dried.
+- **Cart ruts fade out** toward the road, over some twenty metres, where the field lane they belong to ends. They began as if
+  cut with a knife. Water in ruts far away fades too, and is no longer cut off at one distance, which gave it stepped edges.
+- Checked: the glow in drawings by our own program, before and after, at six distances. Not checked: the rest in pictures. That
+  it compiles is seen in the browser check.
+
+## 1 January 2027, night: a ferry for two brothers
+
+- **One can cross the Curlew without a helicopter** (`ferry`). Four years ago Oleg cut the ferry loose, so that nobody would be
+  asked who goes over, and told his brother nothing. Now Luka has half a radio and has heard him. Oleg fetches a rope from his
+  cellar and wants her back.
+- **A tow.** She is two tonnes of wet larch on a gravel bank, and nobody lifts her. Oleg climbs in, and you hover low over the
+  bow while he hooks the line on. Then up the river with him bailing behind you. Pull too fast and she takes water over the
+  bow, faster than he gets it out. Let go of her and he throws a stone on a line.
+- **Two ropes.** At the old landing he throws an end to Luka, who ties it to a post. Then you pull her over, he throws to his
+  own side, and hauls her in. Sixty more in the tin if he had little to bail.
+- **Then you are not needed.** He goes over at once, hand over hand, and Luka has something to say about it. From then on one of
+  them crosses on every dry evening. The rope can be flown into like any wire, and then nobody goes until it is spliced.
+- **Things that float** are loads with a `hull`: water bears them strip by strip, carries them along, piles up before the bow
+  and comes in over the rim. What is in them runs to the low end. People can stand, walk and work on them (`people/deck.ts`).
+- **What one sees of it**: the river does not run through her, and breaks at her bow. Water lies in her and slops. The rope is
+  coiled, thrown, tied, hauled at, comes up out of the river, runs through her forks and falls in two when it is cut. Her ramps
+  come down where she lands.
+- **What one hears**: little waves under a flat bottom, the river along her boards, froth, stones under wet wood, the bucket,
+  the ropes, the ramp and the stone.
+- **Two rounds joined.** Casper lights the street lamps, and he may be sitting in your door at dusk. Then his mother takes the
+  pole, and he says so when he sees them from the air. If he has the pole already, his street comes first. He no longer climbs
+  straight back in after you have switched off, and does not sit for hours beside a cold engine.
+- `browser:shots`, `browser:film` and `browser:sound` have `--done bicycle,ferry-boat` for jobs that are done besides the story.
+- Checked by tests: the whole job from the first call to the two of them on one bank; being put down too far off; a tow that is
+  too fast, and one that is let go; a rope that is cut; an evening in rain; a saved game in the middle of each of these; how deep
+  she lies, and that she fills when she is pulled too hard. The view was run without a browser and drawn by our own program.
+- Not checked: nobody has seen or heard her in the game, and how hard the tow is by hand is a guess.
 
 ## 1 January 2027, evening: the lamps of Sorrel
 
@@ -76,6 +231,280 @@ What the oil is for, and what five days of listening turned up.
 - Casper asks for it, once he is home and the wire hangs, late in the afternoon. It is the first thing he says on the radio.
 - **Models**: braces and apron strings stay on whoever bends down, and lids no longer look like a slice of wood.
 - Checked: the job by itself in 15 tests, the evening with Emil's supper after it, all 567 tests, and pictures of every step.
+
+## 1 January 2027, evening: the river runs through
+
+- **The Curlew had a gap.** Beside Sorrel it was dry for some 90 metres: the ground made level for the village had filled in its
+  bed, on the very first map, and everybody had flown over it since. Level ground now keeps away from the river, and a test
+  goes down all of it with a plumb line.
+- **Gravel banks** lie inside its bends, up to 30 metres wide, with bare stones on them and deep water across from them. One can
+  land there.
+- **Two old landings** are cut into the banks between Sorrel and Teasel, with a cart track down to the one on the near side.
+  Nothing crosses there yet.
+- Casper goes by where a swinging load comes to rest and not by where it is just now. He used to say one forward, two back, one
+  forward for as long as it swung.
+- The map is rebuilt. Checked by tests and in drawings of the map from above. Nobody has seen it in the game.
+- Joined with the lamp oil. If Casper flies with you by then, he does not call for it from Sorrel: he says it from your door, or
+  from the fire, and Dagny answers. Every model that both sides had changed is made again from both.
+
+## 1 January 2027, later: somebody in the door
+
+- **The first crew** (`crew`). Casper kept a lookout from a granary door for two years, and nothing ever came. Once the bicycle
+  is where it belongs and he has nothing left to put off, he asks for yours: thirty for each job that is paid. He comes running
+  when he hears the engine, gets out when you switch it off, and lives by the fire at the camp or with his mother, wherever
+  you both got out last. If he is not in yet, you can leave without him, and if you carry too much, he says so and waits.
+- **He sits in the open door with his boots over the skid** and looks down. Low and slow they are outside, on the way they are
+  inside. Over the intercom he says what one cannot see from the seat: how many metres are left, and that it is four of them
+  forward and two to the left. With something on the hook he goes by that and not by the skids. He sees what the blades, the
+  tail and the way are about to touch, walls, trees, wires and a hillside, and on which side.
+- **He keeps his mouth shut.** Each height once, never two things at the same time, nothing on the ground, nothing while all is
+  well, and the same word always sounds the same. What he calls stands in large letters over the picture of the ground below,
+  so that it works without sound. In the pause menu one can have him stay behind.
+- Everybody has something to say about it: Tilda, who wants to do that too, Dagny, whose biscuits are going again, and Ylva, who
+  sees her brother hang out of a helicopter under her bridge.
+- **The floor of the cabin was missing.** It faced down, so one looked through it from above. Nobody had noticed as long as the
+  doors were shut. It is there now, and so are a strap to hold on to and a second seat that faces the door.
+- Tilda's price for the table had three answers on the screen and only two buttons. Now it is taking it or finding it a lot, and
+  the no comes after the second price. A question with three answers does not compile any more.
+- `browser:shots`, `browser:film` and `browser:sound` have `--crew`.
+- Checked by tests: how he asks and what a no does; a flight to the camp in which he counts every metre; which way is left from
+  every side; that he warns of nothing at any place where one may land, and does so before the blades touch a wall, a tree or a
+  wire; the table set down by his word; his wage; a crash; a saved game with him in the door. Him and the cabin in drawings by
+  our own program.
+- Not checked: nobody has seen or heard him in the game. The Heron was put together here without Blender.
+
+## 1 January 2027: paint for the Heron
+
+- **The helicopter takes on another colour** (`paint`). At Teasel, once they have their radio or have at least asked for it,
+  Luka offers you a tub of what he makes of his vats and linseed oil: blue, red, yellow or green, a hundred and ten, one a day,
+  and never the colour you have. He has not had any money in his hands for years.
+- **The tub has no lid.** It stands behind your seat and obeys the same laws as the soup, only slower and heavier. What goes over
+  the rim lies on the floor of the cabin and stays there for good. Flown home gently by the autopilot it loses 4 %, in a hurry
+  13 %. Nobody offers you a job while it stands there, because every crate would stand in it.
+- **Dagny paints**, from the nose back, one side and then the other, with a pot in one hand and a brush in the other, and what is
+  left in the tub decides how far it goes. It takes her two and a half hours of the clock: you can watch, sleep through it, or
+  fly off with one side done and come back. She stops when it rains. With the next tub she goes on where the last one ended,
+  or over it in another colour.
+- The paint goes on below the yellow stripe and around the heron and the letters. Its end is frayed, where the brush ran dry,
+  and the strokes show. Seams, rivets and dirt stay, and in the weeks after it wears off where the old paint had done so too.
+  Three coats can lie on each other. The cockpit and the wreck have it as well.
+- People have their say, once for each new look: Tilda from her tower, Ylva on her bridge, Casper, who has touched it, and the
+  man who fell into that vat when he was six.
+- `browser:shots` has `--paint` and `--tub` for looking at all this.
+- Checked: bought, flown, spilt, unloaded, painted while one watches, while one sleeps and with a flight in between, topped up
+  and painted over, by tests. Helicopter, tub, brush and the figure at work beside the hull in drawings by our own program, with
+  the same sums as the shader.
+- Not checked: nobody has seen or heard it in the game, and the model of the freight was put together here without Blender.
+
+## 31 December 2026: a table for Dagny
+
+- **Money buys something** (`table`). Since you flew Dagny’s table away with 60 metres of wire on it, she has eaten off two
+  crates. Hedda has a round one of oak that nobody has wanted since the spring, and Tilda sells it to you over the radio: 170,
+  or 150 if you let them think about it. Nobody pays you to carry it, except Dagny, who has not been told, and does not like it.
+- **A load that is a wing.** Casper rolls it to you on its rim and ties two ropes under it. Up to 70 km/h it hangs there. Faster,
+  and sooner into the wind, it dances on its line (`sail` in `LOADS`, for whatever is flat and hangs level). One of its legs is
+  from another table and is held by a bolt that was meant for a cart. It creaks before it goes, and then a leg falls into the
+  valley.
+- **In the camp** Dagny takes the boards off her crates, tips them over, shoves them together and throws a blanket over them: a
+  bench. Then she rolls the table there and tries it. If it has come with three legs, seven tins of beans are exactly as high as
+  the fourth. From then on she eats there in the evening, and there is a second mug.
+- It can be lost, dropped or smashed. Then Hedda finds another one, after a day or so, and you pay again.
+- **People with something wide at their side turn slowly** (`wide` in `PersonData`), and do not swing it through walls.
+- The check that all faces look the same way, new yesterday evening, stopped at three models because of faces without any width,
+  which nobody can see from either side: `npm run assets` would not have run through. It leaves those out now.
+- Checked: the whole of it flown by the autopilot from the offer to her first supper, with four legs and with three, and by the
+  way what happens when one leaves without it, drops it in a field or sets it down too hard; which speeds it stands and which
+  it does not; that nothing is left in anybody’s hands in a saved game. The models in drawings by our own program.
+- Not checked: nobody has seen or heard it in the game. The models were put together here without Blender.
+
+## 31 December 2026: everything square has edges
+
+- **Every box in the game had twelve gaps.** Boxes are built with cut edges, so that these catch the light, and all twelve
+  of them looked inwards: one saw through a slit there, dark or bright, whatever stood behind it. Crates, window frames, walls,
+  the seats in front of the camera in the cockpit, the instrument panel. It was one sign in `solid.py`, there since the first
+  day, and I had it down as a small fault of crates. All thirteen models with boxes in them are made again, the Heron too, and
+  the script now stops when two faces that share an edge look opposite ways.
+- Checked: no piece of any model has two such faces any more. Crate, cockpit, camp and town before and after, in drawings by
+  the small program of our own. The Heron made here without the fix is the one that was there, corner for corner.
+
+## 31 December 2026: half a radio
+
+- **Half a radio for Teasel** (`teasel`). They have talked it over, all eleven of them: they would like to hear everybody, and
+  nobody is to hear them. Dagny takes out the half that talks and paints an ear on the rest. You fly it there without a beacon
+  and without anybody who talks you in. Luka hangs the aerial among the washing, where it is for socks. The pay is twelve metres
+  of blue cloth.
+- **Lessons** (`teasel/lessons.ts`). Tilda has been told that nobody is listening, takes that for a name, and teaches it to
+  spell over the open radio. The answers come out of a window, by mirror, in real Morse, and only you can see them from up
+  there. You tell her what came: a long one, a short one, nothing. A word depends on it. If the long one in V is forgotten, a
+  girl in the hills learns that at the end of what one says comes OSER, and that is how it stays, unless you count again.
+- **Blue.** Dagny makes a new windsock out of that cloth, Hedda sees it, and wants some for her stall. Cloth is fetched at
+  Teasel, where one dyer with a cart loads it, and goes to Sorrel. Then her awning is blue, her scarf too, four lengths hang
+  over the front of her table, and nobody asks aloud where they are from.
+- **What has been dyed since** (`CLOTHS` in `places/api.ts`, `src/view/recolour.ts`): any feature can change the colours of the
+  cloth on a part of a place, or of what somebody wears, while the game runs. It happens only where nobody is looking.
+- **Freight that waits somewhere else** (`from` in `HAULS`, there since the start and never used): the paper says where it has
+  to be picked up, the crates are never put down before your eyes, and over the pad does not count as on it: until now it said
+  "Loading" to somebody who was still hovering.
+- **A hole in the side of the medicine crate.** One could look right through it, and through a few more planks at the camp, at
+  Six Arch and in Sorrel: a board faced inwards wherever something stood close to it. The script that makes crates now says
+  which side is out. Five models were made again.
+- Checked: both flights played from the offer to the pay by the autopilot, the lessons with all their answers (the right ones,
+  the forgotten long one, silence, and a word put right later), that the mirror’s letters can be read by anybody with a pencil
+  and a book, and that nothing changes colour while you are near. The new crates, the washing line, the stall, the windsock and
+  the scarf in drawings by the small program of our own, before and after they are dyed.
+- Not checked: the models were put together here without Blender (`npm run assets -- larkspur bridge sorrel freight teasel`
+  makes them again). Nobody has seen any of it in the light of the game.
+
+## 31 December 2026: a place that nobody mentions
+
+- **Teasel** (`teasel`): four log houses, a dye house and ten lengths of cloth on a hill above the old ferry, 1.2 km from Sorrel
+  through the woods. No road goes there, it has no pad, it is on no map and nobody says a word about it. One finds it by the
+  smoke of the dye house, which burns all day, by red, yellow and blue on a green hill, or because a girl at a window has a
+  mirror: in the sun, whoever flies within three kilometres gets the letter S from her, over and over.
+- Luka is a dyer, and his face is one you know. He asks whether you know who makes that smoke over Sorrel. What you say decides
+  how he takes it, and if you wait, he borrows your radio. Afterwards Dagny asks what is there, and draws it into her map in
+  pencil, or does not. If you have brought no flour yet there is no smoke to ask about, and at night nobody in Sorrel is up.
+- They take their cloth in for the night and before rain, but only while nobody sees it. In the evening two brothers stand at the
+  edge of two places and look at each other's sky. That was so before you came, for whoever notices: there is a worn path.
+- **Places you do not know yet** (`known` in `PLACES`). Until it says yes, nothing on the screen names such a place. The map
+  still shows roofs that you have flown over, without a name.
+- **Clothes in other colours** (`dyed` in `PEOPLE`, `src/view/dye.ts`). A figure can come out of other vats: every shade of one
+  colour becomes the same shade of another, hair and skin stay as they are. And somebody without a radio of their own talks
+  with their hands (`handset`).
+- What was in one feature and is now for all: shapes made in numbers (`src/view/mould.ts`, once the bicycle's), front doors
+  (`src/view/doors.ts`, once Sorrel's) and bubbles (`src/audio/water.ts`, once the river's). Cloth and frames follow the
+  ground they stand on, so the game makes them (`teasel/view/cloth.ts`).
+- Checked: in tests, from the first landing to the last word of the two brothers, by day and by night, with flour in Sorrel and
+  without, all three answers to Dagny, the cloth, the mirror (never as fast as twice a second) and the walk in the evening. The
+  shape of the cloth, on a slope. The houses in drawings from a dozen sides by a small program of our own.
+- Not checked: the model was put together here without Blender, by the same script (`assets/places/teasel.py`), so
+  `npm run assets -- teasel` would make it once more and slightly different. Nobody has seen the place in the light of the
+  game, or the mirror from the air.
+
+## 31 December 2026: a bicycle for Ylva
+
+- **One skid on the bridge** (`bicycle`). A day after Casper is home he has built his sister a bicycle, blue, out of other
+  bicycles. He wheels it across the square to where you have landed, lifts it onto the step on the left and puts two straps
+  round it. There is nowhere to land on Six Arch: the left skid rests on the wall of the bridge, with nothing but the river
+  under the other one, while Ylva undoes the straps and lifts it over. She talks you in, a word at a time and only when it
+  helps. If the skid comes off, what she has undone stays undone, and you come round again. Then the bell rings, twice, and
+  everybody hears it. From then on the bicycle stands on her bridge, and one day she tells you that she has ridden it.
+- **A place to put one skid** (`perch` in `LANDINGS`, `perchedOn` in `flight/api.ts`), and somebody who talks the helicopter in
+  (`Guide`): near enough and with the stick let go, the flying help takes it to that spot and lets it down there.
+- The bicycle is drawn in numbers (`bicycle/view/shape.ts`), about seven thousand triangles: frame, chain guard, spokes, a
+  dynamo lamp, a stand that folds, a bell. The wheels turn as far as it has rolled, the bar is turned in for the flight, and
+  the one after a crash has tape on it. It ticks, as they do, rattles on the step, and rings.
+- `storySoFar` and `--next` know the bicycle, so a test or a picture can start before it or after it.
+- Checked: the whole job in tests, played by the autopilot: once through in one go, leaving too early, coming off the wall
+  half way, the wrong skid, landing on the road, a crash, and saved games in between. The bicycle never jumps, and never
+  leaves the ground without somebody who holds it. The jobs that now share their days with it still come when they should.
+- Checked: its shape in tests, and in drawings by a small program that puts it into the game’s own models: on the step of the
+  helicopter, clear of the hull and the door, and beside the stall. Its sounds were measured.
+- Not checked: nobody has seen it in the light of the game, flown it by hand or heard it.
+
+## 30 December 2026: a plan, and what was said
+
+- **A plan** (`plan.md`): 15 items in order, each with what the player gets and how one can tell that it is done.
+- **What was said** (`radio`): the pause menu has the last forty lines from the radio, with what you answered. A line that was
+  cut short stands there whole, small talk that never got on the air does not. Up and down move the page, with a stick, keys
+  or a finger. `Pages` in `src/ui/menu.tsx` does that for anything longer than the screen.
+- **Skids sound of what they stand on** (`flight/audio/skids.ts`). The steel planks at the camp ring and clatter, and once more
+  as you leave them. Stones crunch, bare earth a little, grass only thuds, a wet landing splashes. Half on the pad is half of
+  each. Sliding sounds of it too, and so do boots. What people lay on the earth is `LAID` in `ground/api.ts`, asked with
+  `tread`.
+- **Buttons of one’s own** (`src/ui/screens/own.tsx`, from the options and from the controls). Pick a line, press what it
+  should be. Two that meet change places, so nothing is ever shared or without a button. The sticks can change places too.
+  Every hint in the game follows. Yes, no and the menu (A, B, Start, Enter, Escape, P) stay where they are, so that nobody
+  can lock themselves out. A button on a pad that now climbs or descends eases in, as the bumpers do.
+- **Doors, canvas and roofs are heard.** The five front doors of Sorrel creak open for whoever goes in or out, and fall shut
+  a second after (`sorrel/audio/doors.ts`). Tents and awnings flap in a hard wind and under the rotor, by the same numbers
+  the picture moves them with (`src/audio/cloth.ts`). Rain runs down the walls of the two houses nearest to you, and goes on
+  for a while when the shower is over (`sorrel/audio/eaves.ts`).
+- **Three saved games** (`src/app/games.ts`). _Continue_ goes on with the one played last, _Saved games_ lists all of them with
+  the day, the money and when they were played. A new game takes a free place without a word, and asks only when all three
+  are taken. The one there was before is the first of them. What a feature says about a game in that list: `about` in its
+  `ui.tsx`.
+- **Sheep** (`sheep`, and `src/world/flocks.ts` for where they are). 75 flocks stand on the pastures of the valley, always the
+  same ones. They graze, one looks up now and then, and from a helicopter that comes low they run: together, into the far
+  corner of their field, never over its wall. When it is gone they stand about for a while, call for each other, and walk
+  back. Some flocks have a bell on the ewe that leads, and most have a daub of paint, by which a farmer knows his own. With
+  the engine off beside them one hears them tear off the grass. Dagny has something to say about it.
+- **A dog** (`dog`). When two jobs are done and Sorrel is on the air, something black and white stands behind the broken tail
+  beside the pad. Whoever sits there with the engine off sees it come nearer, four times, until it sits at the door. The
+  rotor sends it back, but not to the start. After a minute and a half of quiet it stays for good, and Dagny gives it a name.
+  From then on it runs under the awning when the rotor turns, barks at whoever comes in, sits at your door when you are
+  back, sleeps by the fire, gets wet and shakes itself. It is made of the same rings as the sheep (`src/view/rings.ts`), with
+  22 bones and hair in up to 14 layers. Seventeen lines on the radio.
+- **Water runs off the roofs of Sorrel** (`sorrel/view/eaves.ts`): about a thousand strings of it along the slates, drops that
+  fall as fast as things do, small splashes where they land. The harder it rains the more of them run, and they go on for a
+  while after, as one hears it. The rotor blows them aside. None falls on whoever stands at the hatch of the bakery or at the
+  door of the shop. Where the roofs end is in `sorrel/roofs.ts`, for eyes and ears. Whatever else falls as water can be
+  drawn with `src/view/streaks.ts`, as the rain is now.
+- **Another radio at the camp** (`dial`). Dagny has a second receiver, an old one with a glass scale. With the engine off, G or
+  a press on the left stick switches it on, and whatever tilts the helicopter turns the needle, or a finger on the glass.
+  Between the stations it hisses and whistles, and the whistle goes down as one comes near, as on a real one. By day one gets
+  Campion and nothing else. After dark the far ones come in, and fade in and out. Six stations: news at Campion, the Front,
+  who see the same day differently, a kitchen with recipes, a dance hall, a lightship that reads its log, and two people who
+  play a game of chess over the air, in five evenings, with real moves. There is a bedtime story in five parts at Campion.
+  The news knows what you have done, and the forecast is the weather as it is going to be. What is told in parts
+  goes on only after one has heard the last part, so nobody misses any. What you have found gets a pencil mark on the glass. The words
+  are written out, and half of one is missing when it comes in badly. The waltz is ours (`dial/audio/waltz.ts`).
+- **Nothing stands in the way** (`camera/over.ts`). When a house, a wall or a tent comes between the eye and the helicopter,
+  the eye goes up until it sees over it, waits a moment and comes down again. Under a roof it comes nearer instead. A pole
+  or a post is not enough to move it: two of three lines of sight have to be cut.
+- **Wet land steams** (`showers/view/steam.ts`). When a shower is over and the sun is up, wisps rise from roads, fields and
+  woods for a while, most from what dries first, and the rotor sweeps them away.
+- **Crates are carried** (`cargo/lift.ts`). One of the two lets go of the bar, walks round the cart, takes the crate off the
+  ground, turns round with it by the front of the cart and sets it down on the deck. At the cabin they shove it in from
+  the far side, and it comes to rest by itself. The other one keeps the cart still. Three seconds more for each crate. What
+  stands in a second row, too far for a pair of arms, still goes by itself.
+- **No two features style the same class** (`tests/styles.test.ts`). The new radio had taken `.dial` from the helicopter’s
+  dials, which put them on brown boards and over the pad on a phone. The clock had been given the looks of the bar that
+  runs out under a question in the same way, for some time, and nobody had noticed.
+- **Hard landings cost** (`matting`). From 2.2 m/s straight down, or sliding at 4.5, steel sheets of the pad at the camp come
+  off their pegs: one end stands up, springs, and rattles under the rotor. One to five of them, by how hard it was. When
+  everything stands still Dagny kneels beside each and hammers it down, for 3 cr of pegs, and has something to say about it.
+  They lie flat under skids and boots. The sheet that lay there is taken out of the model of the camp by its ten corners
+  (`sheets.json`, held against the model in a test), and a springy one is drawn in its place. `job.high` below 0.75 m now
+  has whoever hammers go down on their heels.
+- **A map drawn by hand** (`chart`). M, or right on the cross of the pad, unfolds the pilot’s own map on their knee: pencil on
+  the back of a feed bill, north up, with nothing on it but what they have seen. The valley is 128 by 128 squares of 64
+  metres, and one gets drawn when no hill is in the way, no fog, and the light is good enough: from the pad only the next
+  street, from 170 metres up all that is a kilometre and a half around. It has fields, woods stroke by stroke, slopes, the
+  river, roads, houses and poles, all of it from the same numbers as the land (`chart/ui/ink.ts`). In the air one sees 3.4
+  kilometres of it, on the ground all of it. Red pencil is where the job wants you. A cross stays where you crashed.
+- **In fog the map loses you.** Below 260 metres of sight the arrow is gone. There is a cross where you were sure last, and a
+  dashed line to where you must be by compass and watch. That leaves out the wind, as a compass does, so it is off by as
+  much as the wind has carried you. When you come out, the map finds you again, and Dagny knows how far off you were.
+- Two papers in one hand is one too many: the job’s paper and the map change places (`inHand` in `src/ui/aside.ts`).
+- What waits its turn while hands are busy at the camp: `busy` in `src/ui/aside.ts`.
+- `browser:play` ends with a hard landing at the camp: `torn`, `hammer` and `flat` are pictures of the pad.
+- `browser:play` makes every shader of the game at the end, also of what it has not flown past, so a mistake in one is found.
+- Measured: a quarter of a second after it was hit, steel has 41% of its strength left, stones 7%, the thud 7%.
+- Checked: the map in tests: what hills and fog hide, that it can be finished, that it comes back from a saved game, and how
+  far off one is after a flight in fog. The drawing was looked at in pictures made without the game.
+- Checked: the ground under the skids in tests, at the camp, on the edge of its pad and in Sorrel. Nobody has listened to it.
+- Checked: 400 changes in a row leave no button shared or missing, for a pad and for a board, and what a broken or older
+  browser store holds is made whole.
+- Checked: the log in a unit test, and `browser:screens` opens it on a controller, on a phone both ways and in the stretched
+  test language, on GitHub’s machines.
+- Checked: a door is heard once each way in tests, not twice when two go through, and not from across the town. Canvas is
+  still below 2 m/s, and at its loudest at 10. Nobody has listened to any of it.
+- Checked: every one of the 75 flocks was flown at, 14 metres up, and got 45 to 123 metres away from it on its own land. They
+  look up at about 75 metres above them, and higher up they go on eating. 16 flocks around the player cost 3 thousandths of
+  a second for each second of the game. The shape of a sheep was drawn by a small program and looked at in four poses. How it
+  looks in the light of the game nobody has seen, and nobody has listened to them.
+- Checked: the dog in tests, in the whole game: it comes, stays, runs, barks, greets and is where it was in a saved game. Its
+  feet are on the ground in every pose and at every speed. Every pose was drawn by a small program and looked at. How its
+  hair looks in the light of the game nobody has seen, and nobody has heard it bark. Its mind costs less than a ten
+  thousandth of a second for each second of the game.
+- Checked: the other radio in 17 tests. The game of chess is played through by its own rules, every move is legal and it ends
+  in mate. The forecast is held against the showers that fall. Every sound was measured, nobody has listened to it.
+- Checked: the eye over houses, the steam and the crates in tests: the crate stays in their arms all the way, is above the
+  deck before it comes over it, and nobody walks through a wheel. How any of it looks nobody has seen.
+- Checked: sheets of the pad in tests, in the whole game: a gentle landing never loosens one, a hard one takes more the
+  harder it is, Dagny hammers each down with some eight blows, not while an engine runs, and a saved game goes on with it.
+- Not checked: nobody has looked at the pictures. No browser could be opened where this was written.
 
 ## 26 December 2026, late: a town that lives on what you bring
 

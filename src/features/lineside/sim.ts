@@ -137,7 +137,9 @@ export default defineSim({
       when(world) {
         const s = world.state(Lineside);
         const land = s.camp?.land ?? null;
-        return s.pitched && land !== null && between(...EVENING)(world) && !fedToday(world, s);
+        // While he still counts the spoons, nobody thinks of the next pot.
+        const eaten = fedToday(world, s) || s.does === 'counts';
+        return s.pitched && land !== null && between(...EVENING)(world) && !eaten;
       },
       ends: (world) => fedToday(world, world.state(Lineside)),
     }),

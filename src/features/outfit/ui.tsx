@@ -36,6 +36,7 @@ export default defineUi({
 
     return {
       slots: { money: Money },
+      about: (world) => ({ id: 'outfit.money', values: { amount: Math.round(world.state(Outfit).money) } }),
       reset() {
         shown.value = change.value = undefined;
       },

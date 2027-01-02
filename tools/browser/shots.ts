@@ -12,7 +12,11 @@
  *            --hover=x,z,height the helicopter hangs in the air there, so many metres up. A fourth number is its heading in
  *                               degrees, a fifth how fast it is going, m/s. --wait then says for how long. Height 0 is parked
  *            --sling reel       this hangs on a line under the helicopter, or stands ahead of it hooked on: a name in LOADS
+ *            --crew             Casper sits in the open door and looks down. Needs a --story of 5 or more
  *            --condition 0.4    this much of the helicopter is in order, the rest is broken
+ *            --paint madder,1,0.6   somebody has painted it: how far back on its left and on its right, 0 to 1. Several, each
+ *                               over the one before, with ; between them: woad, madder, weld, green
+ *            --tub woad,0.8     a tub with so much paint in it stands in the camp, and Dagny goes to work with it
  *            --job 20,45        let the autopilot play this many seconds, and take the pictures at each of these times
  *            --until hay:begun+9,landmark:in/gorge   the same, up to so many seconds after an event, perhaps one with this word
  *                               in it. With --story and --hour the autopilot plays whatever job there is by then
@@ -21,7 +25,8 @@
  *            --device pad|touch --lang en-XA   with --hud: what is in the player's hands, otherwise keys, and the test language
  *            --hour 17.6        what time it is: 6 is sunrise, 18 is sunset. Several, as in 6,12,18, make a picture at each
  *            --story 3          after so many of the first jobs. After 3 Sorrel has a radio, a pump and a clock. Needs an --hour
- *            --next heavy.flour which delivery comes next, by its name in HAULS. Needs a --story
+ *            --done bicycle,ferry-boat   these jobs are done too. Needs a --story of 5 or more
+ *            --next heavy.flour which delivery comes next, by its name in HAULS, or bicycle. Needs a --story
  *            --stock oil=712    so much is in the cellars of Sorrel before the hours go by. Several: oil=712,flour=300
  *            --load game.json   goes on from this saved game, as `sim.save()` of a test or a script gives it
  *            --rain 0.9         a shower where the camera looks, and how hard it rains, 0 to 1. --rain=0.9,x,z puts it there,
@@ -35,6 +40,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type * as Hover from '#app/debug/hover.ts';
+import type * as Paint from '#app/debug/paint.ts';
 import type * as FlightApi from '#features/flight/api.ts';
 import type * as GroundApi from '#features/ground/api.ts';
 import type * as PeopleApi from '#features/people/api.ts';
@@ -44,6 +50,7 @@ import type { Game } from '#app/game.ts';
 import {
   beginAt,
   folder,
+  hireLookout,
   holdPad,
   loadGame,
   makeWeather,
@@ -96,9 +103,13 @@ const { values: o, positionals } = parseArgs({
     craft: { type: 'boolean', default: false },
     who: { type: 'string' },
     hover: { type: 'string' },
+    crew: { type: 'boolean', default: false },
     condition: { type: 'string' },
+    paint: { type: 'string' },
+    tub: { type: 'string' },
     hour: { type: 'string' },
     story: { type: 'string' },
+    done: { type: 'string' },
     next: { type: 'string' },
     stock: { type: 'string' },
     load: { type: 'string' },
@@ -210,6 +221,20 @@ if (o.hover)
     putAt((window as unknown as Tool).lift.sim, where);
   }, o.hover.split(',').map(Number));
 await slingOn(g.page, o.sling);
+if (o.crew) await hireLookout(g.page);
+for (const [what, where] of [
+  [o.paint, 'hull'],
+  [o.tub, 'tub'],
+] as const)
+  if (what)
+    await g.page.evaluate(
+      async ({ what, where }) => {
+        const load = (path: string): Promise<unknown> => import(/* @vite-ignore */ path);
+        const { paintAsTold } = (await load('/src/app/debug/paint.ts')) as typeof Paint;
+        paintAsTold((window as unknown as Tool).lift.sim, what, where);
+      },
+      { what, where },
+    );
 
 const waits = o.wait.split(',').map(Number);
 let made = 0;

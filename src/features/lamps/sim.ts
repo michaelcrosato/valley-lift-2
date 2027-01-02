@@ -11,7 +11,7 @@ import { ERRANDS, findPerson, ROUND, STREETS, type Point } from '#features/peopl
 import { playerAt, WINDOWS } from '#features/places/api.ts';
 import '#features/stock/api.ts';
 import { SILENCES } from '#features/talk/api.ts';
-import { burning, HELPER, Lamps, LIGHTER, STREET, veryFirst } from './api.ts';
+import { burning, HELPER, Lamps, outWithPole, STREET, veryFirst } from './api.ts';
 import { burn, share } from './hours.ts';
 import { standing, walls } from './posts.ts';
 import { catchUp, goRound, sentTo } from './round.ts';
@@ -54,14 +54,15 @@ export default defineSim({
     WINDOWS.entry(TOWN, share),
     STREETS.entry(TOWN, (world) => burning(world) === STREET),
     // What has to be said about it is said now, and the rest can wait.
-    SILENCES.entry('lamps', { when: veryFirst, but: ['lamps.', 'oil.', 'loaf.', 'dagny.'] }),
+    SILENCES.entry('lamps', { when: veryFirst, but: ['lamps.', 'oil.', 'loaf.', 'dagny.', 'crew.round'] }),
     // From the middle of the square one turns with him, and the lamps come on all around. She is seen from the machine.
     SIGHTS.entry('lamps', (world) => {
       const { rounds } = world.state(Lamps);
       const from = looksFrom(world);
       if (!nearby(world, from)) return undefined;
       const how = veryFirst(world) ? { rare: true as const } : { idle: true as const };
-      const he = rounds[LIGHTER] && findPerson(world, LIGHTER);
+      const pole = outWithPole(world);
+      const he = pole !== undefined && findPerson(world, pole);
       if (he) return { x: he.x, z: he.z, up: UP, from, ...how };
       const she = rounds[HELPER] && findPerson(world, HELPER);
       return she && { x: she.x, z: she.z, idle: true };

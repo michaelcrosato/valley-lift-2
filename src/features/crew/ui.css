@@ -1,0 +1,33 @@
+/* Above the picture of the ground below, and out of its way: it does not move when somebody speaks. */
+.lookout {
+  position: absolute;
+  bottom: calc(100% + 0.8rem);
+  inset-inline-end: 0;
+  margin: 0;
+  padding: 0.1rem 1.3rem 0.2rem;
+  font-size: 3.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: var(--plate);
+  border-inline-end: 0.35rem solid var(--yellow);
+  text-shadow: 0 0.08rem 0.15rem rgb(0 0 0 / 0.5);
+  animation: called 0.12s ease-out;
+}
+.lookout.warns {
+  color: var(--red);
+  border-color: var(--red);
+}
+@keyframes called {
+  from {
+    opacity: 0.2;
+    scale: 1.18;
+  }
+}
+/* On a phone the picture hangs below the dials, and what he says stands under it. */
+[data-device='touch'] .lookout,
+[data-room='narrow'] .lookout {
+  bottom: auto;
+  top: calc(100% + 0.6rem);
+  font-size: 2.6rem;
+}

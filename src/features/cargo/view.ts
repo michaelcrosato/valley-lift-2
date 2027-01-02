@@ -1,5 +1,5 @@
-import { Matrix4, Quaternion, Vector3, type Group } from 'three';
-import { clamp01, headingToQuat, lerp, quat, smoothstep, vec3, type World } from '#kernel/index.ts';
+import { Color, Matrix4, Quaternion, Vector3, type Group } from 'three';
+import { clamp01, headingToQuat, lerp, quat, vec3, type World } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -9,14 +9,17 @@ import { Copies } from '#view/copies.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
-import { BRITTLE, cartAt, Depot, freeSlot, freeSpot, Hold, type CartData, type Crate } from './api.ts';
+import { BRITTLE, cartAt, Depot, freeSlot, freeSpot, Hold, OPEN, type CartData, type Crate } from './api.ts';
 import { remains } from './brittle.ts';
 import { along, type Stop } from './cart.ts';
+import { across, byPile, lifted, slid } from './lift.ts';
 import { Dust } from './view/dust.ts';
 
 /** What is in the freight model and is not freight. */
 const CART = 'cart';
 const LANTERN = 'lantern';
+/** And what one sees in something that is open: white, as if it lay at 0. */
+const LIQUID = 'paint';
 const TOOLS: readonly string[] = [
   CART,
   LANTERN,
@@ -35,9 +38,13 @@ const TOOLS: readonly string[] = [
   'netting',
   'tablecloth',
   'handset',
+  'wares',
   'sack',
   'loaf',
   'loaf-cut',
+  'splat',
+  'brush',
+  'paint-pot',
   'pane',
   'pane-broken',
 ];
@@ -73,12 +80,16 @@ interface Berth {
 const p = vec3();
 const q = quat();
 const m = new Matrix4();
+const lies = new Matrix4();
 const one = new Vector3(1, 1, 1);
+const tint = new Color();
 const inside = new Matrix4();
 const berth = (): Berth => ({ at: new Vector3(), turn: new Quaternion() });
 const rest = berth();
 const deck = berth();
 const half = new Quaternion();
+/** How much redder, greener and bluer a copy is. */
+const own = [0, 0, 0];
 const HALF = new Quaternion(0, 1, 0, 0);
 
 export default defineView({
@@ -108,13 +119,27 @@ export default defineView({
       if (!copies) throw new Error(`There is no "${name}" in freight.glb`);
       copies.add(at);
     };
-    const put = (world: World, crate: Crate, b: Berth): void => {
-      draw(crate.look ?? crate.kind, m.compose(b.at, b.turn, one));
+    /** Every piece that is still in there, whole or not. */
+    const count = (world: World, crate: Crate): void => {
       const has = full.get(crate.kind);
       const pieces = world.content(BRITTLE).get(crate.kind)?.pieces;
       if (!has || !pieces) return;
       for (const [i, how] of remains(crate, has.holds).entries())
         if (how !== 'gone') draw(pieces[how], inside.multiplyMatrices(m, has.at[i]!));
+    };
+    const put = (world: World, crate: Crate, b: Berth): void => {
+      draw(crate.look ?? crate.kind, m.compose(b.at, b.turn, one));
+      count(world, crate);
+      const of = world.content(OPEN).get(crate.kind);
+      if (!of?.bare || crate.condition < 0.01) return;
+      // What is in there leans without getting any wider: every point of it goes up or down, and only it looks elsewhere.
+      const { x, z } = ('slot' in crate.at && crate.wave) || { x: 0, z: 0 };
+      const n = Math.hypot(x, 1, z);
+      const high = of.bare.bottom + crate.condition * of.deep;
+      m.multiply(lies.set(1, -x / n, 0, 0, x, 1 / n, z, high, 0, -z / n, 1, 0, 0, 0, 0, 1));
+      tint.set(of.bare.colour).toArray(own);
+      own.forEach((c, i) => (m.elements[i * 4 + 3] = c - 1));
+      draw(LIQUID, m);
     };
 
     const yards = new Map<string, Yard>();
@@ -135,22 +160,34 @@ export default defineView({
       deck.at.set(at.x, world.use(Ground).height(at.x, at.z) + DECK, at.z);
       deck.turn.copy(headingToQuat(at.heading));
       // Up onto the cart, along on it, or down from it.
-      const on = cart.crate ? 1 - smoothstep(0, 1, cart.shift) : smoothstep(0, 1, cart.shift);
+      const on = cart.crate ? 1 - across(cart.shift) : across(cart.shift);
       const { task } = cart;
       const craft = task && world.get(task.craft, Craft);
       const body = task && world.get(task.craft, Body);
       if (task && craft && body && (task.way === 'in') === (cart.crate !== null)) {
         const slot = 'slot' in crate.at ? crate.at.slot : freeSlot(world.need(task.craft, Hold).crates);
         inCabin(f, craft, body, slot, rest);
-      } else onGround(y, world, 'x' in crate.at ? crate.at : freeSpot(world, id), rest);
+      } else {
+        const spot = 'x' in crate.at ? crate.at : freeSpot(world, id);
+        onGround(y, world, spot, rest);
+        const lift = byPile(at, spot, on);
+        if (lift) {
+          // In somebody's arms.
+          rest.at.set(lift.crate.x, lifted(rest.at.y, deck.at.y, on), lift.crate.z);
+          rest.turn.copy(headingToQuat(lift.crate.heading));
+          put(world, crate, rest);
+          return;
+        }
+      }
       // Up first and then across, or across and then down.
       const high = Math.max(rest.at.y, deck.at.y) + 0.05;
       // A crate looks the same turned half round, so never swing it more than a quarter.
       half.copy(deck.turn).multiply(HALF);
       if (Math.abs(half.dot(rest.turn)) > Math.abs(deck.turn.dot(rest.turn))) deck.turn.copy(half);
-      rest.at.lerp(deck.at, on);
-      rest.at.y = lerp(rest.at.y, high, Math.sin(Math.PI * clamp01(on)) * 0.8);
-      rest.turn.slerp(deck.turn, on);
+      const far = cart.crate ? slid(on) : on;
+      rest.at.lerp(deck.at, far);
+      rest.at.y = lerp(rest.at.y, high, Math.sin(Math.PI * clamp01(far)) * 0.8);
+      rest.turn.slerp(deck.turn, far);
       put(world, crate, rest);
     };
 

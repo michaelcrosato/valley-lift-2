@@ -52,11 +52,11 @@ const watch = (sim: Simulation): Camp => {
     },
   };
 };
-/** At the camp at this hour, when the first jobs are done and the radio has gone quiet. */
+/** At the camp at this hour, when the first jobs are done, and somebody has asked for something if there is anything. */
 const campAt = async (hour: number, done?: readonly string[]): Promise<Camp> => {
   const sim = await startSim(features);
   storySoFar(sim, hour, done);
-  sim.advance(12);
+  sim.advance(19);
   return watch(sim);
 };
 
@@ -130,6 +130,28 @@ describe('resting at the camp', () => {
     expect(heard.slice(over).map((e) => e.line)).toContain('rest.morning.first');
   });
 
+  it('is a nap by day: somebody who has work is worth getting up for, and the night is not', async () => {
+    const { sim, world, heard, sleep } = await campAt(10.5, [
+      ...['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats', 'wire-gap', 'heavy.flour'],
+    ]);
+    const jobs = world.state(Jobs);
+    expect([jobs.offer, jobs.coming]).toEqual([null, null]);
+    heard.length = 0;
+    sim.send('rest:begin', {});
+    sleep();
+    // They eat before they ask.
+    expect(hourOf(world)).toBeGreaterThan(12.6);
+    expect(hourOf(world)).toBeLessThan(13.6);
+    sim.advance(12);
+    expect(heard.map((e) => e.type)).toContain('jobs:offered');
+    expect(heard.filter((e) => e.type === 'radio:say')[0]!.line).toMatch(/^rest\.called\./);
+    // It was heard, and turned down for now. So one can go back to sleep, and nobody asks twice.
+    expect(mayRest(world)).toBe(true);
+    sim.send('rest:begin', {});
+    sleep();
+    expect(hourOf(world)).toBeCloseTo(UNTIL.evening, 1);
+  });
+
   it('is long enough to mend and fill the helicopter, for what that costs', async () => {
     const { sim, world, craft, sleep } = await campAt(20);
     const { money } = world.state(Outfit);
@@ -180,7 +202,7 @@ describe('resting at the camp', () => {
     // Nothing but the weather, because it takes nine minutes until the evening.
     const waited = await startSim(only(features, 'showers', 'fog'));
     waited.send('clock:pass', { until: 14.2 });
-    waited.advance(12);
+    waited.advance(19);
     expect(hourOf(waited.world)).toBeCloseTo(hourOf(slept.world), 3);
     slept.sim.send('rest:begin', {});
     slept.sleep();

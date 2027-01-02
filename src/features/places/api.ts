@@ -8,13 +8,15 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { fromSite, toSite, type Site } from '#world/site.ts';
-import { playerCraft, type CraftData } from '#features/flight/api.ts';
+import { Craft, Hanging, playerCraft, type CraftData } from '#features/flight/api.ts';
 import { Body, type SolidKind } from '#features/physics/api.ts';
 
 /** Somewhere with a name where a helicopter can land and be loaded. */
 export interface Place {
   /** Message id of its name. */
   readonly name: string;
+  /** Whether you know that it is there. Until you do, nothing on the screen gives it away. Left out, you always have. */
+  readonly known?: (world: World) => boolean;
   /** Who runs it. */
   readonly faction?: string;
   /** Middle of the landing pad. Heading is compass radians. `onSite` fills these in. */
@@ -85,6 +87,14 @@ export const PLACES = defineRegistry<Place>('places');
 export const WINDOWS = defineRegistry<(world: World) => number>('windows');
 
 /**
+ * Cloth that has been dyed since: which colours of it have become which others, as "#rrggbb". By a part of the model of a
+ * place, as in "larkspur-sock", or by whoever wears it, as in "hedda". It keeps its own colours for as long as there is no
+ * answer. An answer has to be the same object each time, and to change where nobody is looking.
+ */
+export const CLOTHS = defineRegistry<(world: World) => Colours | undefined>('cloths');
+export type Colours = Readonly<Record<string, string>>;
+
+/**
  * Somewhere to land that has no pad: a field, a road, a bank of gravel. There is no cart, and people come on foot. Where to
  * touch down, and which way that looks best, is given in the axes of a place nearby, like the spots there, or, for what
  * moves or belongs to no place, in the world.
@@ -106,6 +116,11 @@ interface Open {
    * because somebody stands there and reaches up to it.
    */
   readonly hover?: readonly [low: number, high: number];
+  /**
+   * It does not come down here either, but rests the skid on this side of it, -1 left and 1 right, on top of something: a
+   * wall, with nothing under the other one. `where` says where its middle is then, and how high what it rests on.
+   */
+  readonly perch?: -1 | 1;
   /**
    * Show how far `radius` reaches: that is how long somebody's arms are, or a rope. Or another circle, so many metres wide
    * from its middle: in there the blades are clear of whatever stands around it.
@@ -224,6 +239,57 @@ export const playerAt = (
   return { ...p, x, y, z, place: placeAt(world, x, z) };
 };
 
+/** This near a pad, metres, it is the one that is meant. */
+const NEAR = 75;
+/** Somebody waits for you at a landing without a pad, so it goes before a pad that is so many metres closer. */
+const WANTED = 12;
+/** Under a helicopter that is to stay in the air they have their arms up already, whatever pad is right below. */
+const RAISED = 40;
+/** From the skids up to the middle of the body, metres. */
+export const SKIDS = 1.75;
+
+/** Where a craft is about to come down, as far as anybody can tell from where it is. */
+export interface Aim {
+  /** What has to come down in the right spot: the craft, or what hangs under it. */
+  readonly down: { readonly x: number; readonly z: number };
+  /** The pad or the landing it is at, and how far off that still is. */
+  readonly goal: Goal | undefined;
+  readonly landing: Landing | undefined;
+  readonly far: number;
+  /** One skid goes on top of something there, and this high is that. */
+  readonly rests: (Goal & { readonly y: number }) | undefined;
+  /** Metres of air under what comes down. */
+  readonly height: number;
+}
+
+export const aimOf = (world: World, entity: Entity): Aim => {
+  const { p } = world.need(entity, Body);
+  const hangs = world.get(entity, Hanging);
+  const down = { x: p.x + (hangs?.off.x ?? 0), z: p.z + (hangs?.off.z ?? 0) };
+  let goal: Goal | undefined;
+  let landing: Landing | undefined;
+  let far = NEAR;
+  let least = NEAR;
+  const nearer = (q: Goal, l?: Landing): void => {
+    const d = Math.hypot(q.x - down.x, q.z - down.z);
+    const cost = d - (l?.hover ? RAISED : l ? WANTED : 0);
+    if (d < NEAR && cost < least && p.y > (q.y ?? -Infinity)) [goal, landing, far, least] = [q, l, d, cost];
+  };
+  const wanted = [...world.content(LANDINGS).values()].filter(
+    (l) => (l.load === true) === (hangs !== undefined) && l.when(world),
+  );
+  for (const l of wanted) nearer(landingAt(world, l), l);
+  // With something on the line, and somewhere to put it, nobody looks for a pad.
+  if (!hangs || wanted.length === 0) for (const [, q] of world.content(PLACES)) nearer(q);
+  // What is under its middle does not matter when only one skid is to come down.
+  const rests = restsOn(goal, landing);
+  const height =
+    hangs?.low ?? (rests ? Math.max(0, p.y - SKIDS - rests.y) : world.need(entity, Craft).read.height);
+  return { down, goal, landing, far, rests, height };
+};
+const restsOn = (goal: Goal | undefined, landing: Landing | undefined): Aim['rests'] =>
+  landing?.perch && goal?.y !== undefined ? { ...goal, y: goal.y } : undefined;
+
 /** One thing in a layout.json file. See the "about" line in src/features/larkspur/layout.json. */
 export interface Thing {
   readonly what: string;
@@ -233,6 +299,8 @@ export interface Thing {
   /** Width, height and length. */
   readonly size: readonly number[];
   readonly solid?: boolean;
+  /** Which of its kind it is, where no two are the same. */
+  readonly seed?: number;
 }
 
 const box = ({ x, z, turn, size: [w = 1, h = 1, l = 1] }: Omit<Thing, 'what'>): Omit<Block, 'kind'> => ({

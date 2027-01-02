@@ -48,6 +48,13 @@
 .pad-aid .mark {
   fill: var(--ink);
 }
+/* Where one skid goes, on top of a wall. */
+.pad-aid .rest {
+  fill: var(--yellow);
+}
+.pad-aid .in .rest {
+  fill: var(--green);
+}
 .pad-aid .spare {
   fill: var(--yellow);
 }

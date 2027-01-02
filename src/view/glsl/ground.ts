@@ -74,6 +74,9 @@ struct Ground {
 uniform sampler2D uWays, uYard;
 uniform vec3 uYardAt;   // north-west corner of the ground painted in detail, and 1 / its side
 
+/** Small wet things, such as the water in a rut: how much of them is left to see. Cut off at once, their edges go in steps. */
+float seen(float foot) { return smoothstep(1.0, 0.35, foot); }
+
 /** The valley road, 'r' metres from its middle. 'foot' is the size of a pixel on the ground in metres. */
 float roadAt(float r, float foot, float wander, inout Ground g) {
   float edge = foot * 0.5 + 0.35, road = smoothstep(ROAD_HALF + edge, ROAD_HALF - edge, r + wander * 1.1);
@@ -97,7 +100,7 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
   float r = abs(off.r);
   road = here * roadAt(r, foot, wander, g);
   // A ditch on either side stays wet, and the grass there is kept off the road.
-  g.wet = max(g.wet, here * smoothstep(1.0, 0.2, abs(r - DITCH) + wander * 0.8) * 0.4 * step(foot, 1.0));
+  g.wet = max(g.wet, here * smoothstep(1.0, 0.2, abs(r - DITCH) + wander * 0.8) * 0.4 * seen(foot));
   g.kept = max(g.kept, here * smoothstep(ROAD_HALF + 2.6, ROAD_HALF + 0.6, r + wander * 1.6) * 0.8);
 
   for (int k = 0; k < 2; k++) {
@@ -105,7 +108,7 @@ void waysAt(vec2 xz, vec2 uv, float foot, float rough, inout Ground g, out float
     float rut = smoothstep(RUT * 1.9 + foot * 0.5, RUT * 0.6, abs(t - WHEELS) + wander * 0.26) * min(1.0, 1.0 / (0.6 + foot));
     ruts = max(ruts, here * max(rut, 0.35 * smoothstep(1.7, 1.0, t + wander)));
     g.pressed = max(g.pressed, here * rut);
-    if (foot < 1.0) g.wet = max(g.wet, MUD * here * rut * smoothstep(0.62, 0.8, noiseOver(xz / 31.0 + 0.2, foot / 31.0).g));
+    if (foot < 1.0) g.wet = max(g.wet, MUD * seen(foot) * here * rut * smoothstep(0.62, 0.8, noiseOver(xz / 31.0 + 0.2, foot / 31.0).g));
     g.kept = max(g.kept, here * smoothstep(2.6, 1.3, t + wander) * mix(0.5, 1.0, rut));
   }
   ruts *= 1.0 - road;
@@ -144,8 +147,11 @@ float lines(float x, float wide, float half_, float foot) {
   return smoothstep(half_ + e, max(half_ * 0.5 - e, 0.0), d) * min(1.0, half_ * 2.0 / max(foot, 0.01));
 }
 
-/** One field: what is sown, what machines and scythes left, and the strip of rank grass around it. */
-void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, inout Ground g, inout float left) {
+/**
+ * One field: what is sown, what machines and scythes left, and the strip of rank grass around it. Carts come from further
+ * off than that: 'carted' says how much of their ruts there is.
+ */
+void fieldAt(vec2 xz, float farmed, float carted, float foot, float n1, float n2, float n4, inout Ground g, inout float left) {
   Plot f = plotAt(xz);
   g.rows = f.turned ? f.uv.yx : f.uv;
   g.turned = f.turned;
@@ -157,13 +163,14 @@ void fieldAt(vec2 xz, float farmed, float foot, float n1, float n2, float n4, in
   float inside = farmed * smoothstep(0.7 - foot * 0.5, 1.5 + foot * 0.5, border + wander * 0.6);
   if (f.lane < 4.0) {
     float t = f.lane, rut = smoothstep(RUT * 1.9 + foot * 0.5, RUT * 0.6, abs(t - WHEELS) + (n4 - 0.5) * 0.26) * min(1.0, 1.0 / (0.6 + foot));
-    float worn = farmed * left * max(rut, 0.3 * smoothstep(1.7, 1.0, t + wander * 0.6));
+    float worn = carted * left * max(rut, 0.3 * smoothstep(1.7, 1.0, t + wander * 0.6));
     g.w[DIRT] += worn;
     left -= worn;
-    g.pressed = max(g.pressed, farmed * rut);
-    g.wet = max(g.wet, MUD * farmed * rut * smoothstep(0.62, 0.8, n1) * step(foot, 1.0));
-    g.kept = max(g.kept, farmed * smoothstep(2.6, 1.3, t + wander * 0.6) * mix(0.5, 1.0, rut));
+    g.pressed = max(g.pressed, carted * rut);
+    g.wet = max(g.wet, MUD * carted * rut * smoothstep(0.62, 0.8, n1) * seen(foot));
+    g.kept = max(g.kept, carted * smoothstep(2.6, 1.3, t + wander * 0.6) * mix(0.5, 1.0, rut));
   }
+  if (farmed <= 0.0) return;
   // Rows are nearly straight. Shifted by more than a tenth of their width, furrows would come apart into worms.
   float x = f.at.x, y = f.at.y + (n4 - 0.5) * 0.08 + (n1 - 0.5) * 0.7;
   // Around the ends the machine turns, and works along the border.
@@ -321,8 +328,10 @@ Ground groundAt(vec3 p, vec2 slope, float foot) {
   LAY(SCREE, smoothstep(0.35, 0.7, g.mask.a + (n2 - 0.5) * 0.5));
   LAY(GRAVEL, smoothstep(0.3, 0.6, g.mask.b + (n2 - 0.5) * 0.4));
   LAY(FOREST, smoothstep(0.22, 0.6, g.mask.r + (n2 - 0.5) * 0.35));
-  float farmed = smoothstep(0.42, 0.58, g.tint.b + (n2 - 0.5) * 0.24);
-  if (farmed * left > 0.01) fieldAt(p.xz, farmed, foot, n1, n2, n4, g, left);
+  // Nobody sows right up to the road, and whoever drives to a field leaves it somewhere else every time: their ruts grow
+  // fainter beyond the last furrow until the grass has closed over them.
+  float farmed = smoothstep(0.42, 0.58, g.tint.b + (n2 - 0.5) * 0.24), carted = smoothstep(0.04, 0.5, g.tint.b * (0.6 + 0.8 * n2));
+  if (carted * left > 0.01) fieldAt(p.xz, farmed, carted, foot, n1, n2, n4, g, left);
 
   // What nobody sows. Every plant has its own ground, and where one ends the next begins.
   float wild = left, damp = g.tint.g, high = smoothstep(140.0, 460.0, p.y);

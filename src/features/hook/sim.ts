@@ -1,10 +1,16 @@
 import {
+  add3,
+  addScaled3,
   clamp01,
+  cross3,
   defineSim,
+  dot3,
   len3,
+  lerp,
   noise1,
   rotate3,
   set3,
+  smoothstep,
   sub3,
   TICK,
   unrotate3,
@@ -17,6 +23,7 @@ import { Ground } from '#features/ground/api.ts';
 import { Body, centreOf, push, speedAt, turn, type BodyData } from '#features/physics/api.ts';
 import { airDensity, windAt } from '#features/weather/api.ts';
 import {
+  Afloat,
   dropRing,
   eyeOf,
   free,
@@ -26,8 +33,10 @@ import {
   LOADS,
   Slung,
   type Load,
+  type Sail,
   type SlungData,
 } from './api.ts';
+import { float } from './hull.ts';
 
 /**
  * The line is a stiff spring that only pulls. So stiff for every kilogram on it, N/m, and so much of its bounce is lost.
@@ -52,7 +61,21 @@ const SET = 0.4;
 /** It takes a knock of so many m/s without harm. What each m/s above that costs. */
 const TOUGH = 2.2;
 const HARM = 0.13;
+/** Whatever falls rocks from one edge onto the other afterwards. So many seconds of that are one fall, and its worst knock counts. */
+const FALL = 1.5;
 
+/** How a board takes the air that comes along it and square to it. */
+const SAIL = {
+  along: 1.9,
+  square: 1.2,
+  /** How far the middle of its push wanders, for each metre it is wide, and how fast it goes to and fro and across, radians a second. */
+  sways: 0.22,
+  beats: [13.3, 9.1],
+} as const;
+
+const up = vec3();
+const fore = vec3();
+const side = vec3();
 const hook = vec3();
 const eye = vec3();
 const line = vec3();
@@ -70,6 +93,41 @@ const lowOf = (l: Load, b: BodyData, floor: (x: number, z: number) => number): n
     low = Math.min(low, at.y + b.p.y - floor(at.x + b.p.x, at.z + b.p.z));
   }
   return low;
+};
+
+/** What air does to a board that meets it at this slant, 0 along it and 1 square to it, for each unit of its pressure. */
+const slants = (sine: number): number => sine * lerp(SAIL.along, SAIL.square, sine);
+/**
+ * Air that meets a board at a slant pushes on it near the edge that comes first, and tips that further the way it is
+ * already tipped. While that is slow the weight below the line puts it right again. From some speed on it does not.
+ */
+const sail = (world: World, { high, wide, area }: Sail, b: BodyData): void => {
+  rotate3(up, b.q, set3(up, 0, 1, 0));
+  set3(at, b.p.x + up.x * high, b.p.y + up.y * high, b.p.z + up.z * high);
+  windAt(wind, world, at);
+  sub3(u, speedAt(u, b, at), wind);
+  const across = dot3(u, up);
+  const along = Math.sqrt(Math.max(0, dot3(u, u) - across * across));
+  const all = Math.hypot(along, across);
+  // The edge that comes first is where it is going, not counting what goes through it.
+  const ahead = (wide / 4) * (along / (all + 0.5));
+  const far = along > 0.1 ? 1 / along : 0;
+  set3(fore, (u.x - up.x * across) * far, (u.y - up.y * across) * far, (u.z - up.z * across) * far);
+  cross3(side, up, fore);
+  // Behind a board that stands across the wind the air lets go of one edge and then of another.
+  const loose =
+    (SAIL.sways * wide * smoothstep(0.2, 0.55, Math.abs(across) / Math.max(0.1, all))) /
+    Math.max(1, all / 26);
+  addScaled3(at, at, fore, ahead + loose * Math.sin(world.time * SAIL.beats[0]));
+  addScaled3(at, at, side, loose * Math.sin(world.time * SAIL.beats[1]));
+  // There it moves differently while the board turns, and that is what calms it down.
+  sub3(u, speedAt(u, b, at), wind);
+  const fast = len3(u);
+  const through = dot3(u, up);
+  if (fast < 0.1) return;
+  const k =
+    -0.5 * airDensity(at.y) * area * fast * fast * slants(Math.abs(through) / fast) * Math.sign(through);
+  push(b, set3(f, up.x * k, up.y * k, up.z * k), at);
 };
 
 /** Air, water and branches on a load that is not standing. */
@@ -92,6 +150,7 @@ const resist = (world: World, e: Entity, l: Load, s: SlungData, b: BodyData): vo
     }
   set3(f, f.x - b.v.x * held, f.y - b.v.y * held, f.z - b.v.z * held);
   push(b, f, at);
+  if (l.sail) sail(world, l.sail, b);
   // It hangs on a swivel. The air turns it a little, now this way and now that, and stops it again.
   unrotate3(u, b.q, b.w);
   const { x, y, z } = b.inertia;
@@ -120,13 +179,13 @@ const pull = (world: World, e: Entity, l: Load, s: SlungData, b: BodyData): void
   const apart = -(swing.x * line.x + swing.y * line.y + swing.z * line.z) / long;
   let force = 0;
   if (slack < 0) {
-    const k = STIFF * b.mass;
+    const k = (l.stiff ?? STIFF) * b.mass;
     const stretch = -slack;
     // A line has no slack to give at first, so its damping comes in with the first centimetres.
     force = k * stretch + 2 * DAMPS * Math.sqrt(k * b.mass) * apart * Math.min(1, stretch / 0.04);
     force = Math.max(0, force);
     if (was && was.slack > 0) world.emit('hook:taut', { craft, load: e, speed: Math.max(0, apart) });
-    if (force > STRONG) {
+    if (force > STRONG && !l.alive) {
       free(world, e, 'snapped');
       return;
     }
@@ -140,10 +199,14 @@ const pull = (world: World, e: Entity, l: Load, s: SlungData, b: BodyData): void
   world.add(craft, Hanging, { pull: { ...f }, off, swing, low: s.low, slack: Math.max(0, slack) });
 };
 
+/** What floats, or lies somewhere with water around it, is not in the air. */
+const floats = (l: Load, s: SlungData): boolean => l.hull !== undefined && s.low <= 0;
+
 const hang = (world: World): void => {
   for (const [e, s, b] of world.query(Slung, Body)) {
     const l = world.define(LOADS, s.kind);
-    if (s.up || s.pull > 0 || s.low > STANDS.low) resist(world, e, l, s, b);
+    if (l.hull) float(world, e, l.hull, b);
+    if (!floats(l, s) && (s.up || s.pull > 0 || s.low > STANDS.low)) resist(world, e, l, s, b);
     if (s.craft !== null) pull(world, e, l, s, b);
   }
 };
@@ -158,10 +221,13 @@ const look = (world: World): void => {
       lowOf(l, b, (x, z) => ground.top(x, z, b.p.y)),
     );
     const down = lowOf(l, b, (x, z) => ground.height(x, z, b.p.y)) < STANDS.low;
-    s.aloft = down ? 0 : s.aloft + TICK;
+    s.aloft = down || floats(l, s) ? 0 : s.aloft + TICK;
     s.stood = down && len3(b.v) < STANDS.speed ? s.stood + TICK : 0;
-    // The line of whatever falls comes down beside it.
-    if (s.aloft > 0 && s.craft === null && !s.held && world.tick % 12 === 0) dropRing(world, e, b.p);
+    if (s.craft === null && !s.held) {
+      // The line of whatever falls comes down beside it, and the line of a boat stays in the boat.
+      if (l.hull) add3(s.ring, rotate3(s.ring, b.q, set3(s.ring, 0, l.hull.deck, l.eye.z + 1.3)), b.p);
+      else if (s.aloft > 0 && world.tick % 12 === 0) dropRing(world, e, b.p);
+    }
     if (!s.up && s.aloft > LIFTED) {
       s.up = true;
       if (s.craft !== null) world.emit('hook:lifted', { craft: s.craft, load: e });
@@ -173,13 +239,19 @@ const look = (world: World): void => {
   }
 };
 
-/** When each load last struck something, and how hard. Only to say it once. */
-const blows = new WeakMap<World, Map<Entity, { at: number; speed: number }>>();
+/** When each load last struck something, and how hard, to say it only once. And the worst of this fall, and since when it falls. */
+interface Blow {
+  at: number;
+  speed: number;
+  worst: number;
+  since: number;
+}
+const blows = new WeakMap<World, Map<Entity, Blow>>();
 
 export default defineSim({
   id: 'hook',
   requires: ['physics', 'flight', 'ground', 'weather'],
-  components: [Slung],
+  components: [Slung, Afloat],
   systems: [
     { id: 'hook.hang', phase: 'push', run: hang },
     { id: 'hook.look', phase: 'react', run: look },
@@ -188,7 +260,10 @@ export default defineSim({
     'hook:free'(_, world) {
       const p = playerCraft(world);
       const load = p && loadOf(world, p.entity);
-      if (load) free(world, load.entity, 'hand');
+      if (!load) return;
+      const why = world.define(LOADS, load.slung.kind).keeps?.(world, load.entity);
+      if (why === undefined) free(world, load.entity, 'hand');
+      else world.emit('hook:kept', { craft: p.entity, load: load.entity, why });
     },
   },
   on: {
@@ -197,14 +272,22 @@ export default defineSim({
       if (load) free(world, load.entity, 'wreck');
     },
     'physics:hit'({ entity, against, speed }, world) {
-      if (!world.has(entity, Slung)) return;
+      const slung = world.get(entity, Slung);
+      if (!slung) return;
       let mine = blows.get(world);
-      if (!mine) blows.set(world, (mine = new Map<Entity, { at: number; speed: number }>()));
+      if (!mine) blows.set(world, (mine = new Map<Entity, Blow>()));
       const last = mine.get(entity);
       if (last && world.time - last.at < 0.25 && speed < last.speed * 1.4) return;
-      mine.set(entity, { at: world.time, speed });
+      const falls = last && world.time - last.since < FALL ? last : undefined;
+      const before = Math.max(TOUGH, falls?.worst ?? 0);
+      mine.set(entity, {
+        at: world.time,
+        speed,
+        worst: Math.max(speed, falls?.worst ?? 0),
+        since: falls?.since ?? world.time,
+      });
       world.emit('hook:struck', { load: entity, against, speed });
-      hurtLoad(world, entity, (speed - TOUGH) * HARM);
+      if (!world.define(LOADS, slung.kind).alive) hurtLoad(world, entity, (speed - before) * HARM);
     },
   },
 });

@@ -1,0 +1,54 @@
+{
+  "about": "Teasel, in the green's own axes, in the same format as Camp Larkspur: x to the right, which is down the slope, z back. Read by layout.ts for collisions and by assets/places/teasel.py for the model. The frames that cloth is stretched on and the strips that lie on the grass follow the hill, so view/cloth.ts makes them in the game.",
+  "freight": { "x": -6.4, "z": -1.6, "turn": 180, "raise": 0, "hands": ["luka"] },
+  "spots": {
+    "vats": { "x": -4.2, "z": 20.6, "turn": 6, "lit": true },
+    "kettle": { "x": -1.4, "z": 21.2, "turn": 172, "lit": true },
+    "green": { "x": -9.6, "z": 9.4, "turn": 45 },
+    "frames": { "x": -7.6, "z": -50, "turn": -90 },
+    "grass": { "x": 0.4, "z": -55.4, "turn": 90 },
+    "gap": { "x": 25, "z": 17, "turn": 128 },
+    "step": { "x": -12.3, "z": -3.2, "turn": 92 },
+    "pegs": { "x": -7.8, "z": -52.2, "turn": -84 },
+    "dyer-in": { "x": -19.9, "z": -5.2, "turn": 104, "door": { "x": -13.9, "z": -4.6, "up": 0.48 } }
+  },
+  "beds": { "luka": "dyer-in", "nela": "dyer-in" },
+  "roofs": [{ "x": -3.2, "z": 24, "turn": 4, "size": [10.4, 2.62, 7.4] }],
+  "things": [
+    { "what": "dyer", "x": -20.5, "z": -6.4, "turn": 104, "size": [7, 7.2, 9], "seed": 1 },
+    { "what": "dyehouse", "x": -3.2, "z": 24, "turn": 4, "size": [9.2, 4.4, 5.6] },
+    { "what": "cot", "x": -24.2, "z": 12.4, "turn": 63, "size": [6, 5, 7.2], "seed": 2 },
+    { "what": "cot", "x": -9.6, "z": -25.6, "turn": 159, "size": [6.2, 5.1, 7.6], "seed": 3 },
+    { "what": "cot", "x": 11.6, "z": -26.6, "turn": 205, "size": [5.8, 4.9, 7], "seed": 4 },
+    { "what": "wood", "x": 4.6, "z": 26.6, "turn": 94, "size": [5.4, 1.5, 1] },
+    { "what": "sledge", "x": 6.6, "z": 20.2, "turn": 38, "size": [1.1, 0.5, 2.6] },
+    { "what": "flume", "x": -26.9, "z": 27.6, "turn": 74, "size": [0.5, 3, 36], "solid": false }
+  ],
+  "frames": [
+    { "x": -34, "z": -51, "turn": 0, "long": 14, "cloth": "sky" },
+    { "x": -34, "z": -69, "turn": 0, "long": 14, "cloth": "madder" },
+    { "x": -26, "z": -51, "turn": 0, "long": 14, "cloth": "weld" },
+    { "x": -26, "z": -69, "turn": 0, "long": 14, "cloth": "green" },
+    { "x": -18, "z": -51, "turn": 0, "long": 14, "cloth": "woad" },
+    { "x": -18, "z": -69, "turn": 0, "long": 14, "cloth": "raw" },
+    { "x": -10, "z": -51, "turn": 0, "long": 14, "cloth": "madder" },
+    { "x": -10, "z": -69, "turn": 0, "long": 14, "cloth": "weld" }
+  ],
+  "strips": [
+    { "x": 11, "z": -44, "turn": 90, "long": 18, "cloth": "raw" },
+    { "x": 11, "z": -46.1, "turn": 90, "long": 18, "cloth": "woad" },
+    { "x": 11, "z": -48.2, "turn": 90, "long": 18, "cloth": "raw" },
+    { "x": 11, "z": -50.3, "turn": 90, "long": 18, "cloth": "sky" },
+    { "x": 11, "z": -52.4, "turn": 90, "long": 18, "cloth": "raw" },
+    { "x": 11, "z": -58.5, "turn": 90, "long": 18, "cloth": "madder" },
+    { "x": 11, "z": -60.6, "turn": 90, "long": 18, "cloth": "rose" },
+    { "x": 11, "z": -62.7, "turn": 90, "long": 18, "cloth": "weld" },
+    { "x": 11, "z": -64.8, "turn": 90, "long": 18, "cloth": "madder" },
+    { "x": 11, "z": -66.9, "turn": 90, "long": 18, "cloth": "raw" },
+    { "x": 11, "z": -73, "turn": 90, "long": 18, "cloth": "green" },
+    { "x": 11, "z": -75.1, "turn": 90, "long": 18, "cloth": "weld" },
+    { "x": 11, "z": -77.2, "turn": 90, "long": 18, "cloth": "raw" },
+    { "x": 11, "z": -79.3, "turn": 90, "long": 18, "cloth": "green" },
+    { "x": 11, "z": -81.4, "turn": 90, "long": 18, "cloth": "sky" }
+  ]
+}

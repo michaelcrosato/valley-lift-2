@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineSim, type SimFeature, type Simulation } from '#kernel/index.ts';
 import { depot, Hold, OPEN, takeOut } from '#features/cargo/api.ts';
-import { hoverAt } from '#app/debug/hover.ts';
+import { hoverAt, parkAt } from '#app/debug/hover.ts';
 import { crash, playerCraft } from '#features/flight/api.ts';
 import { GIVEN, Jobs, objective, type SlipLine } from '#features/jobs/api.ts';
 import { joinNet } from '#features/net/api.ts';
@@ -14,7 +14,10 @@ import { play } from '../../../tests/support/journey.ts';
 import { HAULS } from './api.ts';
 
 /** What can be done at the moment, and whether whoever gets it is content. */
-const now = { is: false, guest: false, content: false, field: false, dry: 0, pears: false, later: false };
+const now = {
+  ...{ is: false, guest: false, content: false, field: false, dry: 0, pears: false },
+  ...{ fetch: false, later: false },
+};
 /** The empty mown field behind Sorrel. */
 const FIELD = 'errand-field';
 const nowhere = { client: 'sorrel', to: HOME, crates: [], bonus: 0, once: true } as const;
@@ -29,6 +32,11 @@ const errands = defineSim({
       crates: [{ kind: 'pears', mass: 40, fragile: 0 }],
       pieces: { of: 'pears', each: 3, text: 'errand.pears' },
       when: () => now.pears,
+    }),
+    HAULS.entry('errand.fetch', {
+      ...{ client: 'sorrel', from: 'sorrel', to: HOME, pay: 80, bonus: 0, urgent: true, once: true },
+      crates: [{ kind: 'pears', mass: 40, fragile: 0 }],
+      when: () => now.fetch,
     }),
     HAULS.entry('errand.urgent', {
       ...nowhere,
@@ -75,9 +83,8 @@ beforeAll(async () => {
 
 /** At the camp at this hour, with the first job behind you and the next one offered. */
 const offered = async (hour: number): Promise<Simulation> => {
-  Object.assign(now, {
-    ...{ is: false, guest: false, content: false, field: false, dry: 0, pears: false, later: false },
-  });
+  Object.assign(now, { is: false, guest: false, content: false, field: false, dry: 0 });
+  Object.assign(now, { pears: false, fetch: false, later: false });
   const sim = await startSim(features);
   const { world } = sim;
   const s = world.state(Jobs);
@@ -250,6 +257,34 @@ describe('a haul', () => {
     ]);
     expect(depot(world, FIELD)).toHaveLength(0);
   }, 60_000);
+
+  it('can wait somewhere else, says so on its paper, and is not brought out before your eyes', async () => {
+    const sim = await offered(12);
+    const { world } = sim;
+    const s = world.state(Jobs);
+    const pad = world.define(PLACES, 'sorrel');
+    hoverAt(sim, pad.x + 120, pad.z, 40);
+    now.fetch = true;
+    sim.advance(2);
+    expect(s.offer?.about).toBe('sorrel.flour');
+    expect(depot(world, 'sorrel')).toHaveLength(0);
+    hoverAt(sim, pad.x + 900, pad.z, 40);
+    sim.advance(2);
+    expect(s.coming?.about).toBe('errand.fetch');
+    expect(depot(world, 'sorrel')).toHaveLength(1);
+    const camp = world.define(PLACES, HOME);
+    parkAt(sim, camp.x, camp.z);
+    sim.advance(20);
+    expect(s.offer?.about).toBe('errand.fetch');
+    expect(s.offer?.facts.map((f) => [f.label, f.lines[0]?.text])).toEqual([
+      ['haul.fact.load', 'haul.fact.crate'],
+      ['haul.fact.from', 'places.sorrel'],
+      ['haul.fact.to', 'places.larkspur'],
+    ]);
+    sim.send('jobs:accept', {});
+    sim.advance(1);
+    expect(objective(world)).toMatchObject({ text: 'haul.goal.back', target: { x: pad.x, z: pad.z } });
+  });
 
   it('is paid by the piece if they are counted, and then nobody asks what broke', async () => {
     const sim = await offered(12);

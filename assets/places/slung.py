@@ -4,6 +4,8 @@ is made fast, how big it is and what it weighs is in the LOADS of the feature th
 import math
 
 import numpy as np
+from ferry import hull
+from furniture import round_table
 from parts import *  # noqa: F403
 from solid import Model
 
@@ -367,6 +369,116 @@ def opened(m):
     spilt(m, 544)
 
 
+# The sling a cow flies in. It fits the middle one of five; for the others the game makes it bigger or smaller. What she is
+# like stands in src/features/cows/view/shape.ts, and where her line is made fast in src/features/cows/sling.ts.
+SPREADS = 0.44  # from the middle of the beam to where the bands go up to it
+TOP, LIES, RING = 1.66, 1.335, 2.05
+WEB = {"colour": "#b9a67c", "surf": CANVAS, "rough": 0.9, "smooth": 70}
+
+
+def web(m, path, out, wide, **k):
+    """A band of webbing along a path, lying on what is on the other side of `out`. It has a red line down its middle."""
+    p, n = np.asarray(path, dtype=np.float64), np.asarray(out, dtype=np.float64)
+    along = np.gradient(p, axis=0)
+    n -= along * (np.sum(n * along, axis=1) / np.sum(along * along, axis=1))[:, None]
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    side = np.cross(along, n)
+    side /= np.linalg.norm(side, axis=1)[:, None]
+    half, thick = wide / 2, 0.005
+    edge = [(-half, 0.0), (-half, thick), (-half * 0.16, thick), (half * 0.16, thick), (half, thick), (half, 0.0)]
+    rows = np.stack([p + side * a + n * b for a, b in (*edge, edge[0])], axis=1)
+    for j in range(rows.shape[1] - 1):
+        m.grid(rows[:, j : j + 2], both=True, **{**WEB, **k, **({"colour": "#8c3b2c"} if j == 2 else {})})
+
+
+def chain(m, path):
+    """Links along a path, each one turned a quarter against the next."""
+    p = np.asarray(path, dtype=np.float64)
+    for i, (a, b) in enumerate(zip(p[:-1], p[1:])):
+        long = float(np.linalg.norm(b - a))
+        way = (b - a) / long
+        flat = unit(np.cross(way, vec(0, 1, 0)))
+        other = flat if i % 2 else np.cross(way, flat)
+        m.tube([(a + b) / 2 + way * (0.5 * long + 0.006) * math.cos(q) + other * 0.016 * math.sin(q) for q in np.linspace(0, 2 * math.pi, 11)], 0.006, 5, caps=False, colour=STEEL, surf=METAL, metal=0.8, rough=0.4)
+
+
+def beam(m):
+    """Ash, with an iron shoe on each end. It lies along z, in the middle of where it is put."""
+    m.box((0.085, 0.10, 2 * SPREADS + 0.20), (0, 0, 0), None, 0.012, colour=OLDWOOD, surf=PLANKS, rough=0.8, along=2)
+    for e in (-1, 1):
+        m.box((0.10, 0.116, 0.07), (0, 0, e * SPREADS), None, 0.006, colour=IRONGREY, surf=METAL, metal=0.7, rough=0.5)
+        for s in (-1, 1):
+            bolt(m, (s * 0.05, 0, e * SPREADS), s, 0.012)
+
+
+def cow(m):
+    """Two broad bands under her, one behind her elbows and one before her udder, a band round her breast and one round her
+    thighs so that she cannot slide out at either end, and a beam over her back that keeps all of it off her ribs. As long
+    as nothing pulls at it, beam and chains lie on her back."""
+    m.node("cow")
+    # Under her: middle of the band along her, and there the middle, half the width and half the height of her belly, and how
+    # far her hips stand out of that higher up.
+    ends = []
+    for z, lean, (y, w, h), hips in ((-0.33, -0.07, (0.947, 0.279, 0.342), -0.02), (0.20, 0.10, (0.95, 0.286, 0.322), 0.13)):
+        path, out = [], []
+        for q in np.linspace(-2.25, 2.25, 31):
+            # From one shoulder of it round below to the other.
+            corner = abs(math.sin(2 * q)) ** 1.5
+            k = 1 + corner * (hips if abs(q) > math.pi / 2 else 0.06)
+            path.append(((w * k + 0.014) * math.sin(q), y - (h * k + 0.014) * math.cos(q), z + lean * smooth(1.2, 2.25, abs(q))))
+            out.append((math.sin(q) / w, -math.cos(q) / h, 0))
+        web(m, path, out, 0.15)
+        ends += [(s, math.copysign(1, z), path[-2 if s > 0 else 1], path[-1 if s > 0 else 0]) for s in (-1, 1)]
+    # Round her breast, and round her behind: both run from band to band. Half of each, x and z.
+    for y, half in (
+        (0.975, ((0, -0.822), (0.07, -0.81), (0.14, -0.768), (0.203, -0.668), (0.24, -0.545), (0.27, -0.41), (0.293, -0.30))),
+        (0.90, ((0, 0.853), (0.08, 0.846), (0.165, 0.81), (0.232, 0.735), (0.272, 0.62), (0.286, 0.47), (0.30, 0.33), (0.312, 0.18))),
+    ):
+        path, out = [], []
+        pts = np.array([(-x, z) for x, z in half[:0:-1]] + list(half))
+        fine = np.linspace(0, len(pts) - 1, 6 * (len(pts) - 1) + 1)
+        xz = np.stack([np.interp(fine, np.arange(len(pts)), pts[:, i]) for i in (0, 1)], axis=1)
+        for _ in range(3):
+            xz[1:-1] = (xz[:-2] + 2 * xz[1:-1] + xz[2:]) / 4
+        e = math.copysign(1, half[0][1])
+        for (x, z), (dx, dz) in zip(xz, np.gradient(xz, axis=0)):
+            path.append((x, y + 0.03 * abs(x) / 0.3, z))
+            out.append((-e * dz, 0, e * dx))
+        web(m, path, out, 0.09)
+    # A buckle on each side, where one can get at it.
+    for s in (-1, 1):
+        with m.put(s * 0.312, 1.02, -0.33):
+            m.tube([(0, 0.05 * math.sin(q), 0.095 * math.cos(q)) for q in np.linspace(0, 2 * math.pi, 15)], 0.008, 6, caps=False, colour=STEEL, surf=METAL, metal=0.8, rough=0.35)
+
+    m.node("cow-taut", (0, 0, 0), "cow")
+    with m.put(0, TOP, 0):
+        beam(m)
+    for s, e, before, last in ends:
+        a, b = vec(*last), vec(s * 0.046, TOP - 0.02, e * SPREADS)
+        web(m, [vec(*before), *(a + (b - a) * q for q in (0, 0.25, 0.5, 0.75, 1))], [vec(s, 0.35, 0)] * 6, 0.15)
+    for e in (-1, 1):
+        a, b = vec(0, TOP + 0.06, e * SPREADS), vec(0, RING, e * 0.03)
+        chain(m, [a + (b - a) * i / 9 for i in range(10)])
+    m.tube([(0, RING + 0.045 * math.sin(q), 0.045 * math.cos(q)) for q in np.linspace(0, 2 * math.pi, 17)], 0.011, 8, caps=False, colour=STEEL, surf=METAL, metal=0.8, rough=0.4)
+
+    m.node("cow-slack", (0, 0, 0), "cow")
+    with m.put(0.02, LIES, 0, 4):
+        beam(m)
+        for e in (-1, 1):
+            # Each chain lies along it in bends, as it fell.
+            chain(m, [(0.022 * math.sin(2.1 * i + e), 0.064, e * (SPREADS - 0.01 - (SPREADS - 0.08) * i / 9)) for i in range(10)])
+        m.tube([(0.045 * math.cos(q), 0.082, 0.045 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 17)], 0.011, 8, caps=False, colour=STEEL, surf=METAL, metal=0.8, rough=0.4)
+    for s, e, before, last in ends:
+        # What is too long of a band makes a fold beside the beam.
+        a = vec(*last)
+        up = [a, a + vec(-s * 0.02, 0.055, 0), vec(s * 0.19, LIES + 0.015, a[2] * 0.96), vec(s * 0.145, LIES + 0.045, a[2] * 0.98), vec(s * 0.10, LIES + 0.03, a[2] + e * 0.01), vec(s * 0.066, LIES - 0.01, e * SPREADS)]
+        t = np.linspace(0, len(up) - 1, 21)
+        p = np.stack([np.interp(t, np.arange(len(up)), np.array(up)[:, i]) for i in range(3)], axis=1)
+        for _ in range(3):
+            p[1:-1] = (p[:-2] + 2 * p[1:-1] + p[2:]) / 4
+        web(m, [vec(*before), *p], [vec(s, 1.1, 0)] * 22, 0.15)
+
+
 def build():
     m = Model()
     m.apart = True
@@ -386,4 +498,7 @@ def build():
     rag(m)
     m.node("ring")
     ring(m)
+    round_table(m)
+    hull(m)
+    cow(m)
     return m

@@ -19,9 +19,11 @@ import { Body, Physics, type BodyData } from '#features/physics/api.ts';
 import {
   FLOORS,
   Ground,
+  LAID,
   STANDING,
   type Floor,
   type GroundService,
+  type Laid,
   type Standing,
   type TreeSpot,
 } from './api.ts';
@@ -38,6 +40,11 @@ const TALLEST = 40;
 /** Whoever has sunk into a floor by no more than this still stands on it. Metres. */
 const SUNK = 0.9;
 
+const covers = (f: Omit<Laid, 'of'>, x: number, z: number): boolean => {
+  const own = toSite(f, x, z);
+  return Math.abs(own.x) < f.wide / 2 && Math.abs(own.z) < f.long / 2;
+};
+
 /** The floor under a spot at this height, if there is one. */
 export const floorUnder = (
   floors: readonly Floor[],
@@ -48,13 +55,16 @@ export const floorUnder = (
   let best: Floor | undefined;
   for (const f of floors) {
     if (f.y > from + SUNK || (best && best.y > f.y)) continue;
-    const own = toSite(f, x, z);
-    if (Math.abs(own.x) < f.wide / 2 && Math.abs(own.z) < f.long / 2) best = f;
+    if (covers(f, x, z)) best = f;
   }
   return best;
 };
 
-const makeGround = (terrain: Terrain, floors: () => readonly Floor[]): GroundService => {
+const makeGround = (
+  terrain: Terrain,
+  floors: () => readonly Floor[],
+  laid: () => readonly Laid[],
+): GroundService => {
   const tiles = new Map<number, TreeSpot[]>();
   const treesAt = (tx: number, tz: number): TreeSpot[] => {
     const key = tz * TREE_TILES + tx;
@@ -93,6 +103,20 @@ const makeGround = (terrain: Terrain, floors: () => readonly Floor[]): GroundSer
     under(x, z, from)?.y ?? terrain.height(x, z);
   const water = (x: number, z: number, from?: number): number | undefined =>
     under(x, z, from) ? undefined : waterLevel(x, z, terrain.height(x, z));
+  const kind = (x: number, z: number, from?: number): GroundKind => {
+    const floor = under(x, z, from);
+    if (floor) return floor.kind;
+    if (water(x, z) !== undefined) return 'water';
+    const slope = Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) / 4;
+    if (slope > 0.95) return 'rock';
+    if (height(x, z) > SNOW_LINE) return 'snow';
+    const way = terrain.way(x, z);
+    if (way.road < ROAD_HALF || terrain.mask(GRAVEL, x, z) > 0.42 || terrain.mask(SCREE, x, z) > 0.5)
+      return 'gravel';
+    if (way.track < WHEELS + RUT || terrain.mask(BARE, x, z) > 0.4) return 'dirt';
+    if (terrain.mask(TREES, x, z) > 0.35) return 'forest';
+    return terrain.farmed(x, z) > 0.5 && EARTH.includes(plotAt(x, z).use) ? 'dirt' : 'grass';
+  };
   return {
     terrain,
     floor: under,
@@ -100,20 +124,9 @@ const makeGround = (terrain: Terrain, floors: () => readonly Floor[]): GroundSer
     normal: (out, x, z, from) => (under(x, z, from) ? set3(out, 0, 1, 0) : terrain.normal(out, x, z)),
     water,
     top: (x, z, from) => water(x, z, from) ?? height(x, z, from),
-    kind(x, z, from): GroundKind {
-      const floor = under(x, z, from);
-      if (floor) return floor.kind;
-      if (water(x, z) !== undefined) return 'water';
-      const slope = Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) / 4;
-      if (slope > 0.95) return 'rock';
-      if (height(x, z) > SNOW_LINE) return 'snow';
-      const way = terrain.way(x, z);
-      if (way.road < ROAD_HALF || terrain.mask(GRAVEL, x, z) > 0.42 || terrain.mask(SCREE, x, z) > 0.5)
-        return 'gravel';
-      if (way.track < WHEELS + RUT || terrain.mask(BARE, x, z) > 0.4) return 'dirt';
-      if (terrain.mask(TREES, x, z) > 0.35) return 'forest';
-      return terrain.farmed(x, z) > 0.5 && EARTH.includes(plotAt(x, z).use) ? 'dirt' : 'grass';
-    },
+    kind,
+    tread: (x, z, from) =>
+      (under(x, z, from) ? undefined : laid().find((l) => covers(l, x, z))?.of) ?? kind(x, z, from),
     trees(x, z, reach) {
       const out: TreeSpot[] = [];
       const at = (v: number): number => Math.floor((v + WORLD_SIZE / 2) / TREE_TILE);
@@ -221,8 +234,13 @@ export default defineSim({
   content: [STANDING.entry('trees', (world, x, z) => world.use(Ground).trees(x, z, TREE_REACH).map(trunk))],
   async setup(world, env) {
     let floors: readonly Floor[] | undefined;
-    const all = (): readonly Floor[] => (floors ??= [...world.content(FLOORS).values()].flat());
-    world.provide(Ground, makeGround(await loadTerrain(env.asset), all));
+    let laid: readonly Laid[] | undefined;
+    const ground = makeGround(
+      await loadTerrain(env.asset),
+      () => (floors ??= [...world.content(FLOORS).values()].flat()),
+      () => (laid ??= [...world.content(LAID).values()].flat()),
+    );
+    world.provide(Ground, ground);
     near.set(world, { solid: new Map(), standing: new Map(), over: new Map() });
   },
   start: solidify,

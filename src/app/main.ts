@@ -1,5 +1,5 @@
 import { effect } from '@preact/signals';
-import type { SaveData, SimFeature } from '#kernel/index.ts';
+import type { SimFeature } from '#kernel/index.ts';
 import type { AudioFeature } from '#audio/feature.ts';
 import { Sound } from '#audio/host.ts';
 import type { ControlFeature } from '#input/feature.ts';
@@ -11,13 +11,23 @@ import { Root } from '#ui/root.tsx';
 import { closeDialog, openDialog, screen } from '#ui/screens.ts';
 import { loaded, trouble } from '#ui/screens/loading.tsx';
 import { Controls, Options } from '#ui/screens/options.tsx';
-import { settings } from '#ui/settings.ts';
+import { OWN, ownScreen } from '#ui/screens/own.tsx';
+import { ownButtons, ownKeys, settings } from '#ui/settings.ts';
 import type { ViewFeature } from '#view/feature.ts';
 import { QUALITY, type Quality } from '#view/quality.ts';
 import { Game } from './game.ts';
 import { guessQuality } from './governor.ts';
+import type { Kept, Slot } from './games.ts';
 import { Saves } from './saves.ts';
-import { newGame, pauseMenu, saved, savesWork, titleScreen, type Actions } from './screens/title.tsx';
+import {
+  games,
+  newGame,
+  otherGames,
+  pauseMenu,
+  savesWork,
+  titleScreen,
+  type Actions,
+} from './screens/title.tsx';
 
 // A feature is a folder. These find its parts by file name, so nothing here changes when one is added.
 const pick = <T>(found: Record<string, { default: T }>): T[] => Object.values(found).map((m) => m.default);
@@ -67,9 +77,13 @@ const boot = async (): Promise<void> => {
   const input = new Input(canvas);
   effect(() => {
     input.rumbles = settings.rumble.value;
+    input.keys = ownKeys.value;
+    input.buttons = ownButtons.value;
+    input.swapped = settings.swapSticks.value;
   });
   const act: Actions = {
-    play: (save) => void begin(save),
+    play: (game) => void begin(game.slot, game),
+    start: (slot) => void begin(slot),
     toTitle: () => void leave(),
   };
   const root = new Root({
@@ -79,6 +93,8 @@ const boot = async (): Promise<void> => {
     dialogs: {
       options: Options,
       controls: Controls,
+      [OWN]: ownScreen(input),
+      games: otherGames(act, () => closeDialog('games')),
       new: newGame(act, () => closeDialog('new')),
       pause: pauseMenu(act, () => closeDialog('pause')),
     },
@@ -93,8 +109,8 @@ const boot = async (): Promise<void> => {
   const saves = new Saves();
   await saves.open();
   savesWork.value = saves.works;
-  const latest = async (): Promise<void> => {
-    saved.value = (await saves.read('auto'))?.data;
+  const look = async (): Promise<void> => {
+    games.value = await saves.all();
   };
 
   const game = new Game({
@@ -117,19 +133,20 @@ const boot = async (): Promise<void> => {
       settle: async (clouds?: boolean) => (await import('./debug/settle.ts')).settle(game, clouds),
     });
 
-  const begin = async (save?: SaveData): Promise<void> => {
-    await game.restart(save);
+  const begin = async (slot: Slot, kept?: Kept): Promise<void> => {
+    await game.restart(kept?.data);
+    game.slot = slot;
     screen.value = 'play';
   };
   const leave = async (): Promise<void> => {
     await game.save();
-    await latest();
+    await look();
     screen.value = 'title';
     // The camp in the morning, whatever happened to the outfit since.
     await game.restart();
   };
 
-  await latest();
+  await look();
   const sound = new Sound(sounds, {
     get stage() {
       return game.stage;

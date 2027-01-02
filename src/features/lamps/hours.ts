@@ -2,7 +2,7 @@ import { lerp, smoothstep, type World } from '#kernel/index.ts';
 import { hoursAt } from '#features/clock/api.ts';
 import { DRUM, OIL, TOWN } from '#features/oil/api.ts';
 import { useUp } from '#features/stock/api.ts';
-import { Lamps, lighted, LIGHTER, type LampsData } from './api.ts';
+import { Lamps, lighted, outWithPole, type LampsData } from './api.ts';
 import { onStreet } from './posts.ts';
 
 /** Hours from the noon of an evening until the first of them burns out: the one that was lit first. */
@@ -30,9 +30,10 @@ export const light = (world: World, s: LampsData, lamp: number, since = world.ti
 };
 
 /** Oil for that evening. Every evening takes a drum, or what is left in the last. */
-export const fill = (world: World, s: LampsData, evening: number): boolean => {
+export const fill = (world: World, s: LampsData, evening: number, by: string): boolean => {
   if (useUp(world, TOWN, OIL, DRUM) === 0) return false;
   s.evening = evening;
+  s.by = by;
   s.evenings++;
   return true;
 };
@@ -40,11 +41,10 @@ export const fill = (world: World, s: LampsData, evening: number): boolean => {
 /** How many of the rooms of Sorrel have something to burn. */
 export const share = (world: World): number => {
   if (!lighted(world)) return KITCHENS;
-  const { lit, rounds } = world.state(Lamps);
-  const first = lit[0];
+  const first = world.state(Lamps).lit[0];
   if (first) return lerp(KITCHENS, 1, smoothstep(0, GO_HOME, world.time - first.since));
   // Before the first is lit, and once it has burnt out.
-  return rounds[LIGHTER] ? KITCHENS : 1;
+  return outWithPole(world) ? KITCHENS : 1;
 };
 
 /** Whatever has no oil left goes out. */

@@ -37,6 +37,8 @@ export interface Strand {
   readonly sag: number;
   /** Whoever has put it up draws it too. */
   readonly drawn?: true;
+  /** It is made of hemp. Nobody talks over it, and it does not spark. */
+  readonly rope?: true;
 }
 /**
  * Wires that are no part of the row along the road. A helicopter can run into them like into the others. Who has put one
@@ -223,10 +225,15 @@ export const legs = (line: Line, from: number, to: number, pin: number): Leg[] =
 export const stretches = function* (world: World, x: number, z: number, reach: number): Iterable<Strung> {
   const { line, up } = world.use(Telegraph);
   const top = ({ x, y, z }: Pole): Vec3 => ({ x, y: y + PIN_HEIGHT, z });
-  for (const [i, s] of line.spans.entries()) {
-    const [a, b] = [line.poles[s.from]!, line.poles[s.to]!];
+  for (let i = 0; i < line.spans.length; i++) {
+    const s = line.spans[i]!;
+    const a = line.poles[s.from]!;
+    const b = line.poles[s.to]!;
+    // Nearly all of them are far away, whichever way one measures it.
+    const most = Math.abs(b.x - a.x) + Math.abs(b.z - a.z) + reach;
+    if (!up[i] || Math.abs(a.x - x) > most || Math.abs(a.z - z) > most) continue;
     const half = Math.hypot(b.x - a.x, b.z - a.z) / 2;
-    if (up[i] && Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < half + reach)
+    if (Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < half + reach)
       yield { from: top(a), to: top(b) };
   }
   for (const strands of world.content(STRANDS).values()) yield* strands(world);
@@ -261,11 +268,12 @@ declare module '#kernel/events.ts' {
     /** A wire has got hold of a helicopter, or slipped off it again. */
     'telegraph:caught': { craft: Entity; id: string; x: number; y: number; z: number };
     'telegraph:slipped': { craft: Entity; id: string };
-    /** It broke. `live` if words went through it, `by` what broke it, `count` how many that makes. */
+    /** It broke. `live` if words went through it, `by` what broke it, `count` how many wires that makes. */
     'telegraph:cut': {
       craft: Entity;
       id: string;
       live: boolean;
+      rope: boolean;
       x: number;
       y: number;
       z: number;

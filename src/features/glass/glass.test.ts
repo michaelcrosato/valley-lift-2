@@ -31,7 +31,7 @@ import { DAY, PANE } from './work.ts';
 
 const STORY = [
   ...['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap'],
-  ...['casper.home', 'heavy.flour', 'oil-sorrel', 'sorrel.shelves'],
+  ...['casper.home', 'bicycle', 'heavy.flour', 'oil-sorrel', 'sorrel.shelves'],
 ];
 
 /** So many hours ago, when it is nine in the morning. */

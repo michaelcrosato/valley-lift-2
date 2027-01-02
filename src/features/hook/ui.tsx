@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { playerCraft } from '#features/flight/api.ts';
-import { pieces } from '#text/text.ts';
+import { pieces, say } from '#text/text.ts';
 import { defineUi } from '#ui/feature.ts';
 import { Glyph } from '#ui/glyph.tsx';
 import { Round } from '#ui/touch.tsx';
@@ -21,6 +21,12 @@ export default defineUi({
         hints: () => {
           const l = letting.value;
           if (!l) return null;
+          if (l.why !== undefined)
+            return (
+              <div class="hint" role="status">
+                {say(l.why)}
+              </div>
+            );
           const button = (
             <span class="fills" style={{ '--share': l.share }}>
               <Glyph name="drop" />

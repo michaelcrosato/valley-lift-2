@@ -34,10 +34,10 @@
   stroke-width: 2.4;
 }
 .pot .soup {
-  fill: #b86f26;
+  fill: color-mix(in srgb, var(--pour, #eda94f) 76%, #2a0c00);
 }
 .pot .top {
-  fill: #eda94f;
+  fill: color-mix(in srgb, var(--pour, #eda94f) 88%, #fff);
 }
 .pot .near {
   fill: none;
@@ -52,7 +52,7 @@
   stroke: var(--red);
 }
 .pot .drops {
-  fill: #eda94f;
+  fill: color-mix(in srgb, var(--pour, #eda94f) 88%, #fff);
   opacity: 0;
 }
 .pot.over .drops {

@@ -2,17 +2,20 @@ import {
   Box3,
   BufferAttribute,
   BufferGeometry,
+  Color,
   CustomBlending,
   DoubleSide,
   Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
   Quaternion,
+  Vector2,
   Vector3,
   Vector4,
   type RawShaderMaterial,
 } from 'three';
-import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity } from '#kernel/index.ts';
+import { clamp, damp, lerp, quat, smoothstep, TAU, vec3, type Entity, type World } from '#kernel/index.ts';
+import { hoursAt } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, Pilot, type CraftData, doorOpen } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { unlit } from '#features/lights/api.ts';
@@ -23,6 +26,7 @@ import type { Lamp } from '#view/lamps.ts';
 import { ORDER } from '#view/order.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
+import { Coats, COATS } from './api.ts';
 import { HERON } from './numbers.ts';
 import { Broken, Pieces } from './view/broken.ts';
 
@@ -113,9 +117,22 @@ const FLASH = new Vector3(9, 0.8, 0.3);
 /** The lamp over the seats, for whoever is loading. */
 const CABIN = { at: [0, 0.12, -0.35], light: new Vector3(0.62, 0.44, 0.21) } as const;
 
+/** Paint keeps for so many hours of the clock before anybody can see that it wears off, and has done so after so many. */
+const KEEPS = 8;
+const WORN = 150;
+/** Never all of it: it was good paint. */
+const MOST = 0.85;
+
+/** The paint on one of them, for its shaders: see `coated` in src/view/solid.ts. */
+interface Livery {
+  readonly uCoat: { readonly value: readonly Vector4[] };
+  readonly uReach: { readonly value: readonly Vector2[] };
+}
+
 interface Shown {
   readonly model: Built;
   readonly broken: Broken;
+  readonly livery: Livery;
   /** The two that flash, and the one in the cabin. */
   readonly flashes: readonly Lamp[];
   readonly cabin: Lamp;
@@ -142,6 +159,7 @@ const axis = new Vector3();
 const a = new Vector3();
 const back = new Vector3();
 const air = vec3();
+const paint = new Color();
 
 export default defineView({
   id: 'heron',
@@ -178,6 +196,10 @@ export default defineView({
     };
 
     const make = (e: Entity): Shown => {
+      const livery: Livery = {
+        uCoat: { value: Array.from({ length: COATS }, () => new Vector4()) },
+        uReach: { value: Array.from({ length: COATS }, () => new Vector2()) },
+      };
       const broken = new Broken(
         (own) =>
           solids.build(file, {
@@ -186,6 +208,7 @@ export default defineView({
             // Its lamps go out with it.
             uniforms: {
               ...own,
+              ...livery,
               uGlow: {
                 get value() {
                   return broken.lit * solids.glow.value;
@@ -234,6 +257,7 @@ export default defineView({
       return {
         model,
         broken,
+        livery,
         flashes,
         cabin,
         rotorBlur,
@@ -252,6 +276,19 @@ export default defineView({
     const puffs = puffsFor(stage);
     const pieces = new Pieces(stage, solids, remains);
     const chance = (): number => puffs.chance();
+
+    /** Whatever somebody has painted over it. */
+    const coat = ({ livery }: Shown, e: Entity, world: World): void => {
+      const list = world.get(e, Coats)?.list;
+      for (let i = 0; i < COATS; i++) {
+        const c = list?.[i];
+        livery.uReach.value[i]!.set(c?.left ?? 0, c?.right ?? 0);
+        if (!c) continue;
+        paint.set(c.colour);
+        const worn = MOST * smoothstep(KEEPS, WORN, hoursAt(world) - c.since);
+        livery.uCoat.value[i]!.set(paint.r, paint.g, paint.b, worn);
+      }
+    };
 
     /** A cold turbine coughs white and grey as it lights. After that only a haze when it works hard. */
     const exhaust = (s: Shown, c: CraftData, b: BodyData, f: Frame): void => {
@@ -408,6 +445,7 @@ export default defineView({
           let s = shown.get(e);
           if (!s) shown.set(e, (s = make(e)));
           pose(s, c, b, f);
+          coat(s, e, f.world);
           if (s.broken.frame(c, ground, f.dt)) pieces.clear();
           exhaust(s, c, b, f);
           oil(s, c, b, f);

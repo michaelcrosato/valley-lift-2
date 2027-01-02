@@ -1,11 +1,13 @@
 import { defineSim } from '#kernel/index.ts';
 import { AIRFRAMES } from '#features/flight/api.ts';
 import { SHAPES } from '#features/physics/api.ts';
+import { Coats } from './api.ts';
 import { HERON } from './numbers.ts';
 
 export default defineSim({
   id: 'heron',
   requires: ['flight'],
+  components: [Coats],
   content: [
     AIRFRAMES.entry('heron', HERON),
     SHAPES.entry('heron', (r) => [

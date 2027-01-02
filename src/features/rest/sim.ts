@@ -3,7 +3,7 @@ import { fromSite } from '#world/site.ts';
 import { SHOTS } from '#features/camera/api.ts';
 import { arrive, between, Clock, hourOf, passTo } from '#features/clock/api.ts';
 import { playerCraft, setEngine } from '#features/flight/api.ts';
-import { quiet } from '#features/jobs/api.ts';
+import { quiet, wanted } from '#features/jobs/api.ts';
 import '#features/mend/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { PLACES } from '#features/places/api.ts';
@@ -45,6 +45,8 @@ const dark = (world: World): void => {
   setEngine(world, p.entity, p.craft, 'off');
 };
 
+const naps = (world: World, { until }: RestData): boolean => world.content(REASONS).get(until)?.nap === true;
+
 const run = (world: World): void => {
   const s = world.state(Rest);
   const gone = world.time - s.since;
@@ -55,11 +57,19 @@ const run = (world: World): void => {
     go(world, 'sleeps');
     quiet(world, 60);
     passTo(world, hour, watched(hours));
+  } else if (s.stage === 'sleeps' && gone >= OPENS && naps(world, s) && wanted(world)) {
+    s.called = true;
+    arrive(world, true);
   } else if (s.stage === 'stirs' && gone >= CLOSES) {
     go(world, 'wakes');
-    // Coffee first.
-    quiet(world, 9);
-    world.emit('rest:over', { until: s.until, hour: hourOf(world), mended: s.mended });
+    // Coffee first, unless somebody is waiting.
+    quiet(world, s.called ? 4 : 9);
+    world.emit('rest:over', {
+      until: s.until,
+      hour: hourOf(world),
+      mended: s.mended,
+      called: s.called,
+    });
   } else if (s.stage === 'wakes' && gone >= OPENS) go(world, 'up');
 };
 
@@ -77,7 +87,9 @@ export default defineSim({
   commands: {
     'rest:begin'(_, world) {
       if (!mayRest(world)) return;
-      world.state(Rest).mended = 0;
+      const s = world.state(Rest);
+      s.mended = 0;
+      s.called = false;
       go(world, 'nods');
     },
     'rest:stop': (_, world) => arrive(world, true),
@@ -95,7 +107,7 @@ export default defineSim({
     },
   },
   content: [
-    REASONS.entry('evening', { hour: UNTIL.evening, hint: 'rest.hint.evening' }),
+    REASONS.entry('evening', { hour: UNTIL.evening, hint: 'rest.hint.evening', nap: true }),
     REASONS.entry('morning', { hour: UNTIL.morning, hint: 'rest.hint.morning' }),
     SHOTS.entry('rest', (world) => {
       const { stage } = world.state(Rest);
@@ -120,6 +132,13 @@ export default defineSim({
     remark('rest.morning', { on: 'rest:over', who: 'dagny', ways: 4, when: [morning], after: 0.6 }),
     remark('rest.morning.first', { on: 'rest:over', who: 'dagny', when: [morning], once: true, after: 0.6 }),
     remark('rest.evening', { on: 'rest:over', who: 'dagny', ways: 4, when: [evening], after: 0.6 }),
+    remark('rest.called', {
+      on: 'rest:over',
+      who: 'dagny',
+      ways: 4,
+      when: [(_, e) => e.called, () => true],
+      after: 0.6,
+    }),
     remark('rest.mended', {
       on: 'rest:over',
       who: 'dagny',

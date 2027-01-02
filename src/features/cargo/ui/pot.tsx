@@ -25,12 +25,19 @@ export const pot = (): Gauge => {
   const drops = createRef<SVGGElement>();
   const left = signal(0);
   const of = signal<MessageId | undefined>(undefined);
+  /** Of what one looks into from above. Without one it is soup. */
+  const colour = signal<string | undefined>(undefined);
   let spills = 0;
 
   return {
     View: () =>
       of.value ? (
-        <div class="aboard pot" ref={box} aria-hidden="true">
+        <div
+          class="aboard pot"
+          ref={box}
+          style={colour.value ? { '--pour': colour.value } : {}}
+          aria-hidden="true"
+        >
           <svg viewBox="-52 -48 104 92">
             <path
               class="body"
@@ -57,6 +64,7 @@ export const pot = (): Gauge => {
       const c = crates.find((q) => kinds.has(q.kind));
       const o = c && kinds.get(c.kind);
       of.value = o?.of as MessageId | undefined;
+      colour.value = o?.bare?.colour;
       if (!c || !o || !box.current) return;
       left.value = leftIn(world, c);
       const { x, z } = c.wave ?? { x: 0, z: 0 };

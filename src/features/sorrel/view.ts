@@ -6,15 +6,18 @@ import { dinAt } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { onNet } from '#features/net/api.ts';
-import { astir } from '#features/people/api.ts';
-import { PLACES, townOf, WINDOWS } from '#features/places/api.ts';
+import { astir, passing } from '#features/people/api.ts';
+import { CLOTHS, PLACES, townOf, WINDOWS } from '#features/places/api.ts';
 import { windAt } from '#features/weather/api.ts';
+import { Doors } from '#view/doors.ts';
 import { defineView } from '#view/feature.ts';
 import { Plume, puffsFor, smoke, type Puff } from '#view/puffs.ts';
+import { Cloth } from '#view/recolour.ts';
 import { solidsFor } from '#view/solid.ts';
 import { GLAZING } from './api.ts';
 import { clockTurns } from './clock.ts';
-import { Doors } from './view/doors.ts';
+import { spots } from './layout.ts';
+import { Falls } from './view/eaves.ts';
 
 /** A helicopter over the roofs at night: the share of windows that light up, and seconds until then and until all is quiet. */
 const WOKEN = 0.6;
@@ -54,12 +57,16 @@ export default defineView({
     const desk = part('desk');
     const counts = { value: new Vector4() };
     root.add(solids.build(file, { awake, counts, only: ['windows'], quiet: ['windows'] }).root);
-    const doors = new Doors(stage, place, town);
+    const doors = new Doors(stage, place, spots, town);
+    const falls = new Falls(stage, world, place, root);
     /** The share of them that something has woken up. */
     let stir = 0;
 
     // The mast you brought. It stands once they are on the net.
     const aerial = part('aerial');
+    // What hangs over the front of the market table is what the awning is made of.
+    const awning = new Cloth(part('awning'));
+    const lengths = part('lengths');
     const hands = FACES.map((out, i) => ({ out, hour: part(`hour-${i}`), minute: part(`minute-${i}`) }));
     const wind = (world: World): void => {
       const { hour, minute } = clockTurns(world);
@@ -103,6 +110,9 @@ export default defineView({
         const due = !heard || (to !== undefined && townOf(world, to) === 'sorrel');
         sign.plume.frame(dt, due ? eye.distanceTo(sign.at) : Infinity);
         aerial.visible = heard;
+        const blue = world.content(CLOTHS).get('sorrel-awning')?.(world);
+        awning.dye(blue);
+        lengths.visible = blue !== undefined;
         wind(world);
         // A town that has nobody to talk to keeps its shutters closed. The more it has to look forward to, and to burn,
         // the more windows are lit.
@@ -117,7 +127,8 @@ export default defineView({
         const { off, glass } = world.content(GLAZING).get('sorrel')?.(world) ?? { off: 0, glass: 0 };
         counts.value.set(off, glass, 0, 0);
         desk.visible = off > 0;
-        doors.frame(world, dt);
+        doors.frame(dt, isDark(world), (spot) => passing(world, place, place.spots![spot]!));
+        falls.frame(world, dt);
       },
     };
   },

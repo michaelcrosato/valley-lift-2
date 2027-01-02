@@ -9,13 +9,15 @@ import {
   TICK,
   unrotate3,
   vec3,
+  wrapAngle,
   type Entity,
   type Vec3,
   type World,
 } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
-import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
+import { AIRFRAMES, Craft, playerCraft, type Cabin, type CraftData } from '#features/flight/api.ts';
 import {
+  beside,
   engage,
   findPerson,
   halt,
@@ -24,10 +26,12 @@ import {
   Person,
   ROUND,
   walkTo,
+  type PersonData,
   type Wall,
 } from '#features/people/api.ts';
 import { Body, speedAt, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES, standAt, type Place } from '#features/places/api.ts';
+import { SHAKES } from '#features/radio/api.ts';
 import {
   BRITTLE,
   broken,
@@ -48,13 +52,22 @@ import {
 } from './api.ts';
 import { knocks, wears } from './brittle.ts';
 import { along, drive, fits, roundTo, type Stop } from './cart.ts';
+import { across, byDoor, byPile, lifted, round as walked, sideOf, stands } from './lift.ts';
 import { slop } from './slop.ts';
 
 /** Two people behind the cart: m/s without and with a load, and seconds to shift a crate across. One takes longer. */
 const EMPTY = 2.7;
 const LADEN = 2.1;
-const SHIFT = 0.8;
+const SHIFT = 2.1;
 const ALONE = 0.7;
+
+/** The deck of the cart, and how far above the underside of a crate one gets hold of it. */
+const DECK = 0.8;
+const GRIPS = 0.2;
+
+/** Nobody is anywhere else from one moment to the next: m/s and radians a second. */
+const QUICKEST = 6;
+const TURNS = 9;
 
 /** Where hands go on the bar: metres behind the middle of the cart, and to either side. */
 const BEHIND = 1.13;
@@ -89,8 +102,60 @@ const nextTask = (world: World, id: string, v: Visit, cart: CartData): CartData[
   return waiting ? { craft: v.e, crate: waiting.id, way: 'in' } : null;
 };
 
-/** Calls the hands to the bar and keeps them there. */
-const crew = (world: World, id: string, hands: readonly string[], cart: CartData, pile: Stop): void => {
+/** Who gets the crate on or off, and where they stand for it. */
+interface Mover {
+  readonly who: string;
+  readonly at: Stop;
+  /** They have it by its underside, this high up. Null is a shove from behind. */
+  readonly high: number | null;
+}
+
+const mover = (world: World, id: string, cart: CartData, at: Stop, raise: number): Mover | undefined => {
+  const { task, shift } = cart;
+  if (shift <= 0) return undefined;
+  const on = cart.crate ? 1 - across(shift) : across(shift);
+  // Out of the cabin and into it, or up from the ground and down on it.
+  const cabin = task !== null && (task.way === 'in') === (cart.crate !== null);
+  let to: Stop;
+  let high: number | null = null;
+  if (cabin) {
+    if (!cart.round) return undefined;
+    to = byDoor(at, cart.round.craft, on);
+  } else {
+    const crate = cart.crate ?? depot(world, id).find((c) => c.id === task?.crate);
+    if (!crate) return undefined;
+    const lift = byPile(at, 'x' in crate.at ? crate.at : freeSpot(world, id), on);
+    if (!lift) return undefined;
+    to = lift.hands;
+    high = lifted(raise, DECK, on) + GRIPS;
+  }
+  // Whoever has their hands on that end of the bar has the shorter way.
+  const side = sideOf(at, to);
+  const c = cart.crew.find((q) => q.side * side > 0) ?? cart.crew[0];
+  if (!c) return undefined;
+  const part = stands(shift);
+  return { who: c.who, at: walked(at, atBar(at, c.side), to, part), high: part > 0.9 ? high : null };
+};
+
+/** Somebody goes where they should be, but not in one jump. */
+const step = (p: PersonData, to: Stop, dt: number): void => {
+  const far = Math.hypot(to.x - p.x, to.z - p.z);
+  const share = far > QUICKEST * dt ? (QUICKEST * dt) / far : 1;
+  p.x += (to.x - p.x) * share;
+  p.z += (to.z - p.z) * share;
+  p.face = to.heading;
+  p.heading = wrapAngle(p.heading + clamp(wrapAngle(to.heading - p.heading), -TURNS * dt, TURNS * dt));
+};
+
+/** Calls the hands to the bar and keeps them there, or has one of them see to the crate. */
+const crew = (
+  world: World,
+  id: string,
+  { raise, hands }: { readonly raise: number; readonly hands: readonly string[] },
+  cart: CartData,
+  pile: Stop,
+  dt: number,
+): void => {
   const by = `cargo:${id}`;
   const at = cart.round ? along(cart.round, cart.u) : pile;
   const waiting = cart.u !== 0;
@@ -109,12 +174,17 @@ const crew = (world: World, id: string, hands: readonly string[], cart: CartData
     const end = p.way.at(-1);
     if (!end || Math.hypot(end.x - to.x, end.z - to.z) > 0.2) walkTo(world, p, to, HURRY);
   }
+  const moves = mover(world, id, cart, at, raise);
   for (const [i, c] of cart.crew.entries()) {
     const p = findPerson(world, c.who);
     if (!p) continue;
     c.side = approach(c.side, cart.crew.length === 1 ? 0 : i * 2 - 1, 0.02);
     halt(p);
-    Object.assign(p, atBar(at, c.side), { push: true });
+    const mine = moves?.who === c.who ? moves : undefined;
+    step(p, mine?.at ?? atBar(at, c.side), dt);
+    const high = mine?.high ?? null;
+    p.push = !mine || (high === null && stands(cart.shift) > 0.9);
+    p.works = high === null ? null : { does: 'lift', high, until: world.time + 1 };
   }
 };
 
@@ -162,7 +232,7 @@ const work = (world: World, id: string, place: Place, v: Visit | undefined, dt: 
       return;
     }
   }
-  crew(world, id, hands, cart, pile);
+  crew(world, id, { raise: freight.raise, hands }, cart, pile, dt);
   const pushing = cart.crew.length;
   if (pushing === 0) return;
   const pace = (cart.crate ? LADEN : EMPTY) * (pushing > 1 ? 1 : ALONE);
@@ -289,12 +359,17 @@ const jolt = (world: World, e: Entity, force: number): void => {
 
 export default defineSim({
   id: 'cargo',
-  requires: ['flight', 'places', 'people'],
+  requires: ['flight', 'places', 'people', 'radio'],
   components: [Hold],
   states: [Depot, Carts],
   content: [
     // Forty spoons, in a pot that is a good foot wide.
     OPEN.entry('soup', { half: 0.15, deep: 0.2, rim: 0.03, holds: 40, of: 'cargo.spoons' }),
+    // Whoever sits beside you gets the same knocks as a crate does.
+    SHAKES.entry('cargo', (world, who) => {
+      const you = playerCraft(world);
+      return you && beside(who)(world) ? trembles(you.craft.read) : 0;
+    }),
     // Nobody walks through what stands beside the cart.
     ROUND.entry('cargo', (world, from) => {
       const out: Wall[] = [];

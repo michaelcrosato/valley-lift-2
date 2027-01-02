@@ -16,7 +16,9 @@ export interface Objective extends Line {
   /**
    * With `land` the helicopter is wanted on the ground there, with `set` what hangs under it, and with `hover` right above
    * it, the skids between so many metres and so many above the ground. `y` is how high the spot is, and `heading` which way
-   * it has to stand, where there is only one way.
+   * it has to stand, where there is only one way. With `perch` only the skid on that side comes to rest, at the height `y`,
+   * -1 for the left one and 1 for the right. With `about` nobody knows it any better than that: it is somewhere within so
+   * many metres of there, and whoever is that near has to look for it.
    */
   readonly target?: {
     readonly x: number;
@@ -26,6 +28,8 @@ export interface Objective extends Line {
     readonly land?: true;
     readonly set?: true;
     readonly hover?: readonly [low: number, high: number];
+    readonly perch?: -1 | 1;
+    readonly about?: number;
   };
   /** 0 to 1 while something is being done, such as loading. */
   readonly progress?: number;
@@ -187,6 +191,21 @@ export const waited =
     return active?.stage === stage && world.time - active.since >= seconds;
   };
 export const idle = (world: World): boolean => world.state(Jobs).active === null;
+/** Nobody has asked yet, but somebody would have something for you now. */
+export const wanted = (world: World): boolean => {
+  const { active, offer, coming, aside } = world.state(Jobs);
+  if (active || offer) return false;
+  return (
+    coming !== null ||
+    aside !== null ||
+    [...world.content(JOB_TYPES).values()].some((t) => t.make(world) !== undefined)
+  );
+};
+/** Somebody has something for you, and says so within a minute. */
+export const soon = (world: World): boolean => {
+  const { coming, quietUntil } = world.state(Jobs);
+  return coming !== null && quietUntil - world.time < 60;
+};
 /** Nothing in hand, nothing on offer, nothing on its way, and the last slip has been read. */
 export const nothingOn = (world: World): boolean => {
   const { active, offer, coming, slip } = world.state(Jobs);
@@ -204,6 +223,24 @@ export const comingUp =
     world.state(Jobs).coming?.about === about;
 /** For things said once in every job. */
 export const perJob = (world: World): number => world.state(Jobs).active?.id ?? 0;
+
+/**
+ * This is what you are doing from now on. Most jobs come from the paper on Dagny's table. Something you have agreed to
+ * anywhere else can begin like this too, if there is nothing else in hand.
+ */
+export const takeOn = (world: World, job: Job): void => {
+  world.state(Jobs).active = job;
+  job.since = world.time;
+  world.define(JOB_TYPES, job.type).begin?.(world, job);
+  world.emit('jobs:accepted', { job });
+};
+/** What is known about a new job of that type, and the rest of it. */
+export const jobOf = (world: World, type: string, made: NewJob): Job => ({
+  ...made,
+  id: world.state(Jobs).next++,
+  type,
+  since: world.time,
+});
 
 /** Nobody comes to you with anything new for so many seconds. */
 export const quiet = (world: World, seconds: number): void => {

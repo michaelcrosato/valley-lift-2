@@ -21,7 +21,7 @@ export interface Crate {
   /** What it is called: message `cargo.<kind>`. */
   readonly kind: string;
   /** What it looks like, if that is not the model called like its kind: a bigger pile of the same. */
-  readonly look?: string;
+  look?: string;
   readonly mass: number;
   /** How easily it breaks. 0 is sand, 1 is glass. */
   readonly fragile: number;
@@ -41,11 +41,15 @@ export interface Crate {
   kept?: true;
 }
 
-/**
- * Which kinds of crate are open at the top. What is left in one is its `condition`, and people count it: a full one holds
- * so many of something, `of` which is a message id with `n`.
- */
-export const OPEN = defineRegistry<Open & { readonly holds: number; readonly of: string }>('cargo.open');
+/** One of those, and what people count in it: a full one `holds` so many of something, `of` which is a message id with `n`. */
+export interface Vessel extends Open {
+  readonly holds: number;
+  readonly of: string;
+  /** Without any lid one looks into it: what colour it is in there, and how high its bottom is above where it stands. */
+  readonly bare?: { readonly colour: string; readonly bottom: number };
+}
+/** Which kinds of crate are open at the top. What is left in one is its `condition`. */
+export const OPEN = defineRegistry<Vessel>('cargo.open');
 /**
  * Which kinds of crate are full of something that breaks piece by piece when it is shaken. People count those too. Such a
  * crate is not `fragile`: a hard landing breaks some of them, and not a little of all of them.

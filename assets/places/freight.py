@@ -4,8 +4,10 @@ import math
 
 import bakery
 import numpy as np
+from furniture import folded, seats
 from parts import *  # noqa: F403
 from solid import Model
+from wares import box_of_wares, cheese_board, spoon_box, tin_crate
 
 REACH = 0.8
 
@@ -243,17 +245,20 @@ def basket(m):
     m.tube([(-0.10, 0.215, -0.122), (-0.115, 0.175, -0.130), (-0.095, 0.150, -0.127), (-0.105, 0.120, -0.128)], 0.0022, 5, colour="#d8cba6", surf=SACK, rough=0.9)
 
 
-def umbrella(m):
+def umbrella(m, colour="#24262b", handle="#6a3f22", mended=None):
     """Black, sixty years old, and mended. The fist is at 0, and it stands straight up from there."""
     ribs, top, wide, tall = 8, 0.98, 0.56, 0.24
-    black = {"colour": "#24262b", "surf": CLOTH, "rough": 0.72, "least": 0.55, "smooth": 60}
+    cloth = {"colour": colour, "surf": CLOTH, "rough": 0.72, "least": 0.55, "smooth": 60}
     sheet = []
     for i in range(ribs * 4 + 1):
         a = 2 * math.pi * i / (ribs * 4)
         # Between two ribs the cloth is pulled in, and sags a little.
         between = abs(math.sin(a * ribs / 2))
         sheet.append([(wide * u * (1 - 0.075 * between * u) * math.cos(a), top - tall * u**1.9 - 0.012 * between * math.sin(math.pi * u), wide * u * (1 - 0.075 * between * u) * math.sin(a)) for u in np.linspace(0.02, 1, 7)])
-    m.grid(sheet, both=True, **black)
+    m.grid(sheet, both=True, **cloth)
+    if mended:
+        # One of the eight has been put in since, out of something else.
+        m.grid([[(x, y + 0.0015, z) for x, y, z in row] for row in sheet[20:25]], both=True, **{**cloth, "colour": mended})
     steel = {"colour": "#8f9294", "surf": METAL, "metal": 0.7, "rough": 0.4}
     for i in range(ribs):
         a = 2 * math.pi * i / ribs
@@ -263,44 +268,117 @@ def umbrella(m):
     m.tube([(0, -0.12, 0), (0, top + 0.07, 0)], 0.0065, 8, **steel)
     m.lathe([(0, 0), (0.016, 0.004), (0.016, 0.05), (0, 0.055)], (0, top - 0.33, 0), None, 8, **steel)
     crook = [(0, -0.10, 0), (0, -0.20, 0), (0, -0.245, 0.018), (0, -0.262, 0.05), (0, -0.245, 0.082), (0, -0.215, 0.095)]
-    m.tube(crook, 0.0115, 8, colour="#6a3f22", surf=PAINT, rough=0.35)
+    m.tube(crook, 0.0115, 8, colour=handle, surf=PAINT, rough=0.35)
+
+
+# A wedding umbrella: silk that was white once, a light cane, and one gore out of a pillowcase.
+SILK = {"colour": "#efe8d6", "handle": "#b88d55", "mended": "#d9ddd6"}
+
+
+def furled(m, colour, handle, mended):
+    """The same, shut, with its band round it. It stands on its tip, and the crook is at the top."""
+    n, folds = 24, 8
+    sheet = []
+    for y, r in ((0.10, 0.012), (0.20, 0.026), (0.42, 0.036), (0.60, 0.040), (0.70, 0.036), (0.74, 0.030)):
+        sheet.append([((r + 0.008 * math.cos(folds * a + 5 * y)) * math.cos(a), y, (r + 0.008 * math.cos(folds * a + 5 * y)) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n + 1)])
+    m.grid(sheet, both=True, colour=colour, surf=CLOTH, rough=0.72)
+    m.tube([(0.046 * math.cos(a), 0.555 + 0.004 * math.sin(a), 0.046 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)], 0.006, 5, caps=False, colour=mended, surf=CLOTH)
+    m.tube([(0, 0, 0), (0, 0.95, 0)], 0.0065, 8, colour="#8f9294", surf=METAL, metal=0.7, rough=0.4)
+    m.tube([(0, 0.93, 0), (0, 1.03, 0), (0, 1.075, 0.018), (0, 1.092, 0.05), (0, 1.075, 0.082), (0, 1.045, 0.095)], 0.0115, 8, colour=handle, surf=PAINT, rough=0.35)
+
+
+LAID = -60
+HAZEL = {"colour": "#7d6548", "surf": PLANKS, "rough": 0.85}
+
+
+def stick(m):
+    """Hazel, cut this morning. The end that knocks has lost its bark. A hand swings it as it does a hammer, but what
+    strikes is the tip: it lies in the fist turned forward from there, by LAID degrees."""
+    with m.put(r=rot(x=LAID)):
+        m.tube([(0.004, 0.003, 0.22), (-0.003, 0.0, 0.12), (0.003, -0.002, 0.02), (-0.001, 0.002, -0.10), (0.0, 0.0, -0.20)], [0.0140, 0.0132, 0.0126, 0.0120, 0.0116], 8, **HAZEL)
+        m.tube([(0, 0, -0.19), (0.001, 0, -0.27)], [0.0108, 0.0096], 8, colour="#d3b98c", surf=PLANKS, rough=0.7)
+        # Where a twig was, and where the fork was at the top.
+        for z, a in ((0.10, 40), (-0.08, 200)):
+            m.ball((0.008, 0.008, 0.011), (0.012 * math.cos(math.radians(a)), 0.012 * math.sin(math.radians(a)), z), None, 5, 7, colour="#a98d63", surf=PLANKS)
+        m.tube([(0.004, 0.003, 0.205), (0.014, 0.012, 0.245), (0.030, 0.026, 0.268)], [0.011, 0.009, 0.0085], 6, **HAZEL)
+
+
+def cep(m, at, r, lean=(0, 0, 0), colour="#7c4b27", tall=1.5):
+    """Brown on top like a bun, pale below, and as fat at the foot as she says she is. `r` is its cap."""
+    x, y, z = at
+    with m.put(x, y, z, r=rot(*lean)):
+        h = r * tall
+        m.lathe([(0, 0), (0.42 * r, 0.05 * r), (0.52 * r, 0.35 * r), (0.40 * r, 0.8 * r), (0.34 * r, h)], (0, 0, 0), None, 10, colour="#dccfae", surf=SACK, rough=0.9)
+        m.lathe([(0.34 * r, h - 0.03 * r), (0.86 * r, h - 0.12 * r), (0.99 * r, h - 0.02 * r)], (0, 0, 0), None, 14, colour="#d8c78f", surf=SACK, rough=0.95)
+        m.lathe([(0.99 * r, h - 0.02 * r), (r, h + 0.08 * r), (0.84 * r, h + 0.36 * r), (0.5 * r, h + 0.56 * r), (0, h + 0.63 * r)], (0, 0, 0), None, 14, colour=colour, surf=PAINT, rough=0.5)
+
+
+def chanterelle(m, at, r, seed, lean=(0, 0, 0)):
+    """Yellow as an egg, and frilled at the edge."""
+    x, y, z = at
+    with m.put(x, y, z, r=rot(*lean)):
+        rows = []
+        for u, g, h in ((0, 0.20, 0), (0.45, 0.24, 0.8), (0.8, 0.62, 1.35), (1, 1.0, 1.55)):
+            wave = lambda a: 1 + 0.16 * u * math.sin(3 * a + seed) + 0.07 * u * math.sin(7 * a + 2 * seed)
+            rows.append([(r * g * wave(a) * math.cos(a), r * (h + 0.16 * u * math.sin(4 * a + seed)), r * g * wave(a) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)])
+        rows.append([(0.25 * p, r * 1.30, 0.25 * q) for p, _, q in rows[-1]])
+        m.grid(rows, both=True, colour="#dd9a2e", surf=SACK, rough=0.8)
+
+
+def mushrooms(m):
+    """A round basket with a hoop over it, full of what she would rather not say where she found."""
+    rng = np.random.default_rng(79)
+    cane = np.asarray(hexc("#a07a48"))
+    n, rows = 36, 10
+
+    def ring(y, r, i):
+        return [((r + 0.0034 * math.cos(math.pi * (j % n) + math.pi * i)) * math.cos(2 * math.pi * j / n), y, (r + 0.0034 * math.cos(math.pi * (j % n) + math.pi * i)) * math.sin(2 * math.pi * j / n)) for j in range(n + 1)]
+
+    wide = lambda u: 0.128 + 0.056 * u**0.8
+    pale = lambda v: (0.72 + 0.42 * noise3(v * 60, 7))[:, None] * np.ones(3)
+    m.grid([ring(0.012 + 0.145 * i / (rows - 1), wide(i / (rows - 1)), i) for i in range(rows)], colour=cane, surf=SACK, rough=0.85, both=True, tint=pale)
+    m.lathe([(0, 0.004), (0.130, 0.004), (0.130, 0.018), (0, 0.018)], (0, 0, 0), None, 18, colour=cane * 0.7, surf=SACK, rough=0.9)
+    for y, r, thick in ((0.016, 0.130, 0.010), (0.160, 0.186, 0.012)):
+        m.tube([(r * math.cos(a), y, r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)], thick, 6, caps=False, colour=cane * 0.88, surf=SACK, rough=0.8)
+    # The hoop is hazel, and goes in on both sides down to the bottom.
+    hoop = [(-0.150, 0.03, 0), (-0.190, 0.15, 0)] + [(-0.190 * math.cos(a), 0.17 + 0.185 * math.sin(a), 0) for a in np.linspace(0.05, math.pi - 0.05, 13)] + [(0.190, 0.15, 0), (0.150, 0.03, 0)]
+    m.tube(hoop, 0.0088, 7, **HAZEL)
+    # Fern under them, so that they keep cool, and it looks out over the edge.
+    m.lathe([(0, 0.135), (0.178, 0.128)], (0, 0, 0), None, 16, colour="#55632f", surf=CLOTH, rough=0.95)
+    for a, long in ((0.4, 0.13), (1.3, 0.10), (2.5, 0.12), (3.5, 0.10), (4.3, 0.13), (5.5, 0.11)):
+        frond = []
+        for i, u in enumerate(np.linspace(0, 1, 17)):
+            out, up = 0.11 + long * u, 0.145 + 0.045 * math.sin(math.pi * min(1, u * 1.15)) - 0.075 * u * u
+            half = 0.036 * (1 - u) ** 0.8 * (1.0 if i % 2 else 0.28) + 0.001
+            frond.append([(out * math.cos(a) - s * half * math.sin(a), up - 0.006 * abs(s), out * math.sin(a) + s * half * math.cos(a)) for s in (-1, 0, 1)])
+        m.grid(frond, both=True, colour=shades(rng, "#6c7a3a", 0.12), surf=CLOTH, rough=0.9)
+    for x, z, r, lean, c in ((0.0, 0.02, 0.058, (8, 0, -6), "#7c4b27"), (-0.085, -0.045, 0.047, (-22, 0, 20), "#8b5930"), (0.082, -0.055, 0.050, (-20, 0, -18), "#6a3d1f"), (0.075, 0.075, 0.040, (24, 0, -14), "#8f6236"), (-0.07, 0.078, 0.044, (22, 0, 18), "#73431f"), (0.0, -0.105, 0.036, (-34, 0, 2), "#85552d"), (0.128, 0.018, 0.031, (4, 0, -36), "#7a4924"), (-0.126, 0.012, 0.030, (2, 0, 34), "#94643a"), (0.012, 0.118, 0.030, (36, 0, -4), "#6f4222"), (-0.052, 0.022, 0.029, (-10, 0, 14), "#9a6a3c"), (0.058, 0.012, 0.027, (14, 0, -12), "#855128")):
+        cep(m, (x, 0.118, z), r, lean, c, 1.1)
+    for i, (x, z) in enumerate(((0.145, -0.032), (-0.145, 0.050), (0.052, 0.138), (-0.022, 0.138), (0.040, -0.045), (-0.130, -0.085), (0.122, -0.108), (0.118, 0.100), (-0.118, 0.108), (-0.045, -0.062), (0.045, -0.135), (-0.050, -0.138), (-0.030, 0.072))):
+        chanterelle(m, (x, 0.130, z), rng.uniform(0.022, 0.031), i * 1.7, (rng.uniform(-22, 22), 0, rng.uniform(-22, 22)))
+    # Her knife, with a brush at the other end.
+    with m.put(-0.03, 0.214, -0.035, 64):
+        m.box((0.014, 0.011, 0.085), (0, 0, 0), None, 0.004, colour="#8a3f2a", surf=PLANKS, rough=0.5)
+        m.ball((0.008, 0.007, 0.012), (0, 0, 0.050), None, 5, 7, colour="#cdbd98", surf=SACK)
+
+
+def strung(m):
+    """A yard of dried mushrooms on a thread, in slices, to hang between two nails. It is 0 in the middle, where the nails are."""
+    rng = np.random.default_rng(78)
+    sag = lambda x: -0.115 * (1 - (2 * x) ** 2)
+    m.tube([(x, sag(x), 0) for x in np.linspace(-0.5, 0.5, 13)], 0.0022, 4, caps=False, colour="#d8cba6", surf=SACK, rough=0.9)
+    for i, x in enumerate(np.linspace(-0.43, 0.43, 21)):
+        r = rng.uniform(0.026, 0.040)
+        # Cut lengthwise: one still sees what it was.
+        half = [(0.30, -1.15), (0.36, -0.7), (0.26, -0.12), (0.95, -0.18), (1.0, 0.12), (0.72, 0.50), (0.0, 0.66)]
+        shape = [(r * a, r * b - 0.35 * r) for a, b in half] + [(-r * a * rng.uniform(0.85, 1), r * b - 0.35 * r) for a, b in half[-2::-1]]
+        with m.put(x, sag(x), rng.uniform(-0.004, 0.004), 90 + rng.uniform(-38, 38), r=rot(z=rng.uniform(-22, 22), x=rng.uniform(-14, 14))):
+            m.slab(shape[::-1], 0.0055, (0, 0, 0), None, 0, colour=shades(rng, "#cdb083" if i % 3 else "#b98f5c", 0.1), surf=SACK, rough=0.95)
 
 
 def nut(m, at, r):
     """Half an inch across, on a bit of twine, sewn into the corner of a cloth."""
     m.lathe([(0.010, -0.008), (0.020, -0.008), (0.020, 0.008), (0.010, 0.008), (0.010, -0.008)], at, r, 6, colour="#8b8a84", surf=METAL, metal=0.75, rough=0.42, smooth=20)
-
-
-def folded(m, count, w, l, thick, seed, lies=None, colour="#b4b08e", **more):
-    """A pile of squares of cloth, each folded in eight, with the folds towards the front and the back. Returns how high it
-    is. `lies` takes each point to where it comes to be when the pile does not lie flat."""
-    rng = np.random.default_rng(seed)
-    lies = lies or (lambda p: p)
-    y = 0.0
-    # Going round one of them, from the front: how far along its length, and how far up from its middle.
-    way = [(0.5 - 0.5 * (1 - math.cos(q)) * k, math.sin(q)) for q, k in zip(np.linspace(0, math.pi / 2, 4), (0, 0.05, 0.06, 0.07))]
-    way += [(-p, q) for p, q in way[::-1]]
-    way += [(-p, -q) for p, q in way[1:]]
-    x = np.linspace(-1, 1, 5 if more.pop("flat", True) else 17)
-    x = np.sort(np.concatenate([x, more.pop("lines", [])]))
-    for i in range(count):
-        t = thick * rng.uniform(0.85, 1.12)
-        a, b = w * rng.uniform(0.95, 1.03), l * rng.uniform(0.95, 1.03)
-        dx, dz = rng.uniform(-0.012, 0.012, 2)
-        turn = rot(y=rng.uniform(-2.5, 2.5))
-        look = {"colour": shades(rng, colour, 0.12), "surf": CANVAS, "rough": 0.96, "smooth": 75, "least": 0.42, **more}
-        ring = [[lies((turn @ vec(a / 2 * u + dx, 0, b * p + dz)) + vec(0, y + t / 2 + t / 2 * q * (1 - 0.10 * u * u), 0)) for u in x] for p, q in way]
-        m.grid(ring, flip=True, **look)
-        # At its ends one sees that it is eight layers.
-        for s, k in ((-1, 0), (1, len(x) - 1)):
-            for j in range(3):
-                n = len(way) // 2
-                q = [ring[j][k], ring[n - 1 - j][k], ring[n - 2 - j][k], ring[j + 1][k]]
-                m.add(q, [(0, 1, 2, 3)[::-s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.82 if j % 2 else 1)})
-                q = [ring[-1 - j][k], ring[n - 1 + j][k], ring[n + j][k], ring[-2 - j][k]]
-                m.add(q, [(0, 1, 2, 3)[::s]], **{**look, "smooth": 1, "colour": look["colour"] * (0.70 if j % 2 else 0.92)})
-        y += t * 0.95
-    return y
 
 
 def hats(m):
@@ -649,6 +727,267 @@ def netting(m):
             m.tube([crumpled(*((a, b) if swap else (b, a))) for b in fine], 0.0135 if edge else 0.0080, 5 if edge else 4, colour="#7f6a44" if edge else "#8f7850", surf=SACK, rough=0.95, smooth=100, least=0.22)
 
 
+def ear(m, at, r, size, colour=ORANGE):
+    """What Dagny has painted on the half that listens, with what was left in the tin from the pad. Lies like `hand`."""
+    strokes = (
+        [(-0.17, 0.02), (-0.21, 0.24), (-0.07, 0.45), (0.16, 0.44), (0.29, 0.22), (0.22, -0.03), (0.10, -0.18), (0.05, -0.38), (-0.10, -0.46), (-0.20, -0.36)],
+        [(-0.06, 0.12), (-0.02, 0.27), (0.11, 0.26), (0.14, 0.10), (0.03, -0.02), (-0.03, -0.14)],
+    )
+    for k, stroke in enumerate(strokes):
+        q = np.asarray(stroke)
+        t = np.linspace(0, len(q) - 1, 6 * len(q))
+        # Round through all of its points, as a brush goes.
+        i = np.clip(t.astype(int), 0, len(q) - 2)
+        u = (t - i)[:, None]
+        a, b, c, d = q[np.maximum(i - 1, 0)], q[i], q[i + 1], q[np.minimum(i + 2, len(q) - 1)]
+        line = 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u**2 + (3 * b - a - 3 * c + d) * u**3)
+        tan = unit(np.gradient(line, axis=0))
+        side = np.stack([-tan[:, 1], tan[:, 0]], 1)
+        # The brush was full when it set out.
+        wide = np.interp(t, (0, 0.4, len(q) - 1.5, len(q) - 1), (0.030, 0.046, 0.034, 0.012))[:, None]
+        edges = [np.column_stack([(line + s * wide * side) * size, np.full(len(t), 0.003)]) @ r.T + vec(*at) for s in (1, -1)]
+        rows = np.stack(edges, 1)
+        m.add(rows.reshape(-1, 3), [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(len(t) - 1)], n=np.tile(r @ vec(0, 0, 1), (2 * len(t), 1)), colour=colour, surf=PAINT, rough=0.6)
+        if k == 0:
+            # It has run a little.
+            x, y = line[-8] * size
+            run = [(x - 0.006, y), (x + 0.006, y), (x + 0.004, y - 0.05), (x - 0.004, y - 0.05)]
+            m.add(np.column_stack([run, np.full(4, 0.003)]) @ r.T + vec(*at), [(3, 2, 1, 0)], n=np.tile(r @ vec(0, 0, 1), (4, 1)), colour=colour, surf=PAINT, rough=0.6)
+
+
+def receiver(m):
+    """Half a radio in a crate, with half a lid: one sees the brown felt that it lies in, and its loudspeaker."""
+    w, h, l = 0.74, 0.52, 0.56
+    crate(m, (w, h, l), "#9a8660", 71, mark=ear)
+    # And on the front, large, for whoever unloads it.
+    ear(m, (0, 0.07 + (h - 0.07) / 2, -l / 2 + 0.028 - 0.002), rot(y=180), 0.33)
+    straps(m, w, h, l, "#5a5136", (-0.33, 0.33))
+    # A roll of wire is tied on top. It is the aerial.
+    for k, (r, y) in enumerate(((0.125, 0.012), (0.120, 0.030), (0.127, 0.047))):
+        a = np.linspace(0, 2 * math.pi, 27) + k
+        m.tube([(0.02 + r * math.cos(q), h + y + 0.004 * math.sin(3 * q + k), 0.01 + r * math.sin(q)) for q in a], 0.010, 6, caps=False, colour="#a8703f", surf=METAL, metal=0.8, rough=0.4)
+    for q in (0.5, 2.6, 4.7):
+        x, z = 0.02 + 0.124 * math.cos(q), 0.01 + 0.124 * math.sin(q)
+        m.box((0.045, 0.07, 0.02), (x, h + 0.03, z), rot(y=-math.degrees(q)), 0.004, colour="#a98f5e", surf=SACK, rough=0.95)
+
+
+def roll(m, at, r, half, colour, seed):
+    """A length of cloth, rolled up, along z."""
+    rng = np.random.default_rng(seed)
+    x, y, z = at
+    c = np.asarray(shades(rng, colour, 0.07))
+    look = {"surf": CLOTH, "rough": 0.95}
+    m.lathe([(0, -half), (r * 0.90, -half), (r, -half + 0.012), (r * 1.005, 0), (r, half - 0.012), (r * 0.90, half), (0, half)], (x, y, z), rot(x=90), 16, colour=c, tint=lambda p: 0.86 + 0.24 * noise3(p * vec(9, 9, 2.5), seed), **look)
+    a0 = rng.uniform(0, 6)
+    for s in (-1, 1):
+        spiral = [(x + q * math.cos(a0 + 26 * q / r), y + q * math.sin(a0 + 26 * q / r), z + s * (half + 0.001)) for q in np.linspace(r * 0.14, r * 0.90, 44)]
+        m.tube(spiral, 0.0032, 3, caps=False, colour=c * 0.55, **look)
+    # Where it ends one sees the edge.
+    q = rng.uniform(0.5, 2.6)
+    p = [[(x + e * math.cos(q + b), y + e * math.sin(q + b), k * half * 0.98 + z) for k in (-1, 0, 1)] for e, b in ((r + 0.001, 0.30), (r + 0.006, 0.02), (r + 0.001, -0.01))]
+    m.grid(p, both=True, colour=c * 1.06, smooth=20, **look)
+
+
+def bolts(m):
+    """Ten lengths of what they weave in Teasel, on a pallet. Hedda has asked for blue."""
+    pallet(m, 0.96, 0.80, seed=74)
+    r, half = 0.100, 0.36
+    blue, sky = "#3f618c", "#87a3ba"
+    colours = iter((blue, sky, blue, blue, blue, "#a8402f", blue, sky, "#d3a83a", blue))
+    step = r * math.sqrt(3)
+    low = 0.134 + r
+    for row in range(4):
+        for i in range(4 - row):
+            roll(m, ((i - (3 - row) / 2) * 2 * r, low + row * step, 0.012 * math.sin(row * 5 + i * 3)), r, half, next(colours), 740 + row * 4 + i)
+    # Two bands over the lot, down to the pallet, and a chock on either side.
+    e, top = r + 0.005, low + 3 * step
+    arc = lambda cx, cy, a, b: [(cx + e * math.cos(q), cy + e * math.sin(q)) for q in np.radians(np.linspace(a, b, 5))]
+    over = [(-3 * r - e, 0.12), *arc(-3 * r, low, 180, 150), *arc(0, top, 150, 30), *arc(3 * r, low, 30, 0), (3 * r + e, 0.12)]
+    for z in (-0.20, 0.20):
+        m.grid([[(x, y, z - 0.022), (x, y, z + 0.022)] for x, y in over], flip=True, colour="#8a7a4c", surf=CLOTH, rough=0.9, smooth=50)
+        m.box((0.05, 0.035, 0.05), (-0.255, low + 1.45 * step, z), rot(z=60), 0.004, colour=STEEL, surf=METAL, metal=0.7, rough=0.4)
+    for s in (-1, 1):
+        m.box((0.05, 0.06, 0.74), (s * (3 * r + e + 0.028), 0.163, 0), None, 0.004, colour=OLDWOOD, surf=PLANKS, rough=0.9)
+
+
+# A tub of paint: across the inside of its staves, from the sack it stands on to the boards of its bottom, how deep it is
+# filled and how far that is below its rim. The same numbers are in src/features/paint/dyes.ts.
+TUB = {"half": 0.2135, "floor": 0.080, "deep": 0.24, "rim": 0.045}
+STAVES = 16
+
+
+def tub(m):
+    """Out of the dye house. Sixteen staves, two hoops, a loop of rope on either side, and no lid. It stands on a folded
+    sack, so that it does not slide, and every vat they have has run down its outside."""
+    half, floor, thick = TUB["half"], TUB["floor"], 0.021
+    top = floor + TUB["deep"] + TUB["rim"]
+    rng = np.random.default_rng(710)
+    for k, (w, turn) in enumerate(((0.60, 3), (0.565, -5))):
+        t = np.linspace(0, 2 * math.pi, 65)
+        # Square, with round corners and edges that are not quite straight.
+        out = w / 2 * (np.abs(np.cos(t)) ** 7 + np.abs(np.sin(t)) ** 7) ** (-1 / 7) * (1 + 0.014 * np.sin(5 * t + k) + 0.010 * np.sin(11 * t + 2 * k))
+        out[-1] = out[0]
+        with m.put(0.008 - 0.01 * k, 0.018 * k, 0.01 * k - 0.006, turn):
+            rows = [[(d + out[i] * q) * np.array([math.cos(e), 0, -math.sin(e)]) + np.array([0, y + 0.0022 * math.sin(4 * e + 9 * q), 0]) for i, e in enumerate(t)] for d, q, y in ((-0.006, 1, 0.003), (0, 1, 0.009), (-0.003, 1, 0.016), (-0.010, 1, 0.0195), (0, 0.8, 0.0195), (0, 0.35, 0.0195))]
+            m.grid(np.array(rows), colour=("#a08a5e", "#ab9568")[k], surf=SACK, rough=0.95, tint=grime(0, 0.05, 0.25, 0.25, 711 + k))
+    foot = 0.036
+    step = 2 * math.pi / STAVES
+    wide = 2 * (half + thick) * math.tan(step / 2)
+    for i in range(STAVES):
+        a = (i + 0.5) * step
+        ear = i in (3, 11)
+        high = top - foot + (0.082 if ear else rng.uniform(-0.004, 0.0))
+        r = half + thick / 2
+        m.box((thick, high, wide * 0.996), (r * math.cos(a), foot + high / 2, r * math.sin(a)), rot(y=-math.degrees(a)), 0.004, colour=shades(rng, "#8d6f49", 0.14), surf=PLANKS, rough=0.78, along=1, tint=grime(foot, 0.24, 0.30, 0.22, 720 + i))
+        if not ear:
+            continue
+        # Through two holes, and a knot on the inside.
+        out = np.array([math.cos(a), 0, math.sin(a)])
+        side = np.array([-math.sin(a), 0, math.cos(a)])
+        hang = [(-0.012, 0.030, 0.048), (0.030, 0.030, 0.049), (0.050, 0.026, 0.030), (0.058, 0.024, 0.0), (0.050, 0.026, -0.030), (0.030, 0.030, -0.049), (-0.012, 0.030, -0.048)]
+        line = [tuple(out * (half + thick * 0.5 + o * 0.9) + side * (e * 0.56) + np.array([0, top + 0.006 + u, 0])) for o, u, e in hang]
+        m.tube(line, 0.0085, 7, colour="#b9a272", surf=SACK, rough=0.95)
+        for e in (-0.027, 0.027):
+            m.ball(0.0155, tuple(out * (half - 0.012) + side * e + np.array([0, top + 0.036, 0])), None, 6, 9, colour="#ad9666", surf=SACK, rough=0.95)
+    # Years of every colour have dried on the inside.
+    crust = [(half - 0.0012, top - 0.010), (half - 0.0012, top - 0.05), (half - 0.0012, floor), (0, floor)]
+    m.lathe(crust, (0, 0, 0), None, STAVES, inside=True, smooth=10, colour="#57544f", surf=PAINT, rough=0.55, least=0.35, tint=lambda q: 0.7 + 0.6 * noise3(q * 16, 712))
+    for y in (foot + 0.045, top - 0.085):
+        out = (half + thick) / math.cos(step / 2)
+        m.lathe([(out - 0.002, y - 0.015), (out + 0.0022, y - 0.014), (out + 0.0026, y + 0.013), (out - 0.002, y + 0.014)], (0, 0, 0), None, STAVES, smooth=20, colour="#3d3a37", surf=IRON, metal=0.55, rough=0.6)
+    # What ran down it, and stayed there.
+    for i, u, w, long, c in ((0, 0.2, 0.011, 0.16, "#2f4f7e"), (1, -0.5, 0.007, 0.09, "#2f4f7e"), (1, 0.4, 0.014, 0.23, "#96382a"), (5, 0.1, 0.012, 0.12, "#c79a33"), (6, -0.3, 0.008, 0.21, "#c79a33"), (6, 0.5, 0.006, 0.08, "#2f4f7e"), (8, 0.0, 0.016, 0.19, "#96382a"), (9, -0.4, 0.008, 0.10, "#5f7236"), (12, 0.3, 0.013, 0.22, "#2f4f7e"), (13, -0.2, 0.009, 0.13, "#c79a33"), (14, 0.35, 0.011, 0.17, "#96382a"), (15, -0.45, 0.007, 0.07, "#5f7236")):
+        a = (i + 0.5) * step
+        run = [[(back * math.cos(a) - (u * wide * 0.5 + k * w * 1.5) * math.sin(a), top + 0.0012, back * math.sin(a) + (u * wide * 0.5 + k * w * 1.5) * math.cos(a)) for k in (-1, 0, 1)] for back in (half + 0.003, half + thick - 0.002)]
+        for q in np.linspace(0, 1, 10):
+            e = w * (0.5 + 0.9 * (1 - q) ** 5 + 0.36 * math.exp(-(((q - 0.87) / 0.09) ** 2)) + 0.1 * math.sin(q * 15 + i * 7)) * (1 if q < 0.97 else 0.4)
+            y = top - 0.0035 - q * long
+            near = min(abs(y - foot - 0.045), abs(y - top + 0.085))
+            r = half + thick + 0.0012 + 0.0052 * smooth(0.024, 0.014, near)
+            run.append([(r * math.cos(a) - (u * wide * 0.5 + k * e) * math.sin(a), y, r * math.sin(a) + (u * wide * 0.5 + k * e) * math.cos(a)) for k in (-1, 0, 1)])
+        m.grid(run, both=True, colour=c, surf=PAINT, rough=0.35, least=0.5)
+
+
+def paint(m):
+    """What is in it, white to be tinted. Its top is at 0, so that it can go down and lean over. It climbs a little at the
+    wood, and there are threads in it where it has been stirred."""
+    r = TUB["half"] / math.cos(math.pi / STAVES) - 0.0022
+    rings = [(r, -0.008), (r, 0.0014), (r - 0.006, 0.0002), *((r * q, 0.0) for q in (0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0))]
+
+    def threads(q):
+        far = np.hypot(q[:, 0], q[:, 2])
+        turn = np.arctan2(q[:, 2], q[:, 0]) + 26 * far
+        return np.clip(0.93 + 0.07 * np.sin(turn * 2 + 3 * noise3(q * 14, 731)) - 0.10 * smooth(r - 0.012, r, far), 0.6, 1)
+
+    m.lathe(rings, (0, 0, 0), None, STAVES * 3, colour="#ffffff", surf=PAINT, rough=0.13, tint=threads, least=0.75)
+
+
+def splat(m):
+    """A puddle of it that has dried on the floor, a metre from its middle to its edge and a metre high, to be made small
+    and flat. White, like the paint."""
+    a = np.linspace(0, 2 * math.pi, 49)
+    edge = 1 + 0.13 * np.sin(3 * a + 0.6) + 0.10 * np.sin(5 * a + 2.1) + 0.07 * np.sin(8 * a + 4) + 0.05 * np.sin(13 * a + 1)
+    edge[-1] = edge[0]
+    white = {"colour": "#ffffff", "surf": PAINT, "rough": 0.3, "least": 0.6}
+    rows = [[(edge[i] * q * math.cos(t), y, -edge[i] * q * math.sin(t)) for i, t in enumerate(a)] for q, y in ((1, 0.0), (0.985, 0.7), (0.95, 1.0), (0.7, 0.9), (0.4, 0.86), (0, 0.85))]
+    m.grid(np.array(rows), tint=lambda q: 0.86 + 0.14 * noise3(q * 3.1, 740), **white)
+    # And what flew further.
+    for t, far, big in ((0.35, 1.42, 0.085), (0.62, 1.30, 0.05), (1.9, 1.36, 0.10), (2.15, 1.62, 0.045), (3.7, 1.33, 0.06), (4.4, 1.50, 0.095), (4.6, 1.78, 0.04), (5.5, 1.40, 0.055)):
+        with m.put(far * math.cos(t), 0, -far * math.sin(t), r=rot(y=math.degrees(t))):
+            m.lathe([(big, 0), (big * 0.93, 0.7), (big * 0.7, 1.0), (0, 1.0)], (0, 0, 0), None, 9, **white)
+
+
+# What is wet on a brush and in a pot. It takes on the colour of what they paint with, see src/view/dye.ts.
+WET = {"colour": "#e6ddca", "surf": OILSKIN, "rough": 0.25, "least": 0.45}
+
+
+def brush(m):
+    """Dagny's, a hand wide, held like the hammer: the handle along -z. It is broad along x and thin along y."""
+    wood = {"colour": "#a8402f", "surf": PAINT, "rough": 0.4}
+    outline = [(0.0085, 0.062), (0.0125, 0.050), (0.0150, 0.020), (0.0118, -0.015), (0.0125, -0.050), (0.0180, -0.078), (0.0220, -0.098)]
+    m.tube([(0, 0, z) for _, z in outline], [r for r, _ in outline], 10, squash=0.5, **wood)
+    m.box((0.104, 0.023, 0.044), (0, 0, -0.118), None, 0.003, colour="#a9aaa4", surf=METAL, metal=0.85, rough=0.32)
+    for x in (-0.034, 0.0, 0.034):
+        for s in (-1, 1):
+            m.ball((0.003, 0.0018, 0.003), (x, s * 0.0118, -0.118), None, 4, 7, colour="#6f6f6a", surf=METAL, metal=0.8, rough=0.4)
+    m.box((0.100, 0.019, 0.036), (0, 0, -0.155), None, 0.002, colour="#2b241d", surf=HAIR, rough=0.8, along=2)
+    m.box((0.102, 0.022, 0.050), (0, 0, -0.193), None, 0.006, tint=lambda q: 0.85 + 0.25 * noise3(q * np.array([160, 60, 12]), 751), **WET)
+
+
+def paint_pot(m):
+    """For the left hand: an old tin with a wire to carry it by. It hangs down from the fist, and has run over."""
+    tin = {"surf": METAL, "metal": 0.8, "rough": 0.42}
+    r, low, high = 0.078, -0.325, -0.165
+    m.lathe([(0, low), (r, low), (r + 0.002, low + 0.004), (r, low + 0.008), (r, high - 0.008), (r + 0.003, high - 0.003), (r + 0.001, high), (r - 0.006, high - 0.002)], (0, 0, 0), None, 26, smooth=35, colour="#9ea19c", tint=grime(low, high, 0.25, 0.2, 760), **tin)
+    m.lathe([(r - 0.006, high - 0.002), (r - 0.0065, low + 0.03), (0, low + 0.03)], (0, 0, 0), None, 26, inside=True, **WET)
+    m.lathe([(r - 0.0062, high - 0.052), (r * 0.5, high - 0.053), (0, high - 0.053)], (0, 0, 0), None, 26, **{**WET, "rough": 0.14})
+    bow = [(0, -0.006 + (1 - math.sin(t)) * (high - 0.022), (r + 0.004) * math.cos(t)) for t in np.linspace(0, math.pi, 15)]
+    m.tube(bow, 0.0021, 6, colour="#6f716c", **tin)
+    for s in (-1, 1):
+        m.ball((0.008, 0.008, 0.004), (0, high - 0.028, s * (r + 0.003)), None, 5, 8, colour="#8a8c87", **tin)
+    for a, w, long in ((0.5, 0.012, 0.13), (1.0, 0.007, 0.07), (2.3, 0.010, 0.15), (3.6, 0.014, 0.12), (4.1, 0.007, 0.16), (5.4, 0.009, 0.06)):
+        run = []
+        for q in np.linspace(0, 1, 8):
+            e = w * (0.5 + 0.9 * (1 - q) ** 5 + 0.34 * math.exp(-(((q - 0.86) / 0.10) ** 2))) * (1 if q < 0.97 else 0.4) / r
+            out = r + 0.0016 + 0.0026 * smooth(0.10, 0.0, q)
+            run.append([(out * math.cos(a + k * e), high + 0.001 - q * long, out * math.sin(a + k * e)) for k in (-1, 0, 1)])
+        m.grid(run, both=True, **WET)
+
+
+# A bucket: across its rim and its bottom, and how deep it is. Who carries one has a hand on either ear, and nought is
+# between those. The same numbers are in src/view/figure.ts and src/features/ferry/view.ts.
+BUCKET = {"rim": 0.145, "foot": 0.112, "deep": 0.27}
+
+
+def bucket(m):
+    """Twelve staves, two hoops, two ears and a bit of rope between them that has slipped down on one side."""
+    rim, foot, deep = BUCKET["rim"], BUCKET["foot"], BUCKET["deep"]
+    rng = np.random.default_rng(750)
+    n, thick = 12, 0.014
+    lean = math.degrees(math.atan2(rim - foot, deep))
+    for i in range(n):
+        a = i * 360 / n
+        ear = i % 6 == 0
+        high = deep / math.cos(math.radians(lean)) + (0.050 if ear else rng.uniform(-0.003, 0.001))
+        with m.put(0, -deep, 0, r=rot(y=-a)):
+            r = (rim + foot) / 2 - thick / 2 + (0.025 * math.tan(math.radians(lean)) if ear else 0)
+            m.box((thick, high, 2 * rim * math.tan(math.pi / n) * 0.985), (r, high / 2, 0), rot(z=-lean), 0.003, colour=shades(rng, "#9a7f55", 0.12), surf=PLANKS, rough=0.82, along=1, tint=grime(-deep, -deep + 0.11, 0.5, 0.2, 751 + i))
+    m.lathe([(rim - thick - 0.001, -0.004), (foot - thick * 0.6, -deep + 0.030), (0, -deep + 0.030)], (0, 0, 0), None, 24, inside=True, smooth=40, colour="#6a5b43", surf=PLANKS, rough=0.5, least=0.3)
+    m.lathe([(0, -deep + 0.016), (foot - thick * 0.4, -deep + 0.016)], (0, 0, 0), rot(), 24, colour="#6a5b43", surf=PLANKS, rough=0.9)
+    for y, r in ((-deep + 0.045, foot + (rim - foot) * 0.045 / deep), (-0.060, rim - (rim - foot) * 0.060 / deep)):
+        m.lathe([(r * 1.03 - 0.001, y - 0.011), (r * 1.03 + 0.0032, y - 0.010), (r * 1.03 + 0.0042, y + 0.010), (r * 1.03 - 0.001, y + 0.011)], (0, 0, 0), None, 24, smooth=30, colour="#3d3a37", surf=IRON, metal=0.55, rough=0.6)
+    line = [(-0.136, 0.030, 0), (-0.156, 0.030, -0.006), (-0.160, 0.012, -0.050), (-0.128, -0.034, -0.110), (-0.060, -0.066, -0.150), (0.010, -0.074, -0.157), (0.075, -0.062, -0.145), (0.136, -0.030, -0.102), (0.162, 0.014, -0.046), (0.156, 0.030, -0.006), (0.136, 0.030, 0)]
+    m.tube(line, 0.0075, 7, colour="#b9a272", surf=SACK, rough=0.95)
+    for s in (-1, 1):
+        m.ball(0.013, (s * 0.131, 0.030, 0), None, 6, 8, colour="#ad9666", surf=SACK, rough=0.95)
+
+
+def rope(m):
+    """Forty-six metres of it, from the cellar of the bakery: over one shoulder, across the chest, and under the other arm.
+    The top of the shoulder is at nought."""
+    rng = np.random.default_rng(760)
+    way = np.array([(0, 0.004, 0), (0.055, -0.120, -0.128), (0.155, -0.300, -0.172), (0.265, -0.460, -0.150), (0.345, -0.560, -0.020), (0.285, -0.480, 0.128), (0.165, -0.310, 0.168), (0.060, -0.125, 0.132)])
+    # A ring through these, smooth.
+    k = np.linspace(0, 1, 32, endpoint=False) * len(way)
+    i, f = np.floor(k).astype(int), (k % 1)[:, None]
+    a, b, c, d = (way[(i + j) % len(way)] for j in (-1, 0, 1, 2))
+    ring = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+    out = unit(ring - ring.mean(0))
+    for turn in range(12):
+        # They lie beside each other on the shoulder, and hang a little apart below.
+        side, high = (turn % 4 - 1.5) * 0.020, (turn // 4) * 0.021
+        low = smooth(0, -0.5, ring[:, 1])[:, None]
+        p = ring + out * (high + low * rng.uniform(0.0, 0.055)) + vec(0.9, 0.44, 0) * side * (1 + 0.5 * low) + rng.uniform(-0.004, 0.004, ring.shape)
+        m.tube(np.concatenate([p, p[:2]]), 0.0115, 5, caps=False, colour=shades(rng, "#8f7850", 0.08), surf=SACK, rough=0.95, smooth=100)
+    # Its end is wound round all of them, where it lies on the chest.
+    q = ring[7] * 0.5 + ring[8] * 0.5
+    along = unit(ring[8] - ring[7])
+    u = unit(np.cross(along, vec(0, 0, 1)))
+    w = np.cross(along, u)
+    a = np.linspace(0, 2 * math.pi * 4, 49)
+    m.tube([q + out[7] * 0.03 + along * (s / a[-1] - 0.5) * 0.085 + u * 0.062 * math.cos(s) + w * 0.046 * math.sin(s) for s in a], 0.0105, 5, colour="#7f6a44", surf=SACK, rough=0.95, smooth=100)
+
+
 # A pane of window glass: how wide and how high, and how far above its lower edge one holds it. Also in src/features/glass.
 PANE = {"wide": 0.84, "high": 1.06, "held": 0.66}
 # What is carried in the arms is held so far above 0, by its sides. See src/view/figure.ts.
@@ -777,6 +1116,124 @@ def fragile(m, at, r):
     flat([(-0.052, -0.112), (0.052, -0.112), (0.046, -0.095), (-0.046, -0.095)])
 
 
+# Oleg's old dough trough: half its length, half its width at the rim and at the floor, the rim, the floor, and its boards.
+TROUGH = {"half": 0.475, "rim": 0.275, "foot": 0.200, "high": 0.452, "floor": 0.040, "thick": 0.021}
+WOAD = "#3b5a86"
+MORSE = {"O": "---", "V": "...-", "E": ".", "R": ".-."}
+
+
+def trough_lid(m):
+    """Three boards and two battens, flat on 0. Somebody has painted on it, with a word she knows by heart."""
+    rng = np.random.default_rng(830)
+    wood = lambda i: {"colour": shades(rng, "#b59c70", 0.07), "surf": PLANKS, "rough": 0.84, "tint": grime(-1, 0, 0, 0.16, 831 + i)}
+    long, wide = 2 * TROUGH["half"] + 0.03, 2 * TROUGH["rim"] + 0.05
+    for i in range(3):
+        m.box((long - rng.uniform(0, 0.008), 0.021, wide / 3 - 0.003), (rng.uniform(-0.002, 0.002), 0.0105, (i - 1) * wide / 3), rot(x=rng.uniform(-0.35, 0.35)), 0.003, **wood(i))
+    for s in (-1, 1):
+        m.box((0.062, 0.021, wide - 0.13), (s * 0.30, -0.0105, 0), rot(y=rng.uniform(-1.5, 1.5)), 0.004, **wood(4 + s))
+    # Four nails, if one goes by him, and the dents beside them from getting them out the last time.
+    for i, (x, z) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+        at = (x * (TROUGH["half"] - 0.035), 0.0215, z * (TROUGH["rim"] - 0.005))
+        m.lathe([(0, 0.0018), (0.0050, 0.0015), (0.0062, -0.0006)], at, rot(x=rng.uniform(-7, 7), z=rng.uniform(-7, 7)), 9, colour="#4a4744", surf=IRON, metal=0.6, rough=0.5)
+    unit_ = 0.0222
+    x = -37 * unit_ / 2
+    paint_ = {"colour": WOAD, "surf": PAINT, "rough": 0.9, "least": 0.9, "tint": lambda q: 0.85 + 0.35 * noise3(q * 30, 833)}
+    for n, letter in enumerate("OVER"):
+        for k, sign in enumerate(MORSE[letter]):
+            w = (3 if sign == "-" else 1) * unit_
+            a, b = x + 0.1 * unit_, x + w - 0.1 * unit_
+            z = 0.006 * math.sin(n * 2.1 + k * 1.3)
+            ends, rows = 7, []
+            for t in np.linspace(0, 1, ends):
+                # A brush that is pressed down, drawn along, and lifted.
+                half = (0.0125 if sign == "-" else 0.0115) * (math.sqrt(max(0.05, 1 - (2 * t - 1) ** 6)) if sign == "-" else math.sqrt(max(0.05, 1 - (2 * t - 1) ** 2))) * rng.uniform(0.88, 1.1)
+                mid = z + 0.004 * math.sin(3 * t + k + n)
+                rows.append([(a + (b - a) * t, 0.0222, mid - half), (a + (b - a) * t, 0.0222, mid + half)])
+            m.grid(rows, flip=True, **paint_)
+            x += w + unit_
+        x += 2 * unit_
+
+
+def trough(m, dish=None):
+    """Long, with sides that lean out, so that one can get under the dough. `dish` is what one sees when the lid is off."""
+    half, rim_, foot, high, floor, thick = (TROUGH[k] for k in ("half", "rim", "foot", "high", "floor", "thick"))
+    rng = np.random.default_rng(820)
+    wood = lambda i, much=0.1, along=0: {"colour": shades(rng, "#a9875a", much), "surf": PLANKS, "rough": 0.8, "along": along, "tint": grime(floor - 0.02, 0.17, 0.25, 0.2, 821 + i, (0.98, 0.94, 0.86))}
+    lean = math.atan2(rim_ - foot, high - floor)
+    tall = math.hypot(rim_ - foot, high - floor)
+    for s in (-1, 1):
+        for i, (lo, hi) in enumerate(((0, 0.53), (0.535, 1))):
+            mid = (lo + hi) / 2
+            m.box((2 * half - 0.004, tall * (hi - lo), thick), (0, floor + (high - floor) * mid, s * (foot + (rim_ - foot) * mid - thick / 2)), rot(x=s * math.degrees(lean)), 0.003, **wood(i + s))
+        # The ends stick out a little, and have a ledge below the rim, where two people take hold of it.
+        q = lambda y, more=0.012: foot + (rim_ - foot) * (y - floor) / (high - floor) + more
+        edge = [(-q(floor - 0.012), floor - 0.012), (q(floor - 0.012), floor - 0.012), (q(high), high), (-q(high), high)]
+        m.slab(edge, 0.027, (s * (half - 0.0135), 0, 0), rot(y=90), 0.003, **wood(5 + s, along=2))
+        m.box((0.030, 0.040, 0.30), (s * (half + 0.013), high - 0.088, 0), None, 0.008, **wood(8 + s, 0.05, 2))
+        # What stands on the floor is two pieces across.
+        m.box((0.060, 0.032, 2 * foot + 0.05), (s * 0.31, 0.016, 0), None, 0.004, **wood(11 + s, 0.14, 2))
+    m.box((2 * half - 0.05, 0.018, 2 * foot), (0, floor - 0.008, 0), None, 0.002, **wood(14))
+    if dish is None:
+        with m.put(0, high + 0.001, 0, 0.4):
+            trough_lid(m)
+        return
+    fill(m, dish)
+    # He puts the lid down on his own side, with the writing outward.
+    with m.put(0.05, 0.302, rim_ + 0.140, r=rot(y=3) @ rot(x=68)):
+        trough_lid(m)
+
+
+def fill(m, dish):
+    """What forty litres have become on the way."""
+    half, rim_, foot, high, floor, thick = (TROUGH[k] for k in ("half", "rim", "foot", "high", "floor", "thick"))
+    level = {"cream": 0.345, "whipped": 0.385, "butter": 0.315}[dish]
+    wide = foot + (rim_ - foot) * (level - floor) / (high - floor) - thick
+    long = half - 0.027
+    rng = np.random.default_rng(840)
+
+    def top(x, z):
+        """How high it is there: flat, in clouds, or flat between lumps."""
+        edge = min((long - abs(x)) / 0.05, (wide - abs(z)) / 0.05, 1)
+        q = np.array([[x * 1.0, 0.0, z * 1.0]])
+        if dish == "whipped":
+            return level + 0.060 * (float(noise3(q * 11, 841)[0]) - 0.45) + 0.030 * (float(noise3(q * 24, 842)[0]) - 0.5) - 0.02 * (1 - edge)
+        return level + 0.0035 * (float(noise3(q * 9, 843)[0]) - 0.5) + 0.005 * (1 - edge)
+
+    look = {
+        "cream": {"colour": "#efe3c4", "rough": 0.34},
+        "whipped": {"colour": "#f6efdf", "rough": 0.72},
+        "butter": {"colour": "#e6dcc2", "rough": 0.30},
+    }[dish]
+    n = (57, 33) if dish == "whipped" else (25, 13)
+    m.grid([[(x, top(x, z), z) for z in np.linspace(-wide, wide, n[1])] for x in np.linspace(-long, long, n[0])], surf=PAINT, smooth=85, least=0.45, tint=lambda q: 0.94 + 0.10 * noise3(q * 14, 844), flip=True, **look)
+    # How high it has splashed. Four nails do not keep everything in.
+    for s in (-1, 1):
+        rows = []
+        for x in np.linspace(-long, long, 41):
+            y = min(high - 0.012, level + 0.020 + 0.055 * float(noise3(np.array([[x * 13, s * 2.0, 0.0]]), 845)[0]))
+            at = lambda y_: foot + (rim_ - foot) * (y_ - floor) / (high - floor) - thick - 0.0015
+            rows.append([(x, level - 0.01, s * at(level - 0.01)), (x, y, s * at(y))])
+        m.grid(rows, flip=s > 0, surf=PAINT, smooth=60, least=0.5, **{**look, "rough": 0.5})
+    if dish == "butter":
+        for i in range(92):
+            x, z = rng.uniform(-long + 0.05, long - 0.05), rng.uniform(-wide + 0.04, wide - 0.04)
+            r = rng.uniform(0.018, 0.046) * (1.5 if i < 24 else 1)
+            size = (r * rng.uniform(0.9, 1.35), r * rng.uniform(0.55, 0.8), r * rng.uniform(0.85, 1.2))
+            # None of them through the side.
+            x, z = (float(np.clip(p, half - most, most - half)) for p, half, most in ((x, size[0] + 0.012, long), (z, size[2] + 0.012, wide)))
+            lump(m, (x, level - 0.006, z), size, 9, 4, shades(rng, "#e9c258", 0.05), 850 + i, surf=PAINT, square=0.9, least=0.55)
+    elif dish == "cream":
+        for i in range(22):
+            s, x = rng.choice((-1, 1)), rng.uniform(-long + 0.02, long - 0.02)
+            r = rng.uniform(0.003, 0.008)
+            m.ball((r, r * 0.7, r), (x, level + 0.002, s * (wide - rng.uniform(0.006, 0.03))), None, 3, 7, colour="#f3ead2", surf=PAINT, rough=0.2)
+    else:
+        # It stands in there by itself.
+        with m.put(-0.14, level + 0.17, 0.02, r=rot(y=35) @ rot(x=-76)):
+            spoon(m)
+
+
+
 def build():
     m = Model()
     m.apart = True
@@ -797,6 +1254,8 @@ def build():
             crate(m, (0.62, 0.70, 0.40), "#8a7f5e", 48 + s, rope=False)
     with m.put(0, 0.699, 0):
         table_top(m)
+    # Without the boards, and what becomes of them once there is something better to eat off.
+    seats(m)
     # Both halves of a ladder, over the left shoulder: one side lies on it, and the other hangs down outside. Its foot is
     # ahead. The same numbers are in src/features/lineside/view/ladder.ts.
     m.node("bundle")
@@ -817,6 +1276,17 @@ def build():
     ladle(m)
     m.node("umbrella")
     umbrella(m)
+    # And those of an old woman who goes for mushrooms.
+    m.node("parasol")
+    umbrella(m, **SILK)
+    m.node("parasol-shut")
+    furled(m, **SILK)
+    m.node("stick")
+    stick(m)
+    m.node("mushrooms")
+    mushrooms(m)
+    m.node("strung")
+    strung(m)
     # To carry: it hangs down from the hand.
     m.node("lantern")
     lantern(m, 0, -0.36, 0, bright=1.5, reach=10, lift=0)
@@ -867,6 +1337,38 @@ def build():
     batteries(m)
     m.node("mast")
     mast(m)
+    m.node("receiver")
+    receiver(m)
+    m.node("cloth")
+    bolts(m)
+    m.node("peaches")
+    tin_crate(m)
+    m.node("carved")
+    spoon_box(m)
+    m.node("cheese")
+    cheese_board(m)
+    m.node("wares")
+    box_of_wares(m)
+    m.node("tub")
+    tub(m)
+    m.node("paint")
+    paint(m)
+    # Shut, and with the lid off: what shaking has made of the cream.
+    m.node("trough")
+    trough(m)
+    for dish in ("cream", "whipped", "butter"):
+        m.node(f"trough-{dish}")
+        trough(m, dish)
+    m.node("splat")
+    splat(m)
+    m.node("brush")
+    brush(m)
+    m.node("bucket")
+    bucket(m)
+    m.node("rope")
+    rope(m)
+    m.node("paint-pot")
+    paint_pot(m)
     m.node("medicine")
     crate(m, (0.86, 0.62, 0.72), "#d8cfb8", 11, mark=hand)
     straps(m, 0.86, 0.62, 0.72)

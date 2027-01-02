@@ -1,17 +1,9 @@
-import {
-  BufferAttribute,
-  CustomBlending,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
-  Vector3,
-} from 'three';
+import { InstancedBufferAttribute, Mesh, Vector3 } from 'three';
 import { hash2, type Vec3 } from '#kernel/index.ts';
 import { ORDER } from '#view/order.ts';
 import type { Quality } from '#view/quality.ts';
 import type { Stage } from '#view/stage.ts';
+import { streaks, streakShape } from '#view/streaks.ts';
 
 const HOW_MANY: Record<Quality['id'], number> = { low: 1800, medium: 4000, high: 7000, ultra: 10000 };
 /** Metres of air around the camera that they fall in. What leaves it on one side comes in on the other. */
@@ -22,24 +14,19 @@ const FALLS = [6.1, 8.7] as const;
 const LONG = 1 / 55;
 
 const VERTEX = /* glsl */ `
-in vec3 position;  // which end of it, and which side
-in vec4 aSpot;     // where it is in the box, and its luck
+in vec4 aSpot;          // where it is in the box, and its luck
 uniform vec3 uBox;
 uniform vec3 uCentre;
 uniform vec3 uShift[2];
 uniform vec3 uSlide[2]; // how far it goes past the camera while a picture is taken
 uniform float uHard;    // how hard it rains here, 0 to 1
-flat out vec4 vColour;
-centroid out vec2 vAt;
 void main() {
   float luck = aSpot.w;
   int big = luck > 0.55 ? 1 : 0;
   vec3 p = uCentre + (fract(aSpot.xyz + uShift[big]) - 0.5) * uBox;
-  vec3 to = uEye - p;
-  float dist = length(to);
-  to /= dist;
+  float dist = distance(uEye, p);
   float seen = smoothstep(uBox.x * 0.5, uBox.x * 0.36, dist) * smoothstep(0.8, 5.0, dist);
-  if (fract(luck * 83.1) > uHard || seen < 0.01 || p.y < landHeight(p.xz)) { gl_Position = vec4(0.0, 0.0, 2.0, 0.0); return; }
+  if (fract(luck * 83.1) > uHard || seen < 0.01 || p.y < landHeight(p.xz)) { hidden(); return; }
   // A rotor blows it aside.
   vec2 blast = washAt(p), own;
   p.xz += blast * 1.6;
@@ -58,36 +45,7 @@ void main() {
     // It has only begun to fall.
     half_ *= 0.25 + 0.5 * sqrt(sat((top - p.y) / 3.0));
   }
-  float pixel = 2.0 * dist / (projectionMatrix[1][1] * uScreen.y), thick = big == 1 ? 0.0052 : 0.0036;
-  // Never thinner than most of a pixel. What it lacks in width it gives in strength.
-  float wide = max(thick, 0.55 * pixel);
-  vec3 q = p + half_ * position.x + normalize(cross(half_, to) + vec3(1e-5)) * position.y * wide;
-  // A drop turns the picture behind it upside down: what one sees in it is mostly the sky.
-  float sun = farLight(p);
-  // A lamp behind it shines through. One on the eye's own side is hardly thrown back, or the landing light would be blinding.
-  vec3 lit = vec3(0.0);
-  if (uLamps > 0) for (int i = 0; i < LAMPS; i++) {
-    if (i >= uLamps) break;
-    vec3 l, light = lampAt(i, p, l);
-    lit += min(light, 12.0) * (0.10 + 1.5 * pow(0.5 - 0.5 * dot(l, to), 6.0));
-  }
-  vec3 c = ambientAt(vec3(0.0, 1.0, 0.0)) * 0.62 + ambientAt(vec3(-to.x, 0.0, -to.z)) * 0.5
-    + uSunLight * sun * (0.12 + 2.2 * pow(max(dot(-to, uSun), 0.0), 9.0)) + lit;
-  vAt = position.xy;
-  gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0);
-  vec4 air = airBetween(gl_Position.xy / gl_Position.w * 0.5 + 0.5, dist);
-  vColour = vec4(c * air.a + air.rgb, 0.6 * seen * min(1.0, thick / wide));
-}
-`;
-
-const FRAGMENT = /* glsl */ `
-flat in vec4 vColour;
-centroid in vec2 vAt; // thinner than a pixel: in the middle of one it could be far outside, and take light away
-void main() {
-  vec2 q = min(vAt * vAt, 1.0);
-  // It fades toward both ends, as it was there for a shorter time.
-  float a = vColour.a * (1.0 - q.y) * (1.0 - q.x * q.x);
-  o = vec4(vColour.rgb * a, a);
+  streak(p, half_, big == 1 ? 0.0052 : 0.0036, seen);
 }
 `;
 
@@ -106,22 +64,14 @@ export class Drops {
   constructor(stage: Stage) {
     this.#stage = stage;
     const many = HOW_MANY[stage.quality.id];
-    const g = new InstancedBufferGeometry();
-    g.setAttribute(
-      'position',
-      new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
-    );
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const g = streakShape();
     const spot = new Float32Array(many * 4);
     for (let i = 0; i < many * 4; i++) spot[i] = hash2(i >> 2, i & 3, 673);
     g.setAttribute('aSpot', new InstancedBufferAttribute(spot, 4));
     g.instanceCount = many;
-    const material = stage.material({
+    const material = streaks(stage, {
       name: 'rain',
       vertex: VERTEX,
-      fragment: FRAGMENT,
-      transparent: true,
-      side: 2,
       uniforms: {
         uBox: { value: new Vector3(...BOX) },
         uCentre: { value: this.#centre },
@@ -130,9 +80,6 @@ export class Drops {
         uHard: this.#hard,
       },
     });
-    material.blending = CustomBlending;
-    material.blendSrc = OneFactor;
-    material.blendDst = OneMinusSrcAlphaFactor;
     this.#mesh = new Mesh(g, material);
     this.#mesh.frustumCulled = false;
     this.#mesh.renderOrder = ORDER.rain;
