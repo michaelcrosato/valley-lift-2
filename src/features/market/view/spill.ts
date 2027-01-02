@@ -36,7 +36,7 @@ export const spilled = (world: World, ware: Ware, i: number, since: number): Lie
     x: table.x + Math.cos(table.heading) * along,
     z: table.z + Math.sin(table.heading) * along,
   };
-  const { height } = world.use(Ground);
+  const ground = world.use(Ground);
   const g = ware === 'cloth' ? G * FLOATS : G;
   const up = 0.5 + d * 1.4;
   const falls = (up + Math.sqrt(up * up + 2 * g * TABLE.high)) / g;
@@ -46,13 +46,13 @@ export const spilled = (world: World, ware: Ware, i: number, since: number): Lie
   const far = fast * (t + 0.5 * SLIDES[ware] * slow * (2 - slow));
   const x = from.x + Math.sin(way) * far;
   const z = from.z - Math.cos(way) * far;
-  const ground = height(x, z);
+  const floor = ground.height(x, z);
   const air = TABLE.high + up * t - (g / 2) * t * t;
-  const start = height(from.x, from.z);
+  const start = ground.height(from.x, from.z);
   const k = clamp01(t / falls);
   return {
     x,
-    y: start + (ground - start) * k + Math.max(0, air),
+    y: start + (floor - start) * k + Math.max(0, air),
     z,
     // A tin rolls across the way it lies.
     turn: way + (ware === 'peaches' ? 0 : a * 6),

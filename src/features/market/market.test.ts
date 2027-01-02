@@ -278,13 +278,13 @@ describe('what goes wrong', () => {
 
   it('leaves everything in the grass, not in the air and not in a heap', async () => {
     const { world } = await from('market');
-    const { height } = world.use(Ground);
+    const ground = world.use(Ground);
     for (const ware of WARES) {
       const table = tableAt(world, ware);
       const all = Array.from({ length: SPILLS[ware] }, (_, i) => i);
       const lie = all.map((i) => spilled(world, ware, i, 60));
       for (const o of lie) {
-        expect(o.y).toBeCloseTo(height(o.x, o.z), 3);
+        expect(o.y).toBeCloseTo(ground.height(o.x, o.z), 3);
         expect(far(o, table)).toBeLessThan(8);
       }
       expect(Math.max(...lie.map((o) => far(o, lie[0]!)))).toBeGreaterThan(1.2);
@@ -292,7 +292,7 @@ describe('what goes wrong', () => {
       for (const i of all)
         for (let t = 0; t < 4; t += 0.02) {
           const [a, b] = [spilled(world, ware, i, t), spilled(world, ware, i, t + 0.02)];
-          if (t === 0) expect(a.y).toBeGreaterThan(height(table.x, table.z) + 0.6);
+          if (t === 0) expect(a.y).toBeGreaterThan(ground.height(table.x, table.z) + 0.6);
           expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeLessThan(0.2);
         }
     }

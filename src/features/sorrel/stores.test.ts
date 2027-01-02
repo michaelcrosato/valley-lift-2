@@ -24,15 +24,19 @@ beforeAll(async () => {
 /** At the camp with every story told, on a day on which Emil mends the line and nobody else wants anything. */
 const TOLD = [
   ...['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats'],
-  ...['wire-gap', 'casper.home', 'heavy.flour', 'bicycle', 'arnica.basket', ...LOADS],
+  ...['wire-gap', 'casper.home', 'heavy.flour', 'bicycle', 'arnica.basket', 'market', ...LOADS],
 ];
 const campAt = async (hour: number, flour = 400): Promise<Simulation> => {
   const sim = await startSim(features);
   storySoFar(sim, 8, TOLD);
+  // There was a market this morning, and the big crates came yesterday. Nobody knows where the flour went.
+  const since = (about: string, hours: number): void => {
+    const last = sim.world.state(Jobs).done.find((d) => d.about === about)!;
+    Object.assign(last, { hour: hoursAt(sim.world) - hours });
+  };
+  since('market', 1);
   daysLater(sim, 1, hour);
-  // The big crates came yesterday, and nobody knows where the flour went.
-  const big = sim.world.state(Jobs).done.find((d) => d.about === 'heavy.flour')!;
-  Object.assign(big, { hour: hoursAt(sim.world) - 20 });
+  since('heavy.flour', 20);
   useUp(sim.world, 'sorrel', 'flour', Infinity);
   putBy(sim.world, 'sorrel', 'flour', flour);
   sim.advance(18);

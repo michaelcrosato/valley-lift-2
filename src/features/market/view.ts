@@ -98,13 +98,13 @@ export default defineView({
     /** Tables and poles stay where they are. */
     const place = (world: World): void => {
       placed = true;
-      const { height } = world.use(Ground);
+      const ground = world.use(Ground);
       for (const ware of WARES) {
         const { x, z, heading } = tableAt(world, ware);
-        stalls[ware].root.position.set(x, height(x, z), z);
+        stalls[ware].root.position.set(x, ground.height(x, z), z);
         stalls[ware].root.rotation.y = -heading;
       }
-      const ends = poles(world).map(({ x, z }) => new Vector3(x, height(x, z), z));
+      const ends = poles(world).map(({ x, z }) => new Vector3(x, ground.height(x, z), z));
       for (const [i, o] of posts.entries()) o.position.copy(ends[i]!);
       for (const [i, o] of flags.entries()) {
         const [a, b] = [ends[i]!, ends[i + 1]!];
