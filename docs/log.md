@@ -11,15 +11,19 @@ commits.
   it goes quiet and stiff, then it thumps. Too wild too early, and it comes out under the lid. Whoever lands with whipped
   cream gets no blame for it, and some money on top.
 - **Tilda comes along**, for the nails, she says. She has talked for weeks to somebody with a mirror, who is called Nela now
-  and has a face. She comes down the stairs for it, and the first thing that she says to Tilda is a single word. On the way home she is not tired. If you get through the rattling quickly and fly calmly,
-  she is asleep before she has finished saying so, and if you set her down softly, it is the quiet that wakes her.
+  and has a face. She comes down the stairs for it, and the first thing that she says to Tilda is a single word. On the way
+  home Tilda is not tired. If you get through the rattling quickly and fly calmly, she is asleep before she has finished
+  saying so, and if you set her down softly, it is the quiet that wakes her.
 - **Who has come down once comes down again**: from then on Nela hangs up the washing in the morning, and sits on the step in
   the afternoon.
 - **Voices shake** with whoever sits in a cabin that shakes. That goes for everybody who is on board.
 - **The autopilot** pulls up hard before trees that climb as fast as it does, but not with something on the line. That had
   swung Dagny’s table into its ropes. And it knows now at what speed cream turns to butter.
-- Checked: 21 tests, among them the whole job from the call to the slip, by autopilot; every line read in the order in which one hears
-  it. The trough looked at from four sides. Open: the faces of the two in a real browser, and the sounds, by ear.
+- **Oleg goes to the well** of an evening once the lamps burn. He did so before, but only by luck: two features each sent him
+  somewhere else, and the one that is found first had its way. His look across the valley is now what he does when there is
+  nothing else.
+- Checked: 21 tests, among them the whole job from the call to the slip, by autopilot; every line read in the order in
+  which one hears it. The trough looked at from four sides. Open: the faces of the two in a real browser, and the sounds, by ear.
 
 ## 2 January 2027: glass for Sorrel
 

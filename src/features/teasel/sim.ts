@@ -267,12 +267,12 @@ export default defineSim({
       const now = [MORNING, NOON, LATER, EVENING].find(([when]) => when(world));
       return now && errand(world, TEASEL, now[1]);
     }),
-    // Nobody who asks him gets an answer, except that it is for the weather.
-    ERRANDS.entry('oleg-evening', (world, p) =>
-      p.who === 'oleg' && evening(world) && livesAt('oleg', SORREL)(world)
-        ? errand(world, SORREL, 'edge')
-        : undefined,
-    ),
+    // Nobody who asks him gets an answer, except that it is for the weather. Once the others stand by the well he goes there.
+    ERRANDS.entry('oleg-evening', (world, p) => {
+      if (p.who !== 'oleg' || !evening(world) || !livesAt('oleg', SORREL)(world)) return undefined;
+      const edge = errand(world, SORREL, 'edge');
+      return edge && { ...edge, idle: true };
+    }),
 
     remark('teasel.hello', {
       on: 'watch',

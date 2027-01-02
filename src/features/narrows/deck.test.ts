@@ -217,19 +217,20 @@ describe('the deck of Six Arch', () => {
   });
 
   it('carries what hangs under a helicopter, and holds it when it is let go', async () => {
-    const sim = await start(18, -2, 31);
+    const sim = await start(18, -1.2, 31);
     const { world } = sim;
     const { entity } = playerCraft(world)!;
     slingOn(sim, 'reel');
     const pilot = new Autopilot(byCommand(sim));
-    pilot.goal = { ...inBridge(-2, 31), land: false, set: true, heading: BRIDGE.heading };
+    // Where the job with the wire has it set down, which is as near to the wall as anybody should try.
+    pilot.goal = { ...inBridge(-1.2, 31), land: false, set: true, heading: BRIDGE.heading };
     const { entity: load } = loadOf(world, entity)!;
     expect(until(sim, pilot, () => loadOf(world, entity) === undefined, 90)).toBe(true);
     sim.advance(3);
     const b = world.need(load, Body);
     expect(Math.abs(b.p.y - ROAD)).toBeLessThan(0.2);
     const at = own(b.p);
-    expect(Math.hypot(at.x + 2, at.z - 31)).toBeLessThan(2);
+    expect(Math.hypot(at.x + 1.2, at.z - 31)).toBeLessThan(2);
     expect(world.get(entity, Hanging)).toBeUndefined();
   });
 
