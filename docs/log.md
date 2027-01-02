@@ -3,6 +3,26 @@
 Newest first. A few lines per working day: what changed, what was checked and how, what is still open. Details are in the
 commits.
 
+## 2 January 2027: glass for Sorrel
+
+Eighty windows of Sorrel have boards on them. Seventy-two panes have stood among the nettles at the camp for four years.
+
+- **Cargo that cracks** (`BRITTLE`). Six panes to a crate, each with its own luck. They tick in the cruise, rattle when
+  she shakes and go one by one. What one learns: slow is not gentle. She shakes most between hovering and flying, so get
+  through that quickly, keep the engine out of the red and set her down softly. The noise is the gauge, and there is one
+  on the screen too. Paid by the whole pane, with something on top if all of them are.
+- **Three deliveries** (`glass`), in the mornings and on different days. Dagny tells what the glass was meant for.
+- **And then they are put in.** Yara takes the boards off, window by window, and stacks them. Casper draws a pane out of
+  the straw, carries it across the square in both arms, turns his back on any rotor and sets it, and she does the putty.
+  The first one is Tilda's: she runs up, looks out at you, and waves from behind it. From then on she stands there when
+  you come in. All 72 take them some days. What breaks on the way stays wood, and eight windows stay wood anyway: Oleg
+  sleeps when it is light.
+- **Windows with rooms behind them**, in the whole town. Before, a window was a grey picture of one. Now one looks past
+  the frame at walls, curtains and a lamp, and the pane mirrors the sky and the hills.
+- **The tower that was never built**: its base at the camp, with the twelve crates on it and fewer after each delivery.
+- **People** stop at once if they are told to while they walk. Pockets stay on a coat when its arm goes up.
+- Sounds: nails that shriek out of old wood, boards, a pane out of the straw and onto the sill, a thumb on clean glass.
+
 ## 2 January 2027: two weeks by ear
 
 - **Fewer lines come back.** The autopilot has played two more weeks, and every line was counted. What one hears on every flight

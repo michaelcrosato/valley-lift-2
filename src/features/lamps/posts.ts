@@ -1,8 +1,8 @@
-import { headingToQuat, wrapAngle, type World } from '#kernel/index.ts';
+import { headingToQuat, type World } from '#kernel/index.ts';
 import { fromSite } from '#world/site.ts';
 import { Ground, type Standing } from '#features/ground/api.ts';
 import { berth, Oil, rackAt, TOWN } from '#features/oil/api.ts';
-import type { Errand, PersonData, Point, Wall } from '#features/people/api.ts';
+import type { Errand, Point, Wall } from '#features/people/api.ts';
 import { PLACES, standAt } from '#features/places/api.ts';
 import { STREET } from './api.ts';
 
@@ -53,12 +53,6 @@ const WATCHES = { x: -8.2, z: 23.2 } as const;
 const TAP = 1;
 
 export const onStreet = (lamp: number): boolean => lamp < STREET;
-/** They have got there, and look where they should. */
-export const isAt = (p: PersonData, at: Errand): boolean =>
-  p.way.length === 0 &&
-  Math.hypot(p.x - at.x, p.z - at.z) < 0.2 &&
-  Math.abs(wrapAngle(p.heading - at.heading)) < 0.2;
-
 /** A lamp in the world. */
 export const lampAt = (world: World, lamp: number): Errand =>
   standAt(world.define(PLACES, TOWN), LAMPS[lamp]!);

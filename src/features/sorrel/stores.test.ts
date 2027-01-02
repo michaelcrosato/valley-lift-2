@@ -4,6 +4,7 @@ import type { SimFeature, Simulation } from '#kernel/index.ts';
 import { daysLater, storySoFar } from '#app/debug/story.ts';
 import { hourOf, hoursAt } from '#features/clock/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
+import { LOADS } from '#features/glass/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { HOME } from '#features/outfit/api.ts';
 import { playerAt } from '#features/places/api.ts';
@@ -23,7 +24,7 @@ beforeAll(async () => {
 /** At the camp with every story told, on a day on which Emil mends the line and nobody else wants anything. */
 const TOLD = [
   ...['emil.radio', 'sorrel.flour', 'sorrel.pump', 'hay.hats'],
-  ...['wire-gap', 'casper.home', 'heavy.flour', 'bicycle', 'arnica.basket'],
+  ...['wire-gap', 'casper.home', 'heavy.flour', 'bicycle', 'arnica.basket', ...LOADS],
 ];
 const campAt = async (hour: number, flour = 400): Promise<Simulation> => {
   const sim = await startSim(features);

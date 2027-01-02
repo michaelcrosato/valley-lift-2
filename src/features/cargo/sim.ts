@@ -41,6 +41,7 @@ import {
   freeSpot,
   Hold,
   OPEN,
+  PALLET,
   trembles,
   weighHold,
   type CartData,
@@ -69,9 +70,6 @@ const TURNS = 9;
 /** Where hands go on the bar: metres behind the middle of the cart, and to either side. */
 const BEHIND = 1.13;
 const BESIDE = 0.29;
-
-/** What a crate takes up on the ground, metres. */
-const PALLET = { wide: 0.98, long: 0.84 } as const;
 
 /** A craft that stands at a place and can be loaded. */
 interface Visit {

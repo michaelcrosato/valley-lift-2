@@ -3,6 +3,7 @@
 import math
 
 import bakery
+import freight
 import numpy as np
 from parts import *  # noqa: F403
 from solid import Model
@@ -11,6 +12,10 @@ REACH = 3.0
 GROUND = -0.02
 
 LAYOUT = layout("sorrel")
+# The windows that are boarded up. "glazed" are those that get glass, one after the other in this order, "wood" those
+# that stay as they are. Which of them have got theirs is up to the game: see `during` in solid.py.
+BOARDS = layout("sorrel", "boards")
+OFF, IN = 0, 1  # the count of those whose boards are off, and of those with glass in
 
 WALLS = ["#e6dcc4", "#dcc9a2", "#d8c0a4", "#c9cfcb", "#e4d2c0", "#cfc3ab", "#dfd6c6", "#c8b893"]
 ROOFS = ["#b4b7ba", "#b08672", "#a9a39c", "#b57f68", "#9fa4a6", "#a8897a"]
@@ -54,10 +59,296 @@ def openings(width, y0, y1, count, wide=0.92, off=0.0):
     return [(-width / 2 + (i + 0.5) * pitch - wide / 2 + off, y0, -width / 2 + (i + 0.5) * pitch + wide / 2 + off, y1) for i in range(count)]
 
 
+def boarded(m, q):
+    """Which of the boarded windows an opening is, as ("glazed", 12), or None."""
+    p = here(m, ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0))
+    what = "wood" if p[1] > 2.8 else "glazed"
+    for i, b in enumerate(BOARDS[what]):
+        if math.hypot(b["x"] - p[0], b["z"] - p[2]) < 0.03:
+            return what, i
+    return None
+
+
+# What they had: boards, crates that relief came in, doors off cupboards, a roof off a shed, sails off a cart.
+COVERS = {"across": 0.34, "upright": 0.22, "crate": 0.13, "door": 0.11, "iron": 0.10, "cloth": 0.10}
+
+
+def cover(m, x0, y0, x1, y1, seed, inside, kind=None, **k):
+    """What somebody nailed over a window without glass. `inside` the opening and onto the frame, where shutters leave no
+    room beside it."""
+    rng = np.random.default_rng(seed)
+    kind = rng.choice(list(COVERS), p=list(COVERS.values())) if kind is None else kind
+    w, h, x, y = x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2
+    z, over = (0.106, -0.007) if inside else (-0.013, 0.085)
+    wide = w + 2 * over
+
+    def board(size, at, along, tilt=0.0, colour="#9c8b66", much=0.17, **more):
+        m.box(size, at, rot(z=tilt), 0.003, along=along, **{"colour": shades(rng, colour, much), "surf": PLANKS, "rough": 0.9, **k, **more})
+
+    def across(low, colour, much=0.17, **more):
+        """Boards on top of each other, with light between some of them."""
+        a = y0 + 0.006
+        while a < y1 - 0.03:
+            b = min(low * rng.uniform(1, 1.8 if much > 0.1 else 1.05), y1 - a)
+            b = y1 - a if y1 - a - b < 0.05 else b
+            slit = (0.004, 0.011, 0.026)[rng.choice(3, p=(0.5, 0.3, 0.2))]
+            out = 0 if inside else rng.uniform(-0.04, 0.04)
+            board((wide + out, b - slit, 0.022), (x + out * rng.uniform(-0.5, 0.5), a + b / 2, z + rng.uniform(-0.003, 0.003)), 0, rng.uniform(-0.7, 0.7), colour, much, **more)
+            a += b
+
+    if kind == "across":
+        across(0.105, ("#9c8b66", "#a8946a", "#8d7d5c")[int(rng.integers(3))])
+        if rng.random() < 0.45:
+            board((wide * 0.96, 0.095, 0.022), (x, y + rng.uniform(-0.2, 0.2), z - 0.024), 0, rng.choice([-1, 1]) * rng.uniform(7, 24), "#ab9769")
+    elif kind == "upright":
+        n = int(rng.integers(5, 8))
+        for i in range(n):
+            b = wide / n
+            short = 0.0 if inside else rng.uniform(0, 0.05)
+            slit = (0.004, 0.010, 0.022)[rng.choice(3, p=(0.5, 0.3, 0.2))]
+            board((b - slit, h - 0.014 - short, 0.022), (x - wide / 2 + (i + 0.5) * b, y - short / 2, z + rng.uniform(-0.002, 0.002)), 1, rng.uniform(-0.4, 0.4))
+        for s in (-1, 1):
+            board((wide, 0.085, 0.024), (x, y + s * h * 0.29, z - 0.024), 0, rng.uniform(-2.5, 2.5), "#8d7d5c")
+    elif kind == "crate":
+        across(0.118, "#d3c69c", 0.07)
+        turn = rng.choice([-90, 90, 168, 24]) + rng.uniform(-8, 8)
+        hand(m, (x + rng.uniform(-0.06, 0.06), y + rng.uniform(-0.1, 0.1), z - 0.0155), rot(y=180) @ rot(z=turn), 0.56, "#c9692a", None, **k)
+    elif kind == "door":
+        paint = {"colour": shades(rng, ("#7d8b7e", "#8c6a52", "#a89c7c", "#71808a")[int(rng.integers(4))], 0.08), "surf": WORN, "rough": 0.62, **k}
+        tall, rail, lift = h - 0.014, 0.085, z - 0.018
+        m.box((wide, tall, 0.022), (x, y, z), None, 0.002, along=1, **paint)
+        for s in (-1, 1):
+            m.box((rail, tall, 0.014), (x + s * (wide - rail) / 2, y, lift), None, 0.004, along=1, **paint)
+        for p in (-1, 0.12, 1):
+            m.box((wide - 2 * rail, rail, 0.014), (x, y + p * (tall - rail) / 2, lift), None, 0.004, along=0, **paint)
+        m.box((0.026, 0.060, 0.004), (x + wide / 2 - 0.035, y + 0.05, lift - 0.008), None, 0, colour="#8d7a45", surf=METAL, rough=0.4, metal=0.7, **k)
+    elif kind == "iron":
+        rust = lambda v: np.ones((len(v), 1)) * [1.0, 1.0, 1.0] * (1 - 0.45 * smooth(0.42, 0.66, noise3(v * 2.3, seed)))[:, None] * (1 - smooth(0.42, 0.66, noise3(v * 2.3, seed))[:, None] * [0.0, 0.25, 0.42])
+        xs, ys = np.linspace(-wide / 2, wide / 2, 9), np.linspace(-h / 2 + 0.004, h / 2 - 0.004, 9)
+        m.grid([[(x + u, y + v, z - 0.004 - 0.010 * noise3(np.array([[u * 3, v * 3, seed]]), 7)[0]) for u in xs] for v in ys], uv=[[(u, v) for u in xs] for v in ys], both=True, colour="#a39c90", surf=IRON, rough=0.62, metal=0.25, tint=rust, **k)
+        for s in (-1, 1):
+            board((wide, 0.07, 0.022), (x, y + s * h * 0.36, z - 0.026), 0, rng.uniform(-2, 2), "#8d7d5c")
+    else:
+        xs, ys = np.linspace(-wide / 2, wide / 2, 19), np.linspace(-h / 2 + 0.01, h / 2 - 0.01, 22)
+        corners = [(s * wide / 2, t * h / 2) for s in (-1, 1) for t in (-1, 1)]
+        skew, phase = rng.uniform(-0.45, 0.45), rng.uniform(0, 6)
+
+        def out(u, v):
+            """Pulled tight from the nails in its corners, slack between them, and with a belly."""
+            inner = max(0.0, (1 - (2 * u / wide) ** 2) * (1 - (2 * v / h) ** 4))
+            belly = 0.020 + 0.045 * noise3(np.array([[u * 2.6, v * 1.3, seed]]), 9)[0]
+            pull = sum(math.sin(13 * math.atan2(abs(v - b), abs(u - a)) + phase + i) * math.exp(-math.hypot(u - a, v - b) / 0.34) for i, (a, b) in enumerate(corners))
+            slack = math.sin(u * 31 + v * 31 * skew + phase + 2.2 * noise3(np.array([[u * 3, v * 2, seed + 5]]), 10)[0]) * smooth(-0.45, 0.45, v / h)
+            return max(0.0, inner * belly + math.sqrt(inner) * (0.021 * pull + 0.010 * slack))
+
+        def stains(p):
+            """Rain has run down it for years."""
+            run = smooth(0.50, 0.74, noise3(np.column_stack([p[:, 0] * 11, p[:, 1] * 1.3, p[:, 2] * 2 + seed]), 11))
+            return grime(y0, y0 + 0.5, 0.3, 0.12, seed)(p) * (1 - 0.30 * run)[:, None]
+
+        drab = ("#8f876a", "#a2967c", "#7f8266")[int(rng.integers(3))]
+        canvas = {"both": True, "surf": CANVAS, "rough": 0.95, "flag": "cloth", "smooth": 80, "tint": stains, **k}
+        m.grid([[(x + u, y + v, z - 0.006 - out(u, v)) for u in xs] for v in ys], uv=[[(u, v) for u in xs] for v in ys], colour=drab, **canvas)
+        # There was a hole in it already.
+        a, b, lean = rng.uniform(-0.2, 0.2) * w, rng.uniform(-0.25, 0.1) * h, math.radians(rng.uniform(-9, 9))
+        turned = lambda u, v: (a + u * math.cos(lean) - v * math.sin(lean), b + u * math.sin(lean) + v * math.cos(lean))
+        sewn = [[(*turned(u, v), u, v) for u in np.linspace(-0.12, 0.12, 5)] for v in np.linspace(-0.10, 0.10, 5)]
+        m.grid([[(x + p, y + q, z - 0.011 - out(p, q)) for p, q, _, _ in row] for row in sewn], uv=[[(u, v) for _, _, u, v in row] for row in sewn], colour=("#6f6b55", "#8a7b5c", "#5f6350")[int(rng.integers(3))], **canvas)
+        for s in (-1, 1):
+            board((wide, 0.045, 0.018), (x, y + s * (h / 2 - 0.03), z - 0.022), 0, rng.uniform(-0.8, 0.8))
+            board((0.045, h - 0.11, 0.018), (x + s * (wide / 2 - 0.024), y, z - 0.020), 1, rng.uniform(-0.6, 0.6))
+
+
+def wooden(m, q, which, inside, home, deep=0.24):
+    """A window that is boarded up, with what is behind the boards and the glass it will get."""
+    what, i = which
+    if what == "wood":
+        m.add([(q[0], q[1], deep * 0.8), (q[0], q[3], deep * 0.8), (q[2], q[3], deep * 0.8), (q[2], q[1], deep * 0.8)], [(0, 1, 2, 3)], colour=DARK, surf=PAINT, rough=0.9)
+        return cover(m, *q, 680 + i, inside)
+    was = m.at
+    m.node("windows")
+    cover(m, *q, 600 + i, inside, during=(OFF, 0, i))
+    # What has come off it leans beside it, until they are two windows further on.
+    rng = np.random.default_rng(700 + i)
+    side = -1 if q[0] + q[2] > 0.2 else 1
+    x = (q[0] + q[2]) / 2 + side * ((q[2] - q[0]) / 2 + 0.17)
+    for n in range(4):
+        tall = rng.uniform(0.95, 1.2)
+        at, turn = vec(x + rng.uniform(-0.11, 0.11), tall * 0.47, -0.27 - 0.03 * n), rot(x=rng.uniform(17, 21), z=rng.uniform(-9, 9))
+        m.box((rng.uniform(0.09, 0.15), tall, 0.022), at, turn, 0, along=1, colour=shades(rng, ("#9c8b66", "#a8946a", "#8d7d5c")[n % 3], 0.15), surf=PLANKS, rough=0.9, during=(OFF, i + 1, i + 2))
+    if i == 0:
+        # Behind this one there is a real room.
+        clear = {"colour": "#b9d0c4", "surf": PAINT, "rough": 0.05, "metal": 1.0, "flag": "glass", "shade": 0.1, "during": (IN, 1, 255)}
+        x0, y0, x1, y1, z = *q, deep * 0.8
+        m.add([(x0, y0, z), (x0, y1, z), (x1, y1, z), (x1, y0, z)], [(0, 1, 2, 3)], n=np.tile([0.0, 0, -1], (4, 1)), uv=[(0, 0), (0, 1), (1, 1), (1, 0)], **clear)
+        with m.put((x0 + x1) / 2, y0 + (y1 - y0) * 0.42, z):
+            for s in (-1, 1):
+                freight.stroke(m, (-0.24 * s, -0.31), (0.24 * s, 0.31), 0.041, 578 + s, during=(IN, 1, 1))
+        m.node("desk")
+        desk(m, home)
+    else:
+        glazing(m, *q, deep * 0.8, home, BARE, during=(IN, 0, i))
+        glazing(m, *q, deep * 0.8, home, NEW, during=(IN, i + 1, 255))
+    m.node(was)
+
+
+# The room behind the first of them, in the axes of its wall: x along that, y up, and z into the house. One comes in through
+# the wall at x0. Tilda keeps the radio there: see "desk" in layout.json.
+DESK = {"x0": 3.25, "x1": 6.24, "deep": 2.75, "floor": 0.53, "high": 2.82, "way": (0.95, 1.85, 2.45)}
+
+
+def drawing(m, at, turn, what):
+    """What a child of eleven has drawn with four crayons, on the back of a form."""
+    r = rot(y=180) @ rot(z=turn)
+
+    def flat(points, z, c, dx=0.0, dy=0.0):
+        p = np.column_stack([np.asarray(points, dtype=np.float64) + [dx, dy], np.full(len(points), z)])
+        m.add(p @ r.T + vec(*at), [tuple(range(len(p)))], colour=c, surf=PAINT, rough=0.9, n=np.tile(r @ vec(0, 0, 1), (len(p), 1)), least=0.45)
+
+    def line(a, b, wide, z, c):
+        a, b = np.array(a, dtype=np.float64), np.array(b, dtype=np.float64)
+        o = np.array([-(b - a)[1], (b - a)[0]]) / np.hypot(*(b - a)) * wide / 2
+        flat([a - o, b - o, b + o, a + o], z, c)
+
+    blob = lambda rx, ry, n=14: [(rx * math.cos(t), ry * math.sin(t)) for t in np.linspace(0, 2 * math.pi, n + 1)[:-1]]
+    flat([(-0.18, -0.13), (0.18, -0.13), (0.18, 0.13), (-0.18, 0.13)], 0.003, "#e6dec8")
+    if what == "heron":
+        flat([(-0.17, -0.12), (0.17, -0.12), (0.17, -0.085), (0.05, -0.074), (-0.07, -0.088), (-0.17, -0.078)], 0.005, "#6f8a3c")
+        flat(blob(0.030, 0.030), 0.005, "#e0a92c", 0.135, 0.088)
+        for t in np.linspace(0, 2 * math.pi, 9)[:-1]:
+            c, s = math.cos(t), math.sin(t)
+            line((0.135 + c * 0.037, 0.088 + s * 0.037), (0.135 + c * 0.056, 0.088 + s * 0.056), 0.006, 0.005, "#e0a92c")
+        line((0.02, 0.012), (0.145, 0.030), 0.020, 0.006, "#5f6a34")
+        line((0.142, 0.010), (0.150, 0.064), 0.016, 0.006, "#5f6a34")
+        flat(blob(0.088, 0.050), 0.007, "#68733a", -0.045, 0.004)
+        # Somebody very large sits in it, and is happy.
+        flat(blob(0.036, 0.034), 0.009, "#a9c6d2", -0.088, 0.012)
+        flat(blob(0.020, 0.022), 0.011, "#dca884", -0.088, 0.010)
+        line((-0.097, 0.003), (-0.079, 0.003), 0.004, 0.013, "#8a2f22")
+        line((-0.045, 0.052), (-0.045, 0.076), 0.008, 0.006, "#2b2a26")
+        line((-0.168, 0.071), (0.082, 0.082), 0.010, 0.007, "#2b2a26")
+        for x in (-0.085, -0.010):
+            line((x, -0.040), (x - 0.006, -0.066), 0.007, 0.006, "#2b2a26")
+        line((-0.125, -0.068), (0.040, -0.064), 0.008, 0.007, "#2b2a26")
+    else:
+        # While there were boards on the real one, this was the window.
+        flat([(-0.15, -0.11), (0.15, -0.11), (0.15, 0.11), (-0.15, 0.11)], 0.005, "#7a5530")
+        flat([(-0.133, -0.093), (0.133, -0.093), (0.133, 0.093), (-0.133, 0.093)], 0.006, "#9fc3d6")
+        flat([(-0.133, -0.02), (-0.085, 0.052), (-0.045, 0.004), (0.01, 0.066), (0.07, -0.004), (0.10, 0.028), (0.133, -0.01), (0.133, -0.05), (-0.133, -0.05)][::-1], 0.007, "#7f8f9c")
+        flat([(-0.133, -0.093), (0.133, -0.093), (0.133, -0.036), (0.02, -0.050), (-0.133, -0.030)], 0.008, "#6f8a3c")
+        flat([(-0.02, -0.093), (0.03, -0.093), (-0.01, -0.062), (0.035, -0.045), (0.018, -0.046), (-0.035, -0.064)], 0.009, "#4f86ad")
+        flat(blob(0.021, 0.021), 0.007, "#e0a92c", -0.095, 0.064)
+        line((0, -0.095), (0, 0.095), 0.014, 0.010, "#7a5530")
+        line((-0.135, 0.018), (0.135, 0.018), 0.012, 0.010, "#7a5530")
+
+
+def desk(m, home):
+    """White walls over brown boards, as in every room of an old school, with a table for the radio and clocks that wait
+    for Emil."""
+    rng = np.random.default_rng(690)
+    sheet = bakery.sheet
+    x0, x1, z0, z1, y0, y1 = DESK["x0"], DESK["x1"], 0.24, DESK["deep"], DESK["floor"], DESK["high"]
+    a, b, top = DESK["way"]
+    rail = y0 + 0.96
+    wood = {"surf": PLANKS, "rough": 0.8}
+    lime = {"colour": "#dccfa9", "surf": CONCRETE, "rough": 0.95, "least": 0.52, "tint": lambda v: 0.88 + 0.2 * noise3(v * 2.1, 691)[:, None] * np.ones(3)}
+    low = {"colour": "#8a6743", "surf": PLANKS, "rough": 0.72, "least": 0.4}
+    sheet(m, (x0, y0, z1), (0, rail - y0, 0), (x1 - x0, 0, 0), **low)
+    sheet(m, (x0, rail, z1), (0, y1 - rail, 0), (x1 - x0, 0, 0), 0.3, **lime)
+    sheet(m, (x1, y0, z1), (0, rail - y0, 0), (0, 0, z0 - z1), **low)
+    sheet(m, (x1, rail, z1), (0, y1 - rail, 0), (0, 0, z0 - z1), **lime)
+    for p, q in ((z0, a), (b, z1)):
+        sheet(m, (x0, y0, p), (0, rail - y0, 0), (0, 0, q - p), **low)
+        sheet(m, (x0, rail, p), (0, y1 - rail, 0), (0, 0, q - p), **lime)
+    sheet(m, (x0, top, a), (0, y1 - top, 0), (0, 0, b - a), **lime)
+    m.box((x1 - x0, 0.05, 0.03), ((x0 + x1) / 2, rail, z1 - 0.012), None, 0.004, colour="#5f4630", **wood)
+    m.box((0.03, 0.05, z1 - z0), (x1 - 0.012, rail, (z0 + z1) / 2), None, 0.004, along=2, colour="#5f4630", **wood)
+    # The way in, out of a passage without a window.
+    dim = {"surf": CONCRETE, "rough": 0.95}
+    c = x0 - 0.9
+    m.add([(c, y0, a), (c, top, a), (c, top, b), (c, y0, b)][::-1], [(0, 1, 2, 3)], colour="#3a3027", **dim)
+    for z, back in ((a, False), (b, True)):
+        m.add([(c, y0, z), (c, top, z), (x0, top, z), (x0, y0, z)][:: 1 if back else -1], [(0, 1, 2, 3)], colour="#54473a", **dim)
+        m.box((0.16, top - y0 + 0.05, 0.08), (x0 - 0.01, (top + y0) / 2, z + (0.04 if back else -0.04)), None, 0.005, along=1, colour="#5f4630", **wood)
+    m.add([(c, top, a), (x0, top, a), (x0, top, b), (c, top, b)], [(0, 1, 2, 3)], colour="#3a3027", **dim)
+    m.box((0.16, 0.09, b - a + 0.2), (x0 - 0.01, top + 0.03, (a + b) / 2), None, 0.005, along=2, colour="#5f4630", **wood)
+    sheet(m, (c, y0, z1), (x1 - c, 0, 0), (0, 0, z0 - z1), 0.5, colour="#8a6d49", surf=PLANKS, rough=0.7, least=0.2)
+    sheet(m, (x0, y1, z0), (x1 - x0, 0, 0), (0, 0, z1 - z0), colour="#b9a680", surf=PLANKS, rough=1.0, least=0.5)
+    for x in (x0 + 0.55, x0 + 1.5, x0 + 2.45):
+        m.box((0.13, 0.14, z1 - z0), (x, y1 - 0.07, (z0 + z1) / 2), None, 0.008, along=2, colour="#7d6142", surf=PLANKS, rough=1.0, least=0.5)
+    # The table, and on it the radio, which has the best place.
+    high = y0 + 0.74
+    m.box((1.62, 0.036, 0.66), (5.36, high - 0.018, 2.38), None, 0.006, along=0, colour="#a3794c", **wood)
+    m.box((1.46, 0.10, 0.03), (5.36, high - 0.09, 2.10), None, 0.004, along=0, colour="#8d6740", **wood)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.box((0.055, 0.70, 0.055), (5.36 + sx * 0.72, y0 + 0.35, 2.38 + sz * 0.26), None, 0.006, along=1, colour="#8d6740", **wood)
+    with m.put(5.76, high, 2.42, 5):
+        freight.radio(m)
+    with m.put(4.98, high, 2.34, -14):
+        for i, colour in enumerate(("#6d7f57", "#a5563c", "#4c6b7f")):
+            m.box((0.235 - 0.01 * i, 0.016, 0.17), (0.006 * i, 0.008 + 0.017 * i, 0.004 * i), rot(y=(0, 9, -5)[i]), 0.002, colour=colour, surf=PAINT, rough=0.8)
+    m.lathe([(0, 0), (0.034, 0), (0.037, 0.01), (0.037, 0.085), (0.031, 0.10), (0.031, 0.092), (0, 0.02)], (5.36, high, 2.44), None, 12, colour="#8fa69b", surf=PAINT, rough=0.15)
+    for i, colour in enumerate(("#c2483a", "#3f6f9c", "#e0a92c", "#4f7a3c", "#33312c")):
+        t = i * 1.26
+        m.tube([(5.36 + 0.010 * math.cos(t), high + 0.012, 2.44 + 0.010 * math.sin(t)), (5.36 + 0.040 * math.cos(t), high + 0.155 + 0.012 * (i % 3), 2.44 + 0.040 * math.sin(t))], 0.0045, 6, colour=colour, surf=PAINT, rough=0.6)
+    # A chair with a cushion, pushed back in a hurry.
+    with m.put(5.30, y0, 1.66, 158):
+        for sx in (-1, 1):
+            m.box((0.036, 0.44, 0.036), (sx * 0.175, 0.22, -0.17), None, 0.004, along=1, colour="#7d5c39", **wood)
+            m.box((0.036, 0.88, 0.036), (sx * 0.175, 0.44, 0.18), rot(x=3), 0.004, along=1, colour="#7d5c39", **wood)
+        m.box((0.41, 0.028, 0.39), (0, 0.45, 0), None, 0.006, colour="#8d6740", **wood)
+        m.box((0.35, 0.05, 0.33), (0, 0.487, -0.005), None, 0.022, colour="#a34a35", surf=CLOTH, rough=0.95)
+        for y in (0.63, 0.76, 0.86):
+            m.box((0.33, 0.055, 0.018), (0, y, 0.195), rot(x=3), 0.004, along=0, colour="#8d6740", **wood)
+    # They all go, and no two of them agree.
+    for x, y, size, time, colour in ((5.84, 2.30, 0.36, (10, 9), "#3f5a6b"), (5.02, 2.36, 0.42, (4, 40), "#2f4a3c"), (4.55, 2.06, 0.30, (1, 52), "#8c4a38")):
+        clock(m, (x, y, z1 - 0.004), rot(y=180), size, time, rim=colour)
+    # Below the bar of the window, or nobody outside would ever see them.
+    drawing(m, (5.66, 1.745, z1 - 0.004), 4, "heron")
+    drawing(m, (5.10, 1.70, z1 - 0.004), -3, "window")
+    for x, y in ((5.66, 1.868), (5.10, 1.823)):
+        m.ball(0.007, (x, y, z1 - 0.012), None, 4, 6, colour="#c2301c", surf=PAINT, rough=0.4)
+    # Curtains that have waited behind the boards all those years.
+    faded = {"both": True, "colour": "#c6a95c", "surf": CLOTH, "rough": 0.95, "smooth": 80, "least": 0.3}
+    for s in (-1, 1):
+        edge = 5.414 + s * 0.60
+        rows = []
+        for y in np.linspace(0.90, 2.52, 9):
+            # Tied back at the height of somebody's elbow.
+            tie = math.exp(-(((y - 1.42) / 0.20) ** 2))
+            wide = (0.20 + 0.06 * float(smooth(1.5, 2.5, y))) * (1 - 0.55 * tie)
+            rows.append([(edge - s * wide * t, y, 0.31 + 0.020 * (1 - 0.5 * tie) * math.sin(t * 19 + s)) for t in np.linspace(0, 1, 15)])
+        m.grid(rows, uv=[[(t * 0.5, y) for t in np.linspace(0, 1, 15)] for y in np.linspace(0.90, 2.52, 9)], tint=lambda v: 0.82 + 0.32 * noise3(v * 6, 692 + s), **faded)
+    m.tube([(4.70, 2.535, 0.31), (6.13, 2.535, 0.31)], 0.011, 7, colour="#5f4630", surf=PLANKS, rough=0.7)
+    m.box((1.24, 0.035, 0.17), (5.414, 0.945, 0.315), None, 0.006, along=0, colour="#a3794c", **wood)
+    # The lamp over the table.
+    at = vec(5.60, 2.45, 1.72)
+    m.tube([at + vec(0, 0.20, 0), (at[0], y1, at[2])], 0.005, 5, colour="#33312c", surf=METAL, metal=0.6, rough=0.5)
+    m.lathe([(0.165, 0.045), (0.160, 0.055), (0.060, 0.125), (0.030, 0.20), (0, 0.205)], at, None, 18, colour="#e2ddcd", surf=PAINT, rough=0.35)
+    m.lathe([(0.156, 0.045), (0.055, 0.118), (0.0, 0.122)][::-1], at, None, 18, colour="#efe9d8", surf=PAINT, rough=0.35)
+    m.lathe([(0, -0.055), (0.050, -0.045), (0.062, -0.010), (0.050, 0.020), (0.022, 0.030)], at, None, 14, colour="#8a6a35", surf=METAL, metal=0.7, rough=0.35)
+    m.lathe([(0.020, 0.030), (0.030, 0.060), (0.018, 0.115)], at, None, 12, colour="#ffe2b0", surf=PAINT, rough=0.1)
+    m.lamp(at + vec(0, 0.06, 0), name="lamp-desk", colour="#ffb765", bright=2.3, reach=4.6, glow=0.34, home=home)
+
+
+def planks(m, x, z):
+    """What was nailed over the windows, now that it is not needed there. Oleg bakes with it."""
+    rng = np.random.default_rng(693)
+    was = m.at
+    m.node("windows")
+    for k in range(12):
+        for i in range(3):
+            long = rng.uniform(0.95, 1.18)
+            m.box((long, 0.024, rng.uniform(0.09, 0.13)), (x + rng.uniform(-0.05, 0.05), 0.045 + k * 0.027, z + (i - 1) * 0.135 - 0.02), rot(y=rng.uniform(-2.5, 2.5)), 0, along=0, colour=shades(rng, ("#9c8b66", "#a8946a", "#8d7d5c", "#d3c69c")[int(rng.integers(4))], 0.16), surf=PLANKS, rough=0.9, during=(OFF, 3 + 6 * k, 255))
+    for s in (-1, 1):
+        m.box((0.07, 0.032, 0.44), (x + s * 0.36, 0.016, z - 0.02), None, 0, along=2, colour=OLDWOOD, surf=PLANKS, rough=0.9, during=(OFF, 3, 255))
+    m.node(was)
+
+
 def attic(m, x, y, w, h, frame, home):
     """A small window set on the wall and not into it."""
-    lit = {"metal": home, "flag": "pane"} if home is not None else {}
-    m.add([(x - w / 2, y - h / 2, -0.015), (x - w / 2, y + h / 2, -0.015), (x + w / 2, y + h / 2, -0.015), (x + w / 2, y - h / 2, -0.015)], [(0, 1, 2, 3)], colour="#1b2327", surf=PAINT, rough=0.08, **lit)
+    glazing(m, x - w / 2, y - h / 2, x + w / 2, y + h / 2, -0.015, home)
     for s in (-1, 1):
         m.box((0.08, h + 0.14, 0.06), (x + s * w / 2, y, -0.03), None, 0, colour=frame, surf=PAINT)
         m.box((w, 0.08, 0.06), (x, y + s * h / 2, -0.03), None, 0, colour=frame, surf=PAINT)
@@ -90,6 +381,8 @@ def house(m, w, h, l, seed, timber=False):
         n = 0.04 + 0.92 * (0.55 * late + 0.45 * late_rng.random())
         panes.append((n, here(m, (x, y, z - 0.8))))
         return n
+
+    spare = np.random.default_rng(seed * 31 + 6)
 
     def pick():
         r = rng.random()
@@ -136,6 +429,7 @@ def house(m, w, h, l, seed, timber=False):
                     bakery.room(m)
                     bakery.hatch(m)
                     bakery.logs(m, -4.95, -2.55, 0.86, -0.38, 269)
+                    planks(m, 2.15, -0.38)
                     continue
                 if q == entry:
                     with m.put(0, q[1], 0):
@@ -143,7 +437,14 @@ def house(m, w, h, l, seed, timber=False):
                     continue
                 with m.put(0, 0, -0.22 if timber and q[1] > split else 0):
                     n = home((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0) if s == "whole" else None
-                    window(m, *q, frame, paint, s, rng, sill=PLANKS if timber and q[1] > split else STONE, home=n)
+                    which = boarded(m, q)
+                    if n is None and not burnt:
+                        s, n = "whole", 0.04 + 0.92 * (0.55 * late + 0.45 * spare.random())
+                    # Some of the shutters went into the stove in the first winter.
+                    shut = None if which and spare.random() < 0.35 else paint
+                    window(m, *q, frame, shut, "open" if which else s, rng, sill=PLANKS if timber and q[1] > split else STONE, home=n)
+                    if which:
+                        wooden(m, q, which, shut is not None, n)
             if gable:
                 with m.put(0, 0, -0.22 if timber else 0):
                     spot = (0, top + rise * 0.42, 0)
@@ -273,29 +574,33 @@ def shop(m, w, h, l):
                     with m.put(0, q[1], 0):
                         door(m, q[0], q[2], q[3] - q[1], "#7d3f2c", rng, sill=q[1], name="shop-in")
                     continue
-                window(m, *q, "#6f6a4f", "#5a7486" if end == "gable" else None, "boarded" if rng.random() < 0.08 else "whole", rng, home=0.02 + 0.5 * up.random())
+                n, which = 0.02 + 0.5 * up.random(), boarded(m, q)
+                rng.random()
+                shut = "#5a7486" if end == "gable" and not which else None
+                # One pane does for the whole of the first one, and nothing is in the way of whoever looks out of it.
+                window(m, *q, "#6f6a4f", shut, "open" if which else "whole", rng, home=n, bars=which != ("glazed", 0))
+                if which:
+                    wooden(m, q, which, False, n)
             for _ in range(3):
                 x, y = rng.uniform(-wide / 2 + 0.6, wide / 2 - 0.6), rng.uniform(0.5, top - 0.4)
                 if not any(q[0] - 0.5 < x < q[2] + 0.5 and q[1] - 0.5 < y < q[3] + 0.5 for q in holes):
                     scar(m, x, y, rng.uniform(0.2, 0.45), rng)
             if entry:
-                # Porch, lamp, a bench to wait on, and a clock on a bracket that can be read from down the street.
+                # Porch, lamp, and a clock on a bracket that can be read from down the street.
                 x = (entry[0] + entry[2]) / 2
                 for s in (-1, 1):
                     m.box((0.12, 2.5, 0.12), (x + s * 1.35, 1.25, -1.5), None, 0.01, colour="#7b6a52", surf=PLANKS, rough=0.9)
                 m.box((3.2, 0.06, 2.0), (x, 2.72, -0.9), rot(x=9), 0, along=2, colour="#b59a86", surf=IRON, rough=0.6, metal=0.3)
                 m.lathe([(0.08, 0), (0.09, 0.06), (0.04, 0.12), (0, 0.13)], (x, 2.45, -0.5), None, 10, colour="#ffd9a0", surf=PAINT, flag="glow")
                 m.lamp((x, 2.5, -0.5), name="lamp-porch", colour="#ffb765", bright=3.2, reach=13, glow=0.7, lift=-0.14)
-                m.box((1.7, 0.06, 0.4), (x + 3.0, 0.48, -0.4), None, 0.008, colour="#8a7759", surf=PLANKS, rough=0.9)
-                for s in (-1, 1):
-                    m.box((0.08, 0.46, 0.36), (x + 3.0 + s * 0.7, 0.23, -0.4), None, 0, colour="#8a7759", surf=PLANKS, rough=0.9)
                 q = (x - 2.3, 2.95, -0.78)
                 m.tube([(q[0], q[1] + 0.52, 0), (q[0], q[1] + 0.60, -0.42), (q[0], q[1] + 0.52, -0.80)], 0.022, 7, colour="#2f302d", surf=METAL, metal=0.6, rough=0.5)
                 m.lathe([(0.36, -0.10), (0.43, -0.09), (0.46, 0), (0.43, 0.09), (0.36, 0.10)], q, rot(z=90), 26, colour="#2f4a3c", surf=PAINT, rough=0.45)
                 for s in (-1, 1):
                     clock(m, (q[0] + s * 0.10, q[1], q[2]), rot(y=90 * s), 0.78, (4, 25), rim="#2f4a3c")
-                clock(m, (x + 3.0, top - 0.95, -0.02), rot(y=180), 0.62, (9, 10))
-                clock(m, (x + 4.1, top - 1.15, -0.02), rot(y=180), 0.44, (1, 35), rim="#3f5a6b")
+                # Between the windows, where there is room for them.
+                clock(m, (x + 4.33, top - 0.93, -0.02), rot(y=180), 0.62, (9, 10))
+                clock(m, (x + 2.06, top - 1.22, -0.02), rot(y=180), 0.44, (1, 35), rim="#3f5a6b")
     spot = roof(m, w, l, top, rise, 0.6, 0.45, 0.05, SLATE, "#a98d7c", 3)
     # A clock face painted across the slope that faces the river. It is how his customers found him.
     slope = math.degrees(math.atan(rise / (w / 2)))
@@ -514,6 +819,14 @@ def well(m, w, h, l):
         m.box((2.0, 0.05, 1.05), (0, 2.42, s * 0.44), rot(x=s * 33), 0, along=2, colour="#7d6c54", surf=PLANKS, rough=0.93)
 
 
+def bench(m, w, h, l):
+    """Before the shop, to wait on."""
+    wood = {"colour": "#8a7759", "surf": PLANKS, "rough": 0.9}
+    m.box((w, 0.06, l), (0, h - 0.03, 0), None, 0.008, **wood)
+    for s in (-1, 1):
+        m.box((0.08, h - 0.05, l - 0.04), (s * (w / 2 - 0.15), (h - 0.05) / 2, 0), None, 0, **wood)
+
+
 def cart(m, w, h, l):
     rng = np.random.default_rng(5)
     for i in range(6):
@@ -645,7 +958,7 @@ def paving(m):
     m.add(v, f, uv=v[:, [0, 2]] * 1.5, n=n, colour="#d2c8b4", surf=STONE, rough=0.9, tint=lambda q: 0.78 + 0.34 * noise3(q * 0.5, 3))
 
 
-THINGS = {"shop": shop, "farm-truck": farm_truck, "stall": stall, "tower": tower, "hall": hall, "well": well, "cart": cart, "sheets": sheets, "poles": poles, "hay-fire": hay_fire}
+THINGS = {"shop": shop, "farm-truck": farm_truck, "stall": stall, "tower": tower, "hall": hall, "well": well, "bench": bench, "cart": cart, "sheets": sheets, "poles": poles, "hay-fire": hay_fire}
 
 
 def build():

@@ -21,8 +21,8 @@ SKIN = 255
 
 # What the last byte of _surf means.
 # "wave" is a flag: its node's x and y are the pole's, it flies towards -z, and the shader makes the waves.
-# "pane" is a window with a room behind it. Its `metal` is a number of its own, 0 to 1: the lower, the later somebody is
-# still up in there.
+# "pane" is a window with a room behind it, see `glazing` in parts.py. Its `metal` is a number of its own, 0 to 1: the
+# lower, the later somebody is still up in there.
 # "flesh" is somebody's skin: light gets into it and comes out red a little further on.
 FLAG = {"none": 0, "pane": 42, "glow": 85, "flesh": 127, "cloth": 170, "wave": 212, "glass": 255}
 
@@ -112,13 +112,14 @@ class Model:
         yield self
         self.frame = was
 
-    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, least=0.0, tint=None, along=None, bones=None, apart=None):
+    def add(self, v, f, colour="#808080", surf=PAINT, rough=0.6, metal=0.0, flag="none", uv=None, n=None, smooth=38, scale=1.0, shade=1.0, least=0.0, tint=None, along=None, bones=None, apart=None, during=None):
         """Adds faces (triangles, quads or longer). uv is per vertex in metres; without it, faces are laid flat, with
         boards and ribs running `along` 0, 1 or 2 for x, y or z. `tint` is a function from places to a factor on the
         colour, for dirt and fading. `least` keeps the baked shade from getting darker than this: for what comes out into
         the open when a joint bends. It may differ from corner to corner. `bones` says for each corner how much each bone moves it, one column per bone.
         `apart` is a number for each corner, too: where it differs by one, parts do not stay beside each other, like an arm
-        and a coat, and so hardly shade each other."""
+        and a coat, and so hardly shade each other. `during` (which, first, last) is for what comes and goes: it is there
+        only while count number `which` of the node, 0 to 3, is from `first` to `last`. See `counts` in src/view/solid.ts."""
         if self.at not in self.nodes:
             self.node(self.at)
         c = np.asarray(colour if not isinstance(colour, str) else hexc(colour), dtype=np.float64)
@@ -151,6 +152,7 @@ class Model:
                 "along": along,
                 "bones": None if bones is None else np.asarray(bones, dtype=np.float64),
                 "apart": np.broadcast_to(0.0 if apart is None else np.asarray(apart, dtype=np.float64), (len(v),)),
+                "during": during,
             }
         )
         return self
@@ -363,7 +365,8 @@ class Model:
     # ---- finishing
 
     def bake(self, rays=40, reach=1.6, extra=(), ground=None):
-        """How open each corner is to the sky, by looking out from it. `extra` are models that also get in the way."""
+        """How open each corner is to the sky, by looking out from it. `extra` are models that also get in the way. What
+        comes and goes does not."""
         for family in self.families():
             self._bake(family, rays, reach, extra, ground)
         return self
@@ -377,7 +380,7 @@ class Model:
         for nodes in (family, *(m.nodes.values() for m in extra)):
             for node in nodes:
                 for ch in node["chunks"]:
-                    if ch["flag"] == FLAG["glass"]:
+                    if ch["flag"] == FLAG["glass"] or ch["during"]:
                         continue
                     vs.append(ch["v"])
                     fs += [tuple(i + base for i in q) for q in ch["f"]]
@@ -576,18 +579,19 @@ class Model:
             "index": index,
             "bones": None if ch["bones"] is None else ch["bones"][src],
             "apart": ch["apart"][src],
+            "during": ch["during"],
         }
 
     def write(self, path):
-        """One GLB, one mesh per node, glass kept apart as "<node>-glass"."""
+        """One GLB, one mesh per node. Glass is kept apart as "<node>-glass", and windows as "<node>-pane"."""
         glb, meshes, nodes = Glb(), [], []
         ids, total = {}, 0
         for name in self.order:
             node = self.nodes[name]
-            for glass in (False, True):
-                chunks = [c for c in node["out"] if (c["flag"] == FLAG["glass"]) == glass]
+            for apart in ("", "glass", "pane"):
+                chunks = [c for c in node["out"] if {FLAG["glass"]: "glass", FLAG["pane"]: "pane"}.get(c["flag"], "") == apart]
                 if not chunks:
-                    if glass:
+                    if apart:
                         continue
                     ids[name] = len(nodes)
                     nodes.append(self._node(name, node))
@@ -614,11 +618,13 @@ class Model:
                     which, much = four(np.concatenate([c["bones"] for c in chunks]))
                     attrs["_BONE"] = glb.accessor(which, 5121, "VEC4")
                     attrs["_PART"] = glb.accessor(much, 5121, "VEC4", norm=True)
+                if any(c["during"] for c in node["out"]):
+                    attrs["_DURING"] = glb.accessor(np.concatenate([np.tile((*(c["during"] or (0, 0, 255)), 0), (len(c["v"]), 1)) for c in chunks]).astype(np.uint8), 5121, "VEC4")
                 attrs["NORMAL"] = glb.directions(n)
                 ind = glb.order(index, len(v))
                 meshes.append({"name": name, "primitives": [{"attributes": attrs, "indices": ind}]})
-                if glass:
-                    nodes.append({"name": f"{name}-glass", "mesh": len(meshes) - 1})
+                if apart:
+                    nodes.append({"name": f"{name}-{apart}", "mesh": len(meshes) - 1})
                     nodes[ids[name]].setdefault("children", []).append(len(nodes) - 1)
                 else:
                     ids[name] = len(nodes)

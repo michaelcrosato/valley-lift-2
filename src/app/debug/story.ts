@@ -6,6 +6,7 @@ import { DOWN } from '#features/cows/api.ts';
 import { Crew, HE } from '#features/crew/api.ts';
 import { BOAT, Ferry, put } from '#features/ferry/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
+import { CRATES, Glass, HOLDS, LOADS } from '#features/glass/api.ts';
 import { HAULS } from '#features/haul/api.ts';
 import { JOB_TYPES, Jobs } from '#features/jobs/api.ts';
 import { Mushrooms, SEARCH } from '#features/mushrooms/api.ts';
@@ -72,7 +73,8 @@ const clearTable = (world: World): void => {
  * Puts a new game where the story has got to when Sorrel has its radio and a few jobs are done, at this hour of the day, so
  * that tests and pictures need not play that far. With `wire-gap` among them the wire hangs over Six Arch too, and Emil is
  * at work on the far bank. With `casper.home` Casper is back with his mother, with `bicycle` what he has built stands on his
- * sister's bridge, and with `ferry-boat` somebody goes over every evening. `said` are remarks that have been heard by then.
+ * sister's bridge, and with `ferry-boat` somebody goes over every evening. What the loads of glass brought is in the
+ * windows. `said` are remarks that have been heard by then.
  */
 export const storySoFar = (
   sim: Simulation,
@@ -98,6 +100,10 @@ export const storySoFar = (
   for (const { to, crates = [] } of done.flatMap((id) => world.content(HAULS).get(id) ?? []))
     if (world.hasState(Stock)) for (const { kind, mass } of crates) putBy(world, to, kind, mass);
   if (world.hasState(Stock) && done.includes(LIGHT)) putBy(world, 'sorrel', OIL, DRUMS * DRUM);
+  if (world.hasState(Glass)) {
+    const panes = LOADS.filter((load) => done.includes(load)).length * CRATES * HOLDS;
+    Object.assign(world.state(Glass), { off: panes, glass: panes, sealed: panes });
+  }
   const emil = findPerson(world, 'emil');
   if (emil && done.includes('emil.radio')) {
     emil.lives = { place: 'sorrel', home: 'shop', meet: 'pad-left' };

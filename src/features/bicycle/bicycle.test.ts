@@ -66,6 +66,8 @@ beforeAll(async () => {
   play(sim, () => active(world) === GIVEN, 60);
   keep(sim, 'given');
   play(sim, () => total(world) !== undefined, 300);
+  // And until she is back with her soup.
+  play(sim, () => world.state(Bicycle).hers.does === 'done', 60);
   whole = { sim, log: [...log] };
 }, 60_000);
 

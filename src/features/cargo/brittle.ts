@@ -1,4 +1,4 @@
-import { clamp, hash2 } from '#kernel/index.ts';
+import { clamp, hash2, type Vec3 } from '#kernel/index.ts';
 
 /**
  * A crate of something that breaks piece by piece, such as panes of glass that stand in it on edge. It holds so many of
@@ -7,6 +7,13 @@ import { clamp, hash2 } from '#kernel/index.ts';
 export interface Brittle {
   readonly holds: number;
   readonly of: string;
+  /** What they look like in there, if one sees them: models of assets/places/freight.py, and where each of them stands. */
+  readonly pieces?: {
+    readonly whole: string;
+    readonly broken: string;
+    /** In the crate's own axes, each turned about the vertical by so many radians. */
+    readonly at: readonly (Readonly<Vec3> & { readonly turn: number })[];
+  };
 }
 
 /** What it feels of the floor it stands on. `read` of a craft has all of it, see flight/api.ts. */
@@ -41,6 +48,18 @@ export const lasts = (crate: number, n: number): number => {
   return LEAST + (30 * luck ** 1.4) / (1 - 0.8 * luck);
 };
 
-/** Which pieces in a crate are broken. */
-export const broken = (crate: { readonly id: number; readonly worn?: number }, holds: number): boolean[] =>
+/** As much of a crate as it takes to say which pieces in it are broken. */
+interface Full {
+  readonly id: number;
+  readonly worn?: number;
+}
+export const broken = (crate: Full, holds: number): boolean[] =>
   Array.from({ length: holds }, (_, n) => lasts(crate.id, n) < (crate.worn ?? 0));
+/** What has become of each of them. Whatever is neither whole nor broken has been taken out. */
+export const remains = (
+  crate: Full & { readonly condition: number },
+  holds: number,
+): ('whole' | 'broken' | 'gone')[] => {
+  let left = Math.round(crate.condition * holds);
+  return broken(crate, holds).map((b) => (b ? 'broken' : left-- > 0 ? 'whole' : 'gone'));
+};

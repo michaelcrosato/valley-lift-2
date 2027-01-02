@@ -342,7 +342,7 @@ const tidy = (world: World): void => {
   const you = playerAt(world);
   for (const [id, place] of world.content(PLACES)) {
     if (you && Math.hypot(you.x - place.x, you.z - place.z) < UNSEEN) continue;
-    const gone = depot(world, id).filter((c) => c.to === id && !counted.has(c.id));
+    const gone = depot(world, id).filter((c) => c.to === id && !c.kept && !counted.has(c.id));
     if (gone.length > 0)
       removeCrates(
         world,

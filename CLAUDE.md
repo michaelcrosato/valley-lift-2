@@ -104,17 +104,18 @@ feature is missing a registry, an event or a condition: add that to its `api.ts`
 ### Things you will want to add
 
 - **Something somebody says**: `remark(id, { on, who, when, … })` from `talk/api.ts`, and the line in `text.ts` under
-  the same id. The remark with the most conditions wins. What is heard on every flight needs `ways`, five at least. What
-  changes the matter says `hush`, and whatever still waited to be said is dropped. A question has `ask`. Two that say
-  the same in other words share a `topic`. A line about this very moment is `chat`: it is dropped if it comes too late,
-  `next` waits. See `src/features/dagny`.
+  the same id. The remark with the most conditions wins. What is heard on every flight needs `ways`, five at least.
+  `after` is a number of seconds, or a function that gives one. What changes the matter says `hush`, and whatever still
+  waited to be said is dropped. A question has `ask`. Two that say the same in other words share a `topic`. A line about
+  this very moment is `chat`: it is dropped if it comes too late, `next` waits. See `src/features/dagny`.
 - **Somebody**: an entry in `PEOPLE` (where they live, how they stand, how high they talk) and, if they speak, in
   `SPEAKERS`. Their figure is a file in `assets/people/cast`: a face, a build, and what they wear. Clothes are cut there
   and draped by Blender's cloth solver, so change the cut, not the folds. Judge people only in the game's own light.
 - **A delivery or a passenger**: an entry in `HAULS`, paid by the piece with `pieces`. Something open that slops: an
   entry in `OPEN` (`cargo/api.ts`), and something that breaks piece by piece when the floor shakes: one in `BRITTLE`.
-  The gauge, the noise and the loss come by themselves. **Another kind of job**: an entry in `JOB_TYPES`. A delivery
-  whose people do something with it, against the clock and in a field: read `src/features/hay`.
+  The gauge, the noise and the loss come by themselves. Somebody takes pieces out with `takeOne`, and a crate that stays
+  where it is until they are done is `kept`. **Another kind of job**: an entry in `JOB_TYPES`. A delivery whose people
+  do something with it, against the clock and in a field: read `src/features/hay`.
 - **A landing without a pad**: an entry in `LANDINGS` (`places/api.ts`), with what marks it and what the rotor must
   spare. `load` makes it a place for what hangs on the line, `ring` shows how far off it may be, and `light` who shows
   the way. Wires nearby are drawn by themselves (`OVERHEAD`).
@@ -124,7 +125,7 @@ feature is missing a registry, an event or a condition: add that to its `api.ts`
   `climbs`. On a stool or in a blanket: `rests`. Showing a helicopter the way with a lantern: `beacon`. At the door of
   one that stands close by: `doorIn`. Hands, feet, rungs and wheels sound by themselves (`people/audio.ts`). What they
   have to walk round goes into `ROUND`, and with `drop` it is an edge. Whether there is room to stand somewhere:
-  `footing` (`ground/api.ts`).
+  `footing` (`ground/api.ts`). Every solid thing in a `layout.json` is a wall for them already.
 - **Somebody with a working day of their own**: read `src/features/lineside`. `work.ts` finds the next step from what is
   still to be done, `steps.ts` says how long each takes, `hours.ts` catches up when hours go by at once.
 - **A crate**: a model in `assets/places/freight.py` and its name as `cargo.<kind>`. A bigger pile of the same: `look`.
@@ -159,10 +160,10 @@ feature is missing a registry, an event or a condition: add that to its `api.ts`
   because there is nothing to burn: an entry in `WINDOWS` by the name of the place. Streets so bright that nobody takes
   a lantern: `STREETS`.
 - **What somebody does of their own accord**: an entry in `ERRANDS` (`people/api.ts`). It gives way to a job, to a
-  helicopter unless it says `stays`, to the rain unless it says `soaks` or they have a coat, and to sleep unless it says
-  `wakes`. To work at it, or to be somewhere in a story without being engaged: `isAt` and `goRound` in
-  `src/features/lamps`. A room one can look into from outside: `seen` at the `door` of a spot in `layout.json`, and
-  `via` for corners on the way in.
+  helicopter unless it says `stays`, to the rain unless it says `soaks` or they have a coat, to sleep unless it says
+  `wakes`, and to any other errand if it is `idle`. With `shields` they turn their back on a rotor. To work at it, or to
+  be somewhere in a story without being engaged: `isAt` and `goRound` in `src/features/lamps`. A room one can look into
+  from outside: `seen` at the `door` of a spot in `layout.json`, and `via` for corners on the way in.
 - **A job with steps of its own**: read `src/features/wire`. `job.ts` says what comes next, `work.ts` is what each
   person is at, `sim.ts` what they say about it.
 - **A wire**: `WireMesh` (`src/view/wires.ts`), and what the wind does to it `Hum` (`src/audio/wire.ts`). One that can
@@ -171,6 +172,11 @@ feature is missing a registry, an event or a condition: add that to its `api.ts`
 - **Somewhere in the air to land and stand on**: entries in `FLOORS` (`ground/api.ts`), something solid under them, and
   its edges in `ROUND`. Whoever asks the ground for a height near one says from how high: `top(x, z, from)`. See
   `src/features/narrows/bridge.ts`. A road over a bridge has the height of the deck as a third number on its points.
+- **A window**: `window(…, state=)` in `assets/blender/parts.py`. Nobody models the room behind it
+  (`src/view/panes.ts`). Glass one really looks through is the flag `glass`, and its `metal` says how clear it is.
+- **A piece of a model that is only there for a while**: `during=(which, first, last)` in its script, and `counts` in
+  the view. See the windows in `sorrel.py` and `sorrel/view.ts`. What Sorrel has on its windows: `GLAZING`
+  (`sorrel/api.ts`).
 - **A surface for models**: a function in `assets/surfaces/surfaces.py`, and its name at the end of three lists: `ALL`
   there, the constants in `assets/blender/solid.py`, `SURFACES` in `src/view/solid.ts`.
 - **A lamp**: `m.lamp(…)` in the script of a place, or `stage.lamps.hang(part, …)` in a view. A window that lights up:

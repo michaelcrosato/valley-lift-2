@@ -8,6 +8,7 @@ import {
   type Simulation,
   type World,
 } from '#kernel/index.ts';
+import { BRITTLE, Hold } from '#features/cargo/api.ts';
 import { Hanging, perchedOn, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { heavy } from '#features/heavy/api.ts';
@@ -99,6 +100,9 @@ const roofAt = (world: World, x: number, z: number): number => {
 const SKIMS = 4;
 const CARRIED = 18;
 
+/** Up to this speed, m/s, the rotor shudders, and nobody stays there with glass aboard. */
+const SHUDDERS = 24;
+
 /** Somebody runs towards it with a loaf for Dagny. Nobody with any manners takes off then, for so many seconds at most. */
 const awaited = (world: World): boolean => world.hasState(Loaf) && world.state(Loaf).at === 'comes';
 const MANNERS = 30;
@@ -132,8 +136,9 @@ export class Autopilot {
   height = 34;
   cruise = 44;
   /**
-   * With something aboard that must not be shaken: keeps the engine out of the red, goes straight up first and does not climb
-   * while it gets through the shudder between hovering and flying, and brakes later and harder on the way down.
+   * Flies as if something brittle were aboard, as it does by itself when there is: keeps the engine out of the red, goes
+   * straight up first and hardly climbs while it gets through the shudder between hovering and flying, and brakes later and
+   * harder on the way down.
    */
   gentle = false;
   /** Seconds it lets a question stand before it answers, as someone reading it would. */
@@ -183,8 +188,10 @@ export class Autopilot {
       const comes = goal.land || sets || goal.hover !== undefined || goal.perch !== undefined;
       const landing = comes && away < 260;
       const full = heavy(world);
+      const kinds = world.content(BRITTLE);
+      const gentle = this.gentle || world.get(p.entity, Hold)?.crates.some((c) => kinds.has(c.kind)) === true;
       const want =
-        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * (this.gentle ? 1.9 : 1.35))) *
+        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * (gentle ? 1.9 : 1.35))) *
         Math.max(full && !landing ? 0.55 : 0, Math.cos(turn));
       if (away > 25) {
         stick.pitch = clamp((want - ahead) * 0.11 + (want / 60) * 0.55, -0.75, 1);
@@ -229,10 +236,9 @@ export class Autopilot {
       const runs = full && !landing && craft.read.height < 28;
       // Straight up until it is clear of the trees, then away.
       if (!landing && !full)
-        stick.pitch *=
-          this.gentle && ahead < 5 ? smoothstep(26, 30, over) : smoothstep(8, 26, craft.read.height);
+        stick.pitch *= gentle && ahead < 5 ? smoothstep(26, 30, over) : smoothstep(8, 26, craft.read.height);
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
-      if (over < 24 && ahead > (full ? CARRIED + 8 : 18))
+      if (over < 24 && ahead > (full ? CARRIED + 8 : gentle ? SHUDDERS : 18))
         stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
       if (runs && ahead < CARRIED + 4) stick.pitch = Math.abs(turn) < 0.3 ? (ahead < CARRIED ? 0.9 : 0.4) : 0;
       // What stands on the ground has to come off it first, or it is dragged along.
@@ -270,7 +276,7 @@ export class Autopilot {
         if (sets && tows.low < 0.05 && still && tows.slack > 0.1) this.#hands.drop();
       } else if (runs && ahead < CARRIED) stick.climb = clamp((SKIMS - craft.read.height) * 0.3, -0.4, 1);
       else {
-        const most = !this.gentle || over < 9 ? 1 : ahead > 4 && ahead < 24 ? 0.1 : 0.55;
+        const most = !gentle || over < 14 ? 1 : ahead > 4 && ahead < SHUDDERS ? 0.1 : 0.55;
         stick.climb = clamp((this.height - over) * 0.12 - b.v.y * 0.03, -0.8, most);
       }
     }

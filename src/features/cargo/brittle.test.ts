@@ -5,7 +5,7 @@ import { clamp, defineSim } from '#kernel/index.ts';
 import { allFeatures, only, startSim } from '../../../tests/support/headless.ts';
 import { startLab } from '../../../tests/support/lab.ts';
 import { BRITTLE, Hold, leftIn, weighHold, type Crate } from './api.ts';
-import { BEARS, broken, knocks, trembles, wears } from './brittle.ts';
+import { BEARS, broken, knocks, remains, trembles, wears } from './brittle.ts';
 
 /** Which share of all panes is broken once they have been through so much. */
 const lost = (worn: number, crates = 200): number => {
@@ -37,6 +37,19 @@ describe('panes of glass in a crate', () => {
     const early = broken({ id: 7, worn: 12 }, 6);
     const late = broken({ id: 7, worn: 30 }, 6);
     expect(early.every((gone, n) => !gone || late[n])).toBe(true);
+  });
+
+  it('are taken out one by one, and what is broken stays in the crate', () => {
+    const crate = { id: 7, worn: 12 };
+    const lies = broken(crate, 6);
+    const good = lies.filter((gone) => !gone).length;
+    expect(good).toBeGreaterThan(1);
+    expect(good).toBeLessThan(6);
+    for (let left = good; left >= 0; left--) {
+      const now = remains({ ...crate, condition: left / 6 }, 6);
+      expect(now.map((n) => n === 'broken')).toEqual(lies);
+      expect(now.filter((n) => n === 'whole')).toHaveLength(left);
+    }
   });
 
   it('do not mind being flown, if one gets through the shudder quickly', async () => {

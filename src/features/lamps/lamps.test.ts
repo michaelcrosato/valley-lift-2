@@ -8,14 +8,14 @@ import { hoursAt, rushing } from '#features/clock/api.ts';
 import { Jobs } from '#features/jobs/api.ts';
 import { DRUM, DRUMS, OIL, rackAt, TOWN } from '#features/oil/api.ts';
 import { squareAt } from '#features/oil/town.ts';
-import { engage, findPerson, gapTo, indoors, litUp, type PersonData } from '#features/people/api.ts';
+import { engage, findPerson, gapTo, indoors, isAt, litUp, type PersonData } from '#features/people/api.ts';
 import { PLACES, standAt, WINDOWS } from '#features/places/api.ts';
 import { letRain } from '#features/showers/api.ts';
 import { inStock, putBy } from '#features/stock/api.ts';
 import { allFeatures, startSim } from '../../../tests/support/headless.ts';
 import { follow, type Happened } from '../../../tests/support/journey.ts';
 import { burning, FIELD, Lamps, STREET, veryFirst } from './api.ts';
-import { isAt, lampAt, watchAt } from './posts.ts';
+import { lampAt, watchAt } from './posts.ts';
 import { sentTo } from './round.ts';
 
 const STORY = ['emil.radio', 'sorrel.flour', 'sorrel.pump', 'wire-gap', 'casper.home', 'heavy.flour'];

@@ -101,7 +101,7 @@ def rim_of(f, n, whose=False):
 
 def sleeve_ends(v, w, at):
     """Those of the corners `at` on a rim that are the end of the left sleeve, and those of the right one."""
-    arm = w[at][:, [BONE[j] for j in ("arm-l", "arm-r", "fore-l", "fore-r")]].sum(1) > 0.5
+    arm = w[at][:, ARMS].sum(1) > 0.5
     for s in (-1, 1):
         k = at[arm & (v[at, 0] * s > 0)]
         if len(k) > 5:
@@ -121,6 +121,9 @@ def evened(v, e, rounds):
     return v
 
 
+ARMS = [BONE[j] for j in ("arm-l", "arm-r", "fore-l", "fore-r")]
+
+
 class Surface:
     """Something to lay things on, with what is known at its corners."""
 
@@ -129,6 +132,7 @@ class Surface:
 
         self.v, self.f, self.n, self.w, self.rest = v, f, n, w, rest
         self.tree = BVHTree.FromPolygons(v.tolist(), f.tolist())
+        self.body = None
 
     @staticmethod
     def of(*pieces):
@@ -137,6 +141,13 @@ class Surface:
             f.append(p.f + at)
             at += len(p.v)
         return Surface(np.concatenate([p.v for p in pieces]), np.concatenate(f), np.concatenate([p.n for p in pieces]), np.concatenate([p.w for p in pieces]))
+
+    def trunk(self):
+        """The same without its sleeves, or itself if it has none."""
+        if self.body is None:
+            arms = self.w[:, ARMS].sum(1)[self.f].mean(1) > 0.5
+            self.body = Surface(self.v, self.f[~arms], self.n, self.w, self.rest) if arms.any() and not arms.all() else self
+        return self.body
 
     def shares(self, t, p):
         """How near each of these places, on these triangles, is to the three corners."""
@@ -565,6 +576,9 @@ def patch(surface, at, size, colour, side="front", lift=0.004, across=5, down=5,
     e, face = (np.array(v, np.float64) for v in SIDES[side])
     o = px[..., None] * e + py[..., None] * np.array((0, 1.0, 0)) + face * 0.6
     q, n, w = onto(surface, o, -face, far=0.62)
+    if w[:, :, ARMS].sum(2).mean() < 0.5:
+        # A hand that hangs beside a pocket has nothing to do with it: half of it would go along when they reach up.
+        q, n, w = onto(surface.trunk(), o, -face, far=0.62)
     if stiff:
         # It hangs over what is under it, and does not go into every fold.
         deep = ((q - o) * -face).sum(-1)

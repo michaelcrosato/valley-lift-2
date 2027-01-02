@@ -1,14 +1,16 @@
-import { Color, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from 'three';
+import { Color, Matrix4, Quaternion, Vector3, type Group } from 'three';
 import { clamp01, headingToQuat, lerp, quat, vec3, type World } from '#kernel/index.ts';
 import { isDark } from '#features/clock/api.ts';
 import { AIRFRAMES, Craft, type CraftData } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
 import { between, Body, type BodyData } from '#features/physics/api.ts';
 import { PLACES, standAt, type Place } from '#features/places/api.ts';
+import { Copies } from '#view/copies.ts';
 import { defineView, type Frame } from '#view/feature.ts';
 import { puffsFor } from '#view/puffs.ts';
 import { solidsFor, type Built } from '#view/solid.ts';
-import { cartAt, Depot, freeSlot, freeSpot, Hold, OPEN, type CartData, type Crate } from './api.ts';
+import { BRITTLE, cartAt, Depot, freeSlot, freeSpot, Hold, OPEN, type CartData, type Crate } from './api.ts';
+import { remains } from './brittle.ts';
 import { along, type Stop } from './cart.ts';
 import { across, byPile, lifted, slid } from './lift.ts';
 import { Dust } from './view/dust.ts';
@@ -42,6 +44,8 @@ const TOOLS: readonly string[] = [
   'splat',
   'brush',
   'paint-pot',
+  'pane',
+  'pane-broken',
 ];
 /** Where the lantern hangs on the cart after dark: at its front, out of the way of what is on it. */
 const HOOK = [0.34, 0.75, -0.72] as const;
@@ -78,6 +82,7 @@ const m = new Matrix4();
 const lies = new Matrix4();
 const one = new Vector3(1, 1, 1);
 const tint = new Color();
+const inside = new Matrix4();
 const berth = (): Berth => ({ at: new Vector3(), turn: new Quaternion() });
 const rest = berth();
 const deck = berth();
@@ -92,26 +97,39 @@ export default defineView({
   async create(ctx) {
     const { stage, assets, sim } = ctx;
     const [solids, file] = await Promise.all([solidsFor(stage, assets), assets.model('places/freight.glb')]);
-    const piles = new Map<string, InstancedMesh>();
-    for (const { name: kind } of file.scene.children) {
-      if (TOOLS.includes(kind)) continue;
-      const mesh = solids.many(file, kind, MANY, { reach: { near: true, mid: true } });
-      mesh.count = 0;
-      stage.scene.add(mesh);
-      piles.set(kind, mesh);
-    }
-    const add = (kind: string): void => {
-      const mesh = piles.get(kind);
-      if (!mesh) throw new Error(`There is no "${kind}" in freight.glb`);
-      if (mesh.count >= MANY) return;
-      mesh.setMatrixAt(mesh.count++, m);
-      mesh.instanceMatrix.needsUpdate = true;
+    const reach = { near: true, mid: true };
+    const piles = new Map<string, Copies>();
+    const pile = (name: string, most: number): void => {
+      piles.set(name, new Copies(stage, solids, file, name, most, reach));
     };
-    const vessels = sim.world.content(OPEN);
-    const put = (crate: Crate, b: Berth): void => {
-      m.compose(b.at, b.turn, one);
-      add(crate.look ?? crate.kind);
-      const of = vessels.get(crate.kind);
+    for (const { name: kind } of file.scene.children) if (!TOOLS.includes(kind)) pile(kind, MANY);
+    // What stands in some of them one can count.
+    const full = new Map<string, { readonly holds: number; readonly at: readonly Matrix4[] }>();
+    for (const [kind, { holds, pieces }] of sim.world.content(BRITTLE)) {
+      if (!pieces) continue;
+      for (const name of [pieces.whole, pieces.broken]) pile(name, MANY * holds);
+      full.set(kind, {
+        holds,
+        at: pieces.at.map(({ x, y, z, turn }) => new Matrix4().makeRotationY(turn).setPosition(x, y, z)),
+      });
+    }
+    const draw = (name: string, at: Matrix4): void => {
+      const copies = piles.get(name);
+      if (!copies) throw new Error(`There is no "${name}" in freight.glb`);
+      copies.add(at);
+    };
+    /** Every piece that is still in there, whole or not. */
+    const count = (world: World, crate: Crate): void => {
+      const has = full.get(crate.kind);
+      const pieces = world.content(BRITTLE).get(crate.kind)?.pieces;
+      if (!has || !pieces) return;
+      for (const [i, how] of remains(crate, has.holds).entries())
+        if (how !== 'gone') draw(pieces[how], inside.multiplyMatrices(m, has.at[i]!));
+    };
+    const put = (world: World, crate: Crate, b: Berth): void => {
+      draw(crate.look ?? crate.kind, m.compose(b.at, b.turn, one));
+      count(world, crate);
+      const of = world.content(OPEN).get(crate.kind);
       if (!of?.bare || crate.condition < 0.01) return;
       // What is in there leans without getting any wider: every point of it goes up or down, and only it looks elsewhere.
       const { x, z } = ('slot' in crate.at && crate.wave) || { x: 0, z: 0 };
@@ -120,7 +138,7 @@ export default defineView({
       m.multiply(lies.set(1, -x / n, 0, 0, x, 1 / n, z, high, 0, -z / n, 1, 0, 0, 0, 0, 1));
       tint.set(of.bare.colour).toArray(own);
       own.forEach((c, i) => (m.elements[i * 4 + 3] = c - 1));
-      add(LIQUID);
+      draw(LIQUID, m);
     };
 
     const yards = new Map<string, Yard>();
@@ -156,7 +174,7 @@ export default defineView({
           // In somebody's arms.
           rest.at.set(lift.crate.x, lifted(rest.at.y, deck.at.y, on), lift.crate.z);
           rest.turn.copy(headingToQuat(lift.crate.heading));
-          put(crate, rest);
+          put(world, crate, rest);
           return;
         }
       }
@@ -169,7 +187,7 @@ export default defineView({
       rest.at.lerp(deck.at, far);
       rest.at.y = lerp(rest.at.y, high, Math.sin(Math.PI * clamp01(far)) * 0.8);
       rest.turn.slerp(deck.turn, far);
-      put(crate, rest);
+      put(world, crate, rest);
     };
 
     const dust = new Dust(stage, puffsFor(stage));
@@ -185,7 +203,7 @@ export default defineView({
         const { world, alpha } = f;
         dust.frame(world, f.dt);
         const ground = world.use(Ground);
-        for (const mesh of piles.values()) mesh.count = 0;
+        for (const copies of piles.values()) copies.begin();
         const eye = stage.camera.position;
 
         // What is being shifted right now is drawn by the cart it goes to.
@@ -220,16 +238,16 @@ export default defineView({
           for (const crate of depot) {
             if (moving.has(crate.id) || !('x' in crate.at)) continue;
             onGround(y, world, crate.at, rest);
-            put(crate, rest);
+            put(world, crate, rest);
           }
         }
         for (const [, craft, hold, body] of world.query(Craft, Hold, Body))
           for (const crate of hold.crates) {
             if (moving.has(crate.id) || !('slot' in crate.at)) continue;
             inCabin(f, craft, body, crate.at.slot, rest);
-            put(crate, rest);
+            put(world, crate, rest);
           }
-        for (const mesh of piles.values()) mesh.visible = mesh.count > 0;
+        for (const copies of piles.values()) copies.end();
       },
     };
   },
