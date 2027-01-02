@@ -49,9 +49,20 @@ const text = defineText({
     'In thick fog. She stands guard on the bridge, and does not want the helicopter to hit it.',
   ],
 
-  'narrows.hello.rain': [
+  'narrows.hello.rain.1': [
     'It’s raining into the soup. Go on through before there’s any more of it.',
     'More of the soup, that is. She stands guard on the bridge.',
+  ],
+  'narrows.hello.rain.2': [
+    'Six Arch. The bridge is shut, the sky’s open. Go on through.',
+    'It pours. Two arches of the bridge are missing.',
+  ],
+  'narrows.hello.rain.3': [
+    'I had one dry sock left. I was saving it. Go on through.',
+    'She stands guard on the bridge in the rain.',
+  ],
+  'narrows.hello.rain.4': [
+    'It’s dripping off my nose and into the log. Go on through. I’ll write you down when it’s dry.',
   ],
   'narrows.hello.hood': [
     'Rain up here. I’ve got the hood up, over the hat. Tell Sorrel.',

@@ -36,6 +36,10 @@ The others are out after one question (`lampAt`), so the night should cost hardl
 With its street lamps lit Sorrel has eleven lamps in the picture (1 January 2027, high, a quarter past seven in the evening):
 7.7 / 30.6 ms on a dry evening and 9.3 / 37.1 on wet ground after a shower. That too is the most it can be.
 
+Windows with a room behind them (2 January 2027) add nothing one could tell from the estimate: Sorrel stays at 6.2 / 24.2 ms
+by day and 9.2 / 36.9 on a wet evening, with seventy of them newly glazed. The camp gains 0.1 / 0.5 from what stands at the
+tower's base.
+
 While hours race by, as when somebody rests, clouds and hills are drawn anew all the time. That comes to about 5 ms more on
 an Iris Xe, for a few seconds. Reckoned by hand from the same figures.
 
