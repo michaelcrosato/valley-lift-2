@@ -40,6 +40,14 @@ Eighty windows of Sorrel have boards on them. Seventy-two panes have stood among
 - **The tower that was never built**: its base at the camp, with the twelve crates on it and fewer after each delivery.
 - **People** stop at once if they are told to while they walk. Pockets stay on a coat when its arm goes up.
 - Sounds: nails that shriek out of old wood, boards, a pane out of the straw and onto the sill, a thumb on clean glass.
+- Checked: 19 tests of the glass and 5 of cargo that cracks, and a game saved by this version in `tests/saves`. I let
+  the autopilot live there for eight days and read every word of it: 65 of 72 panes are in by the eighth morning, and it
+  is paid 483, 451 and 456 for the three loads. That turned up boards that vanished from the wrong window, and a line
+  that came twice in a day. I looked at the windows by day, at dusk and at night, at the crates on the tower's base, and
+  at the gauge on a television, a laptop and a phone. The finished build played the whole first job with a controller,
+  with keys and by touch. What all those windows cost is an estimate (`frame-time.md`): next to nothing. Nobody has
+  listened to the sounds, only measured them: in the cruise the glass is quieter than the rotor, and in the shudder it
+  is as loud.
 
 ## 2 January 2027: two weeks by ear
 
