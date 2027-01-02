@@ -20,8 +20,16 @@ whatever the owner says about it goes to the top of the list below.
    straight up, and the chimney of the bakery shows whether there is any. Light is there too: lamp oil in a net under
    the hook, down between the houses, and street lamps lit one by one. So is glass: panes that crack when she shakes,
    and a town that loses its boards window by window. Next, in this order:
-   - More than one job on the table, so that one can choose.
-   - _Poles_ for Sorrel's half of the telegraph, set into their holes with the line.
+   - **A tower for Larkspur.** Every flight home is empty, the tin is full and there is nothing to spend it on, and the
+     camp never changes. So the valley gives Dagny her tower, out of what it no longer needs, and it all travels on the
+     way home: Emil's old telegraph poles for posts, long and slung, held upright over the irons in the base until they
+     are bolted; the boards from Sorrel's windows for walls; the windscreen of the lorry on the bridge. Somebody from
+     Sorrel builds it, who cannot hear a helicopter and likes them for that. Last comes the roof, set on from the hook.
+     The iron costs money. From up there Dagny sees further and hears further, and that is how the second silent place is
+     found.
+   - For that, jobs lie where they begin: an offer can come in Sorrel too, and more than one can be open, so that one can
+     choose.
+   - _Poles_ for Sorrel's half of the telegraph.
    - _Health_: one evening the child who always answers does not answer.
 2. **More kinds of flying in the same small area**, one after the other:
    - _A wire for Six Arch_ is there (see the log), Emil mends the line on the far side in the days after, and in the
