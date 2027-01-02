@@ -1115,6 +1115,124 @@ def fragile(m, at, r):
     flat([(-0.052, -0.112), (0.052, -0.112), (0.046, -0.095), (-0.046, -0.095)])
 
 
+# Oleg's old dough trough: half its length, half its width at the rim and at the floor, the rim, the floor, and its boards.
+TROUGH = {"half": 0.475, "rim": 0.275, "foot": 0.200, "high": 0.452, "floor": 0.040, "thick": 0.021}
+WOAD = "#3b5a86"
+MORSE = {"O": "---", "V": "...-", "E": ".", "R": ".-."}
+
+
+def trough_lid(m):
+    """Three boards and two battens, flat on 0. Somebody has painted on it, with a word she knows by heart."""
+    rng = np.random.default_rng(830)
+    wood = lambda i: {"colour": shades(rng, "#b59c70", 0.07), "surf": PLANKS, "rough": 0.84, "tint": grime(-1, 0, 0, 0.16, 831 + i)}
+    long, wide = 2 * TROUGH["half"] + 0.03, 2 * TROUGH["rim"] + 0.05
+    for i in range(3):
+        m.box((long - rng.uniform(0, 0.008), 0.021, wide / 3 - 0.003), (rng.uniform(-0.002, 0.002), 0.0105, (i - 1) * wide / 3), rot(x=rng.uniform(-0.35, 0.35)), 0.003, **wood(i))
+    for s in (-1, 1):
+        m.box((0.062, 0.021, wide - 0.13), (s * 0.30, -0.0105, 0), rot(y=rng.uniform(-1.5, 1.5)), 0.004, **wood(4 + s))
+    # Four nails, if one goes by him, and the dents beside them from getting them out the last time.
+    for i, (x, z) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+        at = (x * (TROUGH["half"] - 0.035), 0.0215, z * (TROUGH["rim"] - 0.005))
+        m.lathe([(0, 0.0018), (0.0050, 0.0015), (0.0062, -0.0006)], at, rot(x=rng.uniform(-7, 7), z=rng.uniform(-7, 7)), 9, colour="#4a4744", surf=IRON, metal=0.6, rough=0.5)
+    unit_ = 0.0222
+    x = -37 * unit_ / 2
+    paint_ = {"colour": WOAD, "surf": PAINT, "rough": 0.9, "least": 0.9, "tint": lambda q: 0.85 + 0.35 * noise3(q * 30, 833)}
+    for n, letter in enumerate("OVER"):
+        for k, sign in enumerate(MORSE[letter]):
+            w = (3 if sign == "-" else 1) * unit_
+            a, b = x + 0.1 * unit_, x + w - 0.1 * unit_
+            z = 0.006 * math.sin(n * 2.1 + k * 1.3)
+            ends, rows = 7, []
+            for t in np.linspace(0, 1, ends):
+                # A brush that is pressed down, drawn along, and lifted.
+                half = (0.0125 if sign == "-" else 0.0115) * (math.sqrt(max(0.05, 1 - (2 * t - 1) ** 6)) if sign == "-" else math.sqrt(max(0.05, 1 - (2 * t - 1) ** 2))) * rng.uniform(0.88, 1.1)
+                mid = z + 0.004 * math.sin(3 * t + k + n)
+                rows.append([(a + (b - a) * t, 0.0222, mid - half), (a + (b - a) * t, 0.0222, mid + half)])
+            m.grid(rows, flip=True, **paint_)
+            x += w + unit_
+        x += 2 * unit_
+
+
+def trough(m, dish=None):
+    """Long, with sides that lean out, so that one can get under the dough. `dish` is what one sees when the lid is off."""
+    half, rim_, foot, high, floor, thick = (TROUGH[k] for k in ("half", "rim", "foot", "high", "floor", "thick"))
+    rng = np.random.default_rng(820)
+    wood = lambda i, much=0.1, along=0: {"colour": shades(rng, "#a9875a", much), "surf": PLANKS, "rough": 0.8, "along": along, "tint": grime(floor - 0.02, 0.17, 0.25, 0.2, 821 + i, (0.98, 0.94, 0.86))}
+    lean = math.atan2(rim_ - foot, high - floor)
+    tall = math.hypot(rim_ - foot, high - floor)
+    for s in (-1, 1):
+        for i, (lo, hi) in enumerate(((0, 0.53), (0.535, 1))):
+            mid = (lo + hi) / 2
+            m.box((2 * half - 0.004, tall * (hi - lo), thick), (0, floor + (high - floor) * mid, s * (foot + (rim_ - foot) * mid - thick / 2)), rot(x=s * math.degrees(lean)), 0.003, **wood(i + s))
+        # The ends stick out a little, and have a ledge below the rim, where two people take hold of it.
+        q = lambda y, more=0.012: foot + (rim_ - foot) * (y - floor) / (high - floor) + more
+        edge = [(-q(floor - 0.012), floor - 0.012), (q(floor - 0.012), floor - 0.012), (q(high), high), (-q(high), high)]
+        m.slab(edge, 0.027, (s * (half - 0.0135), 0, 0), rot(y=90), 0.003, **wood(5 + s, along=2))
+        m.box((0.030, 0.040, 0.30), (s * (half + 0.013), high - 0.088, 0), None, 0.008, **wood(8 + s, 0.05, 2))
+        # What stands on the floor is two pieces across.
+        m.box((0.060, 0.032, 2 * foot + 0.05), (s * 0.31, 0.016, 0), None, 0.004, **wood(11 + s, 0.14, 2))
+    m.box((2 * half - 0.05, 0.018, 2 * foot), (0, floor - 0.008, 0), None, 0.002, **wood(14))
+    if dish is None:
+        with m.put(0, high + 0.001, 0, 0.4):
+            trough_lid(m)
+        return
+    fill(m, dish)
+    # He puts the lid down on his own side, with the writing outward.
+    with m.put(0.05, 0.302, rim_ + 0.140, r=rot(y=3) @ rot(x=68)):
+        trough_lid(m)
+
+
+def fill(m, dish):
+    """What forty litres have become on the way."""
+    half, rim_, foot, high, floor, thick = (TROUGH[k] for k in ("half", "rim", "foot", "high", "floor", "thick"))
+    level = {"cream": 0.345, "whipped": 0.385, "butter": 0.315}[dish]
+    wide = foot + (rim_ - foot) * (level - floor) / (high - floor) - thick
+    long = half - 0.027
+    rng = np.random.default_rng(840)
+
+    def top(x, z):
+        """How high it is there: flat, in clouds, or flat between lumps."""
+        edge = min((long - abs(x)) / 0.05, (wide - abs(z)) / 0.05, 1)
+        q = np.array([[x * 1.0, 0.0, z * 1.0]])
+        if dish == "whipped":
+            return level + 0.060 * (float(noise3(q * 11, 841)[0]) - 0.45) + 0.030 * (float(noise3(q * 24, 842)[0]) - 0.5) - 0.02 * (1 - edge)
+        return level + 0.0035 * (float(noise3(q * 9, 843)[0]) - 0.5) + 0.005 * (1 - edge)
+
+    look = {
+        "cream": {"colour": "#efe3c4", "rough": 0.34},
+        "whipped": {"colour": "#f6efdf", "rough": 0.72},
+        "butter": {"colour": "#e6dcc2", "rough": 0.30},
+    }[dish]
+    n = (57, 33) if dish == "whipped" else (25, 13)
+    m.grid([[(x, top(x, z), z) for z in np.linspace(-wide, wide, n[1])] for x in np.linspace(-long, long, n[0])], surf=PAINT, smooth=85, least=0.45, tint=lambda q: 0.94 + 0.10 * noise3(q * 14, 844), flip=True, **look)
+    # How high it has splashed. Four nails do not keep everything in.
+    for s in (-1, 1):
+        rows = []
+        for x in np.linspace(-long, long, 41):
+            y = min(high - 0.012, level + 0.020 + 0.055 * float(noise3(np.array([[x * 13, s * 2.0, 0.0]]), 845)[0]))
+            at = lambda y_: foot + (rim_ - foot) * (y_ - floor) / (high - floor) - thick - 0.0015
+            rows.append([(x, level - 0.01, s * at(level - 0.01)), (x, y, s * at(y))])
+        m.grid(rows, flip=s > 0, surf=PAINT, smooth=60, least=0.5, **{**look, "rough": 0.5})
+    if dish == "butter":
+        for i in range(92):
+            x, z = rng.uniform(-long + 0.05, long - 0.05), rng.uniform(-wide + 0.04, wide - 0.04)
+            r = rng.uniform(0.018, 0.046) * (1.5 if i < 24 else 1)
+            size = (r * rng.uniform(0.9, 1.35), r * rng.uniform(0.55, 0.8), r * rng.uniform(0.85, 1.2))
+            # None of them through the side.
+            x, z = (float(np.clip(p, half - most, most - half)) for p, half, most in ((x, size[0] + 0.012, long), (z, size[2] + 0.012, wide)))
+            lump(m, (x, level - 0.006, z), size, 9, 4, shades(rng, "#e9c258", 0.05), 850 + i, surf=PAINT, square=0.9, least=0.55)
+    elif dish == "cream":
+        for i in range(22):
+            s, x = rng.choice((-1, 1)), rng.uniform(-long + 0.02, long - 0.02)
+            r = rng.uniform(0.003, 0.008)
+            m.ball((r, r * 0.7, r), (x, level + 0.002, s * (wide - rng.uniform(0.006, 0.03))), None, 3, 7, colour="#f3ead2", surf=PAINT, rough=0.2)
+    else:
+        # It stands in there by itself.
+        with m.put(-0.14, level + 0.17, 0.02, r=rot(y=35) @ rot(x=-76)):
+            spoon(m)
+
+
+
 def build():
     m = Model()
     m.apart = True
@@ -1226,6 +1344,12 @@ def build():
     tub(m)
     m.node("paint")
     paint(m)
+    # Shut, and with the lid off: what shaking has made of the cream.
+    m.node("trough")
+    trough(m)
+    for dish in ("cream", "whipped", "butter"):
+        m.node(f"trough-{dish}")
+        trough(m, dish)
     m.node("splat")
     splat(m)
     m.node("brush")

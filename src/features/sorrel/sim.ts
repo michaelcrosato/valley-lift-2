@@ -9,7 +9,7 @@ import { hoursSince, Jobs, perJob, working } from '#features/jobs/api.ts';
 import { LANDMARKS } from '#features/landmarks/api.ts';
 import { unlit } from '#features/lights/api.ts';
 import { onNet } from '#features/net/api.ts';
-import { livesAt, PEOPLE } from '#features/people/api.ts';
+import { findPerson, livesAt, PEOPLE } from '#features/people/api.ts';
 import { onSite, playerAt, PLACES } from '#features/places/api.ts';
 import { SPEAKERS } from '#features/radio/api.ts';
 import { rainy } from '#features/showers/api.ts';
@@ -67,6 +67,8 @@ const ENOUGH = 900;
 const flourless = (world: World): boolean => inStock(world, 'sorrel', 'flour') < ENOUGH;
 const floury = (world: World): boolean => !flourless(world);
 
+/** So far from the middle of town somebody still has one of the town's small radios with them, metres. */
+const REACH = 420;
 /** Past the bedtime of an eleven-year-old, and of nearly everybody else. */
 const late = between(21.4, 4.8);
 
@@ -91,6 +93,11 @@ export default defineSim({
       mass: 34,
       lives: { place: 'sorrel', home: 'shop-side', meet: 'pad-back' },
       rain: { coat: 'tilda-coat', stays: true },
+      // The town's radio reaches her wherever she runs about in it, and in a helicopter there is a headset.
+      handset: (world) => {
+        const she = findPerson(world, 'tilda');
+        return !she || she.aboard !== null || Math.hypot(she.x - site.x, she.z - site.z) < REACH;
+      },
       voice: 272,
     }),
     PEOPLE.entry('hedda', {

@@ -49,9 +49,18 @@ export class Face {
 
   /**
    * `to` is where they look, `head` how far the head has come. `talks` and `squints` go from 0 to 1, and so does `opens`,
-   * for a mouth that has something else to do.
+   * for a mouth that has something else to do. `heavy` is how much they want to sleep.
    */
-  frame(dt: number, t: number, to: Gaze, head: Gaze, talks: number, squints: number, opens: number): void {
+  frame(
+    dt: number,
+    t: number,
+    to: Gaze,
+    head: Gaze,
+    talks: number,
+    squints: number,
+    opens: number,
+    heavy: number,
+  ): void {
     const [jaw, lids, left, right] = this.parts as [Object3D, Object3D, Object3D, Object3D];
     // They never rest on one spot for long, and they jump there rather than glide.
     const k = Math.floor(t / REST);
@@ -65,7 +74,11 @@ export class Face {
     const b = Math.floor(t / EVERY);
     const since = t - (b + 0.05 + 0.85 * hash2(b, 6, this.#seed)) * EVERY;
     const blink = smoothstep(0, FALLS, since) * (1 - smoothstep(FALLS + 0.03, FALLS + 0.03 + RISES, since));
-    lids.rotation.x = -Math.max(SHUT * blink, 0.36 * squints, ALONG * Math.max(0, -this.#nod));
+    lids.rotation.x = -Math.max(
+      SHUT * Math.max(blink, heavy),
+      0.36 * squints,
+      ALONG * Math.max(0, -this.#nod),
+    );
 
     // One movement for every syllable, and a rest between words.
     const word = smoothstep(-0.35, 0.1, noise1(t * 1.5, 31 + this.#seed));

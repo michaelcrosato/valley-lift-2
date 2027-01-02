@@ -8,9 +8,11 @@
     "frames": { "x": -7.6, "z": -50, "turn": -90 },
     "grass": { "x": 0.4, "z": -55.4, "turn": 90 },
     "gap": { "x": 25, "z": 17, "turn": 128 },
+    "step": { "x": -12.3, "z": -3.2, "turn": 92 },
+    "pegs": { "x": -7.8, "z": -52.2, "turn": -84 },
     "dyer-in": { "x": -19.9, "z": -5.2, "turn": 104, "door": { "x": -13.9, "z": -4.6, "up": 0.48 } }
   },
-  "beds": { "luka": "dyer-in" },
+  "beds": { "luka": "dyer-in", "nela": "dyer-in" },
   "roofs": [{ "x": -3.2, "z": 24, "turn": 4, "size": [10.4, 2.62, 7.4] }],
   "things": [
     { "what": "dyer", "x": -20.5, "z": -6.4, "turn": 104, "size": [7, 7.2, 9], "seed": 1 },

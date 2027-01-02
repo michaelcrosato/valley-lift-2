@@ -61,6 +61,10 @@ before that.
 
 Built and tested, but nobody has seen it in a real browser yet:
 
+- The trough in the cabin and on the green at Teasel, with its lid on and off, and what is in it: cream, whipped, butter. Nela at
+  her window, on the step and at the pegs. Tilda asleep in the seat: her lids, and how her head hangs. `--next butter --hour 9`.
+  And by hand: whether one finds the speed without being told a number, and whether she sleeps through a good landing.
+- To listen to: slosh, then nothing, then thumps, over the engine; and how a voice shakes at that speed.
 - Ottilie in the woods: her white umbrella from 400, 200 and 50 metres, whether one takes it for a birch, how she turns and waves,
   the lantern from the air at night, and how she stands at her tree and knocks. Basket, stick and umbrella beside her. The
   pencil circle on the chart. `--story 7 --done casper.home --next mushrooms --hour 15.5,16.6`. And by hand: how long one looks.

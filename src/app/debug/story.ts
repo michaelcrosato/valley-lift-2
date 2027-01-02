@@ -1,8 +1,9 @@
 import type { Simulation, World } from '#kernel/index.ts';
 import { Bicycle, BICYCLE } from '#features/bicycle/api.ts';
+import { AGAIN, Butter, BUTTER } from '#features/butter/api.ts';
 import { Casper, LIVES } from '#features/casper/api.ts';
 import { dayOf, rushing } from '#features/clock/api.ts';
-import { DOWN } from '#features/cows/api.ts';
+import { Cows, DOWN, ORDER } from '#features/cows/api.ts';
 import { Crew, HE } from '#features/crew/api.ts';
 import { BOAT, Ferry, put } from '#features/ferry/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
@@ -17,6 +18,7 @@ import { findPerson, sendHome } from '#features/people/api.ts';
 import { putBy, Stock } from '#features/stock/api.ts';
 import { TABLE } from '#features/table/api.ts';
 import { Talk } from '#features/talk/api.ts';
+import { Teasel } from '#features/teasel/api.ts';
 import { Wire, WIRE } from '#features/wire/api.ts';
 
 /** What has been said by then, as far as it is only said once. */
@@ -46,6 +48,11 @@ const HEARD_WIRE = [
 
 /** And about the ferry. */
 const HEARD_FERRY = ['offer', 'take', 'up', 'meets', 'paid'].map((w) => `ferry.${w}`);
+/** And over on the green that is on no map, until a girl up there spelt a name with her mirror. */
+const HEARD_TEASEL = [
+  ...['hello', 'smoke', 'brother.face', 'call', 'wants', 'ear', 'map', 'map.heard', 'rain', 'blue', 'unsaid'],
+  ...['lesson.o', 'lesson.v', 'lesson.er', 'word.over', 'breakfast', 'nobody.name', 'name.tilda', 'upstairs'],
+].map((w) => `teasel.${w}`);
 
 /** Jobs that are more than a delivery have a kind of their own. */
 const TYPES: Readonly<Record<string, string>> = {
@@ -56,6 +63,8 @@ const TYPES: Readonly<Record<string, string>> = {
     [BOAT]: 'ferry',
     [DOWN]: 'cow',
     [SEARCH]: 'mushrooms',
+    [BUTTER]: 'butter',
+    [AGAIN]: 'butter',
   },
 };
 
@@ -167,6 +176,14 @@ export const nextUp = ({ world }: Simulation, about: string): void => {
   if (about === BOAT) world.state(Ferry).heard = dayOf(world) - 1;
   // And his grandmother has not been out for days.
   if (about === SEARCH) world.state(Mushrooms).last = dayOf(world) - 9;
+  // More milk comes down the mountain than anybody can drink, and somebody over there has answered.
+  if (about === BUTTER || about === AGAIN) {
+    world.state(Cows).down = ORDER.slice(0, 3);
+    const teasel = world.state(Teasel);
+    Object.assign(teasel, { found: world.time, hears: world.time, visits: Math.max(3, teasel.visits) });
+    for (const id of HEARD_TEASEL) world.state(Talk).told[id] = { at: world.time };
+    if (about === AGAIN) world.state(Butter).met = world.time;
+  }
   for (const id of [...world.content(HAULS).keys(), BICYCLE])
     if (id !== about && !jobs.done.some((d) => d.about === id))
       jobs.done.push({
@@ -180,6 +197,17 @@ export const nextUp = ({ world }: Simulation, about: string): void => {
           time: 0,
         },
       });
+};
+
+/** A job of this kind is what somebody will ask for next, whatever else there is to do. */
+export const comesNext = ({ world }: Simulation, type: string): void => {
+  clearTable(world);
+  const jobs = world.state(Jobs);
+  const kind = world.define(JOB_TYPES, type);
+  const made = kind.make(world);
+  if (!made) throw new Error(`Nobody would ask for ${type} now.`);
+  jobs.coming = { ...made, id: jobs.next++, type, since: world.time };
+  kind.prepare?.(world, jobs.coming);
 };
 
 /** So many evenings and nights go by in a moment, with everything that people do in them, and then the day until this hour. */

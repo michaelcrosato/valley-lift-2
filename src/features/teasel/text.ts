@@ -10,6 +10,7 @@ const text = defineText({
     'A hamlet of weavers and dyers, named after the thistle that cloth is brushed with. On no map.',
   ],
   'teasel.luka.name': ['Luka'],
+  'teasel.nela.name': ['Nela', 'The girl with the mirror, nine years old.'],
 
   'teasel.hello.1': [
     'You turned round. Two years she’s been at that window with my shaving mirror, and you’re the first who ever turned round.',
@@ -238,7 +239,8 @@ const text = defineText({
     'There are eleven of us. Nine are behind the curtains. Give them time. They haven’t had a visitor since the ferry.',
   ],
   'teasel.again.3': ['If your hands turn blue, don’t worry. Mine have been since I was twelve.'],
-  'teasel.again.4': [
+  'teasel.again.4': ['I talk while I work. Otherwise I never find out what I think.'],
+  'teasel.upstairs': [
     'She heard you long before I did. She won’t come down. She says whoever leaves the window misses something.',
     'The girl with the mirror.',
   ],

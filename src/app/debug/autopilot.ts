@@ -5,9 +5,11 @@ import {
   unrotate3,
   vec3,
   wrapAngle,
+  type Entity,
   type Simulation,
   type World,
 } from '#kernel/index.ts';
+import { Butter, TROUGH } from '#features/butter/api.ts';
 import { BRITTLE, Hold } from '#features/cargo/api.ts';
 import { Hanging, perchedOn, playerCraft } from '#features/flight/api.ts';
 import { Ground } from '#features/ground/api.ts';
@@ -109,6 +111,13 @@ const CARRIED = 18;
 /** Up to this speed, m/s, the rotor shudders, and nobody stays there with glass aboard. */
 const SHUDDERS = 24;
 
+/** And up to this one everybody stays there for butter, until it is butter. */
+const CHURNS = 11;
+const cream = (world: World, e: Entity): boolean =>
+  world.hasState(Butter) &&
+  world.state(Butter).churned < 1 &&
+  world.get(e, Hold)?.crates.some((c) => c.kind === TROUGH) === true;
+
 /** Somebody runs towards it with a loaf for Dagny. Nobody with any manners takes off then, for so many seconds at most. */
 const awaited = (world: World): boolean => world.hasState(Loaf) && world.state(Loaf).at === 'comes';
 const MANNERS = 30;
@@ -197,8 +206,10 @@ export class Autopilot {
       const kinds = world.content(BRITTLE);
       const gentle = this.gentle || world.get(p.entity, Hold)?.crates.some((c) => kinds.has(c.kind)) === true;
       const want =
-        Math.min(this.cruise, Math.sqrt(Math.max(0, away - 4) * 2 * (gentle ? 1.9 : 1.35))) *
-        Math.max(full && !landing ? 0.55 : 0, Math.cos(turn));
+        Math.min(
+          cream(world, p.entity) ? CHURNS : this.cruise,
+          Math.sqrt(Math.max(0, away - 4) * 2 * (gentle ? 1.9 : 1.35)),
+        ) * Math.max(full && !landing ? 0.55 : 0, Math.cos(turn));
       if (away > 25) {
         stick.pitch = clamp((want - ahead) * 0.11 + (want / 60) * 0.55, -0.75, 1);
         stick.roll = clamp(turn * 0.9 * clamp(ahead / 25, 0, 1) - side * 0.05, -0.8, 0.8);
@@ -251,8 +262,8 @@ export class Autopilot {
       // A hill it will not clear yet: all the power goes into the climb, and what is still too much comes off the speed.
       if (over < 24 && ahead > (full ? CARRIED + 8 : gentle ? SHUDDERS : 18))
         stick.pitch = Math.min(stick.pitch, over / 30 - 0.4);
-      // And never into the crowns of a wood that climbs as fast as it does.
-      if (!landing && !full && lacks + hangs > 0)
+      // And never into the crowns of a wood that climbs as fast as it does. With something on the line it keeps higher up as it is.
+      if (!landing && !full && !tows && lacks + hangs > 0)
         stick.pitch = Math.min(stick.pitch, (CREEPS - ahead) * 0.11);
       // From a wall, or from beside one, straight up first: the tail swings round as well.
       if (!landing && !full && !tows && craft.read.speed < 5) {

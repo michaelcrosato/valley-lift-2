@@ -216,6 +216,8 @@ export interface PersonData extends Omit<
   climbs: number | null;
   /** They sit on something as high as a chair, or lie under a blanket, and that is all one sees of them. */
   rests: 'sits' | 'lies' | null;
+  /** How much they want to sleep where they sit, 0 to 1. With 1 they do. */
+  drowsy?: number;
   /** They wave until then. */
   waves: number;
   /** They have both arms round whoever stands before them until then. */

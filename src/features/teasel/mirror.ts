@@ -2,9 +2,10 @@ import { hash2, lerp, smoothstep, type World } from '#kernel/index.ts';
 import { between } from '#features/clock/api.ts';
 import { playerCraft } from '#features/flight/api.ts';
 import { blind } from '#features/fog/api.ts';
+import { findPerson, indoors } from '#features/people/api.ts';
 import { playerAt, PLACES } from '#features/places/api.ts';
 import { rainAt } from '#features/showers/api.ts';
-import { TEASEL } from './api.ts';
+import { NELA, TEASEL } from './api.ts';
 
 /** Short is 1 and long is 3, as everywhere in the world. These are the letters somebody nine years old has got so far. */
 const MORSE = {
@@ -70,11 +71,16 @@ export const sunny = between(7.2, 17.2);
 /** Metres from which one could still see it. Further off she only hears you. */
 const FAR = 3400;
 
+/** She has come down, and there is nobody at the window. */
+const out = (world: World): boolean => {
+  const she = findPerson(world, NELA);
+  return she !== undefined && !indoors(world, she);
+};
 /** Whether she is at it: there is sun, and somebody up there who has not come down yet. */
 export const signals = (world: World): boolean => {
   const you = playerAt(world);
   const c = playerCraft(world)?.craft;
-  if (!you || !c || c.wrecked || c.read.landed || !sunny(world)) return false;
+  if (!you || !c || c.wrecked || c.read.landed || !sunny(world) || out(world)) return false;
   const { x, z } = world.define(PLACES, TEASEL);
   return Math.hypot(you.x - x, you.z - z) < FAR && rainAt(world, x, z) < 0.05 && !blind(world, TEASEL);
 };

@@ -5,6 +5,8 @@ export { DYES } from './layout.ts';
 
 /** A place by the ferry that has not gone for four years, and that nobody ever mentions. */
 export const TEASEL = 'teasel';
+/** The girl with the mirror. She is nine, and has been at that window for two years. */
+export const NELA = 'nela';
 
 export interface TeaselData {
   /** The time at which you first came down there. Null for as long as you have not. */

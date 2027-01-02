@@ -92,6 +92,8 @@ export interface Doing {
   sit: number;
   /** While they sit in an open door: bent over their knees, to see what is under it. The left hand holds on to the sill. */
   peer: number;
+  /** Their chin sinks, their eyes close, and they are heavy. */
+  doze: number;
   /** Both arms round something: before the chest, or on their knees. What it is goes into `arms`. */
   hold: number;
   /** One hand flat on what is being mended, the other with a hammer. Where, and the blows, are in `job`. */
@@ -155,6 +157,7 @@ const nothing = (): Doing => ({
   folded: 0,
   sit: 0,
   peer: 0,
+  doze: 0,
   hold: 0,
   mend: 0,
   bang: 0,
@@ -561,6 +564,8 @@ export class Figure {
       0.5 * now.peer +
       0.1 * now.hug +
       0.1 * now.climb +
+      // Somebody asleep breathes slowly, and one sees it.
+      now.doze * (0.17 + 0.03 * Math.sin(t * 1.35)) +
       0.95 * stoop +
       // Over the bowl, so that nothing goes on the coat.
       now.sup * (0.2 + 0.07 * mouth) +
@@ -580,11 +585,12 @@ export class Figure {
         this.#nod -
         bends -
         0.3 * now.brace -
+        0.5 * now.doze -
         now.sup * (0.4 * smoothstep(0.86, 0.72, bite) - 0.16 * mouth) +
         // Nobody keeps their head still while they talk.
         0.06 * now.talk * noise1(t * 1.9, 38),
       this.#turn * 0.7 - askew + 0.05 * now.talk * noise1(t * 1.3, 39),
-      0.4 * tilt - 0.36 * now.hug - 0.15 * now.steady,
+      0.4 * tilt - 0.36 * now.hug - 0.15 * now.steady + 0.2 * now.doze,
       'YXZ',
     );
 
@@ -812,7 +818,8 @@ export class Figure {
     // A mouth opens for a spoon, and chews for a while.
     const chews = now.sup * smoothstep(0.62, 0.72, bite) * 0.3 * Math.max(0, Math.sin(t * 8.5));
     const opens = Math.max(now.sup * smoothstep(0.32, 0.4, bite) * (1 - smoothstep(0.46, 0.54, bite)), chews);
-    this.#face.frame(dt, t, to, { turn: this.#turn, nod: this.#nod }, now.talk, now.brace, opens);
+    const head = { turn: this.#turn, nod: this.#nod };
+    this.#face.frame(dt, t, to, head, now.talk, now.brace, opens, now.doze);
 
     j.hips.updateMatrixWorld(true);
     this.#parts.forEach((o, i) => this.bones[i]!.multiplyMatrices(o.matrixWorld, this.#back[i]!));
@@ -915,6 +922,7 @@ export class Figure {
       turn = -wrapAngle(Math.atan2(dx, -dz) - this.#heading);
       nod = Math.atan2(dy, Math.hypot(dx, dz));
     }
+    much *= 1 - 0.9 * this.#now.doze;
     this.#turn = dampAngle(this.#turn, clamp(much * turn, -1.25, 1.25), 3.5, dt);
     this.#nod = damp(this.#nod, clamp(much * nod, -0.5, 0.8), 3.5, dt);
     return { turn, nod };

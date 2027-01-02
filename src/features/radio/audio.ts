@@ -1,8 +1,12 @@
 import { hashString } from '#kernel/index.ts';
 import { defineAudio } from '#audio/feature.ts';
 import { channelHiss, murmur, squelch } from '#audio/voice.ts';
-import { SPEAKERS } from './api.ts';
+import { SHAKES, SPEAKERS } from './api.ts';
 import { air } from './ui/shared.ts';
+
+/** As often a second as a seat gives one a knock, how far the voice goes up and down with it, and how much of it goes missing. */
+const KNOCKS = 10.4;
+const WOBBLES = { pitch: 0.055, loud: 0.17 } as const;
 
 /** Everybody on the channel, through an old headset. */
 export default defineAudio({
@@ -18,11 +22,26 @@ export default defineAudio({
     const channel = mix.loop(sound('hiss'), bus.radio);
     let key: number | undefined;
     let voice: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+    // Talk while something rattles, and your voice does too.
+    const beat = ctx.createOscillator();
+    beat.frequency.value = KNOCKS;
+    const bends = ctx.createGain();
+    const swells = ctx.createGain();
+    bends.gain.value = swells.gain.value = 0;
+    beat.connect(bends);
+    beat.connect(swells);
+    beat.start();
+    const shake = (much: number): void => {
+      bends.gain.setTargetAtTime(WOBBLES.pitch * much, ctx.currentTime, 0.06);
+      swells.gain.setTargetAtTime(WOBBLES.loud * much, ctx.currentTime, 0.06);
+    };
 
     const hush = (): void => {
       const v = voice;
       voice = undefined;
       if (!v) return;
+      bends.disconnect();
+      swells.disconnect();
       v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
       v.source.stop(ctx.currentTime + 0.1);
     };
@@ -30,6 +49,12 @@ export default defineAudio({
     return {
       frame() {
         const line = air.now.value;
+        if (line && voice) {
+          const { world } = of.sim;
+          let much = 0;
+          for (const shaken of world.content(SHAKES).values()) much = Math.max(much, shaken(world, line.who));
+          shake(Math.min(1, much));
+        }
         if (line?.key === key) return;
         const was = key !== undefined;
         key = line?.key;
@@ -54,6 +79,8 @@ export default defineAudio({
         const gain = ctx.createGain();
         gain.gain.value = 0.42;
         source.connect(gain).connect(bus.radio);
+        bends.connect(source.playbackRate);
+        swells.connect(gain.gain);
         source.start(ctx.currentTime + 0.12);
         source.onended = () => gain.disconnect();
         voice = { source, gain };

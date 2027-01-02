@@ -15,8 +15,9 @@ import {
   type World,
 } from '#kernel/index.ts';
 import { SIGHTS } from '#features/camera/api.ts';
-import { AIRFRAMES, Craft, type Cabin, type CraftData } from '#features/flight/api.ts';
+import { AIRFRAMES, Craft, playerCraft, type Cabin, type CraftData } from '#features/flight/api.ts';
 import {
+  beside,
   engage,
   findPerson,
   halt,
@@ -30,6 +31,7 @@ import {
 } from '#features/people/api.ts';
 import { Body, speedAt, type BodyData } from '#features/physics/api.ts';
 import { placeAt, PLACES, standAt, type Place } from '#features/places/api.ts';
+import { SHAKES } from '#features/radio/api.ts';
 import {
   BRITTLE,
   broken,
@@ -357,12 +359,17 @@ const jolt = (world: World, e: Entity, force: number): void => {
 
 export default defineSim({
   id: 'cargo',
-  requires: ['flight', 'places', 'people'],
+  requires: ['flight', 'places', 'people', 'radio'],
   components: [Hold],
   states: [Depot, Carts],
   content: [
     // Forty spoons, in a pot that is a good foot wide.
     OPEN.entry('soup', { half: 0.15, deep: 0.2, rim: 0.03, holds: 40, of: 'cargo.spoons' }),
+    // Whoever sits beside you gets the same knocks as a crate does.
+    SHAKES.entry('cargo', (world, who) => {
+      const you = playerCraft(world);
+      return you && beside(who)(world) ? trembles(you.craft.read) : 0;
+    }),
     // Nobody walks through what stands beside the cart.
     ROUND.entry('cargo', (world, from) => {
       const out: Wall[] = [];

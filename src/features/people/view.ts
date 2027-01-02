@@ -401,6 +401,7 @@ export default defineView({
           doing.hug = who.hugs > world.time ? 1 : 0;
           const waves = idle && ((s.waving > 0 && s.waving < 3.2 && away < 90) || who.waves > world.time);
           doing.sit = who.rests === 'sits' ? 1 : 0;
+          doing.doze = 0;
           doing.push = who.push ? 1 : 0;
           // Whoever shows a helicopter where to land does not let go of the light when it blows on them.
           const calls =
@@ -545,6 +546,7 @@ const sit = (
   figure.carry(at, q, heading);
   doing.brace = 0;
   doing.sit = 1;
+  doing.doze = who.drowsy ?? 0;
   // Out of the window, ahead, down at the river, and at whoever flies this thing when it shakes.
   const slow = time * 0.13 + seat * 9;
   const turn = clamp(0.4 * Math.sign(chair.x) + noise1(slow, 21) * 1.4, -1.2, 1.2);

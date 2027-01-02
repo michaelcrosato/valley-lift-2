@@ -14,7 +14,7 @@ import { CLOTHS, onSite, playerAt, PLACES, standAt, WINDOWS, type Colours } from
 import { SPEAKERS } from '#features/radio/api.ts';
 import { rainAt, rainy } from '#features/showers/api.ts';
 import { answered, remark, said, unsaid } from '#features/talk/api.ts';
-import { found, hears, Teasel, TEASEL } from './api.ts';
+import { found, hears, NELA, Teasel, TEASEL } from './api.ts';
 import { beds, DYES, freight, roofs, solids, spots } from './layout.ts';
 import { look, reads, signOf } from './lessons.ts';
 import { sunny } from './mirror.ts';
@@ -30,6 +30,14 @@ const DYED = {
   '#c9bda4': '#39506f',
   '#7d6443': '#3c5a80',
   '#3b3e37': '#3d4a57',
+} as const;
+/** There is no second jersey like Tilda's in the valley. Hers is out of the vat with the woad, and her hair is dark. */
+const HERS = {
+  '#a67f45': '#5a7390',
+  '#4e5256': '#85796a',
+  '#8a362a': '#5d4a39',
+  '#a4532c': '#4b3629',
+  '#b5402c': '#b58f3c',
 } as const;
 /** The orange of the windsock, the red of the awning over the market table, and the scarf of whoever stands under it. */
 const BLUE = {
@@ -236,6 +244,18 @@ export default defineSim({
       voice: 107,
       // Yours is the only one there is, and he lets go of it again.
       handset: (world) => said('teasel.call')(world) && !said('teasel.call', SETTLES)(world),
+    }),
+    SPEAKERS.entry(NELA, { name: 'teasel.nela.name', role: 'places.teasel', pitch: 1.62, pace: 1.1 }),
+    // For as long as anybody can remember she has been up there, and not down here.
+    PEOPLE.entry(NELA, {
+      name: 'teasel.nela.name',
+      figure: 'tilda',
+      dyed: HERS,
+      size: 0.72,
+      mass: 26,
+      lives: { place: TEASEL, home: 'dyer-in' },
+      voice: 305,
+      handset: () => false,
     }),
     CLOTHS.entry('larkspur-sock', (world) => (world.state(Teasel).worn.camp ? BLUE.sock : undefined)),
     CLOTHS.entry('sorrel-awning', (world) => (world.state(Teasel).worn.sorrel ? BLUE.awning : undefined)),
@@ -507,6 +527,20 @@ export default defineSim({
       on: 'watch',
       who: LUKA,
       when: [met, greeted(60), rainy(TEASEL), (world) => world.state(Teasel).out],
+      once: true,
+      urgency: 'chat',
+    }),
+    remark('teasel.upstairs', {
+      on: 'watch',
+      who: LUKA,
+      when: [
+        ...[met, greeted(60), (world: World) => visits(world) > 1],
+        // She has never come down for anybody.
+        (world) => {
+          const lives = findPerson(world, NELA)?.lives;
+          return lives !== undefined && 'place' in lives && lives.meet === undefined;
+        },
+      ],
       once: true,
       urgency: 'chat',
     }),
