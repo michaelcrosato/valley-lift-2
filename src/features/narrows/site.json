@@ -1,0 +1,9 @@
+{
+  "about": "Where Six Arch crosses the Narrows. The strip is kept clear of trees so none grows through the stone. See src/world/site.ts.",
+  "x": -95,
+  "z": 38,
+  "heading": 2.624,
+  "clear": [
+    { "x": 0, "z": 0, "turn": 0, "wide": 8.5, "long": 104 }
+  ]
+}

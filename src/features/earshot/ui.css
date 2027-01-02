@@ -1,0 +1,25 @@
+.heard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.heard :is(i, b) {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+}
+.heard i {
+  inset: -7.5rem;
+  border: 0.55rem solid var(--yellow);
+  box-shadow:
+    0 0 0 0.16rem rgb(14 18 16 / 0.7),
+    inset 0 0 0 0.16rem rgb(14 18 16 / 0.7);
+}
+.heard b {
+  inset: -0.75rem;
+  background: var(--yellow);
+  box-shadow: 0 0 0 0.16rem rgb(14 18 16 / 0.7);
+}

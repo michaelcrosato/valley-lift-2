@@ -1,0 +1,7 @@
+.hint {
+  padding: 0.7rem 1.7rem;
+  background: var(--plate);
+  font-size: 2.3rem;
+  text-align: center;
+  animation: rise 0.25s ease-out;
+}

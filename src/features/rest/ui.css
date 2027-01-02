@@ -1,0 +1,51 @@
+#ui .lie-down {
+  font-size: 2.3rem;
+  font-weight: 500;
+  background: var(--plate);
+}
+#ui .lie-down:hover {
+  background: var(--plate-2);
+}
+/* The whole screen is the button. */
+.hours {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: auto;
+  text-shadow:
+    0 0 1.6rem rgb(0 0 0 / 0.5),
+    0 0.1rem 0.2rem rgb(0 0 0 / 0.6);
+}
+.hours p {
+  position: absolute;
+  bottom: var(--edge-y);
+}
+.hours-time {
+  inset-inline-start: var(--edge-x);
+  font-size: 7.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.hours-time small {
+  display: block;
+  font-size: 2.6rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  margin-bottom: 0.2rem;
+}
+.hours-stop {
+  inset-inline-end: var(--edge-x);
+  font-size: 2.3rem;
+}
+.lids {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #000;
+  opacity: 0;
+}
+/* Whoever sleeps reads no dials. */
+.hud:has(.hours) :is(.slot:not(.world), .foot),
+#ui:has(.hours) .touch {
+  visibility: hidden;
+}

@@ -1,0 +1,19 @@
+{
+  // The simulation must run without a browser. This config has no DOM and no Node types, so any use of window,
+  // document, fetch, performance or a three.js object in simulation code fails to compile.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "tsBuildInfoFile": "node_modules/.cache/sim.tsbuildinfo",
+    "incremental": true
+  },
+  "include": [
+    "src/kernel/**/*.ts",
+    "src/world/**/*.ts",
+    "src/features/*/api.ts",
+    "src/features/*/sim.ts",
+    "src/features/*/sim/**/*.ts"
+  ],
+  "exclude": ["**/*.test.ts"]
+}

@@ -1,0 +1,7 @@
+{
+  // Editors read this one. The checks run the three configs below it:
+  //   tsconfig.sim.json   simulation code, with no browser types at all
+  //   tsconfig.app.json   everything in src
+  //   tsconfig.node.json  tools and tests
+  "extends": "./tsconfig.app.json"
+}

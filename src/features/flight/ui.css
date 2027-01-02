@@ -1,0 +1,207 @@
+.dials {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 1rem 2.6rem;
+}
+.dial {
+  display: flex;
+  flex-direction: column;
+  min-width: 10.5rem;
+}
+.dial.height {
+  min-width: 15rem;
+}
+.dial > span {
+  font-size: 1.75rem;
+  color: var(--ink-2);
+}
+.dial b {
+  font-size: 5rem;
+  line-height: 0.95;
+  font-weight: 700;
+}
+.dial b + small {
+  font-size: 2rem;
+}
+.dial > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.dial.height > div {
+  position: relative;
+  padding-inline-end: 1.9rem;
+}
+.dial,
+.gauges > :nth-child(-n + 3) {
+  transition: opacity 0.5s;
+}
+/* Speed, height and power wake up with the engine. */
+.parked .dial,
+.parked .gauges > :nth-child(-n + 3) {
+  opacity: 0;
+}
+:is(.dials, .compass) {
+  transition: opacity 0.8s;
+}
+:is(.dials, .compass).gone {
+  opacity: 0;
+}
+/* Up or down, and how fast: a bar that grows from the middle. */
+.vsi {
+  position: absolute;
+  inset-inline-end: 0;
+  top: -0.4rem;
+  bottom: 0.2rem;
+  width: 0.9rem;
+  background: linear-gradient(var(--line) 0 0) center / 100% 0.2rem no-repeat;
+}
+.vsi i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 50%;
+  background: var(--ink);
+  transform-origin: top;
+  transform: scaleY(0);
+}
+.vsi.fast i {
+  background: var(--red);
+}
+.gauges {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.55rem 1rem;
+  font-size: 1.75rem;
+  min-width: 25rem;
+}
+.gauges > span {
+  color: var(--ink-2);
+}
+.gauges > em {
+  font-style: normal;
+  font-weight: 700;
+  text-align: end;
+  min-width: 4.4rem;
+}
+.gauge {
+  position: relative;
+  height: 1.05rem;
+  background: rgb(14 18 16 / 0.55);
+  box-shadow: 0 0 0 0.1rem var(--line);
+  overflow: hidden;
+}
+.gauge i {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: left;
+}
+.gauge.warm i {
+  background: var(--yellow);
+}
+.gauge.bad i {
+  background: var(--red);
+}
+/* Where it stops being fine. */
+.gauge::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--limit);
+  width: 0.25rem;
+  background: var(--red);
+}
+
+.compass {
+  position: relative;
+  width: var(--middle);
+  height: 4.6rem;
+}
+[data-room='narrow'] .compass {
+  width: min(46rem, 100vw - 2 * var(--edge-x));
+}
+.compass .strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+}
+.compass .strip > div {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+  will-change: transform;
+}
+.compass .strip i {
+  position: absolute;
+  top: 0;
+  width: 0.18rem;
+  margin-left: -0.09rem;
+  height: 0.85rem;
+  background: var(--ink);
+  opacity: 0.7;
+  box-shadow: 0 0 0.3rem rgb(0 0 0 / 0.6);
+}
+.compass .strip b {
+  position: absolute;
+  top: 0.75rem;
+  translate: -50% 0;
+  font-size: 2.2rem;
+}
+.compass .lubber {
+  position: absolute;
+  left: 50%;
+  top: -0.5rem;
+  width: 0.35rem;
+  margin-left: -0.175rem;
+  height: 1.7rem;
+  background: var(--yellow);
+  box-shadow: 0 0 0.3rem rgb(0 0 0 / 0.6);
+}
+.compass .mark {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0;
+}
+.compass .mark svg {
+  position: absolute;
+  width: 2.2rem;
+  height: 2.2rem;
+  left: -1.1rem;
+  top: 2.9rem;
+  fill: var(--yellow);
+  stroke: #14181a;
+  stroke-width: 1.5;
+}
+.warning {
+  margin-top: 0.6rem;
+  padding: 0.35rem 1.4rem;
+  font-size: 2.3rem;
+  font-weight: 700;
+  color: #1a0d08;
+  background: var(--red);
+  text-shadow: none;
+  animation: blink 0.7s steps(2, jump-none) infinite alternate;
+}
+@keyframes blink {
+  to {
+    background: #ffd0a8;
+  }
+}
+/* On a phone the thumbs need the corners. One row, small. */
+[data-device='touch'] .dials {
+  gap: 0.5rem 2rem;
+}
+[data-device='touch'] .dial b {
+  font-size: 3.6rem;
+}
+[data-device='touch'] .gauges {
+  min-width: 20rem;
+}

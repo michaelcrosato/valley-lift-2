@@ -1,0 +1,132 @@
+/* What has to be watched aboard: a picture of it, and how much is left. */
+.aboard {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.aboard svg {
+  width: 11.5rem;
+  height: 10.2rem;
+  overflow: visible;
+}
+.aboard > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 5.4rem;
+}
+.aboard b {
+  font-size: 4.2rem;
+  line-height: 0.95;
+}
+.aboard small {
+  font-size: 1.75rem;
+  color: var(--ink-2);
+}
+/* A pot one can look into, from behind like the helicopter itself. What is in it moves as it does on board. */
+.pot .body {
+  fill: rgb(14 18 16 / 0.6);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.pot .far {
+  fill: rgb(14 18 16 / 0.75);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.pot .soup {
+  fill: #b86f26;
+}
+.pot .top {
+  fill: #eda94f;
+}
+.pot .near {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.pot.close :is(.near, .far) {
+  stroke: var(--yellow);
+}
+.pot.over :is(.near, .far) {
+  stroke: var(--red);
+}
+.pot .drops {
+  fill: #eda94f;
+  opacity: 0;
+}
+.pot.over .drops {
+  opacity: 1;
+}
+/* Panes of glass on edge in their crates, each a stroke. They knock against each other as they do on board. */
+.panes svg {
+  width: 17.5rem;
+  height: 6.1rem;
+}
+.panes path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.panes .pane {
+  stroke: #bfe3e4;
+  stroke-width: 3.2;
+}
+.panes .stump {
+  stroke: var(--ink-2);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.panes .rack {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.panes.close .rack {
+  stroke: var(--yellow);
+}
+.panes.over .rack {
+  stroke: var(--red);
+}
+[data-close-up] .aboard {
+  opacity: 0;
+}
+.aboard {
+  transition: opacity 0.6s;
+}
+/* On a phone it stands beside the picture of the pad, not above it, and is no higher: below is where a thumb goes. */
+[data-device='touch'] .aboard {
+  position: absolute;
+  top: 0;
+  inset-inline-end: calc(100% + 1rem);
+  flex-direction: column;
+  gap: 0;
+}
+[data-device='touch'] .aboard svg {
+  width: 7rem;
+  height: 6.1rem;
+}
+[data-device='touch'] .panes svg {
+  width: 12.5rem;
+  height: 4.4rem;
+}
+[data-device='touch'] .aboard > div {
+  align-items: center;
+}
+[data-device='touch'] .aboard b {
+  font-size: 2.9rem;
+}
+[data-device='touch'] .aboard small {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+/* On one held upright the helicopter is in between, so it goes to the other side, below the dials. */
+[data-device='touch'][data-room='narrow'] .aboard {
+  position: fixed;
+  top: calc(var(--below) + 17.6rem);
+  inset-inline: var(--edge-x) auto;
+  flex-direction: row;
+  gap: 0.7rem;
+}
+[data-device='touch'][data-room='narrow'] .aboard > div {
+  align-items: flex-start;
+}
